@@ -19,6 +19,7 @@ firestore-debug.log
 ui-debug.log
 
 # Local Firebase Web Config (never commit real keys/project config)
+firebase-config.js
 composeApp/src/webMain/resources/firebase-config.js
 composeApp/src/wasmJsMain/resources/firebase-config.js
 composeApp/src/jsMain/resources/firebase-config.js
