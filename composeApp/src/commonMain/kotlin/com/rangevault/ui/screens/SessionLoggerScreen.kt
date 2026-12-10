@@ -1,0 +1,743 @@
+package com.rangevault.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.rangevault.model.DrillEntry
+import com.rangevault.model.Firearm
+import com.rangevault.model.FirearmEntry
+import com.rangevault.model.PhotoUploadStatus
+import com.rangevault.model.Session
+import com.rangevault.model.SessionPhoto
+import com.rangevault.model.SessionType
+import com.rangevault.platform.PlatformBridge
+import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.icons.RangeIcons
+import com.rangevault.ui.theme.RangeColors
+
+private val ROUND_QUICK_CHIPS = listOf(50, 100, 150, 200, 250)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SessionLoggerScreen(
+    state: RangeVaultUiState,
+    editingSession: Session?,
+    onCancel: () -> Unit,
+    onSave: (Session) -> Unit,
+    onDelete: (String) -> Unit,
+    onCapturePhoto: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto) -> Unit) -> Unit
+) {
+    val activeFirearms = remember(state.firearms) { state.firearms.filter { it.isActive } }
+    val draftSessionId = remember(editingSession) {
+        editingSession?.id?.takeIf { it.isNotBlank() } ?: "sess-${PlatformBridge.generateUuid().take(12)}"
+    }
+
+    var sessionType by remember(editingSession) { mutableStateOf(editingSession?.sessionType ?: SessionType.LIVE_FIRE) }
+    var sessionDate by remember(editingSession) { mutableStateOf(editingSession?.sessionDate ?: PlatformBridge.todayIsoDate()) }
+    var location by remember(editingSession) {
+        mutableStateOf(editingSession?.location ?: state.autocomplete.mostRecentLocation.orEmpty())
+    }
+    var instructorOrOrg by remember(editingSession) { mutableStateOf(editingSession?.instructorOrOrg.orEmpty()) }
+    var durationText by remember(editingSession) { mutableStateOf(editingSession?.durationMinutes?.toString().orEmpty()) }
+    var notes by remember(editingSession) { mutableStateOf(editingSession?.notes.orEmpty()) }
+    var validationError by remember { mutableStateOf<String?>(null) }
+
+    val entries = remember(editingSession) {
+        mutableStateListOf<FirearmEntry>().apply {
+            if (editingSession != null) {
+                addAll(editingSession.firearmEntries)
+            } else if (activeFirearms.isNotEmpty()) {
+                val defaultGun = activeFirearms.first()
+                add(
+                    FirearmEntry(
+                        firearmId = defaultGun.id,
+                        firearmNameSnapshot = defaultGun.name,
+                        roundsFired = 100,
+                        ammoGrain = 124,
+                        ammoType = "FMJ"
+                    )
+                )
+            }
+        }
+    }
+
+    val photos = remember(editingSession) {
+        mutableStateListOf<SessionPhoto>().apply {
+            if (editingSession != null) addAll(editingSession.photos)
+        }
+    }
+
+    var photoDistanceDraft by remember { mutableStateOf("15") }
+    var photoCaptionDraft by remember { mutableStateOf("") }
+    var showAddPistolMenu by remember { mutableStateOf(false) }
+
+    val totalRounds = if (sessionType == SessionType.DRY_FIRE) 0 else entries.sumOf { it.roundsFired.coerceAtLeast(0) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Header bar
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(onClick = onCancel) {
+                        Icon(RangeIcons.Close, contentDescription = "Close")
+                    }
+                    Column {
+                        Text(
+                            text = if (editingSession == null) "Log Session" else "Edit Session",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (sessionType == SessionType.DRY_FIRE) "Dry Fire (0 live rds)" else "$totalRounds total rounds",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(sessionDate.trim())) {
+                            validationError = "Date must be formatted as YYYY-MM-DD."
+                            return@Button
+                        }
+                        if (entries.isEmpty()) {
+                            validationError = "Add at least one firearm to this session."
+                            return@Button
+                        }
+                        validationError = null
+                        val built = Session(
+                            id = draftSessionId,
+                            sessionDate = sessionDate.trim(),
+                            sessionType = sessionType,
+                            location = location.trim().takeIf { it.isNotEmpty() },
+                            instructorOrOrg = instructorOrOrg.trim().takeIf { it.isNotEmpty() },
+                            durationMinutes = durationText.trim().toIntOrNull()?.coerceAtLeast(0),
+                            totalRounds = totalRounds,
+                            firearmIds = entries.map { it.firearmId }.distinct(),
+                            firearmEntries = entries.toList(),
+                            photos = photos.toList(),
+                            notes = notes.trim().takeIf { it.isNotEmpty() },
+                            importHash = editingSession?.importHash,
+                            createdAt = editingSession?.createdAt
+                        )
+                        onSave(built)
+                    },
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(RangeIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Save", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            validationError?.let { err ->
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(err, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(12.dp))
+                    }
+                }
+            }
+
+            // 1-Tap Session Type Segmented Buttons
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Session Type", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SessionType.entries.forEach { type ->
+                            val selected = sessionType == type
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    sessionType = type
+                                    if (type == SessionType.DRY_FIRE && location.isBlank()) {
+                                        location = "Home"
+                                    }
+                                },
+                                label = { Text(type.label, maxLines = 1) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Date, Duration, Location & Instructor
+            item {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = sessionDate,
+                                onValueChange = { sessionDate = it },
+                                label = { Text("Date (YYYY-MM-DD)") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1.3f)
+                            )
+                            OutlinedTextField(
+                                value = durationText,
+                                onValueChange = { durationText = it.filter(Char::isDigit) },
+                                label = { Text("Min") },
+                                singleLine = true,
+                                modifier = Modifier.weight(0.7f)
+                            )
+                        }
+
+                        OutlinedTextField(
+                            value = location,
+                            onValueChange = { location = it },
+                            label = { Text("Location / Range") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        if (state.autocomplete.locations.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                state.autocomplete.locations.take(6).forEach { loc ->
+                                    AssistChip(
+                                        onClick = { location = loc },
+                                        label = { Text(loc, style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (sessionType == SessionType.CLASS || sessionType == SessionType.MATCH || instructorOrOrg.isNotBlank()) {
+                            OutlinedTextField(
+                                value = instructorOrOrg,
+                                onValueChange = { instructorOrOrg = it },
+                                label = { Text("Instructor / Training Org / Match Club") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (state.autocomplete.instructors.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    state.autocomplete.instructors.take(5).forEach { inst ->
+                                        AssistChip(
+                                            onClick = { instructorOrOrg = inst },
+                                            label = { Text(inst, style = MaterialTheme.typography.labelSmall) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Multi-Pistol Entry Cards Header
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Pistols Used (${entries.size})", style = MaterialTheme.typography.titleMedium)
+                    BoxDropdownAddPistol(
+                        expanded = showAddPistolMenu,
+                        onExpand = { showAddPistolMenu = true },
+                        onDismiss = { showAddPistolMenu = false },
+                        firearms = activeFirearms,
+                        onSelect = { firearm ->
+                            entries.add(
+                                FirearmEntry(
+                                    firearmId = firearm.id,
+                                    firearmNameSnapshot = firearm.name,
+                                    roundsFired = if (sessionType == SessionType.DRY_FIRE) 0 else 100,
+                                    ammoGrain = 124,
+                                    ammoType = "FMJ"
+                                )
+                            )
+                            showAddPistolMenu = false
+                        }
+                    )
+                }
+            }
+
+            // Individual Pistol Entry Cards
+            itemsIndexed(entries) { idx, entry ->
+                PistolEntryEditorCard(
+                    entry = entry,
+                    isDryFire = sessionType == SessionType.DRY_FIRE,
+                    canRemove = entries.size > 1,
+                    autocomplete = state.autocomplete,
+                    onChange = { updated -> entries[idx] = updated },
+                    onRemove = { entries.removeAt(idx) }
+                )
+            }
+
+            // Target Photo Capture
+            item {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Target Photos (${photos.size})", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = "WebP offline queue",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = photoDistanceDraft,
+                                onValueChange = { photoDistanceDraft = it.filter(Char::isDigit) },
+                                label = { Text("Yds") },
+                                singleLine = true,
+                                modifier = Modifier.width(88.dp)
+                            )
+                            OutlinedTextField(
+                                value = photoCaptionDraft,
+                                onValueChange = { photoCaptionDraft = it },
+                                label = { Text("Caption (optional)") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                onCapturePhoto(
+                                    draftSessionId,
+                                    entries.firstOrNull()?.firearmId,
+                                    photoDistanceDraft.toIntOrNull(),
+                                    photoCaptionDraft.takeIf { it.isNotBlank() }
+                                ) { added ->
+                                    photos.add(added)
+                                    photoCaptionDraft = ""
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(RangeIcons.Camera, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Capture / Attach Target Photo (WebP)")
+                        }
+
+                        photos.forEachIndexed { pIdx, photo ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = listOfNotNull(
+                                                photo.distanceYds?.let { "${it} yds" },
+                                                photo.caption ?: "Target photo #${pIdx + 1}"
+                                            ).joinToString(" • "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = if (photo.uploadStatus == PhotoUploadStatus.UPLOADED) "Uploaded" else "Queued offline in IndexedDB",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (photo.uploadStatus == PhotoUploadStatus.UPLOADED) RangeColors.SyncEmerald else RangeColors.TacticalAmber
+                                        )
+                                    }
+                                    IconButton(onClick = {
+                                        PlatformBridge.deletePendingPhoto(photo.photoId)
+                                        photos.removeAt(pIdx)
+                                    }) {
+                                        Icon(RangeIcons.Delete, contentDescription = "Remove photo", tint = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Takeaways & Notes
+            item {
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Takeaways, Grip/Trigger Notes, Malfunctions") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // Delete button when editing existing session
+            if (editingSession != null) {
+                item {
+                    OutlinedButton(
+                        onClick = { onDelete(editingSession.id) },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(RangeIcons.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Delete Session & Recalculate Rounds")
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(32.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun BoxDropdownAddPistol(
+    expanded: Boolean,
+    onExpand: () -> Unit,
+    onDismiss: () -> Unit,
+    firearms: List<Firearm>,
+    onSelect: (Firearm) -> Unit
+) {
+    androidx.compose.foundation.layout.Box {
+        OutlinedButton(onClick = onExpand, shape = RoundedCornerShape(10.dp)) {
+            Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Add Pistol")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+            if (firearms.isEmpty()) {
+                DropdownMenuItem(text = { Text("No active firearms") }, onClick = onDismiss)
+            } else {
+                firearms.forEach { gun ->
+                    DropdownMenuItem(
+                        text = { Text("${gun.name} (${gun.caliber})") },
+                        onClick = { onSelect(gun) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PistolEntryEditorCard(
+    entry: FirearmEntry,
+    isDryFire: Boolean,
+    canRemove: Boolean,
+    autocomplete: com.rangevault.domain.AutocompleteMemory,
+    onChange: (FirearmEntry) -> Unit,
+    onRemove: () -> Unit
+) {
+    var drillsExpanded by remember { mutableStateOf(entry.drills.isNotEmpty()) }
+
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = entry.firearmNameSnapshot,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                if (canRemove) {
+                    IconButton(onClick = onRemove) {
+                        Icon(RangeIcons.Close, contentDescription = "Remove pistol")
+                    }
+                }
+            }
+
+            if (!isDryFire) {
+                // Round Count Quick-Chips (+50 .. +250) + direct input
+                Text("Rounds Fired", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ROUND_QUICK_CHIPS.forEach { step ->
+                        AssistChip(
+                            onClick = { onChange(entry.copy(roundsFired = entry.roundsFired + step)) },
+                            label = { Text("+$step") }
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = entry.roundsFired.toString(),
+                        onValueChange = { v ->
+                            onChange(entry.copy(roundsFired = v.filter(Char::isDigit).toIntOrNull() ?: 0))
+                        },
+                        label = { Text("Rounds") },
+                        singleLine = true,
+                        modifier = Modifier.width(120.dp)
+                    )
+                    TextButton(onClick = { onChange(entry.copy(roundsFired = 0)) }) {
+                        Text("Reset")
+                    }
+                }
+
+                // Ammo Preset Chips
+                Text("Ammo Load", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    autocomplete.ammoPresets.forEach { preset ->
+                        AssistChip(
+                            onClick = {
+                                onChange(
+                                    entry.copy(
+                                        ammoGrain = preset.grain ?: entry.ammoGrain,
+                                        ammoType = preset.type ?: entry.ammoType,
+                                        ammoBrand = preset.brand ?: entry.ammoBrand
+                                    )
+                                )
+                            },
+                            label = { Text(preset.label(), style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = entry.ammoGrain?.toString().orEmpty(),
+                        onValueChange = { v -> onChange(entry.copy(ammoGrain = v.filter(Char::isDigit).toIntOrNull())) },
+                        label = { Text("Grain") },
+                        singleLine = true,
+                        modifier = Modifier.weight(0.7f)
+                    )
+                    OutlinedTextField(
+                        value = entry.ammoType.orEmpty(),
+                        onValueChange = { onChange(entry.copy(ammoType = it)) },
+                        label = { Text("Type") },
+                        singleLine = true,
+                        modifier = Modifier.weight(0.8f)
+                    )
+                    OutlinedTextField(
+                        value = entry.ammoBrand.orEmpty(),
+                        onValueChange = { onChange(entry.copy(ammoBrand = it)) },
+                        label = { Text("Brand") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1.5f)
+                    )
+                }
+            }
+
+            // Collapsible Drill Logger
+            HorizontalDivider()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { drillsExpanded = !drillsExpanded }) {
+                    Icon(
+                        imageVector = if (drillsExpanded) RangeIcons.ChevronUp else RangeIcons.ChevronDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Drills (${entry.drills.size})")
+                }
+                TextButton(onClick = {
+                    drillsExpanded = true
+                    onChange(entry.copy(drills = entry.drills + DrillEntry(name = "")))
+                }) {
+                    Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Add Drill")
+                }
+            }
+
+            if (drillsExpanded) {
+                entry.drills.forEachIndexed { dIdx, drill ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = drill.name,
+                                    onValueChange = { v ->
+                                        val updated = entry.drills.toMutableList()
+                                        updated[dIdx] = drill.copy(name = v)
+                                        onChange(entry.copy(drills = updated))
+                                    },
+                                    label = { Text("Drill Name") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(onClick = {
+                                    val updated = entry.drills.toMutableList().apply { removeAt(dIdx) }
+                                    onChange(entry.copy(drills = updated))
+                                }) {
+                                    Icon(RangeIcons.Delete, contentDescription = "Remove drill", tint = MaterialTheme.colorScheme.error)
+                                }
+                            }
+
+                            if (autocomplete.drillNames.isNotEmpty() && drill.name.isBlank()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    autocomplete.drillNames.take(5).forEach { suggestion ->
+                                        AssistChip(
+                                            onClick = {
+                                                val updated = entry.drills.toMutableList()
+                                                updated[dIdx] = drill.copy(name = suggestion)
+                                                onChange(entry.copy(drills = updated))
+                                            },
+                                            label = { Text(suggestion, style = MaterialTheme.typography.labelSmall) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedTextField(
+                                    value = drill.distanceYds?.toString().orEmpty(),
+                                    onValueChange = { v ->
+                                        val updated = entry.drills.toMutableList()
+                                        updated[dIdx] = drill.copy(distanceYds = v.filter(Char::isDigit).toIntOrNull())
+                                        onChange(entry.copy(drills = updated))
+                                    },
+                                    label = { Text("Yds") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = drill.parTimeSec?.toString().orEmpty(),
+                                    onValueChange = { v ->
+                                        val updated = entry.drills.toMutableList()
+                                        updated[dIdx] = drill.copy(parTimeSec = v.toDoubleOrNull())
+                                        onChange(entry.copy(drills = updated))
+                                    },
+                                    label = { Text("Par(s)") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = drill.firstShotSec?.toString().orEmpty(),
+                                    onValueChange = { v ->
+                                        val updated = entry.drills.toMutableList()
+                                        updated[dIdx] = drill.copy(firstShotSec = v.toDoubleOrNull())
+                                        onChange(entry.copy(drills = updated))
+                                    },
+                                    label = { Text("1st(s)") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = drill.bestTimeSec?.toString().orEmpty(),
+                                    onValueChange = { v ->
+                                        val updated = entry.drills.toMutableList()
+                                        updated[dIdx] = drill.copy(bestTimeSec = v.toDoubleOrNull())
+                                        onChange(entry.copy(drills = updated))
+                                    },
+                                    label = { Text("Best(s)") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            OutlinedTextField(
+                                value = drill.scoreOrNotes.orEmpty(),
+                                onValueChange = { v ->
+                                    val updated = entry.drills.toMutableList()
+                                    updated[dIdx] = drill.copy(scoreOrNotes = v)
+                                    onChange(entry.copy(drills = updated))
+                                },
+                                label = { Text("Score / Group Size / Notes") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{userId}/sessions/{sessionId}/{photoFile} {
+      // Separate read/delete from create/update because request.resource is null on read & delete
+      allow read, delete: if request.auth != null
+                          && request.auth.uid == userId;
+
+      // Restrict uploads strictly to safe raster image formats (excludes SVG to prevent stored XSS)
+      allow create, update: if request.auth != null
+                            && request.auth.uid == userId
+                            && request.resource != null
+                            && request.resource.size > 0
+                            && request.resource.size < 5 * 1024 * 1024
+                            && request.resource.contentType != null
+                            && request.resource.contentType.matches('image/(webp|jpeg|png)')
+                            && photoFile.matches('^[A-Za-z0-9_-]{8,64}\\.(webp|jpg|jpeg|png)$');
+    }
+
+    // Fail closed: deny all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

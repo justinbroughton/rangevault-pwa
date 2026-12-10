@@ -1,0 +1,266 @@
+package com.rangevault.data
+
+import com.rangevault.csv.WriteBatchChunk
+import com.rangevault.domain.RoundCountCalculator
+import com.rangevault.model.Firearm
+import com.rangevault.model.MaintenanceLog
+import com.rangevault.model.ServiceType
+import com.rangevault.model.Session
+import com.rangevault.model.SyncStatus
+import com.rangevault.model.UserProfile
+import com.rangevault.platform.PlatformBridge
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
+
+/**
+ * Firebase / Firestore implementation backed by persistentLocalCache + persistentMultipleTabManager,
+ * WriteBatch with atomic FieldValue.increment(), and IndexedDB WebP photo upload queue.
+ */
+class FirebaseRangeRepository : RangeRepository {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    private val _user = MutableStateFlow<UserProfile?>(null)
+    override val user: StateFlow<UserProfile?> = _user.asStateFlow()
+
+    private val _firearms = MutableStateFlow<List<Firearm>>(emptyList())
+    override val firearms: StateFlow<List<Firearm>> = _firearms.asStateFlow()
+
+    private val _sessions = MutableStateFlow<List<Session>>(emptyList())
+    override val sessions: StateFlow<List<Session>> = _sessions.asStateFlow()
+
+    private val _maintenanceLogs = MutableStateFlow<List<MaintenanceLog>>(emptyList())
+    override val maintenanceLogs: StateFlow<List<MaintenanceLog>> = _maintenanceLogs.asStateFlow()
+
+    private val _syncStatus = MutableStateFlow(SyncStatus(isOnline = PlatformBridge.isOnline(), isDemoMode = false))
+    override val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
+
+    private var unsubFirearms: (() -> Unit)? = null
+    private var unsubSessions: (() -> Unit)? = null
+    private var unsubMaintenance: (() -> Unit)? = null
+
+    override fun start() {
+        PlatformBridge.observeOnlineStatus { online ->
+            _syncStatus.update { it.copy(isOnline = online) }
+            if (online) {
+                flushOfflineQueue()
+            }
+        }
+
+        PlatformBridge.initFirebase(
+            onAuthChanged = { auth ->
+                unsubscribeAll()
+                if (auth == null) {
+                    _user.value = null
+                    _firearms.value = emptyList()
+                    _sessions.value = emptyList()
+                    _maintenanceLogs.value = emptyList()
+                } else {
+                    _user.value = UserProfile(
+                        uid = auth.uid,
+                        displayName = auth.displayName,
+                        maskedEmail = RoundCountCalculator.maskEmail(auth.email),
+                        isDemoMode = false
+                    )
+                    subscribeUserCollections(auth.uid)
+                    flushOfflineQueue()
+                }
+            },
+            onSyncMetaChanged = { meta ->
+                _syncStatus.update {
+                    it.copy(
+                        fromCache = meta.fromCache,
+                        hasPendingWrites = meta.hasPendingWrites,
+                        pendingSessionCount = if (meta.hasPendingWrites) maxOf(it.pendingSessionCount, 1) else 0
+                    )
+                }
+            }
+        )
+    }
+
+    private fun subscribeUserCollections(uid: String) {
+        unsubFirearms = PlatformBridge.subscribeFirearms(
+            userId = uid,
+            onUpdate = { rawJson ->
+                runCatching { json.decodeFromString<List<Firearm>>(rawJson) }
+                    .onSuccess { list -> _firearms.value = list.sortedBy { it.name.lowercase() } }
+            },
+            onError = { /* handled gracefully without leaking sensitive stack traces */ }
+        )
+
+        unsubSessions = PlatformBridge.subscribeSessions(
+            userId = uid,
+            onUpdate = { rawJson ->
+                runCatching { json.decodeFromString<List<Session>>(rawJson) }
+                    .onSuccess { list -> _sessions.value = list.sortedByDescending { it.sessionDate } }
+            },
+            onError = {}
+        )
+
+        unsubMaintenance = PlatformBridge.subscribeMaintenanceLogs(
+            userId = uid,
+            onUpdate = { rawJson ->
+                runCatching { json.decodeFromString<List<MaintenanceLog>>(rawJson) }
+                    .onSuccess { list -> _maintenanceLogs.value = list.sortedByDescending { it.serviceDate } }
+            },
+            onError = {}
+        )
+
+        PlatformBridge.getPendingPhotoCount { count ->
+            _syncStatus.update { it.copy(pendingPhotoCount = count) }
+        }
+    }
+
+    private fun unsubscribeAll() {
+        unsubFirearms?.invoke(); unsubFirearms = null
+        unsubSessions?.invoke(); unsubSessions = null
+        unsubMaintenance?.invoke(); unsubMaintenance = null
+    }
+
+    override fun stop() {
+        unsubscribeAll()
+    }
+
+    override suspend fun saveFirearm(firearm: Firearm): Result<Firearm> {
+        val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val existing = _firearms.value.find { it.id == firearm.id && firearm.id.isNotBlank() }
+        val isNew = existing == null
+        val id = if (existing == null) {
+            firearm.id.ifBlank {
+                val base = RoundCountCalculator.slugify(firearm.name)
+                if (_firearms.value.any { it.id == base }) "$base-${PlatformBridge.generateUuid().take(6)}" else base
+            }
+        } else existing.id
+
+        val baselineDelta = if (existing == null) 0 else RoundCountCalculator.calculateBaselineDelta(existing.baselineRounds, firearm.baselineRounds)
+        val payload = firearm.copy(
+            id = id,
+            name = firearm.name.trim(),
+            baselineRounds = firearm.baselineRounds.coerceAtLeast(0),
+            lifetimeRounds = if (existing == null) firearm.baselineRounds.coerceAtLeast(0) else existing.lifetimeRounds,
+            cleaningIntervalRounds = firearm.cleaningIntervalRounds.coerceAtLeast(1)
+        )
+
+        return suspendCoroutine { cont ->
+            PlatformBridge.saveFirearm(
+                userId = uid,
+                firearmJson = json.encodeToString(payload),
+                baselineDelta = baselineDelta,
+                isNew = isNew,
+                onSuccess = { cont.resume(Result.success(payload)) },
+                onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
+            )
+        }
+    }
+
+    override suspend fun saveSession(session: Session): Result<Session> {
+        val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val normalized = RoundCountCalculator.normalizeSession(session)
+        val existing = _sessions.value.find { it.id == normalized.id && normalized.id.isNotBlank() }
+        val isNew = existing == null
+        val finalSession = normalized.copy(
+            id = normalized.id.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
+        )
+        val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, finalSession)
+
+        return suspendCoroutine { cont ->
+            PlatformBridge.saveSessionBatch(
+                userId = uid,
+                sessionJson = json.encodeToString(finalSession),
+                roundDeltasJson = json.encodeToString(deltas),
+                isNew = isNew,
+                onSuccess = {
+                    if (PlatformBridge.isOnline()) flushOfflineQueue()
+                    cont.resume(Result.success(finalSession))
+                },
+                onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
+            )
+        }
+    }
+
+    override suspend fun deleteSession(sessionId: String): Result<Unit> {
+        val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val existing = _sessions.value.find { it.id == sessionId } ?: return Result.success(Unit)
+        val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, null)
+        val storagePaths = existing.photos.map { it.storagePath }.filter { it.isNotBlank() }
+        existing.photos.forEach { PlatformBridge.deletePendingPhoto(it.photoId) }
+
+        return suspendCoroutine { cont ->
+            PlatformBridge.deleteSessionBatch(
+                userId = uid,
+                sessionId = sessionId,
+                roundDeltasJson = json.encodeToString(deltas),
+                photoStoragePathsJson = json.encodeToString(storagePaths),
+                onSuccess = { cont.resume(Result.success(Unit)) },
+                onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
+            )
+        }
+    }
+
+    override suspend fun logMaintenance(log: MaintenanceLog): Result<MaintenanceLog> {
+        val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val firearm = _firearms.value.find { it.id == log.firearmId }
+        val finalLog = log.copy(
+            id = log.id.ifBlank { "maint-${PlatformBridge.generateUuid().take(10)}" },
+            firearmNameSnapshot = log.firearmNameSnapshot.ifBlank { firearm?.name ?: "Unknown Firearm" },
+            roundCountAtService = firearm?.lifetimeRounds ?: log.roundCountAtService
+        )
+
+        return suspendCoroutine { cont ->
+            PlatformBridge.logMaintenanceBatch(
+                userId = uid,
+                logJson = json.encodeToString(finalLog),
+                resetCleaningCounter = finalLog.serviceType == ServiceType.CLEANING,
+                onSuccess = { cont.resume(Result.success(finalLog)) },
+                onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
+            )
+        }
+    }
+
+    override suspend fun commitImportChunks(chunks: List<WriteBatchChunk>): Result<Int> {
+        val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        var importedCount = 0
+        for (chunk in chunks) {
+            val res = suspendCoroutine<Result<Unit>> { cont ->
+                PlatformBridge.commitImportChunk(
+                    userId = uid,
+                    firearmsJson = json.encodeToString(chunk.firearmsToCreate),
+                    sessionsJson = json.encodeToString(chunk.sessionsToCreate),
+                    roundIncrementsJson = json.encodeToString(chunk.roundIncrements),
+                    onSuccess = { cont.resume(Result.success(Unit)) },
+                    onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
+                )
+            }
+            if (res.isFailure) return Result.failure(res.exceptionOrNull() ?: RuntimeException("Import failed"))
+            importedCount += chunk.sessionsToCreate.size
+        }
+        return Result.success(importedCount)
+    }
+
+    override suspend fun markPhotoUploaded(sessionId: String, photoId: String, downloadUrl: String) {
+        val uid = _user.value?.uid ?: return
+        PlatformBridge.updateSessionPhotoUploaded(uid, sessionId, photoId, downloadUrl) {}
+    }
+
+    override fun flushOfflineQueue() {
+        val uid = _user.value?.uid ?: return
+        PlatformBridge.flushPendingPhotos(
+            userId = uid,
+            onUploaded = { event ->
+                PlatformBridge.updateSessionPhotoUploaded(uid, event.sessionId, event.photoId, event.downloadUrl) {}
+            },
+            onPendingCountChanged = { count ->
+                _syncStatus.update { it.copy(pendingPhotoCount = count) }
+            }
+        )
+    }
+}

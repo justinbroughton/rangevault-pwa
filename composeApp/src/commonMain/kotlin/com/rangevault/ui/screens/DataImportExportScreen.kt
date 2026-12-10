@@ -1,0 +1,398 @@
+package com.rangevault.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.rangevault.csv.CsvEngine
+import com.rangevault.csv.CsvTargetField
+import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.icons.RangeIcons
+import com.rangevault.ui.theme.RangeColors
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DataImportExportScreen(
+    state: RangeVaultUiState,
+    onDownloadTemplate: () -> Unit,
+    onPickCsvFile: () -> Unit,
+    onLoadCsvText: (String?, String) -> Unit,
+    onUpdateColumnMapping: (Int, CsvTargetField) -> Unit,
+    onToggleCreateMissingFirearms: (Boolean) -> Unit,
+    onCommitImport: () -> Unit,
+    onExportSessionsCsv: () -> Unit,
+    onExportJsonBackup: () -> Unit
+) {
+    val importState = state.csvImport
+    var pasteText by remember(importState.rawText) { mutableStateOf(importState.rawText) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Export Panel
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Full Export & Backup Archive", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Export all ${state.sessions.size} sessions as a flattened spreadsheet CSV or download a complete JSON Firestore snapshot (firearms, sessions, maintenance logs).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onExportSessionsCsv, shape = RoundedCornerShape(10.dp)) {
+                            Icon(RangeIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Export Sessions CSV")
+                        }
+                        OutlinedButton(onClick = onExportJsonBackup, shape = RoundedCornerShape(10.dp)) {
+                            Icon(RangeIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Export JSON Backup")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bulk CSV Import Step 1
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Bulk CSV Importer", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Consecutive rows sharing (date, session_type, location) are grouped into a single multi-pistol / multi-drill session and deduplicated deterministically via SHA-256 importHash.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onPickCsvFile, shape = RoundedCornerShape(10.dp)) {
+                            Icon(RangeIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Select CSV File")
+                        }
+                        OutlinedButton(onClick = onDownloadTemplate, shape = RoundedCornerShape(10.dp)) {
+                            Icon(RangeIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Download CSV Template")
+                        }
+                        TextButton(onClick = {
+                            val sample = CsvEngine.generateTemplateCsv()
+                            pasteText = sample
+                            onLoadCsvText("sample-template.csv", sample)
+                        }) {
+                            Text("Load Sample CSV")
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = pasteText,
+                        onValueChange = { pasteText = it },
+                        label = { Text("Or paste CSV content here") },
+                        minLines = 3,
+                        maxLines = 6,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { onLoadCsvText(importState.filename ?: "pasted.csv", pasteText) },
+                            enabled = pasteText.isNotBlank()
+                        ) {
+                            Text("Parse & Preview CSV")
+                        }
+                        if (importState.filename != null) {
+                            Text(
+                                text = "Loaded: ${importState.filename}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            )
+                        }
+                    }
+
+                    importState.lastImportSummary?.let { summary ->
+                        Surface(
+                            color = RangeColors.SyncEmerald.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = summary,
+                                color = RangeColors.SyncEmerald,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Step 2: Interactive Column Mapper
+        importState.parsedTable?.let { table ->
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Interactive Column Mapper (${table.headers.size} columns • ${table.rows.size} rows)",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        table.headers.forEachIndexed { colIdx, headerName ->
+                            val currentTarget = importState.columnMapping[colIdx] ?: CsvTargetField.IGNORE
+                            val sampleVal = table.rows.firstOrNull()?.getOrNull(colIdx).orEmpty()
+                            ColumnMappingRow(
+                                headerName = headerName,
+                                sampleValue = sampleVal,
+                                selected = currentTarget,
+                                onSelect = { onUpdateColumnMapping(colIdx, it) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Step 3: Preview, Missing Firearms Toggle & Batch Commit
+        importState.preview?.let { preview ->
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Import Validation Preview", style = MaterialTheme.typography.titleMedium)
+
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MetricBadge("New Sessions", preview.newSessionCount.toString(), RangeColors.SyncEmerald)
+                            MetricBadge("Duplicates Skipped", preview.duplicateCount.toString(), RangeColors.TacticalAmber)
+                            MetricBadge("Total New Rounds", formatNumber(preview.totalNewRounds), MaterialTheme.colorScheme.primary)
+                            if (preview.rowErrors.isNotEmpty()) {
+                                MetricBadge("Row Errors", preview.rowErrors.size.toString(), RangeColors.AlertCrimson)
+                            }
+                        }
+
+                        if (preview.missingFirearms.isNotEmpty()) {
+                            HorizontalDivider()
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Auto-create missing firearm profiles (${preview.missingFirearms.size})", style = MaterialTheme.typography.labelLarge)
+                                    Text(
+                                        text = preview.missingFirearms.joinToString(", ") { "${it.name} (${it.totalRounds} rds)" },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = importState.createMissingFirearms,
+                                    onCheckedChange = onToggleCreateMissingFirearms
+                                )
+                            }
+                        }
+
+                        if (preview.rowErrors.isNotEmpty()) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    preview.rowErrors.take(5).forEach { err ->
+                                        Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
+
+                        val chunks = CsvEngine.buildWriteBatchChunks(preview, importState.createMissingFirearms)
+                        val eligibleCount = chunks.sumOf { it.sessionsToCreate.size }
+                        Button(
+                            onClick = onCommitImport,
+                            enabled = eligibleCount > 0 && !importState.isCommitting,
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (importState.isCommitting) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            } else {
+                                Text(
+                                    text = "Commit $eligibleCount Sessions (${chunks.size} Firestore ${if (chunks.size == 1) "Batch" else "Batches"})",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            items(preview.sessions) { item ->
+                val s = item.session
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(
+                        1.dp,
+                        if (item.isDuplicate) RangeColors.TacticalAmber.copy(alpha = 0.5f)
+                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${s.sessionDate} • ${s.sessionType.label} • ${s.totalRounds} rds",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = if (item.isDuplicate) RangeColors.TacticalAmber.copy(alpha = 0.18f) else RangeColors.SyncEmerald.copy(alpha = 0.18f)
+                            ) {
+                                Text(
+                                    text = if (item.isDuplicate) "DUPLICATE (SKIP)" else "READY",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (item.isDuplicate) RangeColors.TacticalAmber else RangeColors.SyncEmerald,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Rows ${item.sourceRowNumbers.joinToString(", ")} • ${s.location ?: "No location"} • " +
+                                s.firearmEntries.joinToString(" + ") { "${it.firearmNameSnapshot} (${it.roundsFired} rds, ${it.drills.size} drills)" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        item.warnings.forEach { w ->
+                            Text(w, style = MaterialTheme.typography.labelSmall, color = RangeColors.TacticalAmber)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnMappingRow(
+    headerName: String,
+    sampleValue: String,
+    selected: CsvTargetField,
+    onSelect: (CsvTargetField) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(headerName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            if (sampleValue.isNotBlank()) {
+                Text(
+                    text = "e.g. $sampleValue",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+        }
+        Box {
+            OutlinedButton(onClick = { expanded = true }, shape = RoundedCornerShape(8.dp)) {
+                Text(selected.label, style = MaterialTheme.typography.labelSmall)
+                Spacer(Modifier.width(4.dp))
+                Icon(RangeIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(14.dp))
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                CsvTargetField.entries.forEach { field ->
+                    DropdownMenuItem(
+                        text = { Text(field.label) },
+                        onClick = {
+                            onSelect(field)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricBadge(label: String, value: String, color: androidx.compose.ui.graphics.Color) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = color.copy(alpha = 0.14f)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = color)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}

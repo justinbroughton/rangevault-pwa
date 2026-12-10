@@ -1,0 +1,27 @@
+# Gradle
+.gradle/
+build/
+**/build/
+kotlin-js-store/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Node / Firebase
+node_modules/
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Local Firebase Web Config (never commit real keys/project config)
+composeApp/src/webMain/resources/firebase-config.js
+composeApp/src/wasmJsMain/resources/firebase-config.js
+composeApp/src/jsMain/resources/firebase-config.js
+dist/
+.env
+.env.local

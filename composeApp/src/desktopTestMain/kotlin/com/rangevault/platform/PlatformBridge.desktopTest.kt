@@ -1,0 +1,100 @@
+package com.rangevault.platform
+
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+
+actual object PlatformBridge {
+    actual fun todayIsoDate(): String = LocalDate.now().toString()
+    actual fun nowIsoTimestamp(): String = Instant.now().toString()
+    actual fun generateUuid(): String = UUID.randomUUID().toString()
+
+    actual fun isFirebaseConfigured(): Boolean = false
+    actual fun isOnline(): Boolean = true
+    actual fun requestPersistentStorage(onResult: (Boolean) -> Unit) = onResult(false)
+    actual fun observeOnlineStatus(onChange: (Boolean) -> Unit) {}
+    actual fun observeServiceWorkerUpdate(onUpdateAvailable: () -> Unit) {}
+    actual fun applyServiceWorkerUpdate() {}
+    actual fun triggerTextDownload(filename: String, mimeType: String, content: String) {}
+    actual fun pickCsvFile(onLoaded: (String, String) -> Unit, onError: (String) -> Unit) {}
+
+    actual fun captureAndQueuePhoto(
+        userId: String,
+        sessionId: String,
+        onCaptured: (CapturedPhotoResult) -> Unit,
+        onError: (String) -> Unit
+    ) {}
+    actual fun flushPendingPhotos(
+        userId: String,
+        onUploaded: (PhotoUploadedEvent) -> Unit,
+        onPendingCountChanged: (Int) -> Unit
+    ) {}
+    actual fun getPendingPhotoCount(onCount: (Int) -> Unit) = onCount(0)
+    actual fun deletePendingPhoto(photoId: String) {}
+
+    actual fun initFirebase(
+        onAuthChanged: (FirebaseAuthPayload?) -> Unit,
+        onSyncMetaChanged: (FirestoreSyncMeta) -> Unit
+    ) {}
+    actual fun signInWithGoogle(onSuccess: () -> Unit, onError: (String) -> Unit) {}
+    actual fun signInWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit) {}
+    actual fun signUpWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit) {}
+    actual fun sendEmailMagicLink(email: String, onSuccess: () -> Unit, onError: (String) -> Unit) {}
+    actual fun signOut(onComplete: () -> Unit) = onComplete()
+
+    actual fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
+    actual fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
+    actual fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
+
+    actual fun saveFirearm(
+        userId: String,
+        firearmJson: String,
+        baselineDelta: Int,
+        isNew: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = onSuccess()
+
+    actual fun saveSessionBatch(
+        userId: String,
+        sessionJson: String,
+        roundDeltasJson: String,
+        isNew: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = onSuccess()
+
+    actual fun deleteSessionBatch(
+        userId: String,
+        sessionId: String,
+        roundDeltasJson: String,
+        photoStoragePathsJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = onSuccess()
+
+    actual fun logMaintenanceBatch(
+        userId: String,
+        logJson: String,
+        resetCleaningCounter: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = onSuccess()
+
+    actual fun commitImportChunk(
+        userId: String,
+        firearmsJson: String,
+        sessionsJson: String,
+        roundIncrementsJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = onSuccess()
+
+    actual fun updateSessionPhotoUploaded(
+        userId: String,
+        sessionId: String,
+        photoId: String,
+        downloadUrl: String,
+        onComplete: () -> Unit
+    ) = onComplete()
+}

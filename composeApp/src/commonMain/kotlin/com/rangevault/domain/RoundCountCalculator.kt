@@ -1,0 +1,272 @@
+package com.rangevault.domain
+
+import com.rangevault.model.AmmoPreset
+import com.rangevault.model.Firearm
+import com.rangevault.model.Session
+import com.rangevault.model.SessionType
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+
+enum class CleaningHealthStatus {
+    OK,
+    WARNING,
+    DUE
+}
+
+data class CleaningHealth(
+    val roundsSinceCleaning: Int,
+    val cleaningIntervalRounds: Int,
+    val progress: Float,
+    val percent: Int,
+    val status: CleaningHealthStatus
+)
+
+data class ActivityCounts(
+    val liveFire: Int = 0,
+    val dryFire: Int = 0,
+    val classes: Int = 0,
+    val matches: Int = 0,
+    val totalRounds: Int = 0
+) {
+    val totalSessions: Int get() = liveFire + dryFire + classes + matches
+}
+
+data class ActivityRollup(
+    val rolling30Days: ActivityCounts,
+    val yearToDate: ActivityCounts
+)
+
+data class AutocompleteMemory(
+    val locations: List<String>,
+    val instructors: List<String>,
+    val ammoBrands: List<String>,
+    val drillNames: List<String>,
+    val ammoPresets: List<AmmoPreset>,
+    val mostRecentLocation: String?
+)
+
+/**
+ * Pure domain calculations for atomic round-count deltas, cleaning health bars,
+ * dashboard rollups, autocomplete suggestions, and PII masking.
+ */
+object RoundCountCalculator {
+
+    /**
+     * Computes the exact per-firearm round count delta when creating, editing, or deleting a session.
+     * - Create: oldSession = null, newSession = created
+     * - Edit: oldSession = previous, newSession = updated
+     * - Delete: oldSession = deleted, newSession = null
+     *
+     * DRY_FIRE sessions always contribute 0 rounds.
+     */
+    fun calculateSessionRoundDeltas(
+        oldSession: Session?,
+        newSession: Session?
+    ): Map<String, Int> {
+        val deltas = mutableMapOf<String, Int>()
+
+        if (oldSession != null && oldSession.sessionType != SessionType.DRY_FIRE) {
+            for (entry in oldSession.firearmEntries) {
+                if (entry.firearmId.isNotBlank() && entry.roundsFired > 0) {
+                    deltas[entry.firearmId] = (deltas[entry.firearmId] ?: 0) - entry.roundsFired
+                }
+            }
+        }
+
+        if (newSession != null && newSession.sessionType != SessionType.DRY_FIRE) {
+            for (entry in newSession.firearmEntries) {
+                if (entry.firearmId.isNotBlank() && entry.roundsFired > 0) {
+                    deltas[entry.firearmId] = (deltas[entry.firearmId] ?: 0) + entry.roundsFired
+                }
+            }
+        }
+
+        return deltas.filterValues { it != 0 }
+    }
+
+    /**
+     * When a firearm's baselineRounds changes from oldBaseline to newBaseline,
+     * lifetimeRounds adjusts by the exact difference (newBaseline - oldBaseline).
+     */
+    fun calculateBaselineDelta(oldBaseline: Int, newBaseline: Int): Int {
+        return newBaseline.coerceAtLeast(0) - oldBaseline.coerceAtLeast(0)
+    }
+
+    /**
+     * Normalizes a session before saving: enforces 0 rounds on DRY_FIRE,
+     * recalculates totalRounds and firearmIds cleanly.
+     */
+    fun normalizeSession(session: Session): Session {
+        val normalizedEntries = session.firearmEntries.map { entry ->
+            val rounds = if (session.sessionType == SessionType.DRY_FIRE) 0 else entry.roundsFired.coerceAtLeast(0)
+            entry.copy(
+                roundsFired = rounds,
+                ammoBrand = entry.ammoBrand?.trim()?.takeIf { it.isNotEmpty() },
+                ammoType = entry.ammoType?.trim()?.takeIf { it.isNotEmpty() },
+                drills = entry.drills
+                    .filter { it.name.isNotBlank() }
+                    .map { it.copy(name = it.name.trim(), scoreOrNotes = it.scoreOrNotes?.trim()?.takeIf { s -> s.isNotEmpty() }) }
+            )
+        }
+        val total = normalizedEntries.sumOf { it.roundsFired }
+        val firearmIds = normalizedEntries.map { it.firearmId }.filter { it.isNotBlank() }.distinct()
+        return session.copy(
+            sessionDate = session.sessionDate.trim(),
+            location = session.location?.trim()?.takeIf { it.isNotEmpty() },
+            instructorOrOrg = session.instructorOrOrg?.trim()?.takeIf { it.isNotEmpty() },
+            notes = session.notes?.trim()?.takeIf { it.isNotEmpty() },
+            totalRounds = total,
+            firearmIds = firearmIds,
+            firearmEntries = normalizedEntries
+        )
+    }
+
+    /**
+     * Evaluates cleaning health with amber warning at >= 80% and red alert at >= 100%.
+     */
+    fun cleaningHealth(firearm: Firearm): CleaningHealth {
+        val interval = firearm.cleaningIntervalRounds.coerceAtLeast(1)
+        val since = firearm.roundsSinceCleaning.coerceAtLeast(0)
+        val rawRatio = since.toFloat() / interval.toFloat()
+        val percent = ((since * 100.0) / interval).toInt()
+        val status = when {
+            since >= interval -> CleaningHealthStatus.DUE
+            rawRatio >= 0.80f -> CleaningHealthStatus.WARNING
+            else -> CleaningHealthStatus.OK
+        }
+        return CleaningHealth(
+            roundsSinceCleaning = since,
+            cleaningIntervalRounds = interval,
+            progress = rawRatio.coerceIn(0f, 1f),
+            percent = percent,
+            status = status
+        )
+    }
+
+    /**
+     * Computes rolling 30-day and Year-to-Date rollups split by SessionType.
+     */
+    fun calculateRollups(sessions: List<Session>, todayIso: String): ActivityRollup {
+        val today = runCatching { LocalDate.parse(todayIso) }.getOrNull()
+            ?: return ActivityRollup(ActivityCounts(), ActivityCounts())
+        val thirtyDaysAgo = today.minus(30, DateTimeUnit.DAY)
+        val yearStart = LocalDate(today.year, 1, 1)
+
+        var rLive = 0; var rDry = 0; var rClass = 0; var rMatch = 0; var rRounds = 0
+        var yLive = 0; var yDry = 0; var yClass = 0; var yMatch = 0; var yRounds = 0
+
+        for (session in sessions) {
+            val d = runCatching { LocalDate.parse(session.sessionDate) }.getOrNull() ?: continue
+            if (d in thirtyDaysAgo..today) {
+                when (session.sessionType) {
+                    SessionType.LIVE_FIRE -> rLive++
+                    SessionType.DRY_FIRE -> rDry++
+                    SessionType.CLASS -> rClass++
+                    SessionType.MATCH -> rMatch++
+                }
+                rRounds += session.totalRounds
+            }
+            if (d in yearStart..today) {
+                when (session.sessionType) {
+                    SessionType.LIVE_FIRE -> yLive++
+                    SessionType.DRY_FIRE -> yDry++
+                    SessionType.CLASS -> yClass++
+                    SessionType.MATCH -> yMatch++
+                }
+                yRounds += session.totalRounds
+            }
+        }
+
+        return ActivityRollup(
+            rolling30Days = ActivityCounts(rLive, rDry, rClass, rMatch, rRounds),
+            yearToDate = ActivityCounts(yLive, yDry, yClass, yMatch, yRounds)
+        )
+    }
+
+    /**
+     * Extracts ordered autocomplete suggestions from cached sessions (most recent first).
+     */
+    fun buildAutocompleteMemory(sessions: List<Session>): AutocompleteMemory {
+        val sorted = sessions.sortedByDescending { it.sessionDate }
+        val locations = LinkedHashSet<String>()
+        val instructors = LinkedHashSet<String>()
+        val ammoBrands = LinkedHashSet<String>()
+        val drillNames = LinkedHashSet<String>()
+        val ammoPresets = LinkedHashSet<AmmoPreset>()
+
+        // Default popular presets always available if not already present
+        val defaultPresets = listOf(
+            AmmoPreset(grain = 124, type = "FMJ"),
+            AmmoPreset(grain = 115, type = "FMJ"),
+            AmmoPreset(grain = 147, type = "JHP")
+        )
+
+        for (s in sorted) {
+            s.location?.trim()?.takeIf { it.isNotEmpty() }?.let { locations.add(it) }
+            s.instructorOrOrg?.trim()?.takeIf { it.isNotEmpty() }?.let { instructors.add(it) }
+            for (e in s.firearmEntries) {
+                e.ammoBrand?.trim()?.takeIf { it.isNotEmpty() }?.let { ammoBrands.add(it) }
+                if (e.ammoGrain != null || !e.ammoType.isNullOrBlank()) {
+                    ammoPresets.add(AmmoPreset(brand = e.ammoBrand?.trim(), grain = e.ammoGrain, type = e.ammoType?.trim()))
+                }
+                for (d in e.drills) {
+                    d.name.trim().takeIf { it.isNotEmpty() }?.let { drillNames.add(it) }
+                }
+            }
+        }
+        defaultPresets.forEach { ammoPresets.add(it) }
+
+        return AutocompleteMemory(
+            locations = locations.toList(),
+            instructors = instructors.toList(),
+            ammoBrands = ammoBrands.toList(),
+            drillNames = drillNames.toList(),
+            ammoPresets = ammoPresets.take(8),
+            mostRecentLocation = locations.firstOrNull()
+        )
+    }
+
+    /**
+     * Computes deterministic SHA-256 importHash for idempotent CSV imports:
+     * SHA-256(sessionDate | sessionType | sorted firearm names | totalRounds).
+     */
+    fun computeImportHash(
+        sessionDate: String,
+        sessionType: SessionType,
+        firearmNames: List<String>,
+        totalRounds: Int
+    ): String {
+        val canonicalFirearms = firearmNames
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+            .sorted()
+            .joinToString(",")
+        val payload = "${sessionDate.trim()}|${sessionType.name}|$canonicalFirearms|$totalRounds"
+        return Sha256.hashHex(payload)
+    }
+
+    /**
+     * Masks an email address before displaying in UI labels (PII protection).
+     * e.g., "shooter@example.com" -> "sh***@example.com"
+     */
+    fun maskEmail(email: String?): String? {
+        if (email.isNullOrBlank()) return null
+        val atIdx = email.indexOf('@')
+        if (atIdx <= 0) return "***"
+        val local = email.substring(0, atIdx)
+        val domain = email.substring(atIdx)
+        val visible = local.take(2)
+        return "$visible***$domain"
+    }
+
+    /**
+     * Creates a URL-safe slug from a firearm name for deterministic IDs.
+     */
+    fun slugify(input: String): String {
+        val slug = input.trim().lowercase()
+            .replace(Regex("[^a-z0-9]+"), "-")
+            .trim('-')
+        return slug.ifEmpty { "firearm" }
+    }
+}

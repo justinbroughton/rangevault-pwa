@@ -1,0 +1,305 @@
+package com.rangevault
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.rangevault.model.MaintenanceLog
+import com.rangevault.model.ServiceType
+import com.rangevault.platform.PlatformBridge
+import com.rangevault.state.AppTab
+import com.rangevault.state.RangeVaultViewModel
+import com.rangevault.ui.icons.RangeIcons
+import com.rangevault.ui.screens.AuthScreen
+import com.rangevault.ui.screens.DashboardScreen
+import com.rangevault.ui.screens.DataImportExportScreen
+import com.rangevault.ui.screens.FirearmsScreen
+import com.rangevault.ui.screens.SessionLoggerScreen
+import com.rangevault.ui.theme.RangeColors
+import com.rangevault.ui.theme.RangeVaultTheme
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RangeVaultApp(
+    viewModel: RangeVaultViewModel = remember { RangeVaultViewModel() }
+) {
+    val state by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.bannerMessage) {
+        val msg = state.bannerMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        viewModel.dismissBanner()
+    }
+
+    RangeVaultTheme(darkTheme = state.isDarkMode) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            if (state.user == null) {
+                AuthScreen(
+                    state = state,
+                    onGoogleSignIn = viewModel::signInWithGoogle,
+                    onEmailSignIn = viewModel::signInWithEmail,
+                    onEmailSignUp = viewModel::signUpWithEmail,
+                    onMagicLink = viewModel::sendMagicLink,
+                    onEnterDemoMode = viewModel::enterDemoMode
+                )
+                return@Surface
+            }
+
+            if (state.isSessionLoggerOpen) {
+                SessionLoggerScreen(
+                    state = state,
+                    editingSession = state.editingSession,
+                    onCancel = viewModel::closeSessionLogger,
+                    onSave = viewModel::saveSession,
+                    onDelete = viewModel::deleteSession,
+                    onCapturePhoto = viewModel::captureTargetPhoto
+                )
+                return@Surface
+            }
+
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val isDesktop = maxWidth >= 840.dp
+
+                Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    topBar = {
+                        Column {
+                            TopAppBar(
+                                colors = TopAppBarDefaults.topAppBarColors(
+                                    containerColor = MaterialTheme.colorScheme.surface
+                                ),
+                                title = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = RangeIcons.Target,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Column {
+                                            Text("RangeVault", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                            state.user?.maskedEmail?.let { masked ->
+                                                Text(
+                                                    text = masked,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                },
+                                actions = {
+                                    // Sync Status Pill (clicking in Demo Mode toggles offline simulation)
+                                    val sync = state.syncStatus
+                                    val pillColor = if (sync.isSynced) RangeColors.SyncEmerald else RangeColors.TacticalAmber
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = pillColor.copy(alpha = 0.16f),
+                                        border = BorderStroke(1.dp, pillColor.copy(alpha = 0.5f)),
+                                        modifier = Modifier
+                                            .padding(end = 6.dp)
+                                            .clickable(enabled = sync.isDemoMode) { viewModel.toggleDemoOfflineMode() }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (sync.isSynced) RangeIcons.CloudDone else RangeIcons.CloudOff,
+                                                contentDescription = "Sync status",
+                                                tint = pillColor,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Text(
+                                                text = sync.displayText(),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = pillColor,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+
+                                    IconButton(onClick = viewModel::toggleDarkMode) {
+                                        Icon(
+                                            imageVector = if (state.isDarkMode) RangeIcons.Sun else RangeIcons.Moon,
+                                            contentDescription = "Toggle theme"
+                                        )
+                                    }
+
+                                    IconButton(onClick = viewModel::signOut) {
+                                        Icon(
+                                            imageVector = RangeIcons.SignOut,
+                                            contentDescription = "Sign out"
+                                        )
+                                    }
+                                }
+                            )
+
+                            // Non-intrusive Service Worker Update Banner (only shown when idle & update ready)
+                            if (state.swUpdateAvailable) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Update available — Tap to reload",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                        TextButton(onClick = viewModel::applyServiceWorkerUpdate) {
+                                            Text("Reload", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    floatingActionButton = {
+                        if (state.activeTab != AppTab.DATA) {
+                            ExtendedFloatingActionButton(
+                                onClick = viewModel::openNewSessionLogger,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ) {
+                                Icon(RangeIcons.Add, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Log Session", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    },
+                    bottomBar = {
+                        if (!isDesktop) {
+                            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                                AppTab.entries.forEach { tab ->
+                                    NavigationBarItem(
+                                        selected = state.activeTab == tab,
+                                        onClick = { viewModel.selectTab(tab) },
+                                        icon = { Icon(tabIcon(tab), contentDescription = tab.title) },
+                                        label = { Text(tab.title) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                ) { innerPadding ->
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(innerPadding)
+                    ) {
+                        if (isDesktop) {
+                            NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+                                AppTab.entries.forEach { tab ->
+                                    NavigationRailItem(
+                                        selected = state.activeTab == tab,
+                                        onClick = { viewModel.selectTab(tab) },
+                                        icon = { Icon(tabIcon(tab), contentDescription = tab.title) },
+                                        label = { Text(tab.title) }
+                                    )
+                                }
+                            }
+                        }
+
+                        Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                            when (state.activeTab) {
+                                AppTab.DASHBOARD -> DashboardScreen(
+                                    state = state,
+                                    onSelectFirearmFilter = viewModel::setFirearmFilter,
+                                    onSelectSessionTypeFilter = viewModel::setSessionTypeFilter,
+                                    onSessionClick = viewModel::openSessionDetail,
+                                    onEditSession = viewModel::openEditSessionLogger,
+                                    onDeleteSession = viewModel::deleteSession,
+                                    onCloseSessionDetail = viewModel::closeSessionDetail,
+                                    onQuickLogCleaning = { firearm ->
+                                        viewModel.logMaintenance(
+                                            MaintenanceLog(
+                                                firearmId = firearm.id,
+                                                firearmNameSnapshot = firearm.name,
+                                                serviceDate = PlatformBridge.todayIsoDate(),
+                                                serviceType = ServiceType.CLEANING,
+                                                roundCountAtService = firearm.lifetimeRounds,
+                                                notes = "Quick cleaning logged from Dashboard"
+                                            )
+                                        )
+                                    }
+                                )
+
+                                AppTab.FIREARMS -> FirearmsScreen(
+                                    state = state,
+                                    onSaveFirearm = viewModel::saveFirearm,
+                                    onLogMaintenance = viewModel::logMaintenance
+                                )
+
+                                AppTab.DATA -> DataImportExportScreen(
+                                    state = state,
+                                    onDownloadTemplate = viewModel::downloadCsvTemplate,
+                                    onPickCsvFile = viewModel::pickCsvFile,
+                                    onLoadCsvText = viewModel::loadCsvContent,
+                                    onUpdateColumnMapping = viewModel::updateCsvColumnMapping,
+                                    onToggleCreateMissingFirearms = viewModel::toggleCreateMissingFirearms,
+                                    onCommitImport = viewModel::commitCsvImport,
+                                    onExportSessionsCsv = viewModel::exportAllSessionsCsv,
+                                    onExportJsonBackup = viewModel::exportFullJsonBackup
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun tabIcon(tab: AppTab) = when (tab) {
+    AppTab.DASHBOARD -> RangeIcons.Dashboard
+    AppTab.FIREARMS -> RangeIcons.Shield
+    AppTab.DATA -> RangeIcons.DataTransfer
+}

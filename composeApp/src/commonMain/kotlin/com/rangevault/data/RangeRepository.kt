@@ -1,0 +1,572 @@
+package com.rangevault.data
+
+import com.rangevault.csv.WriteBatchChunk
+import com.rangevault.domain.RoundCountCalculator
+import com.rangevault.model.AttachmentsConfig
+import com.rangevault.model.DrillEntry
+import com.rangevault.model.Firearm
+import com.rangevault.model.FirearmEntry
+import com.rangevault.model.MaintenanceLog
+import com.rangevault.model.PhotoUploadStatus
+import com.rangevault.model.ServiceType
+import com.rangevault.model.Session
+import com.rangevault.model.SessionPhoto
+import com.rangevault.model.SessionType
+import com.rangevault.model.SyncStatus
+import com.rangevault.model.UserProfile
+import com.rangevault.platform.PlatformBridge
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+
+interface RangeRepository {
+    val user: StateFlow<UserProfile?>
+    val firearms: StateFlow<List<Firearm>>
+    val sessions: StateFlow<List<Session>>
+    val maintenanceLogs: StateFlow<List<MaintenanceLog>>
+    val syncStatus: StateFlow<SyncStatus>
+
+    fun start()
+    fun stop()
+
+    suspend fun saveFirearm(firearm: Firearm): Result<Firearm>
+    suspend fun saveSession(session: Session): Result<Session>
+    suspend fun deleteSession(sessionId: String): Result<Unit>
+    suspend fun logMaintenance(log: MaintenanceLog): Result<MaintenanceLog>
+    suspend fun commitImportChunks(chunks: List<WriteBatchChunk>): Result<Int>
+    suspend fun markPhotoUploaded(sessionId: String, photoId: String, downloadUrl: String)
+
+    // Optional offline simulation for Demo Mode testing
+    fun toggleSimulatedOffline() {}
+    fun flushOfflineQueue() {}
+}
+
+/**
+ * Full-featured offline-capable Demo Repository with realistic pistol profiles, range visits,
+ * drills, and maintenance history so RangeVault is immediately testable without Firebase keys.
+ */
+class DemoRangeRepository(
+    private val todayProvider: () -> String = { PlatformBridge.todayIsoDate() }
+) : RangeRepository {
+
+    private val _user = MutableStateFlow<UserProfile?>(
+        UserProfile(
+            uid = "demo-shooter",
+            displayName = "RangeVault Demo",
+            maskedEmail = "de***@rangevault.app",
+            isDemoMode = true
+        )
+    )
+    override val user: StateFlow<UserProfile?> = _user.asStateFlow()
+
+    private val _firearms = MutableStateFlow<List<Firearm>>(emptyList())
+    override val firearms: StateFlow<List<Firearm>> = _firearms.asStateFlow()
+
+    private val _sessions = MutableStateFlow<List<Session>>(emptyList())
+    override val sessions: StateFlow<List<Session>> = _sessions.asStateFlow()
+
+    private val _maintenanceLogs = MutableStateFlow<List<MaintenanceLog>>(emptyList())
+    override val maintenanceLogs: StateFlow<List<MaintenanceLog>> = _maintenanceLogs.asStateFlow()
+
+    private val _syncStatus = MutableStateFlow(SyncStatus(isOnline = true, isDemoMode = true))
+    override val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
+
+    private var simulatedOffline = false
+    private var queuedWrites = 0
+
+    init {
+        seedInitialData()
+    }
+
+    private fun seedInitialData() {
+        val today = runCatching { LocalDate.parse(todayProvider()) }.getOrElse { LocalDate(2026, 12, 10) }
+        val d2 = today.minus(2, DateTimeUnit.DAY).toString()
+        val d6 = today.minus(6, DateTimeUnit.DAY).toString()
+        val d14 = today.minus(14, DateTimeUnit.DAY).toString()
+        val d24 = today.minus(24, DateTimeUnit.DAY).toString()
+        val d45 = today.minus(45, DateTimeUnit.DAY).toString()
+
+        val initialFirearms = listOf(
+            Firearm(
+                id = "staccato-hd-p4",
+                name = "Staccato HD P4",
+                manufacturer = "Staccato",
+                model = "HD P4",
+                caliber = "9mm",
+                baselineRounds = 800,
+                lifetimeRounds = 1425,
+                roundsSinceCleaning = 425, // 85% of 500 -> Amber warning!
+                cleaningIntervalRounds = 500,
+                attachmentsConfig = AttachmentsConfig(
+                    optic = "Trijicon RMR HD",
+                    light = "SureFire X300T-B",
+                    holster = "Tenicor Malus Sol",
+                    carryPosition = "OWB / Range Belt"
+                ),
+                isActive = true,
+                createdAt = d45,
+                updatedAt = d2
+            ),
+            Firearm(
+                id = "hk-vp9",
+                name = "HK VP9",
+                manufacturer = "Heckler & Koch",
+                model = "VP9 OR",
+                caliber = "9mm",
+                baselineRounds = 1200,
+                lifetimeRounds = 2060,
+                roundsSinceCleaning = 560, // 112% of 500 -> Red alert!
+                cleaningIntervalRounds = 500,
+                attachmentsConfig = AttachmentsConfig(
+                    optic = "Holosun SCS VP9",
+                    light = "Streamlight TLR-1 HL",
+                    holster = "Safariland 6390RDS",
+                    carryPosition = "OWB"
+                ),
+                isActive = true,
+                createdAt = d45,
+                updatedAt = d6
+            ),
+            Firearm(
+                id = "sig-p365",
+                name = "Sig Sauer P365",
+                manufacturer = "Sig Sauer",
+                model = "P365 X-Macro",
+                caliber = "9mm",
+                baselineRounds = 400,
+                lifetimeRounds = 650,
+                roundsSinceCleaning = 150, // 30% -> OK!
+                cleaningIntervalRounds = 500,
+                attachmentsConfig = AttachmentsConfig(
+                    optic = "Holosun EPS Carry",
+                    light = "Streamlight TLR-7 Sub",
+                    holster = "Tenicor Certum3",
+                    carryPosition = "AIWB"
+                ),
+                isActive = true,
+                createdAt = d45,
+                updatedAt = d14
+            )
+        )
+
+        val initialSessions = listOf(
+            Session(
+                id = "demo-session-1",
+                sessionDate = d2,
+                sessionType = SessionType.LIVE_FIRE,
+                location = "Indoor Tactical Range",
+                durationMinutes = 65,
+                totalRounds = 250,
+                firearmIds = listOf("staccato-hd-p4", "sig-p365"),
+                firearmEntries = listOf(
+                    FirearmEntry(
+                        firearmId = "staccato-hd-p4",
+                        firearmNameSnapshot = "Staccato HD P4",
+                        roundsFired = 150,
+                        ammoBrand = "Federal American Eagle",
+                        ammoGrain = 124,
+                        ammoType = "FMJ",
+                        drills = listOf(
+                            DrillEntry(
+                                name = "16-Yard Slow Fire Group",
+                                distanceYds = 16,
+                                scoreOrNotes = "10-shot group, 2.4 in"
+                            ),
+                            DrillEntry(
+                                name = "7-Yard 2-Shot Reload Drill",
+                                distanceYds = 7,
+                                parTimeSec = 3.5,
+                                firstShotSec = 1.42,
+                                bestTimeSec = 3.08,
+                                scoreOrNotes = "All A-zone"
+                            )
+                        )
+                    ),
+                    FirearmEntry(
+                        firearmId = "sig-p365",
+                        firearmNameSnapshot = "Sig Sauer P365",
+                        roundsFired = 100,
+                        ammoBrand = "Speer Lawman",
+                        ammoGrain = 124,
+                        ammoType = "FMJ",
+                        drills = listOf(
+                            DrillEntry(
+                                name = "5-Yard Doubles",
+                                distanceYds = 5,
+                                parTimeSec = 2.0,
+                                firstShotSec = 1.18,
+                                bestTimeSec = 1.84,
+                                scoreOrNotes = "Consistent dot return"
+                            )
+                        )
+                    )
+                ),
+                notes = "Confirmed zero on RMR HD at 16 yds. Support-hand grip pressure kept splits flat."
+            ),
+            Session(
+                id = "demo-session-2",
+                sessionDate = d6,
+                sessionType = SessionType.MATCH,
+                location = "Bay Area Practical Shooters",
+                instructorOrOrg = "USPSA Carry Optics",
+                durationMinutes = 240,
+                totalRounds = 210,
+                firearmIds = listOf("hk-vp9"),
+                firearmEntries = listOf(
+                    FirearmEntry(
+                        firearmId = "hk-vp9",
+                        firearmNameSnapshot = "HK VP9",
+                        roundsFired = 210,
+                        ammoBrand = "CCI Blazer Brass",
+                        ammoGrain = 115,
+                        ammoType = "FMJ",
+                        drills = listOf(
+                            DrillEntry(
+                                name = "Classifier 99-11 El Presidente",
+                                distanceYds = 10,
+                                firstShotSec = 1.38,
+                                bestTimeSec = 6.45,
+                                scoreOrNotes = "10A 2C - 8.37 HF"
+                            )
+                        )
+                    )
+                ),
+                notes = "6 stages, zero mikes, 1 procedural on Stage 4 fault line. Focus on entry footwork."
+            ),
+            Session(
+                id = "demo-session-3",
+                sessionDate = d14,
+                sessionType = SessionType.DRY_FIRE,
+                location = "Home",
+                durationMinutes = 25,
+                totalRounds = 0,
+                firearmIds = listOf("sig-p365"),
+                firearmEntries = listOf(
+                    FirearmEntry(
+                        firearmId = "sig-p365",
+                        firearmNameSnapshot = "Sig Sauer P365",
+                        roundsFired = 0,
+                        drills = listOf(
+                            DrillEntry(
+                                name = "AIWB Draw to First Sight Picture",
+                                distanceYds = 7,
+                                parTimeSec = 1.4,
+                                firstShotSec = 1.15,
+                                bestTimeSec = 1.15,
+                                scoreOrNotes = "Clean cover garment clear, dot centered"
+                            )
+                        )
+                    )
+                ),
+                notes = "25 mins par-timer draw & reloads from concealment."
+            ),
+            Session(
+                id = "demo-session-4",
+                sessionDate = d24,
+                sessionType = SessionType.CLASS,
+                location = "Valley Defense Academy",
+                instructorOrOrg = "Modern Samurai Project",
+                durationMinutes = 480,
+                totalRounds = 425,
+                firearmIds = listOf("staccato-hd-p4"),
+                firearmEntries = listOf(
+                    FirearmEntry(
+                        firearmId = "staccato-hd-p4",
+                        firearmNameSnapshot = "Staccato HD P4",
+                        roundsFired = 425,
+                        ammoBrand = "Federal American Eagle",
+                        ammoGrain = 124,
+                        ammoType = "FMJ",
+                        drills = listOf(
+                            DrillEntry(
+                                name = "Bill Drill",
+                                distanceYds = 7,
+                                parTimeSec = 2.5,
+                                firstShotSec = 1.24,
+                                bestTimeSec = 2.19,
+                                scoreOrNotes = "6A in 2.19s"
+                            )
+                        )
+                    )
+                ),
+                notes = "Red dot wave presentation & target-focused vision drills."
+            ),
+            Session(
+                id = "demo-session-5",
+                sessionDate = d45,
+                sessionType = SessionType.LIVE_FIRE,
+                location = "Outdoor Range",
+                durationMinutes = 90,
+                totalRounds = 200,
+                firearmIds = listOf("hk-vp9", "sig-p365"),
+                firearmEntries = listOf(
+                    FirearmEntry(
+                        firearmId = "hk-vp9",
+                        firearmNameSnapshot = "HK VP9",
+                        roundsFired = 150,
+                        ammoBrand = "Federal HST",
+                        ammoGrain = 147,
+                        ammoType = "JHP"
+                    ),
+                    FirearmEntry(
+                        firearmId = "sig-p365",
+                        firearmNameSnapshot = "Sig Sauer P365",
+                        roundsFired = 50,
+                        ammoBrand = "Federal HST",
+                        ammoGrain = 147,
+                        ammoType = "JHP"
+                    )
+                ),
+                notes = "Carry ammo function check — 100% reliable across both pistols."
+            )
+        )
+
+        val initialLogs = listOf(
+            MaintenanceLog(
+                id = "demo-maint-1",
+                firearmId = "staccato-hd-p4",
+                firearmNameSnapshot = "Staccato HD P4",
+                serviceDate = d24,
+                serviceType = ServiceType.CLEANING,
+                roundCountAtService = 1000,
+                productsUsed = "Slip 2000 725 + EWL",
+                notes = "Full field strip, feed ramp polish, fresh EWL on slide rails."
+            ),
+            MaintenanceLog(
+                id = "demo-maint-2",
+                firearmId = "sig-p365",
+                firearmNameSnapshot = "Sig Sauer P365",
+                serviceDate = d14,
+                serviceType = ServiceType.OPTIC_BATTERY,
+                roundCountAtService = 550,
+                productsUsed = "Energizer CR1620",
+                notes = "Annual preventive EPS Carry battery swap."
+            ),
+            MaintenanceLog(
+                id = "demo-maint-3",
+                firearmId = "hk-vp9",
+                firearmNameSnapshot = "HK VP9",
+                serviceDate = d45,
+                serviceType = ServiceType.CLEANING,
+                roundCountAtService = 1500,
+                productsUsed = "Hoppe's No. 9 + Lucas Extreme Duty Oil",
+                notes = "Cleaned striker channel & extractor."
+            )
+        )
+
+        _firearms.value = initialFirearms
+        _sessions.value = initialSessions
+        _maintenanceLogs.value = initialLogs
+    }
+
+    override fun start() {
+        updateSyncIndicator()
+    }
+
+    override fun stop() {}
+
+    override suspend fun saveFirearm(firearm: Firearm): Result<Firearm> = runCatching {
+        val now = PlatformBridge.nowIsoTimestamp()
+        val existing = _firearms.value.find { it.id == firearm.id && firearm.id.isNotBlank() }
+        val saved = if (existing == null) {
+            val id = firearm.id.ifBlank {
+                val base = RoundCountCalculator.slugify(firearm.name)
+                if (_firearms.value.any { it.id == base }) "$base-${PlatformBridge.generateUuid().take(6)}" else base
+            }
+            val baseline = firearm.baselineRounds.coerceAtLeast(0)
+            firearm.copy(
+                id = id,
+                name = firearm.name.trim(),
+                baselineRounds = baseline,
+                lifetimeRounds = if (firearm.lifetimeRounds > 0) firearm.lifetimeRounds else baseline,
+                cleaningIntervalRounds = firearm.cleaningIntervalRounds.coerceAtLeast(1),
+                createdAt = now,
+                updatedAt = now
+            )
+        } else {
+            val delta = RoundCountCalculator.calculateBaselineDelta(existing.baselineRounds, firearm.baselineRounds)
+            firearm.copy(
+                name = firearm.name.trim(),
+                baselineRounds = firearm.baselineRounds.coerceAtLeast(0),
+                lifetimeRounds = (existing.lifetimeRounds + delta).coerceAtLeast(0),
+                roundsSinceCleaning = existing.roundsSinceCleaning,
+                cleaningIntervalRounds = firearm.cleaningIntervalRounds.coerceAtLeast(1),
+                createdAt = existing.createdAt,
+                updatedAt = now
+            )
+        }
+
+        _firearms.update { list ->
+            val filtered = list.filterNot { it.id == saved.id }
+            (filtered + saved).sortedBy { it.name.lowercase() }
+        }
+        recordWriteActivity()
+        saved
+    }
+
+    override suspend fun saveSession(session: Session): Result<Session> = runCatching {
+        val now = PlatformBridge.nowIsoTimestamp()
+        val normalized = RoundCountCalculator.normalizeSession(session)
+        val existing = _sessions.value.find { it.id == normalized.id && normalized.id.isNotBlank() }
+        val finalSession = normalized.copy(
+            id = normalized.id.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" },
+            createdAt = existing?.createdAt ?: now,
+            updatedAt = now
+        )
+
+        val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, finalSession)
+        applyFirearmDeltas(deltas)
+
+        _sessions.update { list ->
+            val filtered = list.filterNot { it.id == finalSession.id }
+            (filtered + finalSession).sortedByDescending { it.sessionDate }
+        }
+        recordWriteActivity()
+        finalSession
+    }
+
+    override suspend fun deleteSession(sessionId: String): Result<Unit> = runCatching {
+        val existing = _sessions.value.find { it.id == sessionId } ?: return@runCatching
+        val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, null)
+        applyFirearmDeltas(deltas)
+
+        existing.photos.forEach { photo ->
+            PlatformBridge.deletePendingPhoto(photo.photoId)
+        }
+
+        _sessions.update { list -> list.filterNot { it.id == sessionId } }
+        recordWriteActivity()
+    }
+
+    override suspend fun logMaintenance(log: MaintenanceLog): Result<MaintenanceLog> = runCatching {
+        val now = PlatformBridge.nowIsoTimestamp()
+        val firearm = _firearms.value.find { it.id == log.firearmId }
+        val finalLog = log.copy(
+            id = log.id.ifBlank { "maint-${PlatformBridge.generateUuid().take(10)}" },
+            firearmNameSnapshot = log.firearmNameSnapshot.ifBlank { firearm?.name ?: "Unknown Firearm" },
+            roundCountAtService = firearm?.lifetimeRounds ?: log.roundCountAtService,
+            createdAt = now
+        )
+
+        _maintenanceLogs.update { list ->
+            (list + finalLog).sortedByDescending { it.serviceDate }
+        }
+
+        if (finalLog.serviceType == ServiceType.CLEANING) {
+            _firearms.update { list ->
+                list.map { f ->
+                    if (f.id == finalLog.firearmId) f.copy(roundsSinceCleaning = 0, updatedAt = now) else f
+                }
+            }
+        }
+        recordWriteActivity()
+        finalLog
+    }
+
+    override suspend fun commitImportChunks(chunks: List<WriteBatchChunk>): Result<Int> = runCatching {
+        var totalImported = 0
+        for (chunk in chunks) {
+            if (chunk.firearmsToCreate.isNotEmpty()) {
+                _firearms.update { existing ->
+                    val existingIds = existing.map { it.id }.toSet()
+                    val toAdd = chunk.firearmsToCreate.filter { it.id !in existingIds }
+                    (existing + toAdd).sortedBy { it.name.lowercase() }
+                }
+            }
+            if (chunk.sessionsToCreate.isNotEmpty()) {
+                _sessions.update { existing ->
+                    (existing + chunk.sessionsToCreate).sortedByDescending { it.sessionDate }
+                }
+                totalImported += chunk.sessionsToCreate.size
+            }
+            applyFirearmDeltas(chunk.roundIncrements)
+        }
+        recordWriteActivity()
+        totalImported
+    }
+
+    override suspend fun markPhotoUploaded(sessionId: String, photoId: String, downloadUrl: String) {
+        _sessions.update { list ->
+            list.map { s ->
+                if (s.id != sessionId) s
+                else s.copy(
+                    photos = s.photos.map { p ->
+                        if (p.photoId == photoId) {
+                            p.copy(downloadUrl = downloadUrl, uploadStatus = PhotoUploadStatus.UPLOADED)
+                        } else p
+                    }
+                )
+            }
+        }
+        updateSyncIndicator()
+    }
+
+    override fun toggleSimulatedOffline() {
+        simulatedOffline = !simulatedOffline
+        if (!simulatedOffline) {
+            flushOfflineQueue()
+        } else {
+            updateSyncIndicator()
+        }
+    }
+
+    override fun flushOfflineQueue() {
+        queuedWrites = 0
+        // Mark any PENDING_OFFLINE demo photos as UPLOADED when going back online
+        _sessions.update { list ->
+            list.map { s ->
+                if (s.photos.any { it.uploadStatus == PhotoUploadStatus.PENDING_OFFLINE }) {
+                    s.copy(
+                        photos = s.photos.map { p ->
+                            if (p.uploadStatus == PhotoUploadStatus.PENDING_OFFLINE) {
+                                p.copy(uploadStatus = PhotoUploadStatus.UPLOADED, downloadUrl = p.localPreviewUrl ?: p.downloadUrl)
+                            } else p
+                        }
+                    )
+                } else s
+            }
+        }
+        updateSyncIndicator()
+    }
+
+    private fun applyFirearmDeltas(deltas: Map<String, Int>) {
+        if (deltas.isEmpty()) return
+        val now = PlatformBridge.nowIsoTimestamp()
+        _firearms.update { list ->
+            list.map { f ->
+                val delta = deltas[f.id] ?: 0
+                if (delta == 0) f
+                else f.copy(
+                    lifetimeRounds = (f.lifetimeRounds + delta).coerceAtLeast(0),
+                    roundsSinceCleaning = (f.roundsSinceCleaning + delta).coerceAtLeast(0),
+                    updatedAt = now
+                )
+            }
+        }
+    }
+
+    private fun recordWriteActivity() {
+        if (simulatedOffline) {
+            queuedWrites++
+        }
+        updateSyncIndicator()
+    }
+
+    private fun updateSyncIndicator() {
+        val pendingPhotos = _sessions.value.sumOf { s ->
+            s.photos.count { it.uploadStatus == PhotoUploadStatus.PENDING_OFFLINE || it.uploadStatus == PhotoUploadStatus.UPLOADING }
+        }
+        _syncStatus.value = SyncStatus(
+            isOnline = !simulatedOffline,
+            fromCache = simulatedOffline,
+            hasPendingWrites = queuedWrites > 0,
+            pendingSessionCount = queuedWrites,
+            pendingPhotoCount = pendingPhotos,
+            isDemoMode = true
+        )
+    }
+}

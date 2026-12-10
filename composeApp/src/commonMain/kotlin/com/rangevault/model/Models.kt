@@ -1,0 +1,213 @@
+package com.rangevault.model
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+
+@Serializable
+enum class SessionType(val label: String) {
+    LIVE_FIRE("Live Fire"),
+    DRY_FIRE("Dry Fire"),
+    CLASS("Class"),
+    MATCH("Match");
+
+    companion object {
+        fun fromFlexibleString(raw: String): SessionType {
+            val normalized = raw.trim().uppercase()
+                .replace('-', '_')
+                .replace(' ', '_')
+            return when (normalized) {
+                "LIVE_FIRE", "LIVEFIRE", "LIVE", "RANGE", "RANGE_VISIT" -> LIVE_FIRE
+                "DRY_FIRE", "DRYFIRE", "DRY" -> DRY_FIRE
+                "CLASS", "TRAINING", "COURSE" -> CLASS
+                "MATCH", "COMPETITION", "USPSA", "IDPA", "STEEL" -> MATCH
+                else -> LIVE_FIRE
+            }
+        }
+    }
+}
+
+@Serializable
+enum class ServiceType(val label: String) {
+    CLEANING("Cleaning"),
+    LUBRICATION("Lubrication"),
+    PARTS_REPLACEMENT("Parts Replacement"),
+    OPTIC_BATTERY("Optic Battery"),
+    INSPECTION("Inspection")
+}
+
+@Serializable
+enum class PhotoUploadStatus {
+    PENDING_OFFLINE,
+    UPLOADING,
+    UPLOADED,
+    FAILED
+}
+
+@Serializable
+data class AttachmentsConfig(
+    val optic: String = "",
+    val light: String = "",
+    val holster: String = "",
+    val carryPosition: String = ""
+) {
+    fun activeChips(): List<Pair<String, String>> = buildList {
+        if (optic.isNotBlank()) add("Optic" to optic.trim())
+        if (light.isNotBlank()) add("Light" to light.trim())
+        if (holster.isNotBlank()) add("Holster" to holster.trim())
+        if (carryPosition.isNotBlank()) add("Carry" to carryPosition.trim())
+    }
+}
+
+@Serializable
+data class Firearm(
+    val id: String = "",
+    val name: String = "",
+    val manufacturer: String? = null,
+    val model: String? = null,
+    val caliber: String = "9mm",
+    val baselineRounds: Int = 0,
+    val lifetimeRounds: Int = 0,
+    val roundsSinceCleaning: Int = 0,
+    val cleaningIntervalRounds: Int = 500,
+    val attachmentsConfig: AttachmentsConfig = AttachmentsConfig(),
+    val isActive: Boolean = true,
+    val createdAt: String? = null,
+    val updatedAt: String? = null
+)
+
+@Serializable
+data class DrillEntry(
+    val name: String = "",
+    val distanceYds: Int? = null,
+    val parTimeSec: Double? = null,
+    val firstShotSec: Double? = null,
+    val bestTimeSec: Double? = null,
+    val scoreOrNotes: String? = null
+)
+
+@Serializable
+data class FirearmEntry(
+    val firearmId: String = "",
+    val firearmNameSnapshot: String = "",
+    val roundsFired: Int = 0,
+    val ammoBrand: String? = null,
+    val ammoGrain: Int? = null,
+    val ammoType: String? = null,
+    val drills: List<DrillEntry> = emptyList()
+)
+
+@Serializable
+data class SessionPhoto(
+    val photoId: String = "",
+    val storagePath: String = "",
+    val downloadUrl: String? = null,
+    val firearmId: String? = null,
+    val distanceYds: Int? = null,
+    val caption: String? = null,
+    val uploadStatus: PhotoUploadStatus = PhotoUploadStatus.PENDING_OFFLINE,
+    @Transient
+    val localPreviewUrl: String? = null
+)
+
+@Serializable
+data class Session(
+    val id: String = "",
+    val sessionDate: String = "", // YYYY-MM-DD
+    val sessionType: SessionType = SessionType.LIVE_FIRE,
+    val location: String? = null,
+    val instructorOrOrg: String? = null,
+    val durationMinutes: Int? = null,
+    val totalRounds: Int = 0,
+    val firearmIds: List<String> = emptyList(),
+    val firearmEntries: List<FirearmEntry> = emptyList(),
+    val photos: List<SessionPhoto> = emptyList(),
+    val notes: String? = null,
+    val importHash: String? = null,
+    val createdAt: String? = null,
+    val updatedAt: String? = null
+)
+
+@Serializable
+data class MaintenanceLog(
+    val id: String = "",
+    val firearmId: String = "",
+    val firearmNameSnapshot: String = "",
+    val serviceDate: String = "", // YYYY-MM-DD
+    val serviceType: ServiceType = ServiceType.CLEANING,
+    val roundCountAtService: Int = 0,
+    val productsUsed: String? = null,
+    val notes: String? = null,
+    val createdAt: String? = null
+)
+
+@Serializable
+data class UserProfile(
+    val uid: String,
+    val displayName: String? = null,
+    val maskedEmail: String? = null,
+    val isDemoMode: Boolean = false
+)
+
+@Serializable
+data class SyncStatus(
+    val isOnline: Boolean = true,
+    val fromCache: Boolean = false,
+    val hasPendingWrites: Boolean = false,
+    val pendingSessionCount: Int = 0,
+    val pendingPhotoCount: Int = 0,
+    val isDemoMode: Boolean = false
+) {
+    val isSynced: Boolean
+        get() = isOnline && !hasPendingWrites && pendingSessionCount == 0 && pendingPhotoCount == 0
+
+    fun displayText(): String {
+        if (isDemoMode) {
+            return if (!isOnline || pendingSessionCount > 0 || pendingPhotoCount > 0) {
+                buildQueuedLabel("Demo Offline")
+            } else {
+                "Demo Mode (Local)"
+            }
+        }
+        return if (isSynced) {
+            "Synced"
+        } else {
+            buildQueuedLabel(if (!isOnline) "Offline" else "Syncing")
+        }
+    }
+
+    private fun buildQueuedLabel(prefix: String): String {
+        val parts = buildList {
+            if (pendingSessionCount > 0) {
+                add("$pendingSessionCount ${if (pendingSessionCount == 1) "write" else "writes"}")
+            } else if (hasPendingWrites) {
+                add("pending writes")
+            }
+            if (pendingPhotoCount > 0) {
+                add("$pendingPhotoCount ${if (pendingPhotoCount == 1) "photo" else "photos"}")
+            }
+        }
+        return if (parts.isEmpty()) prefix else "$prefix - ${parts.joinToString(", ")} queued"
+    }
+}
+
+@Serializable
+data class BackupArchive(
+    val schemaVersion: Int = 2,
+    val exportedAt: String,
+    val firearms: List<Firearm>,
+    val sessions: List<Session>,
+    val maintenanceLogs: List<MaintenanceLog>
+)
+
+@Serializable
+data class AmmoPreset(
+    val brand: String? = null,
+    val grain: Int? = null,
+    val type: String? = null
+) {
+    fun label(): String = buildList {
+        if (grain != null) add("${grain}gr")
+        if (!type.isNullOrBlank()) add(type.trim())
+        if (!brand.isNullOrBlank()) add(brand.trim())
+    }.joinToString(" ").ifBlank { "Custom Load" }
+}

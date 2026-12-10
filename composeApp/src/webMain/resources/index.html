@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#121212">
+    <meta name="description" content="RangeVault — Offline-first firearms range log, dry-fire tracker, maintenance manager, and CSV archive.">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>RangeVault</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="rangevault-splash" aria-label="Loading RangeVault">
+        <img src="icon.svg" alt="RangeVault Logo" width="64" height="64">
+        <div class="rv-title">RangeVault</div>
+        <div class="rv-subtitle" id="rv-boot-status">Initializing offline vault...</div>
+    </div>
+    <div id="ComposeTarget"></div>
+    <!-- Optional local Firebase configuration (gitignored); falls back cleanly to Demo Mode if absent -->
+    <script src="firebase-config.js" defer></script>
+    <!-- External CSP-safe bootstrap: registers Service Worker and loads WasmGC primary or JS fallback -->
+    <script src="boot.js" defer></script>
+</body>
+</html>

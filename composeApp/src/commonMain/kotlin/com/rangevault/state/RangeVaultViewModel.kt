@@ -1,0 +1,546 @@
+package com.rangevault.state
+
+import com.rangevault.csv.CsvEngine
+import com.rangevault.csv.CsvTargetField
+import com.rangevault.csv.ImportPreviewResult
+import com.rangevault.csv.ParsedCsvTable
+import com.rangevault.data.DemoRangeRepository
+import com.rangevault.data.FirebaseRangeRepository
+import com.rangevault.data.RangeRepository
+import com.rangevault.domain.ActivityRollup
+import com.rangevault.domain.AutocompleteMemory
+import com.rangevault.domain.RoundCountCalculator
+import com.rangevault.model.BackupArchive
+import com.rangevault.model.Firearm
+import com.rangevault.model.MaintenanceLog
+import com.rangevault.model.PhotoUploadStatus
+import com.rangevault.model.Session
+import com.rangevault.model.SessionPhoto
+import com.rangevault.model.SessionType
+import com.rangevault.model.SyncStatus
+import com.rangevault.model.UserProfile
+import com.rangevault.platform.PlatformBridge
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+enum class AppTab(val title: String) {
+    DASHBOARD("Dashboard"),
+    FIREARMS("Firearms"),
+    DATA("Import / Export")
+}
+
+data class CsvImportUiState(
+    val filename: String? = null,
+    val rawText: String = "",
+    val parsedTable: ParsedCsvTable? = null,
+    val columnMapping: Map<Int, CsvTargetField> = emptyMap(),
+    val createMissingFirearms: Boolean = true,
+    val preview: ImportPreviewResult? = null,
+    val isCommitting: Boolean = false,
+    val lastImportSummary: String? = null
+)
+
+data class RangeVaultUiState(
+    val isFirebaseConfigured: Boolean = false,
+    val user: UserProfile? = null,
+    val activeTab: AppTab = AppTab.DASHBOARD,
+    val isDarkMode: Boolean = true, // OLED Dark Mode default (#121212)
+    val isStoragePersisted: Boolean? = null,
+    val swUpdateAvailable: Boolean = false,
+    val firearms: List<Firearm> = emptyList(),
+    val sessions: List<Session> = emptyList(),
+    val maintenanceLogs: List<MaintenanceLog> = emptyList(),
+    val syncStatus: SyncStatus = SyncStatus(),
+    val rollups: ActivityRollup = RoundCountCalculator.calculateRollups(emptyList(), PlatformBridge.todayIsoDate()),
+    val autocomplete: AutocompleteMemory = RoundCountCalculator.buildAutocompleteMemory(emptyList()),
+    val selectedFirearmFilterId: String? = null,
+    val selectedSessionTypeFilter: SessionType? = null,
+    val editingSession: Session? = null,
+    val isSessionLoggerOpen: Boolean = false,
+    val viewingSession: Session? = null,
+    val csvImport: CsvImportUiState = CsvImportUiState(),
+    val authBusy: Boolean = false,
+    val authError: String? = null,
+    val authInfo: String? = null,
+    val bannerMessage: String? = null
+)
+
+class RangeVaultViewModel(
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+) {
+    private val prettyJson = Json { prettyPrint = true; encodeDefaults = true }
+
+    private val _uiState = MutableStateFlow(
+        RangeVaultUiState(isFirebaseConfigured = PlatformBridge.isFirebaseConfigured())
+    )
+    val uiState: StateFlow<RangeVaultUiState> = _uiState.asStateFlow()
+
+    private var repository: RangeRepository? = null
+    private var collectorJob: Job? = null
+
+    init {
+        PlatformBridge.requestPersistentStorage { granted ->
+            _uiState.update { it.copy(isStoragePersisted = granted) }
+        }
+        PlatformBridge.observeServiceWorkerUpdate {
+            _uiState.update { it.copy(swUpdateAvailable = true) }
+        }
+
+        if (PlatformBridge.isFirebaseConfigured()) {
+            attachRepository(FirebaseRangeRepository())
+        }
+    }
+
+    fun enterDemoMode() {
+        attachRepository(DemoRangeRepository())
+        _uiState.update {
+            it.copy(
+                authError = null,
+                authInfo = null,
+                bannerMessage = "Offline Demo Mode active — explore all features or toggle offline simulation in the top bar."
+            )
+        }
+    }
+
+    private fun attachRepository(repo: RangeRepository) {
+        collectorJob?.cancel()
+        repository?.stop()
+        repository = repo
+        repo.start()
+
+        collectorJob = scope.launch {
+            combine(
+                repo.user,
+                repo.firearms,
+                repo.sessions,
+                repo.maintenanceLogs,
+                repo.syncStatus
+            ) { user, firearms, sessions, logs, sync ->
+                Tuple5(user, firearms, sessions, logs, sync)
+            }.collect { (user, firearms, sessions, logs, sync) ->
+                val today = PlatformBridge.todayIsoDate()
+                val rollups = RoundCountCalculator.calculateRollups(sessions, today)
+                val memory = RoundCountCalculator.buildAutocompleteMemory(sessions)
+                _uiState.update { current ->
+                    val refreshedImport = current.csvImport.parsedTable?.let { tbl ->
+                        val existingHashes = sessions.mapNotNull { it.importHash }.toSet()
+                        current.csvImport.copy(
+                            preview = CsvEngine.buildImportPreview(
+                                table = tbl,
+                                columnMapping = current.csvImport.columnMapping,
+                                existingFirearms = firearms,
+                                existingImportHashes = existingHashes,
+                                createMissingFirearms = current.csvImport.createMissingFirearms
+                            )
+                        )
+                    } ?: current.csvImport
+
+                    current.copy(
+                        user = user,
+                        firearms = firearms,
+                        sessions = sessions,
+                        maintenanceLogs = logs,
+                        syncStatus = sync,
+                        rollups = rollups,
+                        autocomplete = memory,
+                        csvImport = refreshedImport
+                    )
+                }
+            }
+        }
+    }
+
+    // --- Authentication Actions ---
+
+    fun signInWithGoogle() {
+        _uiState.update { it.copy(authBusy = true, authError = null, authInfo = null) }
+        PlatformBridge.signInWithGoogle(
+            onSuccess = { _uiState.update { it.copy(authBusy = false) } },
+            onError = { err -> _uiState.update { it.copy(authBusy = false, authError = err) } }
+        )
+    }
+
+    fun signInWithEmail(email: String, password: String) {
+        if (email.isBlank() || password.length < 8) {
+            _uiState.update { it.copy(authError = "Enter a valid email and a password of at least 8 characters.") }
+            return
+        }
+        _uiState.update { it.copy(authBusy = true, authError = null, authInfo = null) }
+        PlatformBridge.signInWithEmail(
+            email = email.trim(),
+            password = password,
+            onSuccess = { _uiState.update { it.copy(authBusy = false) } },
+            onError = { err -> _uiState.update { it.copy(authBusy = false, authError = err) } }
+        )
+    }
+
+    fun signUpWithEmail(email: String, password: String) {
+        if (email.isBlank() || password.length < 12) {
+            _uiState.update { it.copy(authError = "Use a valid email and a strong password (12+ characters recommended).") }
+            return
+        }
+        _uiState.update { it.copy(authBusy = true, authError = null, authInfo = null) }
+        PlatformBridge.signUpWithEmail(
+            email = email.trim(),
+            password = password,
+            onSuccess = { _uiState.update { it.copy(authBusy = false) } },
+            onError = { err -> _uiState.update { it.copy(authBusy = false, authError = err) } }
+        )
+    }
+
+    fun sendMagicLink(email: String) {
+        if (email.isBlank() || !email.contains("@")) {
+            _uiState.update { it.copy(authError = "Enter a valid email address for the sign-in link.") }
+            return
+        }
+        _uiState.update { it.copy(authBusy = true, authError = null, authInfo = null) }
+        PlatformBridge.sendEmailMagicLink(
+            email = email.trim(),
+            onSuccess = {
+                _uiState.update {
+                    it.copy(
+                        authBusy = false,
+                        authInfo = "Magic sign-in link sent. Check your inbox and open it on this device."
+                    )
+                }
+            },
+            onError = { err -> _uiState.update { it.copy(authBusy = false, authError = err) } }
+        )
+    }
+
+    fun signOut() {
+        val currentDemo = _uiState.value.user?.isDemoMode == true
+        collectorJob?.cancel()
+        repository?.stop()
+        repository = null
+        _uiState.update {
+            RangeVaultUiState(
+                isFirebaseConfigured = PlatformBridge.isFirebaseConfigured(),
+                isDarkMode = it.isDarkMode,
+                isStoragePersisted = it.isStoragePersisted,
+                swUpdateAvailable = it.swUpdateAvailable
+            )
+        }
+        if (!currentDemo && PlatformBridge.isFirebaseConfigured()) {
+            PlatformBridge.signOut {
+                // Re-attach Firebase listener for clean re-login
+                attachRepository(FirebaseRangeRepository())
+            }
+        }
+    }
+
+    // --- Navigation & Shell Actions ---
+
+    fun selectTab(tab: AppTab) {
+        _uiState.update { it.copy(activeTab = tab) }
+    }
+
+    fun toggleDarkMode() {
+        _uiState.update { it.copy(isDarkMode = !it.isDarkMode) }
+    }
+
+    fun dismissBanner() {
+        _uiState.update { it.copy(bannerMessage = null) }
+    }
+
+    fun applyServiceWorkerUpdate() {
+        PlatformBridge.applyServiceWorkerUpdate()
+    }
+
+    fun toggleDemoOfflineMode() {
+        repository?.toggleSimulatedOffline()
+    }
+
+    fun setFirearmFilter(firearmId: String?) {
+        _uiState.update { it.copy(selectedFirearmFilterId = firearmId) }
+    }
+
+    fun setSessionTypeFilter(type: SessionType?) {
+        _uiState.update { it.copy(selectedSessionTypeFilter = type) }
+    }
+
+    // --- Session Logger & Detail Actions ---
+
+    fun openNewSessionLogger() {
+        _uiState.update { it.copy(editingSession = null, isSessionLoggerOpen = true, viewingSession = null) }
+    }
+
+    fun openEditSessionLogger(session: Session) {
+        _uiState.update { it.copy(editingSession = session, isSessionLoggerOpen = true, viewingSession = null) }
+    }
+
+    fun closeSessionLogger() {
+        _uiState.update { it.copy(editingSession = null, isSessionLoggerOpen = false) }
+    }
+
+    fun openSessionDetail(session: Session) {
+        _uiState.update { it.copy(viewingSession = session) }
+    }
+
+    fun closeSessionDetail() {
+        _uiState.update { it.copy(viewingSession = null) }
+    }
+
+    fun saveSession(session: Session) {
+        val repo = repository ?: return
+        scope.launch {
+            repo.saveSession(session)
+                .onSuccess { saved ->
+                    val statusHint = if (_uiState.value.syncStatus.isOnline) "Saved" else "Saved offline (queued for sync)"
+                    _uiState.update {
+                        it.copy(
+                            isSessionLoggerOpen = false,
+                            editingSession = null,
+                            bannerMessage = "$statusHint: ${saved.sessionType.label} (${saved.totalRounds} rds)"
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = "Failed to save session: ${err.message}") }
+                }
+        }
+    }
+
+    fun deleteSession(sessionId: String) {
+        val repo = repository ?: return
+        scope.launch {
+            repo.deleteSession(sessionId)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            viewingSession = null,
+                            isSessionLoggerOpen = false,
+                            editingSession = null,
+                            bannerMessage = "Session deleted and firearm round counts recalculated."
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = "Delete failed: ${err.message}") }
+                }
+        }
+    }
+
+    fun captureTargetPhoto(
+        sessionId: String,
+        firearmId: String?,
+        distanceYds: Int?,
+        caption: String?,
+        onPhotoAdded: (SessionPhoto) -> Unit
+    ) {
+        val uid = _uiState.value.user?.uid ?: "demo-shooter"
+        val resolvedSessionId = sessionId.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
+        PlatformBridge.captureAndQueuePhoto(
+            userId = uid,
+            sessionId = resolvedSessionId,
+            onCaptured = { result ->
+                val isOnlineDemo = _uiState.value.user?.isDemoMode == true && _uiState.value.syncStatus.isOnline
+                val photo = SessionPhoto(
+                    photoId = result.photoId,
+                    storagePath = "users/$uid/sessions/$resolvedSessionId/${result.photoId}.webp",
+                    downloadUrl = if (isOnlineDemo) result.previewDataUrl else null,
+                    firearmId = firearmId,
+                    distanceYds = distanceYds,
+                    caption = caption?.trim()?.takeIf { it.isNotEmpty() },
+                    uploadStatus = if (isOnlineDemo) PhotoUploadStatus.UPLOADED else PhotoUploadStatus.PENDING_OFFLINE,
+                    localPreviewUrl = result.previewDataUrl
+                )
+                onPhotoAdded(photo)
+            },
+            onError = { err ->
+                _uiState.update { it.copy(bannerMessage = "Photo capture error: $err") }
+            }
+        )
+    }
+
+    // --- Firearm & Maintenance Actions ---
+
+    fun saveFirearm(firearm: Firearm) {
+        val repo = repository ?: return
+        scope.launch {
+            repo.saveFirearm(firearm)
+                .onSuccess { saved ->
+                    _uiState.update { it.copy(bannerMessage = "Saved firearm profile: ${saved.name}") }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = "Could not save firearm: ${err.message}") }
+                }
+        }
+    }
+
+    fun logMaintenance(log: MaintenanceLog) {
+        val repo = repository ?: return
+        scope.launch {
+            repo.logMaintenance(log)
+                .onSuccess { saved ->
+                    val resetNote = if (saved.serviceType.name == "CLEANING") " — cleaning counter reset to 0." else "."
+                    _uiState.update {
+                        it.copy(bannerMessage = "Logged ${saved.serviceType.label} for ${saved.firearmNameSnapshot}$resetNote")
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = "Failed to log maintenance: ${err.message}") }
+                }
+        }
+    }
+
+    // --- CSV Import & Export Actions ---
+
+    fun downloadCsvTemplate() {
+        PlatformBridge.triggerTextDownload(
+            filename = "rangevault-import-template.csv",
+            mimeType = "text/csv;charset=utf-8",
+            content = CsvEngine.generateTemplateCsv()
+        )
+        _uiState.update { it.copy(bannerMessage = "Downloaded rangevault-import-template.csv") }
+    }
+
+    fun pickCsvFile() {
+        PlatformBridge.pickCsvFile(
+            onLoaded = { filename, content ->
+                loadCsvContent(filename, content)
+            },
+            onError = { err ->
+                _uiState.update { it.copy(bannerMessage = "CSV load error: $err") }
+            }
+        )
+    }
+
+    fun loadCsvContent(filename: String?, content: String) {
+        val parsed = CsvEngine.parseCsv(content)
+        val mapping = CsvEngine.autoMapHeaders(parsed.headers)
+        val state = _uiState.value
+        val existingHashes = state.sessions.mapNotNull { it.importHash }.toSet()
+        val preview = if (parsed.headers.isNotEmpty()) {
+            CsvEngine.buildImportPreview(
+                table = parsed,
+                columnMapping = mapping,
+                existingFirearms = state.firearms,
+                existingImportHashes = existingHashes,
+                createMissingFirearms = state.csvImport.createMissingFirearms
+            )
+        } else null
+
+        _uiState.update {
+            it.copy(
+                csvImport = CsvImportUiState(
+                    filename = filename,
+                    rawText = content,
+                    parsedTable = parsed.takeIf { t -> t.headers.isNotEmpty() },
+                    columnMapping = mapping,
+                    createMissingFirearms = state.csvImport.createMissingFirearms,
+                    preview = preview,
+                    lastImportSummary = null
+                )
+            )
+        }
+    }
+
+    fun updateCsvColumnMapping(colIndex: Int, target: CsvTargetField) {
+        _uiState.update { state ->
+            val tbl = state.csvImport.parsedTable ?: return@update state
+            val newMap = state.csvImport.columnMapping.toMutableMap().apply { put(colIndex, target) }
+            val existingHashes = state.sessions.mapNotNull { it.importHash }.toSet()
+            val preview = CsvEngine.buildImportPreview(
+                table = tbl,
+                columnMapping = newMap,
+                existingFirearms = state.firearms,
+                existingImportHashes = existingHashes,
+                createMissingFirearms = state.csvImport.createMissingFirearms
+            )
+            state.copy(csvImport = state.csvImport.copy(columnMapping = newMap, preview = preview))
+        }
+    }
+
+    fun toggleCreateMissingFirearms(enabled: Boolean) {
+        _uiState.update { state ->
+            val tbl = state.csvImport.parsedTable
+            val existingHashes = state.sessions.mapNotNull { it.importHash }.toSet()
+            val preview = tbl?.let {
+                CsvEngine.buildImportPreview(
+                    table = it,
+                    columnMapping = state.csvImport.columnMapping,
+                    existingFirearms = state.firearms,
+                    existingImportHashes = existingHashes,
+                    createMissingFirearms = enabled
+                )
+            }
+            state.copy(csvImport = state.csvImport.copy(createMissingFirearms = enabled, preview = preview))
+        }
+    }
+
+    fun commitCsvImport() {
+        val repo = repository ?: return
+        val state = _uiState.value
+        val preview = state.csvImport.preview ?: return
+        val chunks = CsvEngine.buildWriteBatchChunks(preview, state.csvImport.createMissingFirearms)
+        if (chunks.isEmpty()) {
+            _uiState.update { it.copy(bannerMessage = "No new eligible sessions to import.") }
+            return
+        }
+
+        _uiState.update { it.copy(csvImport = it.csvImport.copy(isCommitting = true)) }
+        scope.launch {
+            repo.commitImportChunks(chunks)
+                .onSuccess { importedCount ->
+                    val createdGuns = if (state.csvImport.createMissingFirearms) preview.missingFirearms.size else 0
+                    val summary = "Imported $importedCount sessions (${preview.duplicateCount} duplicates skipped" +
+                        (if (createdGuns > 0) ", $createdGuns firearms created" else "") + ")."
+                    _uiState.update {
+                        it.copy(
+                            csvImport = it.csvImport.copy(isCommitting = false, lastImportSummary = summary),
+                            bannerMessage = summary
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            csvImport = it.csvImport.copy(isCommitting = false),
+                            bannerMessage = "Import failed: ${err.message}"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun exportAllSessionsCsv() {
+        val csv = CsvEngine.exportSessionsToCsv(_uiState.value.sessions)
+        val today = PlatformBridge.todayIsoDate()
+        PlatformBridge.triggerTextDownload(
+            filename = "rangevault-sessions-$today.csv",
+            mimeType = "text/csv;charset=utf-8",
+            content = csv
+        )
+        _uiState.update { it.copy(bannerMessage = "Exported ${_uiState.value.sessions.size} sessions to CSV.") }
+    }
+
+    fun exportFullJsonBackup() {
+        val state = _uiState.value
+        val archive = BackupArchive(
+            exportedAt = PlatformBridge.nowIsoTimestamp(),
+            firearms = state.firearms,
+            sessions = state.sessions,
+            maintenanceLogs = state.maintenanceLogs
+        )
+        val today = PlatformBridge.todayIsoDate()
+        PlatformBridge.triggerTextDownload(
+            filename = "rangevault-backup-$today.json",
+            mimeType = "application/json;charset=utf-8",
+            content = prettyJson.encodeToString(archive)
+        )
+        _uiState.update { it.copy(bannerMessage = "Exported full JSON backup archive.") }
+    }
+
+    private data class Tuple5<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, val e: E)
+}

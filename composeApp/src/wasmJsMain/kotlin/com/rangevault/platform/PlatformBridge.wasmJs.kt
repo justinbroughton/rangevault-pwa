@@ -1,0 +1,180 @@
+@file:OptIn(ExperimentalWasmJsInterop::class)
+
+package com.rangevault.platform
+
+import kotlinx.serialization.json.Json
+import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.js.JsModule
+
+@JsModule("rangevault-bridge")
+private external object NativeRangeBridge {
+    fun todayIsoDate(): String
+    fun nowIsoTimestamp(): String
+    fun generateUuid(): String
+    fun isFirebaseConfigured(): Boolean
+    fun isOnline(): Boolean
+    fun requestPersistentStorage(onResult: (Boolean) -> Unit)
+    fun observeOnlineStatus(onChange: (Boolean) -> Unit)
+    fun observeServiceWorkerUpdate(onUpdateAvailable: () -> Unit)
+    fun applyServiceWorkerUpdate()
+    fun triggerTextDownload(filename: String, mimeType: String, content: String)
+    fun pickCsvFile(onLoaded: (String, String) -> Unit, onError: (String) -> Unit)
+    fun captureAndQueuePhoto(userId: String, sessionId: String, onCaptured: (String) -> Unit, onError: (String) -> Unit)
+    fun flushPendingPhotos(userId: String, onUploaded: (String) -> Unit, onPendingCountChanged: (Int) -> Unit)
+    fun getPendingPhotoCount(onCount: (Int) -> Unit)
+    fun deletePendingPhoto(photoId: String)
+    fun initFirebase(onAuthChanged: (String) -> Unit, onSyncMetaChanged: (String) -> Unit)
+    fun signInWithGoogle(onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun signInWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun signUpWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun sendEmailMagicLink(email: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun signOut(onComplete: () -> Unit)
+    fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun saveFirearm(userId: String, firearmJson: String, baselineDelta: Int, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun saveSessionBatch(userId: String, sessionJson: String, roundDeltasJson: String, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun deleteSessionBatch(userId: String, sessionId: String, roundDeltasJson: String, photoStoragePathsJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun logMaintenanceBatch(userId: String, logJson: String, resetCleaningCounter: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun commitImportChunk(userId: String, firearmsJson: String, sessionsJson: String, roundIncrementsJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun updateSessionPhotoUploaded(userId: String, sessionId: String, photoId: String, downloadUrl: String, onComplete: () -> Unit)
+}
+
+actual object PlatformBridge {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    actual fun todayIsoDate(): String = NativeRangeBridge.todayIsoDate()
+    actual fun nowIsoTimestamp(): String = NativeRangeBridge.nowIsoTimestamp()
+    actual fun generateUuid(): String = NativeRangeBridge.generateUuid()
+    actual fun isFirebaseConfigured(): Boolean = NativeRangeBridge.isFirebaseConfigured()
+    actual fun isOnline(): Boolean = NativeRangeBridge.isOnline()
+    actual fun requestPersistentStorage(onResult: (Boolean) -> Unit) = NativeRangeBridge.requestPersistentStorage(onResult)
+    actual fun observeOnlineStatus(onChange: (Boolean) -> Unit) = NativeRangeBridge.observeOnlineStatus(onChange)
+    actual fun observeServiceWorkerUpdate(onUpdateAvailable: () -> Unit) = NativeRangeBridge.observeServiceWorkerUpdate(onUpdateAvailable)
+    actual fun applyServiceWorkerUpdate() = NativeRangeBridge.applyServiceWorkerUpdate()
+    actual fun triggerTextDownload(filename: String, mimeType: String, content: String) =
+        NativeRangeBridge.triggerTextDownload(filename, mimeType, content)
+    actual fun pickCsvFile(onLoaded: (String, String) -> Unit, onError: (String) -> Unit) =
+        NativeRangeBridge.pickCsvFile(onLoaded, onError)
+
+    actual fun captureAndQueuePhoto(
+        userId: String,
+        sessionId: String,
+        onCaptured: (CapturedPhotoResult) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        NativeRangeBridge.captureAndQueuePhoto(
+            userId,
+            sessionId,
+            { raw ->
+                runCatching { json.decodeFromString<CapturedPhotoResult>(raw) }
+                    .onSuccess(onCaptured)
+                    .onFailure { onError("Failed to parse captured photo metadata.") }
+            },
+            onError
+        )
+    }
+
+    actual fun flushPendingPhotos(
+        userId: String,
+        onUploaded: (PhotoUploadedEvent) -> Unit,
+        onPendingCountChanged: (Int) -> Unit
+    ) {
+        NativeRangeBridge.flushPendingPhotos(
+            userId,
+            { raw ->
+                runCatching { json.decodeFromString<PhotoUploadedEvent>(raw) }.onSuccess(onUploaded)
+            },
+            onPendingCountChanged
+        )
+    }
+
+    actual fun getPendingPhotoCount(onCount: (Int) -> Unit) = NativeRangeBridge.getPendingPhotoCount(onCount)
+    actual fun deletePendingPhoto(photoId: String) = NativeRangeBridge.deletePendingPhoto(photoId)
+
+    actual fun initFirebase(
+        onAuthChanged: (FirebaseAuthPayload?) -> Unit,
+        onSyncMetaChanged: (FirestoreSyncMeta) -> Unit
+    ) {
+        NativeRangeBridge.initFirebase(
+            { raw ->
+                if (raw.isBlank()) onAuthChanged(null)
+                else runCatching { json.decodeFromString<FirebaseAuthPayload>(raw) }
+                    .onSuccess(onAuthChanged)
+                    .onFailure { onAuthChanged(null) }
+            },
+            { raw ->
+                runCatching { json.decodeFromString<FirestoreSyncMeta>(raw) }.onSuccess(onSyncMetaChanged)
+            }
+        )
+    }
+
+    actual fun signInWithGoogle(onSuccess: () -> Unit, onError: (String) -> Unit) =
+        NativeRangeBridge.signInWithGoogle(onSuccess, onError)
+    actual fun signInWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit) =
+        NativeRangeBridge.signInWithEmail(email, password, onSuccess, onError)
+    actual fun signUpWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit) =
+        NativeRangeBridge.signUpWithEmail(email, password, onSuccess, onError)
+    actual fun sendEmailMagicLink(email: String, onSuccess: () -> Unit, onError: (String) -> Unit) =
+        NativeRangeBridge.sendEmailMagicLink(email, onSuccess, onError)
+    actual fun signOut(onComplete: () -> Unit) = NativeRangeBridge.signOut(onComplete)
+
+    actual fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
+        NativeRangeBridge.subscribeFirearms(userId, onUpdate, onError)
+    actual fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
+        NativeRangeBridge.subscribeSessions(userId, onUpdate, onError)
+    actual fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
+        NativeRangeBridge.subscribeMaintenanceLogs(userId, onUpdate, onError)
+
+    actual fun saveFirearm(
+        userId: String,
+        firearmJson: String,
+        baselineDelta: Int,
+        isNew: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.saveFirearm(userId, firearmJson, baselineDelta, isNew, onSuccess, onError)
+
+    actual fun saveSessionBatch(
+        userId: String,
+        sessionJson: String,
+        roundDeltasJson: String,
+        isNew: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.saveSessionBatch(userId, sessionJson, roundDeltasJson, isNew, onSuccess, onError)
+
+    actual fun deleteSessionBatch(
+        userId: String,
+        sessionId: String,
+        roundDeltasJson: String,
+        photoStoragePathsJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.deleteSessionBatch(userId, sessionId, roundDeltasJson, photoStoragePathsJson, onSuccess, onError)
+
+    actual fun logMaintenanceBatch(
+        userId: String,
+        logJson: String,
+        resetCleaningCounter: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.logMaintenanceBatch(userId, logJson, resetCleaningCounter, onSuccess, onError)
+
+    actual fun commitImportChunk(
+        userId: String,
+        firearmsJson: String,
+        sessionsJson: String,
+        roundIncrementsJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.commitImportChunk(userId, firearmsJson, sessionsJson, roundIncrementsJson, onSuccess, onError)
+
+    actual fun updateSessionPhotoUploaded(
+        userId: String,
+        sessionId: String,
+        photoId: String,
+        downloadUrl: String,
+        onComplete: () -> Unit
+    ) = NativeRangeBridge.updateSessionPhotoUploaded(userId, sessionId, photoId, downloadUrl, onComplete)
+}

@@ -1,0 +1,164 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.jetbrains.kotlin.gradle.targets.js.webpack.KotlinWebpackConfig
+
+plugins {
+    alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.composeMultiplatform)
+    alias(libs.plugins.composeCompiler)
+}
+
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        outputModuleName.set("rangevaultWasm")
+        browser {
+            val rootDirPath = project.rootDir.path
+            val projectDirPath = project.projectDir.path
+            commonWebpackConfig {
+                outputFileName = "rangevault-wasm.js"
+                devServer = (devServer ?: KotlinWebpackConfig.DevServer()).apply {
+                    port = 8080
+                    open = false
+                    static(rootDirPath)
+                    static(projectDirPath)
+                }
+            }
+            testTask {
+                enabled = false
+            }
+        }
+        binaries.executable()
+    }
+
+    js {
+        outputModuleName.set("rangevaultJs")
+        browser {
+            commonWebpackConfig {
+                outputFileName = "rangevault-js.js"
+                devServer = (devServer ?: KotlinWebpackConfig.DevServer()).apply {
+                    port = 8081
+                    open = false
+                }
+            }
+            testTask {
+                enabled = false
+            }
+        }
+        binaries.executable()
+    }
+
+    // JVM target used for fast commonTest unit test execution locally and in CI
+    jvm("desktopTest")
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.components.resources)
+            implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.datetime)
+        }
+
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
+
+        webMain.dependencies {
+            implementation(libs.kotlinx.browser)
+            implementation(npm("firebase", "11.9.1"))
+        }
+
+        wasmJsMain.dependencies {
+            implementation(npm("firebase", "11.9.1"))
+        }
+
+        jsMain.dependencies {
+            implementation(npm("firebase", "11.9.1"))
+        }
+    }
+}
+
+// Assemble a unified distribution using WasmGC dev executable (no binaryen required) + JS production fallback
+tasks.register("assemblePwaDevDist") {
+    group = "distribution"
+    description = "Builds wasmJs (without binaryen) and js production bundles into root dist/ for local verification."
+    dependsOn("wasmJsBrowserDevelopmentExecutableDistribution", "jsBrowserDistribution")
+    doLast {
+        val distDir = rootProject.layout.projectDirectory.dir("dist").asFile
+        distDir.deleteRecursively()
+        distDir.mkdirs()
+
+        val wasmDist = layout.buildDirectory.dir("dist/wasmJs/developmentExecutable").get().asFile
+        val jsDist = layout.buildDirectory.dir("dist/js/productionExecutable").get().asFile
+
+        if (wasmDist.exists()) {
+            wasmDist.copyRecursively(distDir, overwrite = true)
+        }
+        if (jsDist.exists()) {
+            val jsFallbackDir = distDir.resolve("js-fallback")
+            jsFallbackDir.mkdirs()
+            jsDist.listFiles()?.forEach { file ->
+                if (file.name.endsWith(".js") || file.name.endsWith(".wasm") || file.name.endsWith(".mjs") || file.name.endsWith(".map")) {
+                    file.copyTo(jsFallbackDir.resolve(file.name), overwrite = true)
+                }
+            }
+        }
+        val exampleCfg = rootProject.file("firebase-config.example.js")
+        if (exampleCfg.exists()) {
+            exampleCfg.copyTo(distDir.resolve("firebase-config.example.js"), overwrite = true)
+        }
+        val localCfg = rootProject.file("firebase-config.js")
+        if (localCfg.exists()) {
+            localCfg.copyTo(distDir.resolve("firebase-config.js"), overwrite = true)
+        } else if (exampleCfg.exists()) {
+            exampleCfg.copyTo(distDir.resolve("firebase-config.js"), overwrite = true)
+        }
+    }
+}
+
+// Assemble a unified Firebase Hosting distribution containing both WasmGC primary bundle and JS fallback
+tasks.register("assemblePwaDist") {
+    group = "distribution"
+    description = "Builds both wasmJs and js production bundles into root dist/ for Firebase Hosting."
+    dependsOn("wasmJsBrowserDistribution", "jsBrowserDistribution")
+    doLast {
+        val distDir = rootProject.layout.projectDirectory.dir("dist").asFile
+        distDir.deleteRecursively()
+        distDir.mkdirs()
+
+        val wasmDist = layout.buildDirectory.dir("dist/wasmJs/productionExecutable").get().asFile
+        val jsDist = layout.buildDirectory.dir("dist/js/productionExecutable").get().asFile
+
+        if (wasmDist.exists()) {
+            wasmDist.copyRecursively(distDir, overwrite = true)
+        }
+        if (jsDist.exists()) {
+            val jsFallbackDir = distDir.resolve("js-fallback")
+            jsFallbackDir.mkdirs()
+            jsDist.listFiles()?.forEach { file ->
+                if (file.name.endsWith(".js") || file.name.endsWith(".wasm") || file.name.endsWith(".mjs") || file.name.endsWith(".map")) {
+                    file.copyTo(jsFallbackDir.resolve(file.name), overwrite = true)
+                }
+            }
+        }
+        val exampleCfg = rootProject.file("firebase-config.example.js")
+        if (exampleCfg.exists()) {
+            exampleCfg.copyTo(distDir.resolve("firebase-config.example.js"), overwrite = true)
+        }
+        val localCfg = rootProject.file("firebase-config.js")
+        if (localCfg.exists()) {
+            localCfg.copyTo(distDir.resolve("firebase-config.js"), overwrite = true)
+        } else if (exampleCfg.exists()) {
+            exampleCfg.copyTo(distDir.resolve("firebase-config.js"), overwrite = true)
+        }
+    }
+}

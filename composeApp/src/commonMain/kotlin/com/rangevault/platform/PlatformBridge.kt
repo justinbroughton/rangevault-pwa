@@ -1,0 +1,139 @@
+package com.rangevault.platform
+
+import com.rangevault.model.Firearm
+import com.rangevault.model.MaintenanceLog
+import com.rangevault.model.Session
+import com.rangevault.model.SyncStatus
+import com.rangevault.model.UserProfile
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class CapturedPhotoResult(
+    val photoId: String,
+    val previewDataUrl: String,
+    val byteSize: Int,
+    val mimeType: String
+)
+
+@Serializable
+data class PhotoUploadedEvent(
+    val sessionId: String,
+    val photoId: String,
+    val storagePath: String,
+    val downloadUrl: String
+)
+
+@Serializable
+data class FirebaseAuthPayload(
+    val uid: String,
+    val displayName: String? = null,
+    val email: String? = null
+)
+
+@Serializable
+data class FirestoreSyncMeta(
+    val fromCache: Boolean = false,
+    val hasPendingWrites: Boolean = false
+)
+
+/**
+ * Platform bridge abstraction implemented in webMain (wasmJs + js) and stubbed in desktopTest.
+ */
+expect object PlatformBridge {
+    fun todayIsoDate(): String
+    fun nowIsoTimestamp(): String
+    fun generateUuid(): String
+
+    // Browser PWA & Storage APIs
+    fun isFirebaseConfigured(): Boolean
+    fun isOnline(): Boolean
+    fun requestPersistentStorage(onResult: (Boolean) -> Unit)
+    fun observeOnlineStatus(onChange: (Boolean) -> Unit)
+    fun observeServiceWorkerUpdate(onUpdateAvailable: () -> Unit)
+    fun applyServiceWorkerUpdate()
+    fun triggerTextDownload(filename: String, mimeType: String, content: String)
+    fun pickCsvFile(onLoaded: (String, String) -> Unit, onError: (String) -> Unit)
+
+    // Native camera/gallery capture + client-side HTML5 Canvas WebP compression + IndexedDB queue
+    fun captureAndQueuePhoto(
+        userId: String,
+        sessionId: String,
+        onCaptured: (CapturedPhotoResult) -> Unit,
+        onError: (String) -> Unit
+    )
+    fun flushPendingPhotos(
+        userId: String,
+        onUploaded: (PhotoUploadedEvent) -> Unit,
+        onPendingCountChanged: (Int) -> Unit
+    )
+    fun getPendingPhotoCount(onCount: (Int) -> Unit)
+    fun deletePendingPhoto(photoId: String)
+
+    // Firebase Auth
+    fun initFirebase(
+        onAuthChanged: (FirebaseAuthPayload?) -> Unit,
+        onSyncMetaChanged: (FirestoreSyncMeta) -> Unit
+    )
+    fun signInWithGoogle(onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun signInWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun signUpWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun sendEmailMagicLink(email: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun signOut(onComplete: () -> Unit)
+
+    // Firebase Firestore real-time listeners & WriteBatch operations
+    fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+
+    fun saveFirearm(
+        userId: String,
+        firearmJson: String,
+        baselineDelta: Int,
+        isNew: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+
+    fun saveSessionBatch(
+        userId: String,
+        sessionJson: String,
+        roundDeltasJson: String,
+        isNew: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+
+    fun deleteSessionBatch(
+        userId: String,
+        sessionId: String,
+        roundDeltasJson: String,
+        photoStoragePathsJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+
+    fun logMaintenanceBatch(
+        userId: String,
+        logJson: String,
+        resetCleaningCounter: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+
+    fun commitImportChunk(
+        userId: String,
+        firearmsJson: String,
+        sessionsJson: String,
+        roundIncrementsJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+
+    fun updateSessionPhotoUploaded(
+        userId: String,
+        sessionId: String,
+        photoId: String,
+        downloadUrl: String,
+        onComplete: () -> Unit
+    )
+}

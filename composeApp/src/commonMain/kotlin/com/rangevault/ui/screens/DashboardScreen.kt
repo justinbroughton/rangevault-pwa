@@ -1,0 +1,693 @@
+package com.rangevault.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.rangevault.domain.ActivityCounts
+import com.rangevault.domain.CleaningHealthStatus
+import com.rangevault.domain.RoundCountCalculator
+import com.rangevault.model.Firearm
+import com.rangevault.model.PhotoUploadStatus
+import com.rangevault.model.Session
+import com.rangevault.model.SessionType
+import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.icons.RangeIcons
+import com.rangevault.ui.theme.RangeColors
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DashboardScreen(
+    state: RangeVaultUiState,
+    onSelectFirearmFilter: (String?) -> Unit,
+    onSelectSessionTypeFilter: (SessionType?) -> Unit,
+    onSessionClick: (Session) -> Unit,
+    onEditSession: (Session) -> Unit,
+    onDeleteSession: (String) -> Unit,
+    onCloseSessionDetail: () -> Unit,
+    onQuickLogCleaning: (Firearm) -> Unit
+) {
+    val activeFirearms = state.firearms.filter { it.isActive }
+    val filteredSessions = state.sessions.filter { s ->
+        val matchesGun = state.selectedFirearmFilterId == null || state.selectedFirearmFilterId in s.firearmIds
+        val matchesType = state.selectedSessionTypeFilter == null || s.sessionType == state.selectedSessionTypeFilter
+        matchesGun && matchesType
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Activity & Progress Rollups
+        item {
+            ActivityRollupsCard(
+                rolling30 = state.rollups.rolling30Days,
+                ytd = state.rollups.yearToDate
+            )
+        }
+
+        // Per-Firearm Summary Cards Header
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Active Firearms (${activeFirearms.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                val totalLifetime = state.firearms.sumOf { it.lifetimeRounds }
+                Text(
+                    text = "${formatNumber(totalLifetime)} total lifetime rds",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        if (activeFirearms.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Text(
+                        text = "No active firearms yet. Add your pistols in the Firearms tab or import a CSV.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            }
+        } else {
+            items(activeFirearms, key = { it.id }) { firearm ->
+                FirearmSummaryCard(
+                    firearm = firearm,
+                    isSelectedFilter = state.selectedFirearmFilterId == firearm.id,
+                    onClick = {
+                        onSelectFirearmFilter(if (state.selectedFirearmFilterId == firearm.id) null else firearm.id)
+                    },
+                    onQuickClean = { onQuickLogCleaning(firearm) }
+                )
+            }
+        }
+
+        // Recent Sessions + Filters
+        item {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Sessions (${filteredSessions.size})",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = state.selectedSessionTypeFilter == null && state.selectedFirearmFilterId == null,
+                    onClick = {
+                        onSelectSessionTypeFilter(null)
+                        onSelectFirearmFilter(null)
+                    },
+                    label = { Text("All") }
+                )
+                SessionType.entries.forEach { type ->
+                    FilterChip(
+                        selected = state.selectedSessionTypeFilter == type,
+                        onClick = {
+                            onSelectSessionTypeFilter(if (state.selectedSessionTypeFilter == type) null else type)
+                        },
+                        label = { Text(type.label) }
+                    )
+                }
+            }
+            if (state.selectedFirearmFilterId != null) {
+                val gunName = state.firearms.find { it.id == state.selectedFirearmFilterId }?.name ?: "Selected Firearm"
+                Row(
+                    modifier = Modifier.padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Filtered by pistol: $gunName",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    TextButton(onClick = { onSelectFirearmFilter(null) }) {
+                        Text("Clear")
+                    }
+                }
+            }
+        }
+
+        if (filteredSessions.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Text(
+                        text = "No sessions match the current filter. Tap + Log Session to record your visit.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            }
+        } else {
+            items(filteredSessions, key = { it.id }) { session ->
+                SessionListCard(session = session, onClick = { onSessionClick(session) })
+            }
+        }
+    }
+
+    state.viewingSession?.let { session ->
+        SessionDetailDialog(
+            session = session,
+            onDismiss = onCloseSessionDetail,
+            onEdit = { onEditSession(session) },
+            onDelete = { onDeleteSession(session.id) }
+        )
+    }
+}
+
+@Composable
+private fun ActivityRollupsCard(
+    rolling30: ActivityCounts,
+    ytd: ActivityCounts
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = "Activity & Progress Rollups",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                RollupColumn(title = "Rolling 30 Days", counts = rolling30, modifier = Modifier.weight(1f))
+                RollupColumn(title = "Year-to-Date", counts = ytd, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RollupColumn(
+    title: String,
+    counts: ActivityCounts,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = "${formatNumber(counts.totalRounds)} rds",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Live: ${counts.liveFire}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Dry: ${counts.dryFire}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Class: ${counts.classes}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Match: ${counts.matches}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FirearmSummaryCard(
+    firearm: Firearm,
+    isSelectedFilter: Boolean,
+    onClick: () -> Unit,
+    onQuickClean: () -> Unit
+) {
+    val health = RoundCountCalculator.cleaningHealth(firearm)
+    val healthColor = when (health.status) {
+        CleaningHealthStatus.DUE -> RangeColors.AlertCrimson
+        CleaningHealthStatus.WARNING -> RangeColors.TacticalAmber
+        CleaningHealthStatus.OK -> RangeColors.SyncEmerald
+    }
+    val borderColor = if (isSelectedFilter) {
+        MaterialTheme.colorScheme.primary
+    } else if (health.status == CleaningHealthStatus.DUE) {
+        RangeColors.AlertCrimson.copy(alpha = 0.6f)
+    } else {
+        MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(if (isSelectedFilter) 2.dp else 1.dp, borderColor)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = firearm.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                text = firearm.caliber,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    val subtitle = listOfNotNull(firearm.manufacturer, firearm.model)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" • ")
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = formatNumber(firearm.lifetimeRounds),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "lifetime rds",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Active Gear Chips
+            val gearChips = firearm.attachmentsConfig.activeChips()
+            if (gearChips.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    gearChips.forEach { (k, v) ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)
+                        ) {
+                            Text(
+                                text = "$k: $v",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Cleaning Health Bar
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (health.status != CleaningHealthStatus.OK) {
+                            Icon(
+                                imageVector = RangeIcons.Warning,
+                                contentDescription = "Cleaning alert",
+                                tint = healthColor,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                        val statusTag = when (health.status) {
+                            CleaningHealthStatus.DUE -> "Cleaning Due (${health.percent}%)"
+                            CleaningHealthStatus.WARNING -> "Clean Soon (${health.percent}%)"
+                            CleaningHealthStatus.OK -> "Cleaning Health"
+                        }
+                        Text(
+                            text = statusTag,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (health.status == CleaningHealthStatus.OK) MaterialTheme.colorScheme.onSurfaceVariant else healthColor
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "${health.roundsSinceCleaning} / ${health.cleaningIntervalRounds} rds",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = healthColor
+                        )
+                        if (health.status != CleaningHealthStatus.OK) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = healthColor.copy(alpha = 0.16f),
+                                modifier = Modifier.clickable(onClick = onQuickClean)
+                            ) {
+                                Text(
+                                    text = "Log Clean",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = healthColor,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                LinearProgressIndicator(
+                    progress = { health.progress },
+                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
+                    color = healthColor,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionListCard(
+    session: Session,
+    onClick: () -> Unit
+) {
+    val badgeColor = sessionTypeColor(session.sessionType)
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = badgeColor.copy(alpha = 0.18f)
+                    ) {
+                        Text(
+                            text = session.sessionType.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = badgeColor,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Text(
+                        text = session.sessionDate,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Text(
+                    text = if (session.sessionType == SessionType.DRY_FIRE) {
+                        "${session.durationMinutes ?: 0} min"
+                    } else {
+                        "${session.totalRounds} rds"
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            val placeLine = listOfNotNull(session.location, session.instructorOrOrg)
+                .filter { it.isNotBlank() }
+                .joinToString(" • ")
+            if (placeLine.isNotBlank()) {
+                Text(
+                    text = placeLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            // Pistols + Drills summary
+            val gunsText = session.firearmEntries.joinToString("  •  ") { e ->
+                if (session.sessionType == SessionType.DRY_FIRE) e.firearmNameSnapshot
+                else "${e.firearmNameSnapshot} (${e.roundsFired})"
+            }
+            if (gunsText.isNotBlank()) {
+                Text(
+                    text = gunsText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            val drillCount = session.firearmEntries.sumOf { it.drills.size }
+            val photoCount = session.photos.size
+            if (drillCount > 0 || photoCount > 0) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (drillCount > 0) {
+                        Text(
+                            text = "$drillCount ${if (drillCount == 1) "drill" else "drills"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = RangeColors.SkyInfo
+                        )
+                    }
+                    if (photoCount > 0) {
+                        val pending = session.photos.count { it.uploadStatus != PhotoUploadStatus.UPLOADED }
+                        val photoLabel = if (pending > 0) "$photoCount target photos ($pending queued)" else "$photoCount target photos"
+                        Text(
+                            text = photoLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (pending > 0) RangeColors.TacticalAmber else RangeColors.SyncEmerald
+                        )
+                    }
+                }
+            }
+
+            session.notes?.takeIf { it.isNotBlank() }?.let { note ->
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionDetailDialog(
+    session: Session,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("${session.sessionType.label} • ${session.sessionDate}")
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val meta = listOfNotNull(
+                    session.location,
+                    session.instructorOrOrg,
+                    session.durationMinutes?.let { "$it min" }
+                ).joinToString(" • ")
+                if (meta.isNotBlank()) {
+                    Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                HorizontalDivider()
+
+                session.firearmEntries.forEach { entry ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(entry.firearmNameSnapshot, fontWeight = FontWeight.Bold)
+                            if (session.sessionType != SessionType.DRY_FIRE) {
+                                Text("${entry.roundsFired} rds", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        val ammo = listOfNotNull(
+                            entry.ammoGrain?.let { "${it}gr" },
+                            entry.ammoType,
+                            entry.ammoBrand
+                        ).joinToString(" ")
+                        if (ammo.isNotBlank()) {
+                            Text("Ammo: $ammo", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        entry.drills.forEach { drill ->
+                            val metrics = listOfNotNull(
+                                drill.distanceYds?.let { "${it}yd" },
+                                drill.parTimeSec?.let { "Par ${it}s" },
+                                drill.firstShotSec?.let { "1st ${it}s" },
+                                drill.bestTimeSec?.let { "Best ${it}s" }
+                            ).joinToString(" • ")
+                            Text(
+                                text = "• ${drill.name}" + (if (metrics.isNotBlank()) " ($metrics)" else "") +
+                                    (drill.scoreOrNotes?.let { " — $it" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+
+                if (session.photos.isNotEmpty()) {
+                    HorizontalDivider()
+                    Text("Target Photos (${session.photos.size})", style = MaterialTheme.typography.labelLarge)
+                    session.photos.forEach { photo ->
+                        val statusColor = if (photo.uploadStatus == PhotoUploadStatus.UPLOADED) RangeColors.SyncEmerald else RangeColors.TacticalAmber
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = listOfNotNull(
+                                    photo.distanceYds?.let { "${it} yds" },
+                                    photo.caption ?: "Target photo"
+                                ).joinToString(" — "),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                text = photo.uploadStatus.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = statusColor
+                            )
+                        }
+                    }
+                }
+
+                session.notes?.takeIf { it.isNotBlank() }?.let { notes ->
+                    HorizontalDivider()
+                    Text("Takeaways & Notes", style = MaterialTheme.typography.labelLarge)
+                    Text(notes, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onEdit) {
+                Icon(RangeIcons.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Edit")
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    onClick = onDelete,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Delete")
+                }
+                OutlinedButton(onClick = onDismiss) {
+                    Text("Close")
+                }
+            }
+        }
+    )
+}
+
+fun sessionTypeColor(type: SessionType): Color = when (type) {
+    SessionType.LIVE_FIRE -> RangeColors.TacticalOrange
+    SessionType.DRY_FIRE -> RangeColors.SkyInfo
+    SessionType.CLASS -> RangeColors.TacticalAmber
+    SessionType.MATCH -> RangeColors.PurpleMatch
+}
+
+fun formatNumber(value: Int): String {
+    val s = value.toString()
+    if (s.length <= 3) return s
+    val sb = StringBuilder()
+    var count = 0
+    for (i in s.length - 1 downTo 0) {
+        sb.append(s[i])
+        count++
+        if (count % 3 == 0 && i != 0 && s[i - 1] != '-') sb.append(',')
+    }
+    return sb.reverse().toString()
+}
