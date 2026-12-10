@@ -77,9 +77,6 @@ fun RangeVaultApp(
                 AuthScreen(
                     state = state,
                     onGoogleSignIn = viewModel::signInWithGoogle,
-                    onEmailSignIn = viewModel::signInWithEmail,
-                    onEmailSignUp = viewModel::signUpWithEmail,
-                    onMagicLink = viewModel::sendMagicLink,
                     onEnterDemoMode = viewModel::enterDemoMode
                 )
                 return@Surface

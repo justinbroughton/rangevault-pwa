@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,19 +22,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.icons.RangeIcons
@@ -45,15 +37,8 @@ import com.rangevault.ui.theme.RangeColors
 fun AuthScreen(
     state: RangeVaultUiState,
     onGoogleSignIn: () -> Unit,
-    onEmailSignIn: (String, String) -> Unit,
-    onEmailSignUp: (String, String) -> Unit,
-    onMagicLink: (String) -> Unit,
     onEnterDemoMode: () -> Unit
 ) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var isCreateAccount by remember { mutableStateOf(false) }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -112,7 +97,7 @@ fun AuthScreen(
                                 color = RangeColors.TacticalAmber
                             )
                             Text(
-                                text = "Copy firebase-config.example.js to firebase-config.js with your Firebase Web App keys to enable cloud sync, or launch Offline Demo Mode right now.",
+                                text = "Copy firebase-config.example.js to firebase-config.js with your Firebase Web App keys to sign in with Google, or launch Offline Demo Mode right now.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -126,70 +111,17 @@ fun AuthScreen(
                     ) {
                         Text("Launch Offline Demo Mode", fontWeight = FontWeight.Bold)
                     }
-                }
-
-                if (state.isFirebaseConfigured) {
+                } else {
                     Button(
                         onClick = onGoogleSignIn,
                         enabled = !state.authBusy,
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         if (state.authBusy) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         } else {
                             Text("Continue with Google", fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                        Text("or email", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        HorizontalDivider(modifier = Modifier.weight(1f))
-                    }
-
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text("Email") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text(if (isCreateAccount) "Password (12+ chars)" else "Password") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Button(
-                        onClick = {
-                            if (isCreateAccount) onEmailSignUp(email, password)
-                            else onEmailSignIn(email, password)
-                        },
-                        enabled = !state.authBusy,
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(if (isCreateAccount) "Create Account" else "Sign In with Email")
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        TextButton(onClick = { isCreateAccount = !isCreateAccount }) {
-                            Text(if (isCreateAccount) "Have an account? Sign in" else "Create account")
-                        }
-                        TextButton(onClick = { onMagicLink(email) }, enabled = !state.authBusy) {
-                            Text("Send Magic Link")
                         }
                     }
 
@@ -236,7 +168,7 @@ fun AuthScreen(
 
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Firestore persistent cache enabled • Works offline inside concrete indoor ranges",
+                    text = "Google Sign-In + Firestore persistent cache • Works offline inside concrete indoor ranges",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
