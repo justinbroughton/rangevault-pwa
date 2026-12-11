@@ -58,6 +58,15 @@
         ]
       },
       {
+        "source": "/",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
         "source": "/@(index.html|boot.js|styles.css|firebase-config.js|manifest.json|rangevault-wasm.js)",
         "headers": [
           {

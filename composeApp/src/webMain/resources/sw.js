@@ -1,4 +1,4 @@
-/* RangeVault Offline-First Service Worker (Build-Stamped Cache + Non-Intrusive Update Banner) */
+/* RangeVault Offline-First Service Worker (Build-Stamped Cache + MIME-Guarded + Non-Intrusive Update Banner) */
 const CACHE_NAME = "rangevault-shell-__BUILD_VERSION__";
 
 const APP_SHELL_URLS = [
@@ -37,6 +37,15 @@ self.addEventListener("message", (event) => {
   }
 });
 
+function hasExpectedContentType(res, pathname) {
+  const ct = (res.headers.get("content-type") || "").toLowerCase();
+  if (pathname.endsWith(".wasm")) return ct.includes("application/wasm");
+  if (pathname.endsWith(".js") || pathname.endsWith(".mjs")) return ct.includes("javascript");
+  if (pathname.endsWith(".css")) return ct.includes("text/css");
+  if (pathname.endsWith(".json")) return ct.includes("json");
+  return true;
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -50,7 +59,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) {
+          if (res.ok && (res.headers.get("content-type") || "").toLowerCase().includes("text/html")) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put("/index.html", copy));
           }
@@ -74,7 +83,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) {
+          if (res.ok && hasExpectedContentType(res, url.pathname)) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put(req, copy));
           }
@@ -90,9 +99,9 @@ self.addEventListener("fetch", (event) => {
   if (isImmutableAsset) {
     event.respondWith(
       caches.match(req).then((cached) => {
-        if (cached) return cached;
+        if (cached && hasExpectedContentType(cached, url.pathname)) return cached;
         return fetch(req).then((res) => {
-          if (res.ok) {
+          if (res.ok && hasExpectedContentType(res, url.pathname)) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put(req, copy));
           }
