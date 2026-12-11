@@ -90,7 +90,9 @@ fun RangeVaultApp(
                     onCancel = viewModel::closeSessionLogger,
                     onSave = viewModel::saveSession,
                     onDelete = viewModel::deleteSession,
-                    onCapturePhoto = viewModel::captureTargetPhoto
+                    onCapturePhoto = viewModel::captureTargetPhoto,
+                    onPickGooglePhotos = viewModel::pickTargetPhotoFromGooglePhotos,
+                    onPasteClipboardPhoto = viewModel::pasteTargetPhotoFromClipboard
                 )
                 return@Surface
             }

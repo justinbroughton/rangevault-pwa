@@ -334,11 +334,12 @@ class RangeVaultViewModel(
         }
     }
 
-    fun captureTargetPhoto(
+    private fun handleCapturedTargetPhoto(
         sessionId: String,
         firearmId: String?,
         distanceYds: Int?,
         caption: String?,
+        result: com.rangevault.platform.CapturedPhotoResult,
         onPhotoAdded: (SessionPhoto, Boolean, Boolean) -> Unit
     ) {
         val uid = _uiState.value.user?.uid ?: "demo-shooter"
@@ -348,36 +349,89 @@ class RangeVaultViewModel(
             .firstOrNull { it.id == firearmId }
             ?.attachmentsConfig
             ?.opticClickMoa ?: 1.0
+        val isOnlineDemo = _uiState.value.user?.isDemoMode == true && _uiState.value.syncStatus.isOnline
+        val initialAnalysis = TargetAnalyzer.analyze(
+            preset = TargetPreset.SPLATTERBURST_12,
+            targetDiameterIn = TargetPreset.SPLATTERBURST_12.defaultDiameterIn,
+            distanceYds = resolvedDistance,
+            calibration = result.calibration,
+            rawShots = result.candidateShots,
+            opticClickMoa = firearmClickMoa
+        )
+        val photo = SessionPhoto(
+            photoId = result.photoId,
+            storagePath = "users/$uid/sessions/$resolvedSessionId/${result.photoId}.webp",
+            downloadUrl = if (isOnlineDemo) result.previewDataUrl else null,
+            firearmId = firearmId,
+            distanceYds = resolvedDistance,
+            caption = caption?.trim()?.takeIf { it.isNotEmpty() },
+            uploadStatus = if (isOnlineDemo) PhotoUploadStatus.UPLOADED else PhotoUploadStatus.PENDING_OFFLINE,
+            thumbnailDataUrl = result.thumbnailDataUrl,
+            analysis = initialAnalysis,
+            localPreviewUrl = result.previewDataUrl
+        )
+        onPhotoAdded(photo, result.autoCalibrated, result.hasRaggedCluster)
+    }
 
+    fun captureTargetPhoto(
+        sessionId: String,
+        firearmId: String?,
+        distanceYds: Int?,
+        caption: String?,
+        onPhotoAdded: (SessionPhoto, Boolean, Boolean) -> Unit
+    ) {
+        val uid = _uiState.value.user?.uid ?: "demo-shooter"
+        val resolvedSessionId = sessionId.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
         PlatformBridge.captureAndQueuePhoto(
             userId = uid,
             sessionId = resolvedSessionId,
             onCaptured = { result ->
-                val isOnlineDemo = _uiState.value.user?.isDemoMode == true && _uiState.value.syncStatus.isOnline
-                val initialAnalysis = TargetAnalyzer.analyze(
-                    preset = TargetPreset.SPLATTERBURST_12,
-                    targetDiameterIn = TargetPreset.SPLATTERBURST_12.defaultDiameterIn,
-                    distanceYds = resolvedDistance,
-                    calibration = result.calibration,
-                    rawShots = result.candidateShots,
-                    opticClickMoa = firearmClickMoa
-                )
-                val photo = SessionPhoto(
-                    photoId = result.photoId,
-                    storagePath = "users/$uid/sessions/$resolvedSessionId/${result.photoId}.webp",
-                    downloadUrl = if (isOnlineDemo) result.previewDataUrl else null,
-                    firearmId = firearmId,
-                    distanceYds = resolvedDistance,
-                    caption = caption?.trim()?.takeIf { it.isNotEmpty() },
-                    uploadStatus = if (isOnlineDemo) PhotoUploadStatus.UPLOADED else PhotoUploadStatus.PENDING_OFFLINE,
-                    thumbnailDataUrl = result.thumbnailDataUrl,
-                    analysis = initialAnalysis,
-                    localPreviewUrl = result.previewDataUrl
-                )
-                onPhotoAdded(photo, result.autoCalibrated, result.hasRaggedCluster)
+                handleCapturedTargetPhoto(resolvedSessionId, firearmId, distanceYds, caption, result, onPhotoAdded)
             },
             onError = { err ->
                 _uiState.update { it.copy(bannerMessage = "Photo capture error: $err") }
+            }
+        )
+    }
+
+    fun pickTargetPhotoFromGooglePhotos(
+        sessionId: String,
+        firearmId: String?,
+        distanceYds: Int?,
+        caption: String?,
+        onPhotoAdded: (SessionPhoto, Boolean, Boolean) -> Unit
+    ) {
+        val uid = _uiState.value.user?.uid ?: "demo-shooter"
+        val resolvedSessionId = sessionId.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
+        PlatformBridge.pickTargetPhotoFromGooglePhotos(
+            userId = uid,
+            sessionId = resolvedSessionId,
+            onCaptured = { result ->
+                handleCapturedTargetPhoto(resolvedSessionId, firearmId, distanceYds, caption, result, onPhotoAdded)
+            },
+            onError = { err ->
+                _uiState.update { it.copy(bannerMessage = err) }
+            }
+        )
+    }
+
+    fun pasteTargetPhotoFromClipboard(
+        sessionId: String,
+        firearmId: String?,
+        distanceYds: Int?,
+        caption: String?,
+        onPhotoAdded: (SessionPhoto, Boolean, Boolean) -> Unit
+    ) {
+        val uid = _uiState.value.user?.uid ?: "demo-shooter"
+        val resolvedSessionId = sessionId.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
+        PlatformBridge.pasteTargetPhotoFromClipboard(
+            userId = uid,
+            sessionId = resolvedSessionId,
+            onCaptured = { result ->
+                handleCapturedTargetPhoto(resolvedSessionId, firearmId, distanceYds, caption, result, onPhotoAdded)
+            },
+            onError = { err ->
+                _uiState.update { it.copy(bannerMessage = err) }
             }
         )
     }

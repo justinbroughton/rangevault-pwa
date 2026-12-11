@@ -65,6 +65,18 @@ expect object PlatformBridge {
         onCaptured: (CapturedPhotoResult) -> Unit,
         onError: (String) -> Unit
     )
+    fun pickTargetPhotoFromGooglePhotos(
+        userId: String,
+        sessionId: String,
+        onCaptured: (CapturedPhotoResult) -> Unit,
+        onError: (String) -> Unit
+    )
+    fun pasteTargetPhotoFromClipboard(
+        userId: String,
+        sessionId: String,
+        onCaptured: (CapturedPhotoResult) -> Unit,
+        onError: (String) -> Unit
+    )
     fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,

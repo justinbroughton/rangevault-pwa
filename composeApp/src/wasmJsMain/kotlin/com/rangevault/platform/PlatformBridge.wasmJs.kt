@@ -25,6 +25,8 @@ private external object NativeRangeBridge {
     fun triggerTextDownload(filename: String, mimeType: String, content: String)
     fun pickCsvFile(onLoaded: (String, String) -> Unit, onError: (String) -> Unit)
     fun captureAndQueuePhoto(userId: String, sessionId: String, onCaptured: (String) -> Unit, onError: (String) -> Unit)
+    fun pickTargetPhotoFromGooglePhotos(userId: String, sessionId: String, onCaptured: (String) -> Unit, onError: (String) -> Unit)
+    fun pasteTargetPhotoFromClipboard(userId: String, sessionId: String, onCaptured: (String) -> Unit, onError: (String) -> Unit)
     fun flushPendingPhotos(userId: String, onUploaded: (String) -> Unit, onPendingCountChanged: (Int) -> Unit)
     fun getPendingPhotoCount(onCount: (Int) -> Unit)
     fun deletePendingPhoto(photoId: String)
@@ -85,6 +87,42 @@ actual object PlatformBridge {
                 runCatching { json.decodeFromString<CapturedPhotoResult>(raw) }
                     .onSuccess(onCaptured)
                     .onFailure { onError("Failed to parse captured photo metadata.") }
+            },
+            onError
+        )
+    }
+
+    actual fun pickTargetPhotoFromGooglePhotos(
+        userId: String,
+        sessionId: String,
+        onCaptured: (CapturedPhotoResult) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        NativeRangeBridge.pickTargetPhotoFromGooglePhotos(
+            userId,
+            sessionId,
+            { raw ->
+                runCatching { json.decodeFromString<CapturedPhotoResult>(raw) }
+                    .onSuccess(onCaptured)
+                    .onFailure { onError("Failed to parse Google Photos metadata.") }
+            },
+            onError
+        )
+    }
+
+    actual fun pasteTargetPhotoFromClipboard(
+        userId: String,
+        sessionId: String,
+        onCaptured: (CapturedPhotoResult) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        NativeRangeBridge.pasteTargetPhotoFromClipboard(
+            userId,
+            sessionId,
+            { raw ->
+                runCatching { json.decodeFromString<CapturedPhotoResult>(raw) }
+                    .onSuccess(onCaptured)
+                    .onFailure { onError("Failed to parse clipboard photo metadata.") }
             },
             onError
         )

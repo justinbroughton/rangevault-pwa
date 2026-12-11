@@ -70,7 +70,9 @@ fun SessionLoggerScreen(
     onCancel: () -> Unit,
     onSave: (Session) -> Unit,
     onDelete: (String) -> Unit,
-    onCapturePhoto: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit
+    onCapturePhoto: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit,
+    onPickGooglePhotos: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit,
+    onPasteClipboardPhoto: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit
 ) {
     val activeFirearms = remember(state.firearms) { state.firearms.filter { it.isActive } }
     val draftSessionId = remember(editingSession) {
@@ -402,6 +404,54 @@ fun SessionLoggerScreen(
                             Icon(RangeIcons.Camera, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Attach & Analyze Target Photo", fontWeight = FontWeight.Bold)
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (state.isFirebaseConfigured && state.user?.isDemoMode != true) {
+                                OutlinedButton(
+                                    onClick = {
+                                        onPickGooglePhotos(
+                                            draftSessionId,
+                                            entries.firstOrNull()?.firearmId,
+                                            photoDistanceDraft.toIntOrNull(),
+                                            photoCaptionDraft.takeIf { it.isNotBlank() }
+                                        ) { added, autoCal, ragged ->
+                                            photos.add(added)
+                                            photoCaptionDraft = ""
+                                            analyzingAutoHint = autoCal
+                                            analyzingRaggedHint = ragged
+                                            analyzingPhotoIndex = photos.lastIndex
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("Google Photos")
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    onPasteClipboardPhoto(
+                                        draftSessionId,
+                                        entries.firstOrNull()?.firearmId,
+                                        photoDistanceDraft.toIntOrNull(),
+                                        photoCaptionDraft.takeIf { it.isNotBlank() }
+                                    ) { added, autoCal, ragged ->
+                                        photos.add(added)
+                                        photoCaptionDraft = ""
+                                        analyzingAutoHint = autoCal
+                                        analyzingRaggedHint = ragged
+                                        analyzingPhotoIndex = photos.lastIndex
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Paste Image")
+                            }
                         }
 
                         photos.forEachIndexed { pIdx, photo ->
