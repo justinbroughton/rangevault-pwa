@@ -59,14 +59,6 @@ function getFirebaseConfig() {
   const cfg = globalThis.__RANGEVAULT_FIREBASE_CONFIG__;
   if (!cfg || typeof cfg !== "object") return null;
   if (!cfg.apiKey || !cfg.projectId || !cfg.appId) return null;
-  // On Firebase Hosting (*.web.app / *.firebaseapp.com), use the current hostname as authDomain
-  // so /__/auth/* is same-origin and avoids mobile third-party storage partitioning blocks.
-  if (typeof window !== "undefined" && window.location) {
-    const host = window.location.hostname || "";
-    if (host.endsWith(".web.app") || host.endsWith(".firebaseapp.com")) {
-      return { ...cfg, authDomain: host };
-    }
-  }
   return cfg;
 }
 
