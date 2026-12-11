@@ -322,9 +322,13 @@ fun DataImportExportScreen(
                                 )
                             }
                         }
+                        val firearmsSummary = if (s.firearmEntries.isEmpty()) {
+                            "No firearm specified"
+                        } else {
+                            s.firearmEntries.joinToString(" + ") { "${it.firearmNameSnapshot} (${it.roundsFired} rds, ${it.drills.size} drills)" }
+                        }
                         Text(
-                            text = "Rows ${item.sourceRowNumbers.joinToString(", ")} • ${s.location ?: "No location"} • " +
-                                s.firearmEntries.joinToString(" + ") { "${it.firearmNameSnapshot} (${it.roundsFired} rds, ${it.drills.size} drills)" },
+                            text = "Rows ${item.sourceRowNumbers.joinToString(", ")} • ${s.location ?: "No location"} • $firearmsSummary",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

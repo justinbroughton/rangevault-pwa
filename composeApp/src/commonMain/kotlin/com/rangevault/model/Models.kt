@@ -11,8 +11,10 @@ enum class SessionType(val label: String) {
     MATCH("Match");
 
     companion object {
-        fun fromFlexibleString(raw: String): SessionType {
-            val normalized = raw.trim().uppercase()
+        fun fromFlexibleStringOrNull(raw: String): SessionType? {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty() || trimmed.equals("null", ignoreCase = true)) return null
+            val normalized = trimmed.uppercase()
                 .replace('-', '_')
                 .replace(' ', '_')
             return when (normalized) {
@@ -20,9 +22,12 @@ enum class SessionType(val label: String) {
                 "DRY_FIRE", "DRYFIRE", "DRY" -> DRY_FIRE
                 "CLASS", "TRAINING", "COURSE" -> CLASS
                 "MATCH", "COMPETITION", "USPSA", "IDPA", "STEEL" -> MATCH
-                else -> LIVE_FIRE
+                else -> null
             }
         }
+
+        fun fromFlexibleString(raw: String): SessionType =
+            fromFlexibleStringOrNull(raw) ?: LIVE_FIRE
     }
 }
 

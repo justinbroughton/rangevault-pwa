@@ -9,8 +9,8 @@ import com.rangevault.model.SessionType
 
 enum class CsvTargetField(val label: String, val required: Boolean = false) {
     DATE("Date (YYYY-MM-DD)", required = true),
-    SESSION_TYPE("Session Type"),
-    FIREARM("Firearm Name", required = true),
+    SESSION_TYPE("Session Type", required = true),
+    FIREARM("Firearm Name"),
     ROUNDS_FIRED("Rounds Fired"),
     AMMO_GRAIN("Ammo Grain"),
     AMMO_TYPE("Ammo Type"),
@@ -237,7 +237,7 @@ object CsvEngine {
             val rowNum: Int,
             val date: String,
             val sessionType: SessionType,
-            val firearmName: String,
+            val firearmName: String?,
             val roundsFired: Int,
             val ammoGrain: Int?,
             val ammoType: String?,
@@ -266,26 +266,32 @@ object CsvEngine {
             return getOrNull(idx)?.trim() ?: ""
         }
 
+        fun List<String>.optionalCell(field: CsvTargetField): String? {
+            val v = cell(field)
+            return if (v.isBlank() || v.equals("null", ignoreCase = true)) null else v
+        }
+
         val parsedRows = mutableListOf<RawParsedRow>()
         val isoDateRegex = Regex("^\\d{4}-\\d{2}-\\d{2}$")
 
         table.rows.forEachIndexed { idx, row ->
             val rowNumber = idx + 2 // 1-based accounting for header
             val date = normalizeDate(row.cell(CsvTargetField.DATE))
-            val firearmName = row.cell(CsvTargetField.FIREARM)
+            val rawSessionType = row.cell(CsvTargetField.SESSION_TYPE)
 
             if (!isoDateRegex.matches(date)) {
-                rowErrors.add("Row $rowNumber: Invalid date '${row.cell(CsvTargetField.DATE)}' (expected YYYY-MM-DD).")
+                rowErrors.add("Row $rowNumber: Invalid or missing date '${row.cell(CsvTargetField.DATE)}' (expected YYYY-MM-DD).")
                 return@forEachIndexed
             }
-            if (firearmName.isBlank()) {
-                rowErrors.add("Row $rowNumber: Missing firearm name.")
+            val sessionType = SessionType.fromFlexibleStringOrNull(rawSessionType)
+            if (sessionType == null) {
+                rowErrors.add("Row $rowNumber: Invalid or missing session_type '$rawSessionType' (expected LIVE_FIRE, DRY_FIRE, CLASS, or MATCH).")
                 return@forEachIndexed
             }
 
-            val sessionType = SessionType.fromFlexibleString(row.cell(CsvTargetField.SESSION_TYPE))
-            val roundsRaw = row.cell(CsvTargetField.ROUNDS_FIRED)
-            val rounds = if (sessionType == SessionType.DRY_FIRE) 0 else (roundsRaw.toIntOrNull()?.coerceAtLeast(0) ?: 0)
+            val firearmName = row.optionalCell(CsvTargetField.FIREARM)
+            val roundsRaw = row.optionalCell(CsvTargetField.ROUNDS_FIRED)
+            val rounds = if (sessionType == SessionType.DRY_FIRE) 0 else (roundsRaw?.toIntOrNull()?.coerceAtLeast(0) ?: 0)
 
             parsedRows.add(
                 RawParsedRow(
@@ -294,19 +300,19 @@ object CsvEngine {
                     sessionType = sessionType,
                     firearmName = firearmName,
                     roundsFired = rounds,
-                    ammoGrain = row.cell(CsvTargetField.AMMO_GRAIN).replace(Regex("[^0-9]"), "").toIntOrNull(),
-                    ammoType = row.cell(CsvTargetField.AMMO_TYPE).takeIf { it.isNotBlank() },
-                    ammoBrand = row.cell(CsvTargetField.AMMO_BRAND).takeIf { it.isNotBlank() },
-                    location = row.cell(CsvTargetField.LOCATION).takeIf { it.isNotBlank() },
-                    instructorOrOrg = row.cell(CsvTargetField.INSTRUCTOR_OR_ORG).takeIf { it.isNotBlank() },
-                    durationMinutes = row.cell(CsvTargetField.DURATION_MINUTES).toIntOrNull()?.coerceAtLeast(0),
-                    drillName = row.cell(CsvTargetField.DRILL_NAME).takeIf { it.isNotBlank() },
-                    distanceYds = row.cell(CsvTargetField.DISTANCE_YDS).toIntOrNull()?.coerceAtLeast(0),
-                    parTimeSec = row.cell(CsvTargetField.PAR_TIME_SEC).toDoubleOrNull(),
-                    firstShotSec = row.cell(CsvTargetField.FIRST_SHOT_SEC).toDoubleOrNull(),
-                    bestTimeSec = row.cell(CsvTargetField.BEST_TIME_SEC).toDoubleOrNull(),
-                    drillNotes = row.cell(CsvTargetField.DRILL_NOTES).takeIf { it.isNotBlank() },
-                    notes = row.cell(CsvTargetField.NOTES).takeIf { it.isNotBlank() }
+                    ammoGrain = row.optionalCell(CsvTargetField.AMMO_GRAIN)?.replace(Regex("[^0-9]"), "")?.toIntOrNull(),
+                    ammoType = row.optionalCell(CsvTargetField.AMMO_TYPE),
+                    ammoBrand = row.optionalCell(CsvTargetField.AMMO_BRAND),
+                    location = row.optionalCell(CsvTargetField.LOCATION),
+                    instructorOrOrg = row.optionalCell(CsvTargetField.INSTRUCTOR_OR_ORG),
+                    durationMinutes = row.optionalCell(CsvTargetField.DURATION_MINUTES)?.toIntOrNull()?.coerceAtLeast(0),
+                    drillName = row.optionalCell(CsvTargetField.DRILL_NAME),
+                    distanceYds = row.optionalCell(CsvTargetField.DISTANCE_YDS)?.toIntOrNull()?.coerceAtLeast(0),
+                    parTimeSec = row.optionalCell(CsvTargetField.PAR_TIME_SEC)?.toDoubleOrNull(),
+                    firstShotSec = row.optionalCell(CsvTargetField.FIRST_SHOT_SEC)?.toDoubleOrNull(),
+                    bestTimeSec = row.optionalCell(CsvTargetField.BEST_TIME_SEC)?.toDoubleOrNull(),
+                    drillNotes = row.optionalCell(CsvTargetField.DRILL_NOTES),
+                    notes = row.optionalCell(CsvTargetField.NOTES)
                 )
             )
         }
@@ -339,17 +345,9 @@ object CsvEngine {
             // Merge entries per firearm within the same grouped session
             val entriesByFirearmLower = linkedMapOf<String, FirearmEntry>()
             val sessionNotesParts = LinkedHashSet<String>()
+            var unspecifiedRounds = 0
 
             for (row in group) {
-                val lowerName = row.firearmName.lowercase()
-                val existing = firearmByLowerName[lowerName]
-                val resolvedId = existing?.id ?: RoundCountCalculator.slugify(row.firearmName)
-                val resolvedName = existing?.name ?: row.firearmName
-
-                if (existing == null) {
-                    if (resolvedName !in unmatched) unmatched.add(resolvedName)
-                }
-
                 val drill = row.drillName?.let {
                     DrillEntry(
                         name = it,
@@ -361,42 +359,82 @@ object CsvEngine {
                     )
                 }
 
-                val prevEntry = entriesByFirearmLower[lowerName]
-                if (prevEntry == null) {
-                    entriesByFirearmLower[lowerName] = FirearmEntry(
-                        firearmId = resolvedId,
-                        firearmNameSnapshot = resolvedName,
-                        roundsFired = row.roundsFired,
-                        ammoBrand = row.ammoBrand,
-                        ammoGrain = row.ammoGrain,
-                        ammoType = row.ammoType,
-                        drills = listOfNotNull(drill)
-                    )
+                val rawFirearm = row.firearmName
+                if (rawFirearm != null) {
+                    val lowerName = rawFirearm.lowercase()
+                    val existing = firearmByLowerName[lowerName]
+                    val resolvedId = existing?.id ?: RoundCountCalculator.slugify(rawFirearm)
+                    val resolvedName = existing?.name ?: rawFirearm
+
+                    if (existing == null) {
+                        if (resolvedName !in unmatched) unmatched.add(resolvedName)
+                    }
+
+                    val prevEntry = entriesByFirearmLower[lowerName]
+                    if (prevEntry == null) {
+                        entriesByFirearmLower[lowerName] = FirearmEntry(
+                            firearmId = resolvedId,
+                            firearmNameSnapshot = resolvedName,
+                            roundsFired = row.roundsFired,
+                            ammoBrand = row.ammoBrand,
+                            ammoGrain = row.ammoGrain,
+                            ammoType = row.ammoType,
+                            drills = listOfNotNull(drill)
+                        )
+                    } else {
+                        entriesByFirearmLower[lowerName] = prevEntry.copy(
+                            roundsFired = prevEntry.roundsFired + row.roundsFired,
+                            ammoBrand = prevEntry.ammoBrand ?: row.ammoBrand,
+                            ammoGrain = prevEntry.ammoGrain ?: row.ammoGrain,
+                            ammoType = prevEntry.ammoType ?: row.ammoType,
+                            drills = prevEntry.drills + listOfNotNull(drill)
+                        )
+                    }
                 } else {
-                    entriesByFirearmLower[lowerName] = prevEntry.copy(
-                        roundsFired = prevEntry.roundsFired + row.roundsFired,
-                        ammoBrand = prevEntry.ammoBrand ?: row.ammoBrand,
-                        ammoGrain = prevEntry.ammoGrain ?: row.ammoGrain,
-                        ammoType = prevEntry.ammoType ?: row.ammoType,
-                        drills = prevEntry.drills + listOfNotNull(drill)
-                    )
+                    val hasEntryDetail = drill != null || row.ammoBrand != null || row.ammoGrain != null || row.ammoType != null
+                    if (hasEntryDetail) {
+                        val key = ""
+                        val prevEntry = entriesByFirearmLower[key]
+                        if (prevEntry == null) {
+                            entriesByFirearmLower[key] = FirearmEntry(
+                                firearmId = "",
+                                firearmNameSnapshot = "Unspecified",
+                                roundsFired = row.roundsFired,
+                                ammoBrand = row.ammoBrand,
+                                ammoGrain = row.ammoGrain,
+                                ammoType = row.ammoType,
+                                drills = listOfNotNull(drill)
+                            )
+                        } else {
+                            entriesByFirearmLower[key] = prevEntry.copy(
+                                roundsFired = prevEntry.roundsFired + row.roundsFired,
+                                ammoBrand = prevEntry.ammoBrand ?: row.ammoBrand,
+                                ammoGrain = prevEntry.ammoGrain ?: row.ammoGrain,
+                                ammoType = prevEntry.ammoType ?: row.ammoType,
+                                drills = prevEntry.drills + listOfNotNull(drill)
+                            )
+                        }
+                    } else {
+                        unspecifiedRounds += row.roundsFired
+                    }
                 }
 
                 row.notes?.let { sessionNotesParts.add(it) }
             }
 
             val entries = entriesByFirearmLower.values.toList()
-            val totalRounds = if (first.sessionType == SessionType.DRY_FIRE) 0 else entries.sumOf { it.roundsFired }
+            val totalRounds = if (first.sessionType == SessionType.DRY_FIRE) 0 else entries.sumOf { it.roundsFired } + unspecifiedRounds
             val importHash = RoundCountCalculator.computeImportHash(
                 sessionDate = first.date,
                 sessionType = first.sessionType,
-                firearmNames = entries.map { it.firearmNameSnapshot },
+                firearmNames = entries.filter { it.firearmId.isNotBlank() }.map { it.firearmNameSnapshot },
                 totalRounds = totalRounds
             )
             val isDuplicate = importHash in existingImportHashes || !seenHashesInFile.add(importHash)
 
             if (!isDuplicate) {
                 for (entry in entries) {
+                    if (entry.firearmId.isBlank()) continue
                     val lower = entry.firearmNameSnapshot.lowercase()
                     if (firearmByLowerName[lower] == null) {
                         val cur = missingTracker[lower]
@@ -421,7 +459,7 @@ object CsvEngine {
                 instructorOrOrg = group.firstNotNullOfOrNull { it.instructorOrOrg },
                 durationMinutes = group.firstNotNullOfOrNull { it.durationMinutes },
                 totalRounds = totalRounds,
-                firearmIds = entries.map { it.firearmId }.distinct(),
+                firearmIds = entries.map { it.firearmId }.filter { it.isNotBlank() }.distinct(),
                 firearmEntries = entries,
                 photos = emptyList(),
                 notes = sessionNotesParts.joinToString("\n").takeIf { it.isNotBlank() },

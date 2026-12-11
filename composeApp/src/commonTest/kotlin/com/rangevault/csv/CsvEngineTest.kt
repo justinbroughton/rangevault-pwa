@@ -113,4 +113,55 @@ class CsvEngineTest {
         assertFalse(exported.contains(",=CMD"))
         assertTrue(exported.contains("'=CMD"))
     }
+
+    @Test
+    fun csvImportAllowsAllFieldsExceptDateAndSessionTypeToBeNullOrBlank() {
+        val csv = """
+            date,session_type,firearm,rounds_fired,ammo_grain,ammo_type,ammo_brand,location,instructor_or_org,duration_minutes,drill_name,distance_yds,par_time_sec,best_time_sec,notes
+            2026-12-01,DRY_FIRE,,,,,,,,,,,,,
+            2026-12-02,CLASS,null,null,null,null,null,null,null,null,null,null,null,null,null
+            2026-12-03,LIVE_FIRE,,100,,,,,,,,,,,
+            2026-12-04,,Staccato HD P4,50,,,,,,,,,,,
+        """.trimIndent()
+
+        val parsed = CsvEngine.parseCsv(csv)
+        val preview = CsvEngine.buildImportPreview(
+            table = parsed,
+            columnMapping = CsvEngine.autoMapHeaders(parsed.headers),
+            existingFirearms = emptyList(),
+            existingImportHashes = emptySet(),
+            createMissingFirearms = false
+        )
+
+        // First 3 rows succeed with zero missing firearms; 4th row fails due to missing session_type
+        assertEquals(3, preview.sessions.size)
+        assertEquals(0, preview.missingFirearms.size)
+        assertEquals(1, preview.rowErrors.size)
+        assertTrue(preview.rowErrors[0].contains("session_type"))
+
+        val s1 = preview.sessions[0].session
+        assertEquals(SessionType.DRY_FIRE, s1.sessionType)
+        assertEquals(0, s1.totalRounds)
+        assertTrue(s1.firearmIds.isEmpty())
+        assertTrue(s1.firearmEntries.isEmpty())
+        assertEquals(null, s1.location)
+        assertEquals(null, s1.notes)
+
+        val s2 = preview.sessions[1].session
+        assertEquals(SessionType.CLASS, s2.sessionType)
+        assertEquals(null, s2.location)
+        assertEquals(null, s2.instructorOrOrg)
+        assertEquals(null, s2.notes)
+
+        val s3 = preview.sessions[2].session
+        assertEquals(SessionType.LIVE_FIRE, s3.sessionType)
+        assertEquals(100, s3.totalRounds)
+        assertTrue(s3.firearmIds.isEmpty())
+
+        // WriteBatch chunk commits all 3 sessions without attempting to increment any nonexistent firearm doc
+        val chunks = CsvEngine.buildWriteBatchChunks(preview, createMissingFirearms = false)
+        assertEquals(1, chunks.size)
+        assertEquals(3, chunks[0].sessionsToCreate.size)
+        assertTrue(chunks[0].roundIncrements.isEmpty())
+    }
 }
