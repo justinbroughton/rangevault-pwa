@@ -54,6 +54,9 @@ let fbDb = null;
 let fbStorage = null;
 let googlePhotosAccessToken = null;
 let googlePhotosTokenExpiry = 0;
+let pendingGooglePhotosPicker = null;
+let activePickerPopup = null;
+let isGooglePhotosPickerBusy = false;
 let lastSyncMeta = { fromCache: false, hasPendingWrites: false };
 let syncMetaCallback = null;
 let swUpdateCallbacks = [];
@@ -400,8 +403,12 @@ export function pasteTargetPhotoFromClipboard(userId, sessionId, onCaptured, onE
   })();
 }
 
+function hasValidGooglePhotosToken() {
+  return Boolean(googlePhotosAccessToken && Date.now() < googlePhotosTokenExpiry - 60000);
+}
+
 async function acquireGooglePhotosToken() {
-  if (googlePhotosAccessToken && Date.now() < googlePhotosTokenExpiry - 60000) {
+  if (hasValidGooglePhotosToken()) {
     return googlePhotosAccessToken;
   }
   if (!fbAuth) {
@@ -409,9 +416,21 @@ async function acquireGooglePhotosToken() {
   }
   const provider = new GoogleAuthProvider();
   provider.addScope("https://www.googleapis.com/auth/photospicker.mediaitems.readonly");
-  const result = fbAuth.currentUser
-    ? await reauthenticateWithPopup(fbAuth.currentUser, provider)
-    : await signInWithPopup(fbAuth, provider);
+  let result;
+  try {
+    result = fbAuth.currentUser
+      ? await reauthenticateWithPopup(fbAuth.currentUser, provider)
+      : await signInWithPopup(fbAuth, provider);
+  } catch (err) {
+    const code = err && err.code ? String(err.code) : "";
+    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+      throw new Error("Google sign-in popup was closed before finishing. Click 'Google Photos' to try again.");
+    }
+    if (code === "auth/popup-blocked") {
+      throw new Error("Sign-in popup was blocked by your browser. Allow popups for range-vault.web.app and try again.");
+    }
+    throw new Error(friendlyAuthError(err));
+  }
   const cred = GoogleAuthProvider.credentialFromResult(result);
   if (!cred || !cred.accessToken) {
     throw new Error("Could not obtain Google Photos authorization token.");
@@ -428,6 +447,40 @@ function parsePollSeconds(durationStr) {
   return Math.max(2, Math.min(8, num));
 }
 
+function populateBlankPopupLoading(popup) {
+  try {
+    const doc = popup.document;
+    doc.title = "RangeVault — Opening Google Photos";
+    if (doc.body) {
+      doc.body.style.background = "#121212";
+      doc.body.style.color = "#e5e5e5";
+      doc.body.style.fontFamily = "system-ui, -apple-system, sans-serif";
+      doc.body.style.display = "flex";
+      doc.body.style.alignItems = "center";
+      doc.body.style.justifyContent = "center";
+      doc.body.style.height = "100vh";
+      doc.body.style.margin = "0";
+      const msg = doc.createElement("p");
+      msg.textContent = "Connecting to Google Photos Picker...";
+      doc.body.appendChild(msg);
+    }
+  } catch (_) {
+    // Cross-origin or closed popup; ignore safely
+  }
+}
+
+async function parseGoogleApiErrorMessage(res) {
+  try {
+    const json = await res.json();
+    if (json && json.error && typeof json.error.message === "string") {
+      return json.error.message;
+    }
+  } catch (_) {
+    // Ignore non-JSON body
+  }
+  return "";
+}
+
 export function pickTargetPhotoFromGooglePhotos(userId, sessionId, onCaptured, onError) {
   if (!fbAuth) {
     onError("Google Photos Picker requires live Firebase Google Sign-In.");
@@ -438,45 +491,124 @@ export function pickTargetPhotoFromGooglePhotos(userId, sessionId, onCaptured, o
     return;
   }
 
+  if (isGooglePhotosPickerBusy) {
+    if (activePickerPopup && !activePickerPopup.closed) {
+      try { activePickerPopup.focus(); } catch (_) {}
+      onError("Google Photos picker window is already open — select your target photo there and click Done.");
+    } else {
+      onError("Google Photos request is already in progress. Please wait a moment.");
+    }
+    return;
+  }
+
+  // Open popup synchronously inside the user-gesture click handler whenever possible
+  // so Chrome/Safari do not block window.open after an async fetch.
+  let preopenedPopup = null;
+  let resumedPending = null;
+  if (pendingGooglePhotosPicker && Date.now() - pendingGooglePhotosPicker.createdAt < 5 * 60 * 1000) {
+    resumedPending = pendingGooglePhotosPicker;
+    pendingGooglePhotosPicker = null;
+    preopenedPopup = window.open(resumedPending.autocloseUrl, "rangevault_gphotos_picker", "width=960,height=740");
+  } else if (hasValidGooglePhotosToken()) {
+    preopenedPopup = window.open("about:blank", "rangevault_gphotos_picker", "width=960,height=740");
+    if (preopenedPopup) {
+      populateBlankPopupLoading(preopenedPopup);
+    }
+  }
+
+  isGooglePhotosPickerBusy = true;
+
   (async () => {
-    let pickerPopup = null;
+    let pickerPopup = preopenedPopup;
+    activePickerPopup = pickerPopup;
     try {
-      const token = await acquireGooglePhotosToken();
+      let token;
+      let pickerSessionId;
+      let pollMs;
 
-      // Create Picker API session
-      const createRes = await fetch("https://photospicker.googleapis.com/v1/sessions", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          pickingConfig: { maxItemCount: "1" }
-        })
-      });
-
-      if (!createRes.ok) {
-        if (createRes.status === 403) {
-          throw new Error("Google Photos Picker API is not enabled yet in Google Cloud Console for project 'range-vault'.");
+      if (resumedPending) {
+        token = resumedPending.token;
+        pickerSessionId = resumedPending.pickerSessionId;
+        pollMs = resumedPending.pollMs;
+        if (!pickerPopup) {
+          pendingGooglePhotosPicker = resumedPending;
+          throw new Error("Popup blocked by browser. Allow popups for range-vault.web.app and click 'Google Photos' again, or use 'Paste Image'.");
         }
-        throw new Error(`Google Photos Picker session failed (HTTP ${createRes.status}).`);
-      }
+      } else {
+        const hadCachedToken = hasValidGooglePhotosToken();
+        token = await acquireGooglePhotosToken();
 
-      const pickerSession = await createRes.json();
-      const pickerSessionId = pickerSession.id;
-      const pickerUri = pickerSession.pickerUri;
-      if (!pickerSessionId || !pickerUri) {
-        throw new Error("Invalid Google Photos Picker session response.");
-      }
+        // Create Picker API session
+        const createRes = await fetch("https://photospicker.googleapis.com/v1/sessions", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            pickingConfig: { maxItemCount: "1" }
+          })
+        });
 
-      const autocloseUrl = pickerUri.endsWith("/autoclose") ? pickerUri : `${pickerUri}/autoclose`;
-      pickerPopup = window.open(autocloseUrl, "rangevault_gphotos_picker", "width=960,height=740");
-      if (!pickerPopup) {
-        throw new Error("Popup blocked by browser. Allow popups for range-vault.web.app or use Attach Target Photo.");
+        if (!createRes.ok) {
+          const apiMsg = await parseGoogleApiErrorMessage(createRes);
+          if (createRes.status === 401) {
+            googlePhotosAccessToken = null;
+            googlePhotosTokenExpiry = 0;
+            throw new Error("Google Photos authorization expired. Click 'Google Photos' again to reconnect.");
+          }
+          if (createRes.status === 403) {
+            if (/insufficient|scope|permission/i.test(apiMsg)) {
+              googlePhotosAccessToken = null;
+              googlePhotosTokenExpiry = 0;
+              throw new Error("Google Photos permission was not granted. Click 'Google Photos' again and check the access box, or use 'Paste Image'.");
+            }
+            throw new Error(
+              "Google Photos Picker API is not enabled in Google Cloud Console for project 'range-vault'. Enable 'Google Photos Picker API' in Cloud Console, or copy a photo and click 'Paste Image'."
+            );
+          }
+          throw new Error(
+            `Google Photos Picker session failed (HTTP ${createRes.status})${apiMsg ? `: ${apiMsg.slice(0, 140)}` : ""}.`
+          );
+        }
+
+        const pickerSession = await createRes.json();
+        pickerSessionId = pickerSession.id;
+        const pickerUri = pickerSession.pickerUri;
+        if (!pickerSessionId || !pickerUri) {
+          throw new Error("Invalid Google Photos Picker session response.");
+        }
+
+        const autocloseUrl = pickerUri.endsWith("/autoclose") ? pickerUri : `${pickerUri}/autoclose`;
+        pollMs = parsePollSeconds(pickerSession.pollingConfig && pickerSession.pollingConfig.pollInterval) * 1000;
+
+        if (pickerPopup && !pickerPopup.closed) {
+          pickerPopup.location.href = autocloseUrl;
+        } else {
+          pickerPopup = window.open(autocloseUrl, "rangevault_gphotos_picker", "width=960,height=740");
+          activePickerPopup = pickerPopup;
+        }
+
+        if (!pickerPopup) {
+          // On the first click, OAuth consent consumes the user-gesture window; save the ready session
+          // so the second click opens the picker synchronously with zero popup blocking.
+          pendingGooglePhotosPicker = {
+            pickerSessionId,
+            autocloseUrl,
+            pollMs,
+            token,
+            createdAt: Date.now()
+          };
+          if (!hadCachedToken) {
+            onError("Google Photos authorized! Click 'Google Photos' once more to open the picker window.");
+          } else {
+            onError("Popup blocked by browser. Allow popups for range-vault.web.app and click 'Google Photos' again, or use 'Paste Image'.");
+          }
+          return;
+        }
       }
 
       // Poll until user finishes selecting a photo or closes the picker
-      const pollMs = parsePollSeconds(pickerSession.pollingConfig && pickerSession.pollingConfig.pollInterval) * 1000;
       const deadline = Date.now() + 3 * 60 * 1000;
       let itemsReady = false;
 
@@ -558,6 +690,9 @@ export function pickTargetPhotoFromGooglePhotos(userId, sessionId, onCaptured, o
         pickerPopup.close();
       }
       onError(err && err.message ? err.message : "Google Photos Picker failed.");
+    } finally {
+      isGooglePhotosPickerBusy = false;
+      activePickerPopup = null;
     }
   })();
 }
@@ -746,6 +881,12 @@ export function sendEmailMagicLink(email, onSuccess, onError) {
 export function signOut(onComplete) {
   googlePhotosAccessToken = null;
   googlePhotosTokenExpiry = 0;
+  pendingGooglePhotosPicker = null;
+  isGooglePhotosPickerBusy = false;
+  if (activePickerPopup && !activePickerPopup.closed) {
+    try { activePickerPopup.close(); } catch (_) {}
+  }
+  activePickerPopup = null;
   if (!fbAuth) {
     onComplete();
     return;

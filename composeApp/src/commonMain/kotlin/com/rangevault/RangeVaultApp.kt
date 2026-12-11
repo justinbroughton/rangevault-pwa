@@ -84,16 +84,23 @@ fun RangeVaultApp(
             }
 
             if (state.isSessionLoggerOpen) {
-                SessionLoggerScreen(
-                    state = state,
-                    editingSession = state.editingSession,
-                    onCancel = viewModel::closeSessionLogger,
-                    onSave = viewModel::saveSession,
-                    onDelete = viewModel::deleteSession,
-                    onCapturePhoto = viewModel::captureTargetPhoto,
-                    onPickGooglePhotos = viewModel::pickTargetPhotoFromGooglePhotos,
-                    onPasteClipboardPhoto = viewModel::pasteTargetPhotoFromClipboard
-                )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    SessionLoggerScreen(
+                        state = state,
+                        editingSession = state.editingSession,
+                        onCancel = viewModel::closeSessionLogger,
+                        onSave = viewModel::saveSession,
+                        onDelete = viewModel::deleteSession,
+                        onCapturePhoto = viewModel::captureTargetPhoto,
+                        onPickGooglePhotos = viewModel::pickTargetPhotoFromGooglePhotos,
+                        onPasteClipboardPhoto = viewModel::pasteTargetPhotoFromClipboard,
+                        onDismissPhotoStatus = viewModel::dismissPhotoStatus
+                    )
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
                 return@Surface
             }
 

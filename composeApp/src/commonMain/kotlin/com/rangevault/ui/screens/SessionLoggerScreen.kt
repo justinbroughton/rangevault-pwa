@@ -72,7 +72,8 @@ fun SessionLoggerScreen(
     onDelete: (String) -> Unit,
     onCapturePhoto: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit,
     onPickGooglePhotos: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit,
-    onPasteClipboardPhoto: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit
+    onPasteClipboardPhoto: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit,
+    onDismissPhotoStatus: () -> Unit = {}
 ) {
     val activeFirearms = remember(state.firearms) { state.firearms.filter { it.isActive } }
     val draftSessionId = remember(editingSession) {
@@ -412,6 +413,7 @@ fun SessionLoggerScreen(
                         ) {
                             if (state.isFirebaseConfigured && state.user?.isDemoMode != true) {
                                 OutlinedButton(
+                                    enabled = !state.photoPickerBusy,
                                     onClick = {
                                         onPickGooglePhotos(
                                             draftSessionId,
@@ -429,7 +431,7 @@ fun SessionLoggerScreen(
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Text("Google Photos")
+                                    Text(if (state.photoPickerBusy) "Opening..." else "Google Photos")
                                 }
                             }
                             OutlinedButton(
@@ -451,6 +453,46 @@ fun SessionLoggerScreen(
                                 shape = RoundedCornerShape(10.dp)
                             ) {
                                 Text("Paste Image")
+                            }
+                        }
+
+                        state.photoStatusMessage?.let { statusMsg ->
+                            val statusColor = when {
+                                state.photoStatusIsError -> MaterialTheme.colorScheme.error
+                                state.photoPickerBusy -> MaterialTheme.colorScheme.primary
+                                else -> RangeColors.TacticalAmber
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = statusColor.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.45f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = statusMsg,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = statusColor,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (!state.photoPickerBusy) {
+                                        IconButton(
+                                            onClick = onDismissPhotoStatus,
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = RangeIcons.Close,
+                                                contentDescription = "Dismiss message",
+                                                tint = statusColor,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
 

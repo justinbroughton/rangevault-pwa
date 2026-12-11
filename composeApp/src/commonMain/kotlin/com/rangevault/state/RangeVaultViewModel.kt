@@ -75,6 +75,9 @@ data class RangeVaultUiState(
     val authBusy: Boolean = false,
     val authError: String? = null,
     val authInfo: String? = null,
+    val photoPickerBusy: Boolean = false,
+    val photoStatusMessage: String? = null,
+    val photoStatusIsError: Boolean = false,
     val bannerMessage: String? = null
 )
 
@@ -256,6 +259,10 @@ class RangeVaultViewModel(
         _uiState.update { it.copy(bannerMessage = null) }
     }
 
+    fun dismissPhotoStatus() {
+        _uiState.update { it.copy(photoStatusMessage = null, photoStatusIsError = false) }
+    }
+
     fun applyServiceWorkerUpdate() {
         PlatformBridge.applyServiceWorkerUpdate()
     }
@@ -275,15 +282,41 @@ class RangeVaultViewModel(
     // --- Session Logger & Detail Actions ---
 
     fun openNewSessionLogger() {
-        _uiState.update { it.copy(editingSession = null, isSessionLoggerOpen = true, viewingSession = null) }
+        _uiState.update {
+            it.copy(
+                editingSession = null,
+                isSessionLoggerOpen = true,
+                viewingSession = null,
+                photoPickerBusy = false,
+                photoStatusMessage = null,
+                photoStatusIsError = false
+            )
+        }
     }
 
     fun openEditSessionLogger(session: Session) {
-        _uiState.update { it.copy(editingSession = session, isSessionLoggerOpen = true, viewingSession = null) }
+        _uiState.update {
+            it.copy(
+                editingSession = session,
+                isSessionLoggerOpen = true,
+                viewingSession = null,
+                photoPickerBusy = false,
+                photoStatusMessage = null,
+                photoStatusIsError = false
+            )
+        }
     }
 
     fun closeSessionLogger() {
-        _uiState.update { it.copy(editingSession = null, isSessionLoggerOpen = false) }
+        _uiState.update {
+            it.copy(
+                editingSession = null,
+                isSessionLoggerOpen = false,
+                photoPickerBusy = false,
+                photoStatusMessage = null,
+                photoStatusIsError = false
+            )
+        }
     }
 
     fun openSessionDetail(session: Session) {
@@ -382,14 +415,17 @@ class RangeVaultViewModel(
     ) {
         val uid = _uiState.value.user?.uid ?: "demo-shooter"
         val resolvedSessionId = sessionId.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
+        _uiState.update { it.copy(photoStatusMessage = null, photoStatusIsError = false) }
         PlatformBridge.captureAndQueuePhoto(
             userId = uid,
             sessionId = resolvedSessionId,
             onCaptured = { result ->
+                _uiState.update { it.copy(photoStatusMessage = null, photoStatusIsError = false) }
                 handleCapturedTargetPhoto(resolvedSessionId, firearmId, distanceYds, caption, result, onPhotoAdded)
             },
             onError = { err ->
-                _uiState.update { it.copy(bannerMessage = "Photo capture error: $err") }
+                val msg = "Photo capture error: $err"
+                _uiState.update { it.copy(photoStatusMessage = msg, photoStatusIsError = true, bannerMessage = msg) }
             }
         )
     }
@@ -403,14 +439,37 @@ class RangeVaultViewModel(
     ) {
         val uid = _uiState.value.user?.uid ?: "demo-shooter"
         val resolvedSessionId = sessionId.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
+        _uiState.update {
+            it.copy(
+                photoPickerBusy = true,
+                photoStatusMessage = "Connecting to Google Photos...",
+                photoStatusIsError = false
+            )
+        }
         PlatformBridge.pickTargetPhotoFromGooglePhotos(
             userId = uid,
             sessionId = resolvedSessionId,
             onCaptured = { result ->
+                _uiState.update {
+                    it.copy(
+                        photoPickerBusy = false,
+                        photoStatusMessage = null,
+                        photoStatusIsError = false
+                    )
+                }
                 handleCapturedTargetPhoto(resolvedSessionId, firearmId, distanceYds, caption, result, onPhotoAdded)
             },
             onError = { err ->
-                _uiState.update { it.copy(bannerMessage = err) }
+                val isInfoPrompt = err.startsWith("Google Photos authorized!") ||
+                    err.startsWith("Google Photos picker window is already open")
+                _uiState.update {
+                    it.copy(
+                        photoPickerBusy = false,
+                        photoStatusMessage = err,
+                        photoStatusIsError = !isInfoPrompt,
+                        bannerMessage = err
+                    )
+                }
             }
         )
     }
@@ -424,14 +483,16 @@ class RangeVaultViewModel(
     ) {
         val uid = _uiState.value.user?.uid ?: "demo-shooter"
         val resolvedSessionId = sessionId.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
+        _uiState.update { it.copy(photoStatusMessage = null, photoStatusIsError = false) }
         PlatformBridge.pasteTargetPhotoFromClipboard(
             userId = uid,
             sessionId = resolvedSessionId,
             onCaptured = { result ->
+                _uiState.update { it.copy(photoStatusMessage = null, photoStatusIsError = false) }
                 handleCapturedTargetPhoto(resolvedSessionId, firearmId, distanceYds, caption, result, onPhotoAdded)
             },
             onError = { err ->
-                _uiState.update { it.copy(bannerMessage = err) }
+                _uiState.update { it.copy(photoStatusMessage = err, photoStatusIsError = true, bannerMessage = err) }
             }
         )
     }
