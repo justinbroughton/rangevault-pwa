@@ -100,7 +100,7 @@ fun stampPwaBuildVersion(distDir: java.io.File) {
     } else {
         (System.currentTimeMillis() / 1000).toString()
     }
-    listOf("sw.js", "boot.js").forEach { name ->
+    listOf("index.html", "sw.js", "boot.js").forEach { name ->
         val f = distDir.resolve(name)
         if (f.exists()) {
             f.writeText(f.readText().replace("__BUILD_VERSION__", buildVersion))
