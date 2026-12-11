@@ -1,5 +1,5 @@
-/* RangeVault Offline-First Service Worker (CacheFirst App Shell + Non-Intrusive Update Banner) */
-const CACHE_NAME = "rangevault-shell-v3";
+/* RangeVault Offline-First Service Worker (Build-Stamped Cache + Non-Intrusive Update Banner) */
+const CACHE_NAME = "rangevault-shell-__BUILD_VERSION__";
 
 const APP_SHELL_URLS = [
   "/",
@@ -8,14 +8,12 @@ const APP_SHELL_URLS = [
   "/boot.js",
   "/manifest.json",
   "/icon.svg",
-  "/icon-maskable.svg",
-  "/rangevault-wasm.js"
+  "/icon-maskable.svg"
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      // Best-effort precache so optional fallback bundles don't abort install
       return Promise.allSettled(APP_SHELL_URLS.map((url) => cache.add(url)));
     })
   );
@@ -47,27 +45,7 @@ self.addEventListener("fetch", (event) => {
   // Only cache same-origin app shell & static assets; never intercept Firebase/Google API traffic
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for dynamic runtime firebase-config.js, boot.js, and styles.css (with offline cache fallback)
-  if (
-    url.pathname.endsWith("/firebase-config.js") ||
-    url.pathname.endsWith("/boot.js") ||
-    url.pathname.endsWith("/styles.css")
-  ) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match(req))
-    );
-    return;
-  }
-
-  // Navigation requests: serve cached index.html offline
+  // Navigation requests: network-first so updates land immediately, with offline index.html fallback
   if (req.mode === "navigate") {
     event.respondWith(
       fetch(req)
@@ -83,11 +61,33 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // CacheFirst for .wasm, .js, .mjs, fonts, CSS, and icons so RangeVault boots with zero signal
-  const isStaticAsset = /\.(wasm|js|mjs|css|svg|png|webp|woff2?|ttf)$/i.test(url.pathname) ||
-    url.pathname.endsWith("/manifest.json");
+  // Network-first (with instant offline cache fallback) for unhashed JS/CSS/config entrypoints
+  const isUnhashedEntry =
+    url.pathname.endsWith("/firebase-config.js") ||
+    url.pathname.endsWith("/boot.js") ||
+    url.pathname.endsWith("/styles.css") ||
+    url.pathname.endsWith("/manifest.json") ||
+    url.pathname.endsWith("/rangevault-wasm.js") ||
+    url.pathname.endsWith("/rangevault-js.js");
 
-  if (isStaticAsset) {
+  if (isUnhashedEntry) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // CacheFirst for immutable content-hashed .wasm binaries, fonts, and SVG/PNG icons
+  const isImmutableAsset = /\.(wasm|mjs|svg|png|webp|woff2?|ttf)$/i.test(url.pathname);
+  if (isImmutableAsset) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;

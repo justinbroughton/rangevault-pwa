@@ -87,6 +87,27 @@ kotlin {
     }
 }
 
+fun stampPwaBuildVersion(distDir: java.io.File) {
+    // Derive a deterministic version token from the emitted .wasm filenames + build timestamp
+    val wasmNames = distDir.listFiles()
+        ?.filter { it.name.endsWith(".wasm") }
+        ?.map { it.nameWithoutExtension }
+        ?.sorted()
+        ?.joinToString("-")
+        .orEmpty()
+    val buildVersion = if (wasmNames.isNotEmpty()) {
+        "${wasmNames.take(16)}-${System.currentTimeMillis() / 1000}"
+    } else {
+        (System.currentTimeMillis() / 1000).toString()
+    }
+    listOf("sw.js", "boot.js").forEach { name ->
+        val f = distDir.resolve(name)
+        if (f.exists()) {
+            f.writeText(f.readText().replace("__BUILD_VERSION__", buildVersion))
+        }
+    }
+}
+
 // Assemble a unified distribution using WasmGC dev executable (no binaryen required) + JS production fallback
 tasks.register("assemblePwaDevDist") {
     group = "distribution"
@@ -122,6 +143,7 @@ tasks.register("assemblePwaDevDist") {
         } else if (exampleCfg.exists()) {
             exampleCfg.copyTo(distDir.resolve("firebase-config.js"), overwrite = true)
         }
+        stampPwaBuildVersion(distDir)
     }
 }
 
@@ -160,5 +182,6 @@ tasks.register("assemblePwaDist") {
         } else if (exampleCfg.exists()) {
             exampleCfg.copyTo(distDir.resolve("firebase-config.js"), overwrite = true)
         }
+        stampPwaBuildVersion(distDir)
     }
 }

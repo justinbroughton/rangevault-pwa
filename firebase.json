@@ -58,7 +58,7 @@
         ]
       },
       {
-        "source": "/index.html",
+        "source": "/@(index.html|boot.js|styles.css|firebase-config.js|manifest.json|rangevault-wasm.js)",
         "headers": [
           {
             "key": "Cache-Control",
@@ -67,7 +67,16 @@
         ]
       },
       {
-        "source": "**/*.@(wasm|js|mjs)",
+        "source": "/js-fallback/rangevault-js.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "**/*.wasm",
         "headers": [
           {
             "key": "Cache-Control",

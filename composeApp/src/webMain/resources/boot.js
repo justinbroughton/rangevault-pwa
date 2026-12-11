@@ -102,20 +102,21 @@
     hideSplashWhenCanvasReady();
     registerServiceWorker();
 
+    var buildQuery = "?v=__BUILD_VERSION__";
     if (supportsWasmGC()) {
         setBootStatus("Loading WebAssembly (WasmGC) engine...");
-        loadScript("rangevault-wasm.js", function () {
+        loadScript("rangevault-wasm.js" + buildQuery, function () {
             setBootStatus("Switching to JavaScript fallback...");
-            loadScript("js-fallback/rangevault-js.js", function () {
-                loadScript("rangevault-js.js", function () {
+            loadScript("js-fallback/rangevault-js.js" + buildQuery, function () {
+                loadScript("rangevault-js.js" + buildQuery, function () {
                     setBootStatus("Failed to load application bundle.");
                 });
             });
         });
     } else {
         setBootStatus("Loading JavaScript compatibility engine...");
-        loadScript("js-fallback/rangevault-js.js", function () {
-            loadScript("rangevault-js.js", function () {
+        loadScript("js-fallback/rangevault-js.js" + buildQuery, function () {
+            loadScript("rangevault-js.js" + buildQuery, function () {
                 setBootStatus("Failed to load application bundle.");
             });
         });
