@@ -87,6 +87,11 @@ kotlin {
     }
 }
 
+// Ensure changes to the external JS Firebase/IndexedDB bridge always invalidate Webpack up-to-date checks
+tasks.withType<org.jetbrains.kotlin.gradle.targets.js.webpack.KotlinWebpack>().configureEach {
+    inputs.file(layout.projectDirectory.file("src/webMain/js/rangevault-bridge.mjs"))
+}
+
 fun stampPwaBuildVersion(distDir: java.io.File) {
     // Derive a deterministic version token from the emitted .wasm filenames + build timestamp
     val wasmNames = distDir.listFiles()
