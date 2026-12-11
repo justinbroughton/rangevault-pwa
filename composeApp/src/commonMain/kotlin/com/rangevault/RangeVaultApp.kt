@@ -24,6 +24,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -65,7 +66,7 @@ fun RangeVaultApp(
 
     LaunchedEffect(state.bannerMessage) {
         val msg = state.bannerMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
+        snackbarHostState.showSnackbar(message = msg, duration = SnackbarDuration.Long)
         viewModel.dismissBanner()
     }
 
@@ -94,7 +95,8 @@ fun RangeVaultApp(
                         onCapturePhoto = viewModel::captureTargetPhoto,
                         onPickGooglePhotos = viewModel::pickTargetPhotoFromGooglePhotos,
                         onPasteClipboardPhoto = viewModel::pasteTargetPhotoFromClipboard,
-                        onDismissPhotoStatus = viewModel::dismissPhotoStatus
+                        onDismissPhotoStatus = viewModel::dismissPhotoStatus,
+                        onCancelGooglePhotos = viewModel::cancelGooglePhotosPicker
                     )
                     SnackbarHost(
                         hostState = snackbarHostState,

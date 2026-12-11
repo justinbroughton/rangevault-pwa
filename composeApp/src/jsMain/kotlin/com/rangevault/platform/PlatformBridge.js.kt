@@ -23,6 +23,7 @@ private external object NativeRangeBridge {
     fun pickCsvFile(onLoaded: (String, String) -> Unit, onError: (String) -> Unit)
     fun captureAndQueuePhoto(userId: String, sessionId: String, onCaptured: (String) -> Unit, onError: (String) -> Unit)
     fun pickTargetPhotoFromGooglePhotos(userId: String, sessionId: String, onCaptured: (String) -> Unit, onError: (String) -> Unit)
+    fun cancelGooglePhotosPicker()
     fun pasteTargetPhotoFromClipboard(userId: String, sessionId: String, onCaptured: (String) -> Unit, onError: (String) -> Unit)
     fun flushPendingPhotos(userId: String, onUploaded: (String) -> Unit, onPendingCountChanged: (Int) -> Unit)
     fun getPendingPhotoCount(onCount: (Int) -> Unit)
@@ -106,6 +107,8 @@ actual object PlatformBridge {
             onError
         )
     }
+
+    actual fun cancelGooglePhotosPicker() = NativeRangeBridge.cancelGooglePhotosPicker()
 
     actual fun pasteTargetPhotoFromClipboard(
         userId: String,

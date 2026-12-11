@@ -263,6 +263,17 @@ class RangeVaultViewModel(
         _uiState.update { it.copy(photoStatusMessage = null, photoStatusIsError = false) }
     }
 
+    fun cancelGooglePhotosPicker() {
+        PlatformBridge.cancelGooglePhotosPicker()
+        _uiState.update {
+            it.copy(
+                photoPickerBusy = false,
+                photoStatusMessage = null,
+                photoStatusIsError = false
+            )
+        }
+    }
+
     fun applyServiceWorkerUpdate() {
         PlatformBridge.applyServiceWorkerUpdate()
     }
@@ -308,6 +319,7 @@ class RangeVaultViewModel(
     }
 
     fun closeSessionLogger() {
+        PlatformBridge.cancelGooglePhotosPicker()
         _uiState.update {
             it.copy(
                 editingSession = null,
@@ -442,7 +454,7 @@ class RangeVaultViewModel(
         _uiState.update {
             it.copy(
                 photoPickerBusy = true,
-                photoStatusMessage = "Connecting to Google Photos...",
+                photoStatusMessage = "Waiting for Google Photos selection — pick your target photo in the popup and click Done.",
                 photoStatusIsError = false
             )
         }
@@ -461,7 +473,7 @@ class RangeVaultViewModel(
             },
             onError = { err ->
                 val isInfoPrompt = err.startsWith("Google Photos authorized!") ||
-                    err.startsWith("Google Photos picker window is already open")
+                    err.startsWith("Google Photos picker")
                 _uiState.update {
                     it.copy(
                         photoPickerBusy = false,

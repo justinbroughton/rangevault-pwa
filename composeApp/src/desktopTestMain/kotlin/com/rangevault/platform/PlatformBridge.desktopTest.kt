@@ -32,6 +32,7 @@ actual object PlatformBridge {
         onCaptured: (CapturedPhotoResult) -> Unit,
         onError: (String) -> Unit
     ) {}
+    actual fun cancelGooglePhotosPicker() {}
     actual fun pasteTargetPhotoFromClipboard(
         userId: String,
         sessionId: String,

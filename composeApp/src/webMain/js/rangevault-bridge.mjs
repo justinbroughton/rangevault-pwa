@@ -57,6 +57,7 @@ let googlePhotosTokenExpiry = 0;
 let pendingGooglePhotosPicker = null;
 let activePickerPopup = null;
 let isGooglePhotosPickerBusy = false;
+let googlePhotosPollRunId = 0;
 let lastSyncMeta = { fromCache: false, hasPendingWrites: false };
 let syncMetaCallback = null;
 let swUpdateCallbacks = [];
@@ -258,7 +259,11 @@ function createEditorPreviewDataUrl(sourceCanvas, width, height) {
 function compressImageToWebP(file) {
   return new Promise((resolve, reject) => {
     const allowed = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif"];
-    if (!file.type || file.type === "image/svg+xml" || (!file.type.startsWith("image/") && !allowed.includes(file.type))) {
+    const lowerName = (file && typeof file.name === "string") ? file.name.toLowerCase() : "";
+    const hasAllowedExt = /\.(jpe?g|png|webp|heic|heif|avif)$/.test(lowerName);
+    const isSvg = file.type === "image/svg+xml" || lowerName.endsWith(".svg");
+    const hasAllowedMime = Boolean(file.type) && (file.type.startsWith("image/") || allowed.includes(file.type));
+    if (isSvg || (!hasAllowedMime && !hasAllowedExt)) {
       reject(new Error("Only raster image files (JPEG, PNG, WebP) are allowed."));
       return;
     }
@@ -362,6 +367,7 @@ async function processCapturedFile(userId, sessionId, file, onCaptured, onError)
 }
 
 export function captureAndQueuePhoto(userId, sessionId, onCaptured, onError) {
+  cancelGooglePhotosPicker();
   const input = document.createElement("input");
   input.type = "file";
   // Using "image/*" lets Android Chrome open the native Android Photo Picker (with Google Photos built in);
@@ -381,6 +387,7 @@ export function captureAndQueuePhoto(userId, sessionId, onCaptured, onError) {
 }
 
 export function pasteTargetPhotoFromClipboard(userId, sessionId, onCaptured, onError) {
+  cancelGooglePhotosPicker();
   if (typeof navigator === "undefined" || !navigator.clipboard || typeof navigator.clipboard.read !== "function") {
     onError("Clipboard image paste isn't supported in this browser. Use Attach Target Photo instead.");
     return;
@@ -481,6 +488,49 @@ async function parseGoogleApiErrorMessage(res) {
   return "";
 }
 
+export function cancelGooglePhotosPicker() {
+  googlePhotosPollRunId += 1;
+  isGooglePhotosPickerBusy = false;
+  if (activePickerPopup && !activePickerPopup.closed) {
+    try { activePickerPopup.close(); } catch (_) {}
+  }
+  activePickerPopup = null;
+}
+
+function waitForNextPoll(ms) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (typeof window !== "undefined") {
+        window.removeEventListener("focus", onWake);
+      }
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVis);
+      }
+      resolve();
+    };
+    const onWake = () => {
+      // Short grace delay so Google's backend finishes marking mediaItemsSet after /autoclose
+      setTimeout(done, 350);
+    };
+    const onVis = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        onWake();
+      }
+    };
+    const timer = setTimeout(done, ms);
+    if (typeof window !== "undefined") {
+      window.addEventListener("focus", onWake);
+    }
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVis);
+    }
+  });
+}
+
 export function pickTargetPhotoFromGooglePhotos(userId, sessionId, onCaptured, onError) {
   if (!fbAuth) {
     onError("Google Photos Picker requires live Firebase Google Sign-In.");
@@ -494,10 +544,8 @@ export function pickTargetPhotoFromGooglePhotos(userId, sessionId, onCaptured, o
   if (isGooglePhotosPickerBusy) {
     if (activePickerPopup && !activePickerPopup.closed) {
       try { activePickerPopup.focus(); } catch (_) {}
-      onError("Google Photos picker window is already open — select your target photo there and click Done.");
-    } else {
-      onError("Google Photos request is already in progress. Please wait a moment.");
     }
+    onError("Google Photos picker is already active — finish selecting a photo and click Done, or click Cancel.");
     return;
   }
 
@@ -517,6 +565,7 @@ export function pickTargetPhotoFromGooglePhotos(userId, sessionId, onCaptured, o
   }
 
   isGooglePhotosPickerBusy = true;
+  const runId = ++googlePhotosPollRunId;
 
   (async () => {
     let pickerPopup = preopenedPopup;
@@ -537,6 +586,7 @@ export function pickTargetPhotoFromGooglePhotos(userId, sessionId, onCaptured, o
       } else {
         const hadCachedToken = hasValidGooglePhotosToken();
         token = await acquireGooglePhotosToken();
+        if (runId !== googlePhotosPollRunId) return;
 
         // Create Picker API session
         const createRes = await fetch("https://photospicker.googleapis.com/v1/sessions", {
@@ -549,6 +599,7 @@ export function pickTargetPhotoFromGooglePhotos(userId, sessionId, onCaptured, o
             pickingConfig: { maxItemCount: "1" }
           })
         });
+        if (runId !== googlePhotosPollRunId) return;
 
         if (!createRes.ok) {
           const apiMsg = await parseGoogleApiErrorMessage(createRes);
@@ -608,42 +659,48 @@ export function pickTargetPhotoFromGooglePhotos(userId, sessionId, onCaptured, o
         }
       }
 
-      // Poll until user finishes selecting a photo or closes the picker
+      // Poll until Google marks mediaItemsSet=true, session expires, or user cancels.
+      // IMPORTANT: Do NOT abort on pickerPopup.closed because photospicker.google.com sends
+      // Cross-Origin-Opener-Policy: same-origin, which flips pickerPopup.closed=true in Chrome
+      // immediately while the user is still choosing a photo in the popup!
       const deadline = Date.now() + 3 * 60 * 1000;
       let itemsReady = false;
 
-      while (Date.now() < deadline) {
-        await new Promise((r) => setTimeout(r, pollMs));
+      while (Date.now() < deadline && runId === googlePhotosPollRunId) {
+        await waitForNextPoll(pollMs);
+        if (runId !== googlePhotosPollRunId) return;
+
         const statusRes = await fetch(
           `https://photospicker.googleapis.com/v1/sessions/${encodeURIComponent(pickerSessionId)}`,
           { headers: { "Authorization": `Bearer ${token}` } }
         );
+        if (runId !== googlePhotosPollRunId) return;
+
         if (statusRes.ok) {
           const statusData = await statusRes.json();
           if (statusData.mediaItemsSet) {
             itemsReady = true;
             break;
           }
-        }
-        if (pickerPopup && pickerPopup.closed) {
-          // One final check in case /autoclose closed right after Done
-          const finalRes = await fetch(
-            `https://photospicker.googleapis.com/v1/sessions/${encodeURIComponent(pickerSessionId)}`,
-            { headers: { "Authorization": `Bearer ${token}` } }
-          );
-          if (finalRes.ok) {
-            const finalData = await finalRes.json();
-            if (finalData.mediaItemsSet) itemsReady = true;
+          if (statusData.pollingConfig && statusData.pollingConfig.pollInterval) {
+            pollMs = parsePollSeconds(statusData.pollingConfig.pollInterval) * 1000;
           }
+        } else if (statusRes.status === 401) {
+          googlePhotosAccessToken = null;
+          googlePhotosTokenExpiry = 0;
+          throw new Error("Google Photos session token expired. Click 'Google Photos' again.");
+        } else if (statusRes.status === 404 || statusRes.status === 410) {
           break;
         }
       }
 
+      if (runId !== googlePhotosPollRunId) return;
+
       if (pickerPopup && !pickerPopup.closed) {
-        pickerPopup.close();
+        try { pickerPopup.close(); } catch (_) {}
       }
       if (!itemsReady) {
-        onError("No photo selected from Google Photos.");
+        onError("Timed out waiting for a photo from Google Photos. Try again or use 'Paste Image'.");
         return;
       }
 
@@ -661,7 +718,7 @@ export function pickTargetPhotoFromGooglePhotos(userId, sessionId, onCaptured, o
         throw new Error("Selected Google Photos item is not a supported image.");
       }
 
-      // Download bytes from baseUrl (requires Bearer token; note Google's image CDN may block browser CORS without a proxy)
+      // Download bytes from baseUrl (requires Bearer token; note Google's image CDN may block browser CORS without a backend proxy)
       const downloadUrl = `${mediaItem.mediaFile.baseUrl}=w1600`;
       let imgRes;
       try {
@@ -670,14 +727,19 @@ export function pickTargetPhotoFromGooglePhotos(userId, sessionId, onCaptured, o
         });
       } catch (_) {
         throw new Error(
-          "Google Photos CDN blocked direct browser download (CORS on Spark free plan). Workaround: right-click the photo in Google Photos -> Copy image -> click 'Paste Image', or use Android's Attach Target Photo picker."
+          "Google Photos selected your image, but Google's image CDN blocks direct browser downloads (CORS) without a paid server proxy. Quickest workaround: right-click the photo in Google Photos -> Copy image -> click 'Paste Image' here (or on Android use 'Attach & Analyze Target Photo')."
         );
       }
 
       if (!imgRes.ok) {
         throw new Error(`Could not download image from Google Photos (HTTP ${imgRes.status}).`);
       }
-      const imgBlob = await imgRes.blob();
+      const rawBlob = await imgRes.blob();
+      const headerMime = (imgRes.headers.get("content-type") || "").split(";")[0].trim();
+      const resolvedMime = (rawBlob.type && rawBlob.type.startsWith("image/"))
+        ? rawBlob.type
+        : (mediaItem.mediaFile.mimeType || (headerMime.startsWith("image/") ? headerMime : "image/jpeg"));
+      const imgBlob = rawBlob.type === resolvedMime ? rawBlob : new Blob([rawBlob], { type: resolvedMime });
       await processCapturedFile(userId, sessionId, imgBlob, onCaptured, onError);
 
       // Best-effort cleanup of picker session
@@ -686,13 +748,16 @@ export function pickTargetPhotoFromGooglePhotos(userId, sessionId, onCaptured, o
         headers: { "Authorization": `Bearer ${token}` }
       }).catch(() => {});
     } catch (err) {
+      if (runId !== googlePhotosPollRunId) return;
       if (pickerPopup && !pickerPopup.closed) {
-        pickerPopup.close();
+        try { pickerPopup.close(); } catch (_) {}
       }
       onError(err && err.message ? err.message : "Google Photos Picker failed.");
     } finally {
-      isGooglePhotosPickerBusy = false;
-      activePickerPopup = null;
+      if (runId === googlePhotosPollRunId) {
+        isGooglePhotosPickerBusy = false;
+        activePickerPopup = null;
+      }
     }
   })();
 }
@@ -882,11 +947,7 @@ export function signOut(onComplete) {
   googlePhotosAccessToken = null;
   googlePhotosTokenExpiry = 0;
   pendingGooglePhotosPicker = null;
-  isGooglePhotosPickerBusy = false;
-  if (activePickerPopup && !activePickerPopup.closed) {
-    try { activePickerPopup.close(); } catch (_) {}
-  }
-  activePickerPopup = null;
+  cancelGooglePhotosPicker();
   if (!fbAuth) {
     onComplete();
     return;

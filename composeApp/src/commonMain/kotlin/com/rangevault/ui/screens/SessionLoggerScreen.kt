@@ -73,7 +73,8 @@ fun SessionLoggerScreen(
     onCapturePhoto: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit,
     onPickGooglePhotos: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit,
     onPasteClipboardPhoto: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit,
-    onDismissPhotoStatus: () -> Unit = {}
+    onDismissPhotoStatus: () -> Unit = {},
+    onCancelGooglePhotos: () -> Unit = {}
 ) {
     val activeFirearms = remember(state.firearms) { state.firearms.filter { it.isActive } }
     val draftSessionId = remember(editingSession) {
@@ -367,6 +368,50 @@ fun SessionLoggerScreen(
                             )
                         }
 
+                        state.photoStatusMessage?.let { statusMsg ->
+                            val statusColor = when {
+                                state.photoStatusIsError -> MaterialTheme.colorScheme.error
+                                state.photoPickerBusy -> MaterialTheme.colorScheme.primary
+                                else -> RangeColors.TacticalAmber
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = statusColor.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.45f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = statusMsg,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = statusColor,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (state.photoPickerBusy) {
+                                        TextButton(onClick = onCancelGooglePhotos) {
+                                            Text("Cancel", color = statusColor, fontWeight = FontWeight.Bold)
+                                        }
+                                    } else {
+                                        IconButton(
+                                            onClick = onDismissPhotoStatus,
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = RangeIcons.Close,
+                                                contentDescription = "Dismiss message",
+                                                tint = statusColor,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = photoDistanceDraft,
@@ -413,25 +458,28 @@ fun SessionLoggerScreen(
                         ) {
                             if (state.isFirebaseConfigured && state.user?.isDemoMode != true) {
                                 OutlinedButton(
-                                    enabled = !state.photoPickerBusy,
                                     onClick = {
-                                        onPickGooglePhotos(
-                                            draftSessionId,
-                                            entries.firstOrNull()?.firearmId,
-                                            photoDistanceDraft.toIntOrNull(),
-                                            photoCaptionDraft.takeIf { it.isNotBlank() }
-                                        ) { added, autoCal, ragged ->
-                                            photos.add(added)
-                                            photoCaptionDraft = ""
-                                            analyzingAutoHint = autoCal
-                                            analyzingRaggedHint = ragged
-                                            analyzingPhotoIndex = photos.lastIndex
+                                        if (state.photoPickerBusy) {
+                                            onCancelGooglePhotos()
+                                        } else {
+                                            onPickGooglePhotos(
+                                                draftSessionId,
+                                                entries.firstOrNull()?.firearmId,
+                                                photoDistanceDraft.toIntOrNull(),
+                                                photoCaptionDraft.takeIf { it.isNotBlank() }
+                                            ) { added, autoCal, ragged ->
+                                                photos.add(added)
+                                                photoCaptionDraft = ""
+                                                analyzingAutoHint = autoCal
+                                                analyzingRaggedHint = ragged
+                                                analyzingPhotoIndex = photos.lastIndex
+                                            }
                                         }
                                     },
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Text(if (state.photoPickerBusy) "Opening..." else "Google Photos")
+                                    Text(if (state.photoPickerBusy) "Cancel Picker" else "Google Photos")
                                 }
                             }
                             OutlinedButton(
@@ -453,46 +501,6 @@ fun SessionLoggerScreen(
                                 shape = RoundedCornerShape(10.dp)
                             ) {
                                 Text("Paste Image")
-                            }
-                        }
-
-                        state.photoStatusMessage?.let { statusMsg ->
-                            val statusColor = when {
-                                state.photoStatusIsError -> MaterialTheme.colorScheme.error
-                                state.photoPickerBusy -> MaterialTheme.colorScheme.primary
-                                else -> RangeColors.TacticalAmber
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = statusColor.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.45f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = statusMsg,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = statusColor,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (!state.photoPickerBusy) {
-                                        IconButton(
-                                            onClick = onDismissPhotoStatus,
-                                            modifier = Modifier.size(28.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = RangeIcons.Close,
-                                                contentDescription = "Dismiss message",
-                                                tint = statusColor,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-                                }
                             }
                         }
 

@@ -71,6 +71,7 @@ expect object PlatformBridge {
         onCaptured: (CapturedPhotoResult) -> Unit,
         onError: (String) -> Unit
     )
+    fun cancelGooglePhotosPicker()
     fun pasteTargetPhotoFromClipboard(
         userId: String,
         sessionId: String,
