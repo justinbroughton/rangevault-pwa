@@ -38,6 +38,7 @@ private external object NativeRangeBridge {
     fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun saveFirearm(userId: String, firearmJson: String, baselineDelta: Int, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun setDefaultFirearmBatch(userId: String, firearmId: String, previousDefaultIdsJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun saveSessionBatch(userId: String, sessionJson: String, roundDeltasJson: String, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun deleteSessionBatch(userId: String, sessionId: String, roundDeltasJson: String, photoStoragePathsJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun logMaintenanceBatch(userId: String, logJson: String, resetCleaningCounter: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
@@ -187,6 +188,14 @@ actual object PlatformBridge {
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) = NativeRangeBridge.saveFirearm(userId, firearmJson, baselineDelta, isNew, onSuccess, onError)
+
+    actual fun setDefaultFirearmBatch(
+        userId: String,
+        firearmId: String,
+        previousDefaultIdsJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.setDefaultFirearmBatch(userId, firearmId, previousDefaultIdsJson, onSuccess, onError)
 
     actual fun saveSessionBatch(
         userId: String,

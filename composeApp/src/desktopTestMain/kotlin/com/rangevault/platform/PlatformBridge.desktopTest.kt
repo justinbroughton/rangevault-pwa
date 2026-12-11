@@ -70,6 +70,14 @@ actual object PlatformBridge {
         onError: (String) -> Unit
     ) = onSuccess()
 
+    actual fun setDefaultFirearmBatch(
+        userId: String,
+        firearmId: String,
+        previousDefaultIdsJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = onSuccess()
+
     actual fun saveSessionBatch(
         userId: String,
         sessionJson: String,

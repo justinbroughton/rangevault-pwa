@@ -38,6 +38,7 @@ interface RangeRepository {
     fun stop()
 
     suspend fun saveFirearm(firearm: Firearm): Result<Firearm>
+    suspend fun setDefaultFirearm(firearmId: String): Result<Unit>
     suspend fun saveSession(session: Session): Result<Session>
     suspend fun deleteSession(sessionId: String): Result<Unit>
     suspend fun logMaintenance(log: MaintenanceLog): Result<MaintenanceLog>
@@ -112,6 +113,7 @@ class DemoRangeRepository(
                     carryPosition = "OWB / Range Belt"
                 ),
                 isActive = true,
+                isDefault = true,
                 createdAt = d45,
                 updatedAt = d2
             ),
@@ -446,6 +448,7 @@ class DemoRangeRepository(
     override suspend fun saveFirearm(firearm: Firearm): Result<Firearm> = runCatching {
         val now = PlatformBridge.nowIsoTimestamp()
         val existing = _firearms.value.find { it.id == firearm.id && firearm.id.isNotBlank() }
+        val resolvedDefault = firearm.isDefault && firearm.isActive
         val saved = if (existing == null) {
             val id = firearm.id.ifBlank {
                 val base = RoundCountCalculator.slugify(firearm.name)
@@ -458,6 +461,7 @@ class DemoRangeRepository(
                 baselineRounds = baseline,
                 lifetimeRounds = if (firearm.lifetimeRounds > 0) firearm.lifetimeRounds else baseline,
                 cleaningIntervalRounds = firearm.cleaningIntervalRounds.coerceAtLeast(1),
+                isDefault = resolvedDefault,
                 createdAt = now,
                 updatedAt = now
             )
@@ -469,17 +473,36 @@ class DemoRangeRepository(
                 lifetimeRounds = (existing.lifetimeRounds + delta).coerceAtLeast(0),
                 roundsSinceCleaning = existing.roundsSinceCleaning,
                 cleaningIntervalRounds = firearm.cleaningIntervalRounds.coerceAtLeast(1),
+                isDefault = resolvedDefault,
                 createdAt = existing.createdAt,
                 updatedAt = now
             )
         }
 
         _firearms.update { list ->
-            val filtered = list.filterNot { it.id == saved.id }
+            val filtered = list
+                .filterNot { it.id == saved.id }
+                .map { if (saved.isDefault && it.isDefault) it.copy(isDefault = false, updatedAt = now) else it }
             (filtered + saved).sortedBy { it.name.lowercase() }
         }
         recordWriteActivity()
         saved
+    }
+
+    override suspend fun setDefaultFirearm(firearmId: String): Result<Unit> = runCatching {
+        val target = _firearms.value.find { it.id == firearmId }
+            ?: throw IllegalArgumentException("Firearm not found.")
+        if (!target.isActive) {
+            throw IllegalStateException("Retired firearms cannot be set as default.")
+        }
+        val now = PlatformBridge.nowIsoTimestamp()
+        _firearms.update { list ->
+            list.map { f ->
+                val shouldBeDefault = f.id == firearmId
+                if (f.isDefault == shouldBeDefault) f else f.copy(isDefault = shouldBeDefault, updatedAt = now)
+            }
+        }
+        recordWriteActivity()
     }
 
     override suspend fun saveSession(session: Session): Result<Session> = runCatching {

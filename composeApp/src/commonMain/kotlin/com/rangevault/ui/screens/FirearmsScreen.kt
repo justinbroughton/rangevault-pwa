@@ -60,6 +60,7 @@ import com.rangevault.ui.theme.RangeColors
 fun FirearmsScreen(
     state: RangeVaultUiState,
     onSaveFirearm: (Firearm) -> Unit,
+    onSetDefaultFirearm: (String) -> Unit,
     onLogMaintenance: (MaintenanceLog) -> Unit
 ) {
     var showRetired by remember { mutableStateOf(false) }
@@ -130,6 +131,21 @@ fun FirearmsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(firearm.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                if (firearm.isDefault && firearm.isActive) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+                                    ) {
+                                        Text(
+                                            text = "DEFAULT",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                                 if (!firearm.isActive) {
                                     Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                                         Text("RETIRED", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
@@ -213,6 +229,17 @@ fun FirearmsScreen(
                             Text("Edit Gear")
                         }
                     }
+
+                    if (firearm.isActive && !firearm.isDefault) {
+                        TextButton(
+                            onClick = { onSetDefaultFirearm(firearm.id) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Icon(RangeIcons.Target, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Set as Default Pistol for New Sessions", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                 }
             }
         }
@@ -266,6 +293,7 @@ private fun FirearmEditorDialog(
     var baselineText by remember { mutableStateOf((initial?.baselineRounds ?: 0).toString()) }
     var intervalText by remember { mutableStateOf((initial?.cleaningIntervalRounds ?: 500).toString()) }
     var isActive by remember { mutableStateOf(initial?.isActive ?: true) }
+    var isDefault by remember { mutableStateOf(initial?.isDefault ?: false) }
 
     var optic by remember { mutableStateOf(initial?.attachmentsConfig?.optic.orEmpty()) }
     var opticClickText by remember { mutableStateOf((initial?.attachmentsConfig?.opticClickMoa ?: 1.0).toString()) }
@@ -358,8 +386,21 @@ private fun FirearmEditorDialog(
                 OutlinedTextField(value = carryPosition, onValueChange = { carryPosition = it }, label = { Text("Carry Position (e.g., AIWB, OWB)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Switch(checked = isActive, onCheckedChange = { isActive = it })
+                    Switch(
+                        checked = isActive,
+                        onCheckedChange = {
+                            isActive = it
+                            if (!it) isDefault = false
+                        }
+                    )
                     Text(if (isActive) "Active (shown in quick-entry pickers)" else "Retired (hidden from quick-entry)")
+                }
+
+                if (isActive) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Switch(checked = isDefault, onCheckedChange = { isDefault = it })
+                        Text("Default pistol when logging new sessions")
+                    }
                 }
             }
         },
@@ -384,7 +425,8 @@ private fun FirearmEditorDialog(
                             carryPosition = carryPosition.trim(),
                             opticClickMoa = (opticClickText.toDoubleOrNull() ?: 1.0).coerceIn(0.05, 4.0)
                         ),
-                        isActive = isActive
+                        isActive = isActive,
+                        isDefault = isDefault && isActive
                     )
                 )
             }) {

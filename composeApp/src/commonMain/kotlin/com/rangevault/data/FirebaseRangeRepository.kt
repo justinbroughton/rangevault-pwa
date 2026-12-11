@@ -142,21 +142,53 @@ class FirebaseRangeRepository : RangeRepository {
         } else existing.id
 
         val baselineDelta = if (existing == null) 0 else RoundCountCalculator.calculateBaselineDelta(existing.baselineRounds, firearm.baselineRounds)
+        val resolvedDefault = firearm.isDefault && firearm.isActive
         val payload = firearm.copy(
             id = id,
             name = firearm.name.trim(),
             baselineRounds = firearm.baselineRounds.coerceAtLeast(0),
             lifetimeRounds = if (existing == null) firearm.baselineRounds.coerceAtLeast(0) else existing.lifetimeRounds,
-            cleaningIntervalRounds = firearm.cleaningIntervalRounds.coerceAtLeast(1)
+            cleaningIntervalRounds = firearm.cleaningIntervalRounds.coerceAtLeast(1),
+            isDefault = resolvedDefault
         )
 
-        return suspendCoroutine { cont ->
+        val saveRes = suspendCoroutine<Result<Firearm>> { cont ->
             PlatformBridge.saveFirearm(
                 userId = uid,
                 firearmJson = json.encodeToString(payload),
                 baselineDelta = baselineDelta,
                 isNew = isNew,
                 onSuccess = { cont.resume(Result.success(payload)) },
+                onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
+            )
+        }
+
+        if (saveRes.isSuccess && resolvedDefault) {
+            val otherDefaultIds = _firearms.value
+                .filter { it.isDefault && it.id != payload.id }
+                .map { it.id }
+            if (otherDefaultIds.isNotEmpty()) {
+                setDefaultFirearm(payload.id)
+            }
+        }
+        return saveRes
+    }
+
+    override suspend fun setDefaultFirearm(firearmId: String): Result<Unit> {
+        val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val target = _firearms.value.find { it.id == firearmId }
+        if (target != null && !target.isActive) {
+            return Result.failure(IllegalStateException("Retired firearms cannot be set as default."))
+        }
+        val previousDefaultIds = _firearms.value
+            .filter { it.isDefault && it.id != firearmId }
+            .map { it.id }
+        return suspendCoroutine { cont ->
+            PlatformBridge.setDefaultFirearmBatch(
+                userId = uid,
+                firearmId = firearmId,
+                previousDefaultIdsJson = json.encodeToString(previousDefaultIds),
+                onSuccess = { cont.resume(Result.success(Unit)) },
                 onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
             )
         }

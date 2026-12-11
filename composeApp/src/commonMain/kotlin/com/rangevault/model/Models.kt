@@ -77,6 +77,7 @@ data class Firearm(
     val cleaningIntervalRounds: Int = 500,
     val attachmentsConfig: AttachmentsConfig = AttachmentsConfig(),
     val isActive: Boolean = true,
+    val isDefault: Boolean = false,
     val createdAt: String? = null,
     val updatedAt: String? = null
 )

@@ -109,4 +109,20 @@ class DemoRepositoryTest {
         assertEquals(0, repo.syncStatus.value.pendingSessionCount)
         assertFalse(repo.syncStatus.value.hasPendingWrites)
     }
+
+    @Test
+    fun defaultFirearmIsUniqueAndClearedWhenRetired() = runTest {
+        val repo = DemoRangeRepository(todayProvider = { "2026-12-10" })
+        assertEquals("staccato-hd-p4", repo.firearms.value.first { it.isDefault }.id)
+        assertEquals(1, repo.firearms.value.count { it.isDefault })
+
+        // Switching default clears previous default
+        repo.setDefaultFirearm("hk-vp9").getOrThrow()
+        assertEquals(listOf("hk-vp9"), repo.firearms.value.filter { it.isDefault }.map { it.id })
+
+        // Retiring the default firearm clears isDefault
+        val vp9 = repo.firearms.value.first { it.id == "hk-vp9" }
+        repo.saveFirearm(vp9.copy(isActive = false)).getOrThrow()
+        assertTrue(repo.firearms.value.none { it.isDefault })
+    }
 }

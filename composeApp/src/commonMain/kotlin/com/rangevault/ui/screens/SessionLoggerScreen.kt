@@ -74,7 +74,8 @@ fun SessionLoggerScreen(
     onPickGooglePhotos: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit,
     onPasteClipboardPhoto: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit,
     onDismissPhotoStatus: () -> Unit = {},
-    onCancelGooglePhotos: () -> Unit = {}
+    onCancelGooglePhotos: () -> Unit = {},
+    onSetDefaultFirearm: (String) -> Unit = {}
 ) {
     val activeFirearms = remember(state.firearms) { state.firearms.filter { it.isActive } }
     val draftSessionId = remember(editingSession) {
@@ -96,7 +97,7 @@ fun SessionLoggerScreen(
             if (editingSession != null) {
                 addAll(editingSession.firearmEntries)
             } else if (activeFirearms.isNotEmpty()) {
-                val defaultGun = activeFirearms.first()
+                val defaultGun = activeFirearms.firstOrNull { it.isDefault } ?: activeFirearms.first()
                 add(
                     FirearmEntry(
                         firearmId = defaultGun.id,
@@ -338,12 +339,17 @@ fun SessionLoggerScreen(
 
             // Individual Pistol Entry Cards
             itemsIndexed(entries) { idx, entry ->
+                val matchedGun = state.firearms.firstOrNull { it.id == entry.firearmId }
                 PistolEntryEditorCard(
                     entry = entry,
                     isDryFire = sessionType == SessionType.DRY_FIRE,
                     canRemove = entries.size > 1,
+                    isDefaultFirearm = matchedGun?.isDefault == true && matchedGun.isActive,
+                    canSetDefault = matchedGun?.isActive == true && !matchedGun.isDefault,
+                    activeFirearms = activeFirearms,
                     autocomplete = state.autocomplete,
                     onChange = { updated -> entries[idx] = updated },
+                    onSetDefault = { onSetDefaultFirearm(entry.firearmId) },
                     onRemove = { entries.removeAt(idx) }
                 )
             }
@@ -627,8 +633,9 @@ private fun BoxDropdownAddPistol(
                 DropdownMenuItem(text = { Text("No active firearms") }, onClick = onDismiss)
             } else {
                 firearms.forEach { gun ->
+                    val defaultTag = if (gun.isDefault) " • Default" else ""
                     DropdownMenuItem(
-                        text = { Text("${gun.name} (${gun.caliber})") },
+                        text = { Text("${gun.name} (${gun.caliber})$defaultTag") },
                         onClick = { onSelect(gun) }
                     )
                 }
@@ -643,11 +650,16 @@ private fun PistolEntryEditorCard(
     entry: FirearmEntry,
     isDryFire: Boolean,
     canRemove: Boolean,
+    isDefaultFirearm: Boolean,
+    canSetDefault: Boolean,
+    activeFirearms: List<Firearm>,
     autocomplete: com.rangevault.domain.AutocompleteMemory,
     onChange: (FirearmEntry) -> Unit,
+    onSetDefault: () -> Unit,
     onRemove: () -> Unit
 ) {
     var drillsExpanded by remember { mutableStateOf(entry.drills.isNotEmpty()) }
+    var switchMenuOpen by remember { mutableStateOf(false) }
 
     Card(
         shape = RoundedCornerShape(14.dp),
@@ -660,11 +672,74 @@ private fun PistolEntryEditorCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = entry.firearmNameSnapshot,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    androidx.compose.foundation.layout.Box {
+                        if (activeFirearms.size > 1) {
+                            TextButton(
+                                onClick = { switchMenuOpen = true },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "${entry.firearmNameSnapshot} ▾",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            DropdownMenu(expanded = switchMenuOpen, onDismissRequest = { switchMenuOpen = false }) {
+                                activeFirearms.forEach { gun ->
+                                    val defaultTag = if (gun.isDefault) " • Default" else ""
+                                    DropdownMenuItem(
+                                        text = { Text("${gun.name} (${gun.caliber})$defaultTag") },
+                                        onClick = {
+                                            onChange(
+                                                entry.copy(
+                                                    firearmId = gun.id,
+                                                    firearmNameSnapshot = gun.name
+                                                )
+                                            )
+                                            switchMenuOpen = false
+                                        }
+                                    )
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = entry.firearmNameSnapshot,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    if (isDefaultFirearm) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+                        ) {
+                            Text(
+                                text = "DEFAULT",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    } else if (canSetDefault) {
+                        TextButton(
+                            onClick = onSetDefault,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text("Set Default", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+
                 if (canRemove) {
                     IconButton(onClick = onRemove) {
                         Icon(RangeIcons.Close, contentDescription = "Remove pistol")

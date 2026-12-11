@@ -96,7 +96,8 @@ fun RangeVaultApp(
                         onPickGooglePhotos = viewModel::pickTargetPhotoFromGooglePhotos,
                         onPasteClipboardPhoto = viewModel::pasteTargetPhotoFromClipboard,
                         onDismissPhotoStatus = viewModel::dismissPhotoStatus,
-                        onCancelGooglePhotos = viewModel::cancelGooglePhotosPicker
+                        onCancelGooglePhotos = viewModel::cancelGooglePhotosPicker,
+                        onSetDefaultFirearm = viewModel::setDefaultFirearm
                     )
                     SnackbarHost(
                         hostState = snackbarHostState,
@@ -289,6 +290,7 @@ fun RangeVaultApp(
                                 AppTab.FIREARMS -> FirearmsScreen(
                                     state = state,
                                     onSaveFirearm = viewModel::saveFirearm,
+                                    onSetDefaultFirearm = viewModel::setDefaultFirearm,
                                     onLogMaintenance = viewModel::logMaintenance
                                 )
 

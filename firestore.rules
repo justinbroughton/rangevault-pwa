@@ -33,6 +33,7 @@ service cloud.firestore {
         && isNonNegativeInt(data.roundsSinceCleaning, 10000000)
         && isNonNegativeInt(data.cleaningIntervalRounds, 1000000)
         && data.isActive is bool
+        && (!('isDefault' in data) || data.isDefault is bool)
         && data.attachmentsConfig is map;
     }
 

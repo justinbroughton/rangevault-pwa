@@ -111,6 +111,14 @@ expect object PlatformBridge {
         onError: (String) -> Unit
     )
 
+    fun setDefaultFirearmBatch(
+        userId: String,
+        firearmId: String,
+        previousDefaultIdsJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+
     fun saveSessionBatch(
         userId: String,
         sessionJson: String,

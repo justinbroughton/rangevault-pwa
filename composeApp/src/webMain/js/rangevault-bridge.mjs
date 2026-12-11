@@ -1035,9 +1035,11 @@ export function saveFirearm(userId, firearmJson, baselineDelta, isNew, onSuccess
     const firearm = JSON.parse(firearmJson);
     const ref = doc(fbDb, "users", userId, "firearms", firearm.id);
     const batch = writeBatch(fbDb);
+    const resolvedDefault = Boolean(firearm.isDefault && firearm.isActive);
     if (isNew) {
       batch.set(ref, {
         ...firearm,
+        isDefault: resolvedDefault,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });
@@ -1051,6 +1053,7 @@ export function saveFirearm(userId, firearmJson, baselineDelta, isNew, onSuccess
         cleaningIntervalRounds: firearm.cleaningIntervalRounds,
         attachmentsConfig: firearm.attachmentsConfig || {},
         isActive: firearm.isActive,
+        isDefault: resolvedDefault,
         updatedAt: serverTimestamp()
       };
       if (baselineDelta !== 0) {
@@ -1061,6 +1064,33 @@ export function saveFirearm(userId, firearmJson, baselineDelta, isNew, onSuccess
     batch.commit().then(() => onSuccess()).catch(() => onError("Failed to save firearm."));
   } catch (_) {
     onError("Invalid firearm payload.");
+  }
+}
+
+export function setDefaultFirearmBatch(userId, firearmId, previousDefaultIdsJson, onSuccess, onError) {
+  if (!fbDb) { onError("Firestore unavailable"); return; }
+  try {
+    const previousIds = JSON.parse(previousDefaultIdsJson || "[]");
+    const batch = writeBatch(fbDb);
+    for (const prevId of previousIds) {
+      if (prevId && prevId !== firearmId) {
+        const prevRef = doc(fbDb, "users", userId, "firearms", prevId);
+        batch.update(prevRef, {
+          isDefault: false,
+          updatedAt: serverTimestamp()
+        });
+      }
+    }
+    if (firearmId) {
+      const targetRef = doc(fbDb, "users", userId, "firearms", firearmId);
+      batch.update(targetRef, {
+        isDefault: true,
+        updatedAt: serverTimestamp()
+      });
+    }
+    batch.commit().then(() => onSuccess()).catch(() => onError("Failed to update default firearm."));
+  } catch (_) {
+    onError("Invalid default firearm request.");
   }
 }
 
