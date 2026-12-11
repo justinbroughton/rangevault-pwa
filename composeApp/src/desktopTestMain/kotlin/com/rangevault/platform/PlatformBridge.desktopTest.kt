@@ -1,5 +1,6 @@
 package com.rangevault.platform
 
+import androidx.compose.ui.graphics.ImageBitmap
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -8,6 +9,7 @@ actual object PlatformBridge {
     actual fun todayIsoDate(): String = LocalDate.now().toString()
     actual fun nowIsoTimestamp(): String = Instant.now().toString()
     actual fun generateUuid(): String = UUID.randomUUID().toString()
+    actual fun decodeDataUrlToImageBitmap(dataUrl: String): ImageBitmap? = null
 
     actual fun isFirebaseConfigured(): Boolean = false
     actual fun isOnline(): Boolean = true

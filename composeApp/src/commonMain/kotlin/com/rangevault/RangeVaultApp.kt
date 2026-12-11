@@ -46,6 +46,7 @@ import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.AppTab
 import com.rangevault.state.RangeVaultViewModel
 import com.rangevault.ui.icons.RangeIcons
+import com.rangevault.ui.screens.AnalyticsScreen
 import com.rangevault.ui.screens.AuthScreen
 import com.rangevault.ui.screens.DashboardScreen
 import com.rangevault.ui.screens.DataImportExportScreen
@@ -269,6 +270,11 @@ fun RangeVaultApp(
                                     }
                                 )
 
+                                AppTab.ANALYTICS -> AnalyticsScreen(
+                                    state = state,
+                                    onOpenNewSession = viewModel::openNewSessionLogger
+                                )
+
                                 AppTab.FIREARMS -> FirearmsScreen(
                                     state = state,
                                     onSaveFirearm = viewModel::saveFirearm,
@@ -297,6 +303,7 @@ fun RangeVaultApp(
 
 private fun tabIcon(tab: AppTab) = when (tab) {
     AppTab.DASHBOARD -> RangeIcons.Dashboard
+    AppTab.ANALYTICS -> RangeIcons.Analytics
     AppTab.FIREARMS -> RangeIcons.Shield
     AppTab.DATA -> RangeIcons.DataTransfer
 }

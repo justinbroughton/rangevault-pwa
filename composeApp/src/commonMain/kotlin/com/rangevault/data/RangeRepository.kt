@@ -2,6 +2,7 @@ package com.rangevault.data
 
 import com.rangevault.csv.WriteBatchChunk
 import com.rangevault.domain.RoundCountCalculator
+import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.model.AttachmentsConfig
 import com.rangevault.model.DrillEntry
 import com.rangevault.model.Firearm
@@ -12,7 +13,10 @@ import com.rangevault.model.ServiceType
 import com.rangevault.model.Session
 import com.rangevault.model.SessionPhoto
 import com.rangevault.model.SessionType
+import com.rangevault.model.ShotMarker
 import com.rangevault.model.SyncStatus
+import com.rangevault.model.TargetCalibration
+import com.rangevault.model.TargetPreset
 import com.rangevault.model.UserProfile
 import com.rangevault.platform.PlatformBridge
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -153,6 +157,38 @@ class DemoRangeRepository(
             )
         )
 
+        fun demoTargetPhoto(
+            id: String,
+            sessionId: String,
+            firearmId: String,
+            distanceYds: Int,
+            caption: String,
+            shotsInches: List<Pair<Double, Double>>
+        ): SessionPhoto {
+            val cal = TargetCalibration(centerX = 0.5, centerY = 0.5, radiusNorm = 0.42, aspectRatio = 1.0)
+            val markers = shotsInches.map { (dx, dy) ->
+                val (nx, ny) = TargetAnalyzer.toNormalized(dx, dy, cal, 12.0)
+                ShotMarker(nx, ny)
+            }
+            val analysis = TargetAnalyzer.analyze(
+                preset = TargetPreset.SPLATTERBURST_12,
+                targetDiameterIn = 12.0,
+                distanceYds = distanceYds,
+                calibration = cal,
+                rawShots = markers,
+                opticClickMoa = 1.0
+            )
+            return SessionPhoto(
+                photoId = id,
+                storagePath = "users/demo-shooter/sessions/$sessionId/$id.webp",
+                firearmId = firearmId,
+                distanceYds = distanceYds,
+                caption = caption,
+                uploadStatus = PhotoUploadStatus.UPLOADED,
+                analysis = analysis
+            )
+        }
+
         val initialSessions = listOf(
             Session(
                 id = "demo-session-1",
@@ -205,6 +241,24 @@ class DemoRangeRepository(
                         )
                     )
                 ),
+                photos = listOf(
+                    demoTargetPhoto(
+                        id = "demo-target-1",
+                        sessionId = "demo-session-1",
+                        firearmId = "staccato-hd-p4",
+                        distanceYds = 25,
+                        caption = "25yd 12\" Splatterburst — tight center cluster",
+                        shotsInches = listOf(-0.25 to 0.35, 0.15 to 0.10, -0.10 to -0.20, 0.30 to 0.40, -1.65 to 1.45)
+                    ),
+                    demoTargetPhoto(
+                        id = "demo-target-2",
+                        sessionId = "demo-session-1",
+                        firearmId = "sig-p365",
+                        distanceYds = 10,
+                        caption = "10yd AIWB cold-bore 5-shot string",
+                        shotsInches = listOf(-0.65 to -0.40, -0.35 to -0.20, -0.80 to -0.75, -0.10 to 0.15, -0.50 to -0.55)
+                    )
+                ),
                 notes = "Confirmed zero on RMR HD at 16 yds. Support-hand grip pressure kept splits flat."
             ),
             Session(
@@ -233,6 +287,16 @@ class DemoRangeRepository(
                                 scoreOrNotes = "10A 2C - 8.37 HF"
                             )
                         )
+                    )
+                ),
+                photos = listOf(
+                    demoTargetPhoto(
+                        id = "demo-target-3",
+                        sessionId = "demo-session-2",
+                        firearmId = "hk-vp9",
+                        distanceYds = 25,
+                        caption = "25yd match sight-in group",
+                        shotsInches = listOf(0.55 to 0.70, 0.90 to 0.35, -0.20 to 0.60, 0.45 to -0.35, 0.25 to 0.20)
                     )
                 ),
                 notes = "6 stages, zero mikes, 1 procedural on Stage 4 fault line. Focus on entry footwork."
@@ -291,6 +355,16 @@ class DemoRangeRepository(
                                 scoreOrNotes = "6A in 2.19s"
                             )
                         )
+                    )
+                ),
+                photos = listOf(
+                    demoTargetPhoto(
+                        id = "demo-target-4",
+                        sessionId = "demo-session-4",
+                        firearmId = "staccato-hd-p4",
+                        distanceYds = 25,
+                        caption = "25yd baseline group prior to optic zero tweak",
+                        shotsInches = listOf(0.85 to 1.25, -0.70 to 0.90, 1.30 to -0.40, 0.10 to 1.65, -0.95 to 0.25)
                     )
                 ),
                 notes = "Red dot wave presentation & target-focused vision drills."

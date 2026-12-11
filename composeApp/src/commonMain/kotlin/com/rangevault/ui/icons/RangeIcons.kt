@@ -269,4 +269,13 @@ object RangeIcons {
             }
         }
     }
+
+    val Analytics: ImageVector by lazy {
+        icon("Analytics") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(3f, 3f); lineTo(3f, 20f); lineTo(21f, 20f)
+                moveTo(6.5f, 15.5f); lineTo(10.5f, 11f); lineTo(14.5f, 13.5f); lineTo(19.5f, 7f)
+            }
+        }
+    }
 }

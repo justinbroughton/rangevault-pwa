@@ -87,9 +87,10 @@ kotlin {
     }
 }
 
-// Ensure changes to the external JS Firebase/IndexedDB bridge always invalidate Webpack up-to-date checks
+// Ensure changes to the external JS Firebase/IndexedDB & target CV bridges always invalidate Webpack up-to-date checks
 tasks.withType<org.jetbrains.kotlin.gradle.targets.js.webpack.KotlinWebpack>().configureEach {
     inputs.file(layout.projectDirectory.file("src/webMain/js/rangevault-bridge.mjs"))
+    inputs.file(layout.projectDirectory.file("src/webMain/js/target-analyzer.mjs"))
 }
 
 fun stampPwaBuildVersion(distDir: java.io.File) {

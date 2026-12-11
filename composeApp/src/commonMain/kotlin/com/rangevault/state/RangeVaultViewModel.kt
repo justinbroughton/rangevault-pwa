@@ -10,6 +10,7 @@ import com.rangevault.data.RangeRepository
 import com.rangevault.domain.ActivityRollup
 import com.rangevault.domain.AutocompleteMemory
 import com.rangevault.domain.RoundCountCalculator
+import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.model.BackupArchive
 import com.rangevault.model.Firearm
 import com.rangevault.model.MaintenanceLog
@@ -18,6 +19,7 @@ import com.rangevault.model.Session
 import com.rangevault.model.SessionPhoto
 import com.rangevault.model.SessionType
 import com.rangevault.model.SyncStatus
+import com.rangevault.model.TargetPreset
 import com.rangevault.model.UserProfile
 import com.rangevault.platform.PlatformBridge
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +37,7 @@ import kotlinx.serialization.json.Json
 
 enum class AppTab(val title: String) {
     DASHBOARD("Dashboard"),
+    ANALYTICS("Analytics"),
     FIREARMS("Firearms"),
     DATA("Import / Export")
 }
@@ -336,26 +339,42 @@ class RangeVaultViewModel(
         firearmId: String?,
         distanceYds: Int?,
         caption: String?,
-        onPhotoAdded: (SessionPhoto) -> Unit
+        onPhotoAdded: (SessionPhoto, Boolean, Boolean) -> Unit
     ) {
         val uid = _uiState.value.user?.uid ?: "demo-shooter"
         val resolvedSessionId = sessionId.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
+        val resolvedDistance = (distanceYds ?: 15).coerceIn(1, 1000)
+        val firearmClickMoa = _uiState.value.firearms
+            .firstOrNull { it.id == firearmId }
+            ?.attachmentsConfig
+            ?.opticClickMoa ?: 1.0
+
         PlatformBridge.captureAndQueuePhoto(
             userId = uid,
             sessionId = resolvedSessionId,
             onCaptured = { result ->
                 val isOnlineDemo = _uiState.value.user?.isDemoMode == true && _uiState.value.syncStatus.isOnline
+                val initialAnalysis = TargetAnalyzer.analyze(
+                    preset = TargetPreset.SPLATTERBURST_12,
+                    targetDiameterIn = TargetPreset.SPLATTERBURST_12.defaultDiameterIn,
+                    distanceYds = resolvedDistance,
+                    calibration = result.calibration,
+                    rawShots = result.candidateShots,
+                    opticClickMoa = firearmClickMoa
+                )
                 val photo = SessionPhoto(
                     photoId = result.photoId,
                     storagePath = "users/$uid/sessions/$resolvedSessionId/${result.photoId}.webp",
                     downloadUrl = if (isOnlineDemo) result.previewDataUrl else null,
                     firearmId = firearmId,
-                    distanceYds = distanceYds,
+                    distanceYds = resolvedDistance,
                     caption = caption?.trim()?.takeIf { it.isNotEmpty() },
                     uploadStatus = if (isOnlineDemo) PhotoUploadStatus.UPLOADED else PhotoUploadStatus.PENDING_OFFLINE,
+                    thumbnailDataUrl = result.thumbnailDataUrl,
+                    analysis = initialAnalysis,
                     localPreviewUrl = result.previewDataUrl
                 )
-                onPhotoAdded(photo)
+                onPhotoAdded(photo, result.autoCalibrated, result.hasRaggedCluster)
             },
             onError = { err ->
                 _uiState.update { it.copy(bannerMessage = "Photo capture error: $err") }

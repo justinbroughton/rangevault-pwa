@@ -36,6 +36,7 @@ import {
   getDownloadURL,
   deleteObject
 } from "firebase/storage";
+import { analyzeTargetImage } from "./target-analyzer.mjs";
 
 const PHOTO_DB_NAME = "rangevault_offline_media";
 const PHOTO_STORE = "pending_photo_uploads";
@@ -218,6 +219,36 @@ async function deletePendingPhotoRecord(photoId) {
   });
 }
 
+function createSyncedThumbnailDataUrl(sourceCanvas, width, height) {
+  // Produce a compact JPEG thumbnail (<= 40 KB base64) so target photos sync cleanly across
+  // phone & PC inside Firestore on the free Spark plan and decode reliably in Skia.
+  const attempts = [
+    { maxEdge: 420, quality: 0.65 },
+    { maxEdge: 360, quality: 0.55 },
+    { maxEdge: 280, quality: 0.48 }
+  ];
+  let lastUrl = "";
+  for (const { maxEdge, quality } of attempts) {
+    const scale = Math.min(1, maxEdge / Math.max(width, height));
+    const tc = document.createElement("canvas");
+    tc.width = Math.max(1, Math.round(width * scale));
+    tc.height = Math.max(1, Math.round(height * scale));
+    tc.getContext("2d").drawImage(sourceCanvas, 0, 0, tc.width, tc.height);
+    lastUrl = tc.toDataURL("image/jpeg", quality);
+    if (lastUrl.length <= 42000) return lastUrl;
+  }
+  return lastUrl;
+}
+
+function createEditorPreviewDataUrl(sourceCanvas, width, height) {
+  const scale = Math.min(1, 960 / Math.max(width, height));
+  const ec = document.createElement("canvas");
+  ec.width = Math.max(1, Math.round(width * scale));
+  ec.height = Math.max(1, Math.round(height * scale));
+  ec.getContext("2d").drawImage(sourceCanvas, 0, 0, ec.width, ec.height);
+  return ec.toDataURL("image/jpeg", 0.82);
+}
+
 function compressImageToWebP(file) {
   return new Promise((resolve, reject) => {
     const allowed = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif"];
@@ -241,6 +272,8 @@ function compressImageToWebP(file) {
           reject(new Error("Invalid image dimensions."));
           return;
         }
+        const cvResult = analyzeTargetImage(img);
+
         const longEdge = Math.max(width, height);
         if (longEdge > MAX_WEBP_EDGE) {
           const scale = MAX_WEBP_EDGE / longEdge;
@@ -254,6 +287,9 @@ function compressImageToWebP(file) {
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, width, height);
 
+        const previewDataUrl = createEditorPreviewDataUrl(canvas, width, height);
+        const thumbnailDataUrl = createSyncedThumbnailDataUrl(canvas, width, height);
+
         canvas.toBlob(
           (blob) => {
             URL.revokeObjectURL(objectUrl);
@@ -265,14 +301,13 @@ function compressImageToWebP(file) {
               reject(new Error("Compressed image exceeds 5 MB upload limit."));
               return;
             }
-            // Also generate a lightweight thumbnail preview data URL for offline display
-            const thumbScale = Math.min(1, 320 / Math.max(width, height));
-            const thumbCanvas = document.createElement("canvas");
-            thumbCanvas.width = Math.max(1, Math.round(width * thumbScale));
-            thumbCanvas.height = Math.max(1, Math.round(height * thumbScale));
-            thumbCanvas.getContext("2d").drawImage(canvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
-            const previewDataUrl = thumbCanvas.toDataURL("image/webp", 0.7);
-            resolve({ blob, previewDataUrl, mimeType: blob.type || "image/webp" });
+            resolve({
+              blob,
+              previewDataUrl,
+              thumbnailDataUrl,
+              mimeType: blob.type || "image/webp",
+              cvResult
+            });
           },
           "image/webp",
           WEBP_QUALITY
@@ -294,7 +329,6 @@ export function captureAndQueuePhoto(userId, sessionId, onCaptured, onError) {
   const input = document.createElement("input");
   input.type = "file";
   input.accept = "image/jpeg,image/png,image/webp";
-  input.setAttribute("capture", "environment");
   input.style.display = "none";
 
   input.addEventListener("change", async () => {
@@ -302,7 +336,7 @@ export function captureAndQueuePhoto(userId, sessionId, onCaptured, onError) {
     input.remove();
     if (!file) return;
     try {
-      const { blob, previewDataUrl, mimeType } = await compressImageToWebP(file);
+      const { blob, previewDataUrl, thumbnailDataUrl, mimeType, cvResult } = await compressImageToWebP(file);
       const photoId = generateUuid();
       const storagePath = `users/${userId}/sessions/${sessionId}/${photoId}.webp`;
       await putPendingPhotoRecord({
@@ -317,8 +351,13 @@ export function captureAndQueuePhoto(userId, sessionId, onCaptured, onError) {
       onCaptured(JSON.stringify({
         photoId,
         previewDataUrl,
+        thumbnailDataUrl,
         byteSize: blob.size,
-        mimeType
+        mimeType,
+        calibration: cvResult.calibration,
+        candidateShots: cvResult.candidateShots,
+        autoCalibrated: cvResult.autoCalibrated,
+        hasRaggedCluster: cvResult.hasRaggedCluster
       }));
     } catch (err) {
       onError(err && err.message ? err.message : "Unable to capture photo.");

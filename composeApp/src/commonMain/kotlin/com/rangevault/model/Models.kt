@@ -53,7 +53,8 @@ data class AttachmentsConfig(
     val optic: String = "",
     val light: String = "",
     val holster: String = "",
-    val carryPosition: String = ""
+    val carryPosition: String = "",
+    val opticClickMoa: Double = 1.0
 ) {
     fun activeChips(): List<Pair<String, String>> = buildList {
         if (optic.isNotBlank()) add("Optic" to optic.trim())
@@ -102,6 +103,71 @@ data class FirearmEntry(
 )
 
 @Serializable
+enum class TargetPreset(
+    val label: String,
+    val defaultDiameterIn: Double,
+    val bullseyeRadiusIn: Double,
+    val ring9RadiusIn: Double,
+    val ring8RadiusIn: Double,
+    val ring7RadiusIn: Double
+) {
+    SPLATTERBURST_12("12\" Splatterburst", 12.0, 1.0, 2.0, 4.0, 6.0),
+    SPLATTERBURST_8("8\" Splatterburst", 8.0, 0.75, 1.5, 2.75, 4.0),
+    B8_BULLSEYE("5.5\" B-8 Bullseye", 5.5, 0.85, 1.68, 2.75, 4.0),
+    USPSA_A_ZONE("6\" USPSA A-Zone", 6.0, 1.5, 3.0, 4.5, 6.0),
+    CUSTOM("Custom Target", 12.0, 1.0, 2.0, 4.0, 6.0)
+}
+
+@Serializable
+data class TargetCalibration(
+    val centerX: Double = 0.5,
+    val centerY: Double = 0.5,
+    val radiusNorm: Double = 0.38,
+    val aspectRatio: Double = 0.75
+)
+
+@Serializable
+data class ShotMarker(
+    val x: Double,
+    val y: Double,
+    val ringScore: Int = 0
+)
+
+@Serializable
+data class TargetMetrics(
+    val shotCount: Int = 0,
+    val extremeSpreadIn: Double = 0.0,
+    val extremeSpreadMoa: Double = 0.0,
+    val meanRadiusIn: Double = 0.0,
+    val meanRadiusMoa: Double = 0.0,
+    val horizontalSpreadIn: Double = 0.0,
+    val verticalSpreadIn: Double = 0.0,
+    val poiOffsetXIn: Double = 0.0,
+    val poiOffsetYIn: Double = 0.0,
+    val poiOffsetXMoa: Double = 0.0,
+    val poiOffsetYMoa: Double = 0.0,
+    val mpiNormX: Double = 0.5,
+    val mpiNormY: Double = 0.5,
+    val groupRadiusIn: Double = 0.0,
+    val ringScoreTotal: Int = 0,
+    val ringScoreMax: Int = 0,
+    val ringScorePercent: Double = 0.0,
+    val opticClickMoa: Double = 1.0,
+    val elevationClicks: Int = 0, // positive = UP, negative = DOWN
+    val windageClicks: Int = 0    // positive = RIGHT, negative = LEFT
+)
+
+@Serializable
+data class TargetAnalysis(
+    val preset: TargetPreset = TargetPreset.SPLATTERBURST_12,
+    val targetDiameterIn: Double = 12.0,
+    val distanceYds: Int = 15,
+    val calibration: TargetCalibration = TargetCalibration(),
+    val shots: List<ShotMarker> = emptyList(),
+    val metrics: TargetMetrics = TargetMetrics()
+)
+
+@Serializable
 data class SessionPhoto(
     val photoId: String = "",
     val storagePath: String = "",
@@ -110,6 +176,8 @@ data class SessionPhoto(
     val distanceYds: Int? = null,
     val caption: String? = null,
     val uploadStatus: PhotoUploadStatus = PhotoUploadStatus.PENDING_OFFLINE,
+    val thumbnailDataUrl: String? = null,
+    val analysis: TargetAnalysis? = null,
     @Transient
     val localPreviewUrl: String? = null
 )

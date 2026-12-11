@@ -52,9 +52,11 @@ import com.rangevault.model.FirearmEntry
 import com.rangevault.model.PhotoUploadStatus
 import com.rangevault.model.Session
 import com.rangevault.model.SessionPhoto
+import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.model.SessionType
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.components.TargetAnalyzerDialog
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
 
@@ -68,7 +70,7 @@ fun SessionLoggerScreen(
     onCancel: () -> Unit,
     onSave: (Session) -> Unit,
     onDelete: (String) -> Unit,
-    onCapturePhoto: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto) -> Unit) -> Unit
+    onCapturePhoto: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit
 ) {
     val activeFirearms = remember(state.firearms) { state.firearms.filter { it.isActive } }
     val draftSessionId = remember(editingSession) {
@@ -110,9 +112,12 @@ fun SessionLoggerScreen(
         }
     }
 
-    var photoDistanceDraft by remember { mutableStateOf("15") }
+    var photoDistanceDraft by remember { mutableStateOf("25") }
     var photoCaptionDraft by remember { mutableStateOf("") }
     var showAddPistolMenu by remember { mutableStateOf(false) }
+    var analyzingPhotoIndex by remember { mutableStateOf<Int?>(null) }
+    var analyzingAutoHint by remember { mutableStateOf(false) }
+    var analyzingRaggedHint by remember { mutableStateOf(false) }
 
     val totalRounds = if (sessionType == SessionType.DRY_FIRE) 0 else entries.sumOf { it.roundsFired.coerceAtLeast(0) }
 
@@ -351,9 +356,9 @@ fun SessionLoggerScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Target Photos (${photos.size})", style = MaterialTheme.typography.titleSmall)
+                            Text("Target Photos & Accuracy (${photos.size})", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                text = "WebP offline queue",
+                                text = "12\" Splatterburst CV + Sync",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -376,16 +381,19 @@ fun SessionLoggerScreen(
                             )
                         }
 
-                        OutlinedButton(
+                        Button(
                             onClick = {
                                 onCapturePhoto(
                                     draftSessionId,
                                     entries.firstOrNull()?.firearmId,
                                     photoDistanceDraft.toIntOrNull(),
                                     photoCaptionDraft.takeIf { it.isNotBlank() }
-                                ) { added ->
+                                ) { added, autoCal, ragged ->
                                     photos.add(added)
                                     photoCaptionDraft = ""
+                                    analyzingAutoHint = autoCal
+                                    analyzingRaggedHint = ragged
+                                    analyzingPhotoIndex = photos.lastIndex
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -393,10 +401,11 @@ fun SessionLoggerScreen(
                         ) {
                             Icon(RangeIcons.Camera, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Capture / Attach Target Photo (WebP)")
+                            Text("Attach & Analyze Target Photo", fontWeight = FontWeight.Bold)
                         }
 
                         photos.forEachIndexed { pIdx, photo ->
+                            val analysis = photo.analysis
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
@@ -407,20 +416,36 @@ fun SessionLoggerScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
                                             text = listOfNotNull(
                                                 photo.distanceYds?.let { "${it} yds" },
-                                                photo.caption ?: "Target photo #${pIdx + 1}"
+                                                photo.caption ?: analysis?.preset?.label ?: "Target photo #${pIdx + 1}"
                                             ).joinToString(" • "),
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.SemiBold
                                         )
-                                        Text(
-                                            text = if (photo.uploadStatus == PhotoUploadStatus.UPLOADED) "Uploaded" else "Queued offline in IndexedDB",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (photo.uploadStatus == PhotoUploadStatus.UPLOADED) RangeColors.SyncEmerald else RangeColors.TacticalAmber
-                                        )
+                                        if (analysis != null && analysis.metrics.shotCount > 0) {
+                                            val m = analysis.metrics
+                                            Text(
+                                                text = "${m.shotCount} shots • ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA MR (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" ES) • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        } else {
+                                            Text(
+                                                text = "Tap Analyze to mark shots & calculate MOA",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = RangeColors.TacticalAmber
+                                            )
+                                        }
+                                    }
+                                    TextButton(onClick = {
+                                        analyzingAutoHint = false
+                                        analyzingRaggedHint = false
+                                        analyzingPhotoIndex = pIdx
+                                    }) {
+                                        Text("Analyze")
                                     }
                                     IconButton(onClick = {
                                         PlatformBridge.deletePendingPhoto(photo.photoId)
@@ -464,6 +489,22 @@ fun SessionLoggerScreen(
 
             item { Spacer(Modifier.height(32.dp)) }
         }
+    }
+
+    val openIdx = analyzingPhotoIndex
+    if (openIdx != null && openIdx in photos.indices) {
+        TargetAnalyzerDialog(
+            photo = photos[openIdx],
+            firearms = state.firearms,
+            autoCalibratedHint = analyzingAutoHint,
+            raggedClusterHint = analyzingRaggedHint,
+            readOnly = false,
+            onDismiss = { analyzingPhotoIndex = null },
+            onSave = { updated ->
+                photos[openIdx] = updated
+                analyzingPhotoIndex = null
+            }
+        )
     }
 }
 

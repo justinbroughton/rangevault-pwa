@@ -2,7 +2,12 @@
 
 package com.rangevault.platform
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import kotlinx.serialization.json.Json
+import org.jetbrains.skia.Image
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.JsModule
 
@@ -46,6 +51,16 @@ actual object PlatformBridge {
     actual fun todayIsoDate(): String = NativeRangeBridge.todayIsoDate()
     actual fun nowIsoTimestamp(): String = NativeRangeBridge.nowIsoTimestamp()
     actual fun generateUuid(): String = NativeRangeBridge.generateUuid()
+
+    @OptIn(ExperimentalEncodingApi::class)
+    actual fun decodeDataUrlToImageBitmap(dataUrl: String): ImageBitmap? {
+        return runCatching {
+            val base64 = dataUrl.substringAfter("base64,", "")
+            if (base64.isEmpty()) return null
+            val bytes = Base64.decode(base64)
+            Image.makeFromEncoded(bytes).toComposeImageBitmap()
+        }.getOrNull()
+    }
     actual fun isFirebaseConfigured(): Boolean = NativeRangeBridge.isFirebaseConfigured()
     actual fun isOnline(): Boolean = NativeRangeBridge.isOnline()
     actual fun requestPersistentStorage(onResult: (Boolean) -> Unit) = NativeRangeBridge.requestPersistentStorage(onResult)

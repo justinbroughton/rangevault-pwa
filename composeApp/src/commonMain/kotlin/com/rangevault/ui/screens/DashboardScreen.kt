@@ -37,6 +37,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,11 +51,14 @@ import androidx.compose.ui.unit.dp
 import com.rangevault.domain.ActivityCounts
 import com.rangevault.domain.CleaningHealthStatus
 import com.rangevault.domain.RoundCountCalculator
+import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.model.Firearm
 import com.rangevault.model.PhotoUploadStatus
 import com.rangevault.model.Session
+import com.rangevault.model.SessionPhoto
 import com.rangevault.model.SessionType
 import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.components.TargetAnalyzerDialog
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
 
@@ -209,6 +216,7 @@ fun DashboardScreen(
     state.viewingSession?.let { session ->
         SessionDetailDialog(
             session = session,
+            firearms = state.firearms,
             onDismiss = onCloseSessionDetail,
             onEdit = { onEditSession(session) },
             onDelete = { onDeleteSession(session.id) }
@@ -557,10 +565,13 @@ private fun SessionListCard(
 @Composable
 private fun SessionDetailDialog(
     session: Session,
+    firearms: List<Firearm>,
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var inspectingPhoto by remember { mutableStateOf<SessionPhoto?>(null) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -619,25 +630,42 @@ private fun SessionDetailDialog(
 
                 if (session.photos.isNotEmpty()) {
                     HorizontalDivider()
-                    Text("Target Photos (${session.photos.size})", style = MaterialTheme.typography.labelLarge)
+                    Text("Analyzed Targets & Photos (${session.photos.size})", style = MaterialTheme.typography.labelLarge)
                     session.photos.forEach { photo ->
-                        val statusColor = if (photo.uploadStatus == PhotoUploadStatus.UPLOADED) RangeColors.SyncEmerald else RangeColors.TacticalAmber
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        val analysis = photo.analysis
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.fillMaxWidth().clickable { inspectingPhoto = photo }
                         ) {
-                            Text(
-                                text = listOfNotNull(
-                                    photo.distanceYds?.let { "${it} yds" },
-                                    photo.caption ?: "Target photo"
-                                ).joinToString(" — "),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Text(
-                                text = photo.uploadStatus.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = statusColor
-                            )
+                            Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = listOfNotNull(
+                                            photo.distanceYds?.let { "${it} yds" },
+                                            photo.caption ?: analysis?.preset?.label ?: "Target photo"
+                                        ).joinToString(" — "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "Inspect",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                if (analysis != null && analysis.metrics.shotCount > 0) {
+                                    val m = analysis.metrics
+                                    Text(
+                                        text = "${m.shotCount} shots • ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA MR • ${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" ES • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = RangeColors.SyncEmerald
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -670,6 +698,16 @@ private fun SessionDetailDialog(
             }
         }
     )
+
+    inspectingPhoto?.let { photo ->
+        TargetAnalyzerDialog(
+            photo = photo,
+            firearms = firearms,
+            readOnly = true,
+            onDismiss = { inspectingPhoto = null },
+            onSave = { inspectingPhoto = null }
+        )
+    }
 }
 
 fun sessionTypeColor(type: SessionType): Color = when (type) {

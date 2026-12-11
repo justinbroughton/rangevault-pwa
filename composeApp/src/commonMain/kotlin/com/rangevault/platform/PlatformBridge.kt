@@ -1,18 +1,21 @@
 package com.rangevault.platform
 
-import com.rangevault.model.Firearm
-import com.rangevault.model.MaintenanceLog
-import com.rangevault.model.Session
-import com.rangevault.model.SyncStatus
-import com.rangevault.model.UserProfile
+import androidx.compose.ui.graphics.ImageBitmap
+import com.rangevault.model.ShotMarker
+import com.rangevault.model.TargetCalibration
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class CapturedPhotoResult(
     val photoId: String,
     val previewDataUrl: String,
+    val thumbnailDataUrl: String? = null,
     val byteSize: Int,
-    val mimeType: String
+    val mimeType: String,
+    val calibration: TargetCalibration = TargetCalibration(),
+    val candidateShots: List<ShotMarker> = emptyList(),
+    val autoCalibrated: Boolean = false,
+    val hasRaggedCluster: Boolean = false
 )
 
 @Serializable
@@ -43,6 +46,7 @@ expect object PlatformBridge {
     fun todayIsoDate(): String
     fun nowIsoTimestamp(): String
     fun generateUuid(): String
+    fun decodeDataUrlToImageBitmap(dataUrl: String): ImageBitmap?
 
     // Browser PWA & Storage APIs
     fun isFirebaseConfigured(): Boolean
