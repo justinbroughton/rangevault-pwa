@@ -229,20 +229,22 @@ object RoundCountCalculator {
 
     /**
      * Computes deterministic SHA-256 importHash for idempotent CSV imports:
-     * SHA-256(sessionDate | sessionType | sorted firearm names | totalRounds).
+     * SHA-256(sessionDate | sessionType | normalizedLocation | sorted firearm names | totalRounds).
      */
     fun computeImportHash(
         sessionDate: String,
         sessionType: SessionType,
         firearmNames: List<String>,
-        totalRounds: Int
+        totalRounds: Int,
+        location: String? = null
     ): String {
         val canonicalFirearms = firearmNames
             .map { it.trim().lowercase() }
             .filter { it.isNotEmpty() }
             .sorted()
             .joinToString(",")
-        val payload = "${sessionDate.trim()}|${sessionType.name}|$canonicalFirearms|$totalRounds"
+        val canonicalLocation = location?.trim()?.lowercase().orEmpty()
+        val payload = "${sessionDate.trim()}|${sessionType.name}|$canonicalLocation|$canonicalFirearms|$totalRounds"
         return Sha256.hashHex(payload)
     }
 

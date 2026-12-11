@@ -216,4 +216,26 @@ class CsvEngineTest {
         assertEquals(250, chunks[0].roundIncrements["staccato-hd-p4"])
         assertEquals(150, chunks[0].roundIncrements["hk-vp9"])
     }
+
+    @Test
+    fun sameDayDifferentLocationsAreNotFlaggedAsDuplicates() {
+        val csv = """
+            date,session_type,firearm,rounds_fired,location
+            2026-09-04,LIVE_FIRE,HK VP9,200,Reed's Indoor Range
+            2026-09-04,LIVE_FIRE,HK VP9,200,San Leandro Range
+        """.trimIndent()
+
+        val parsed = CsvEngine.parseCsv(csv)
+        val preview = CsvEngine.buildImportPreview(
+            table = parsed,
+            columnMapping = CsvEngine.autoMapHeaders(parsed.headers),
+            existingFirearms = listOf(Firearm(id = "hk-vp9", name = "HK VP9")),
+            existingImportHashes = emptySet(),
+            createMissingFirearms = false
+        )
+
+        assertEquals(2, preview.newSessionCount)
+        assertEquals(0, preview.duplicateCount)
+        assertEquals(400, preview.totalNewRounds)
+    }
 }

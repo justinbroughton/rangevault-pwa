@@ -437,7 +437,8 @@ object CsvEngine {
                 sessionDate = first.date,
                 sessionType = first.sessionType,
                 firearmNames = entries.filter { it.firearmId.isNotBlank() }.map { it.firearmNameSnapshot },
-                totalRounds = totalRounds
+                totalRounds = totalRounds,
+                location = first.location
             )
             val isDuplicate = importHash in existingImportHashes || !seenHashesInFile.add(importHash)
 
