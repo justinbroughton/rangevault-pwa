@@ -51,8 +51,9 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // Only cache same-origin app shell & static assets; never intercept Firebase/Google API traffic
+  // Only cache same-origin app shell & static assets; never intercept Firebase/Google API or /__/auth traffic
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/__/")) return;
 
   // Navigation requests: network-first so updates land immediately, with offline index.html fallback
   if (req.mode === "navigate") {

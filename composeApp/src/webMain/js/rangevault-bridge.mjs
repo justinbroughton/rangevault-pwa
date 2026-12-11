@@ -59,6 +59,14 @@ function getFirebaseConfig() {
   const cfg = globalThis.__RANGEVAULT_FIREBASE_CONFIG__;
   if (!cfg || typeof cfg !== "object") return null;
   if (!cfg.apiKey || !cfg.projectId || !cfg.appId) return null;
+  // On Firebase Hosting (*.web.app / *.firebaseapp.com), use the current hostname as authDomain
+  // so /__/auth/* is same-origin and avoids mobile third-party storage partitioning blocks.
+  if (typeof window !== "undefined" && window.location) {
+    const host = window.location.hostname || "";
+    if (host.endsWith(".web.app") || host.endsWith(".firebaseapp.com")) {
+      return { ...cfg, authDomain: host };
+    }
+  }
   return cfg;
 }
 
@@ -467,16 +475,21 @@ export function signInWithGoogle(onSuccess, onError) {
     return;
   }
   const provider = new GoogleAuthProvider();
-  const isMobile = typeof navigator !== "undefined" && /Android|iPhone|iPad/i.test(navigator.userAgent);
-  if (isMobile) {
-    signInWithRedirect(fbAuth, provider)
-      .then(() => onSuccess())
-      .catch((err) => onError(friendlyAuthError(err)));
-  } else {
-    signInWithPopup(fbAuth, provider)
-      .then(() => onSuccess())
-      .catch((err) => onError(friendlyAuthError(err)));
-  }
+  provider.setCustomParameters({ prompt: "select_account" });
+  // Prefer signInWithPopup on both desktop and mobile (avoids mobile third-party storage partitioning),
+  // falling back to same-origin signInWithRedirect only when popups are blocked or unsupported.
+  signInWithPopup(fbAuth, provider)
+    .then(() => onSuccess())
+    .catch((err) => {
+      const code = err && err.code ? String(err.code) : "";
+      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+        signInWithRedirect(fbAuth, provider)
+          .then(() => onSuccess())
+          .catch((redirectErr) => onError(friendlyAuthError(redirectErr)));
+      } else {
+        onError(friendlyAuthError(err));
+      }
+    });
 }
 
 export function signInWithEmail(email, password, onSuccess, onError) {
