@@ -237,8 +237,9 @@ object CsvEngine {
             val rowNum: Int,
             val date: String,
             val sessionType: SessionType,
-            val firearmName: String?,
-            val roundsFired: Int,
+            val firearmNames: List<String>,
+            val roundsPerFirearm: List<Int>,
+            val totalRowRounds: Int,
             val ammoGrain: Int?,
             val ammoType: String?,
             val ammoBrand: String?,
@@ -289,17 +290,22 @@ object CsvEngine {
                 return@forEachIndexed
             }
 
-            val firearmName = row.optionalCell(CsvTargetField.FIREARM)
+            val firearmNames = parseCommaSeparatedFirearms(row.optionalCell(CsvTargetField.FIREARM))
             val roundsRaw = row.optionalCell(CsvTargetField.ROUNDS_FIRED)
-            val rounds = if (sessionType == SessionType.DRY_FIRE) 0 else (roundsRaw?.toIntOrNull()?.coerceAtLeast(0) ?: 0)
+            val (roundsPerFirearm, totalRowRounds) = parseRoundsForFirearms(
+                roundsRaw = roundsRaw,
+                firearmCount = firearmNames.size,
+                isDryFire = sessionType == SessionType.DRY_FIRE
+            )
 
             parsedRows.add(
                 RawParsedRow(
                     rowNum = rowNumber,
                     date = date,
                     sessionType = sessionType,
-                    firearmName = firearmName,
-                    roundsFired = rounds,
+                    firearmNames = firearmNames,
+                    roundsPerFirearm = roundsPerFirearm,
+                    totalRowRounds = totalRowRounds,
                     ammoGrain = row.optionalCell(CsvTargetField.AMMO_GRAIN)?.replace(Regex("[^0-9]"), "")?.toIntOrNull(),
                     ammoType = row.optionalCell(CsvTargetField.AMMO_TYPE),
                     ammoBrand = row.optionalCell(CsvTargetField.AMMO_BRAND),
@@ -359,36 +365,39 @@ object CsvEngine {
                     )
                 }
 
-                val rawFirearm = row.firearmName
-                if (rawFirearm != null) {
-                    val lowerName = rawFirearm.lowercase()
-                    val existing = firearmByLowerName[lowerName]
-                    val resolvedId = existing?.id ?: RoundCountCalculator.slugify(rawFirearm)
-                    val resolvedName = existing?.name ?: rawFirearm
+                if (row.firearmNames.isNotEmpty()) {
+                    row.firearmNames.forEachIndexed { fIdx, rawFirearm ->
+                        val lowerName = rawFirearm.lowercase()
+                        val existing = firearmByLowerName[lowerName]
+                        val resolvedId = existing?.id ?: RoundCountCalculator.slugify(rawFirearm)
+                        val resolvedName = existing?.name ?: rawFirearm
+                        val entryRounds = row.roundsPerFirearm.getOrElse(fIdx) { 0 }
+                        val entryDrills = if (fIdx == 0) listOfNotNull(drill) else emptyList()
 
-                    if (existing == null) {
-                        if (resolvedName !in unmatched) unmatched.add(resolvedName)
-                    }
+                        if (existing == null) {
+                            if (resolvedName !in unmatched) unmatched.add(resolvedName)
+                        }
 
-                    val prevEntry = entriesByFirearmLower[lowerName]
-                    if (prevEntry == null) {
-                        entriesByFirearmLower[lowerName] = FirearmEntry(
-                            firearmId = resolvedId,
-                            firearmNameSnapshot = resolvedName,
-                            roundsFired = row.roundsFired,
-                            ammoBrand = row.ammoBrand,
-                            ammoGrain = row.ammoGrain,
-                            ammoType = row.ammoType,
-                            drills = listOfNotNull(drill)
-                        )
-                    } else {
-                        entriesByFirearmLower[lowerName] = prevEntry.copy(
-                            roundsFired = prevEntry.roundsFired + row.roundsFired,
-                            ammoBrand = prevEntry.ammoBrand ?: row.ammoBrand,
-                            ammoGrain = prevEntry.ammoGrain ?: row.ammoGrain,
-                            ammoType = prevEntry.ammoType ?: row.ammoType,
-                            drills = prevEntry.drills + listOfNotNull(drill)
-                        )
+                        val prevEntry = entriesByFirearmLower[lowerName]
+                        if (prevEntry == null) {
+                            entriesByFirearmLower[lowerName] = FirearmEntry(
+                                firearmId = resolvedId,
+                                firearmNameSnapshot = resolvedName,
+                                roundsFired = entryRounds,
+                                ammoBrand = row.ammoBrand,
+                                ammoGrain = row.ammoGrain,
+                                ammoType = row.ammoType,
+                                drills = entryDrills
+                            )
+                        } else {
+                            entriesByFirearmLower[lowerName] = prevEntry.copy(
+                                roundsFired = prevEntry.roundsFired + entryRounds,
+                                ammoBrand = prevEntry.ammoBrand ?: row.ammoBrand,
+                                ammoGrain = prevEntry.ammoGrain ?: row.ammoGrain,
+                                ammoType = prevEntry.ammoType ?: row.ammoType,
+                                drills = prevEntry.drills + entryDrills
+                            )
+                        }
                     }
                 } else {
                     val hasEntryDetail = drill != null || row.ammoBrand != null || row.ammoGrain != null || row.ammoType != null
@@ -399,7 +408,7 @@ object CsvEngine {
                             entriesByFirearmLower[key] = FirearmEntry(
                                 firearmId = "",
                                 firearmNameSnapshot = "Unspecified",
-                                roundsFired = row.roundsFired,
+                                roundsFired = row.totalRowRounds,
                                 ammoBrand = row.ammoBrand,
                                 ammoGrain = row.ammoGrain,
                                 ammoType = row.ammoType,
@@ -407,7 +416,7 @@ object CsvEngine {
                             )
                         } else {
                             entriesByFirearmLower[key] = prevEntry.copy(
-                                roundsFired = prevEntry.roundsFired + row.roundsFired,
+                                roundsFired = prevEntry.roundsFired + row.totalRowRounds,
                                 ammoBrand = prevEntry.ammoBrand ?: row.ammoBrand,
                                 ammoGrain = prevEntry.ammoGrain ?: row.ammoGrain,
                                 ammoType = prevEntry.ammoType ?: row.ammoType,
@@ -415,7 +424,7 @@ object CsvEngine {
                             )
                         }
                     } else {
-                        unspecifiedRounds += row.roundsFired
+                        unspecifiedRounds += row.totalRowRounds
                     }
                 }
 
@@ -667,6 +676,60 @@ object CsvEngine {
             }
         }
         return sb.toString()
+    }
+
+    /**
+     * Splits a comma-separated firearm cell (e.g. "Staccato HD P4, HK VP9") into distinct trimmed names,
+     * ignoring blanks and literal "null" values.
+     */
+    private fun parseCommaSeparatedFirearms(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        val seenLower = mutableSetOf<String>()
+        val result = mutableListOf<String>()
+        for (part in raw.split(',')) {
+            val cleaned = part.trim()
+            if (cleaned.isEmpty() || cleaned.equals("null", ignoreCase = true)) continue
+            if (seenLower.add(cleaned.lowercase())) {
+                result.add(cleaned)
+            }
+        }
+        return result
+    }
+
+    /**
+     * Parses rounds_fired for a row that may list multiple comma-separated firearms:
+     * - DRY_FIRE always yields 0 rounds.
+     * - If rounds_fired contains matching comma-separated counts (e.g. "150, 100" for 2 pistols), assigns 1-to-1.
+     * - Otherwise parses a single integer and splits it evenly across the pistols so totalRounds stays exact.
+     */
+    private fun parseRoundsForFirearms(
+        roundsRaw: String?,
+        firearmCount: Int,
+        isDryFire: Boolean
+    ): Pair<List<Int>, Int> {
+        if (isDryFire || roundsRaw.isNullOrBlank()) {
+            return List(firearmCount) { 0 } to 0
+        }
+
+        if (firearmCount > 1 && roundsRaw.contains(',')) {
+            val parts = roundsRaw.split(',').mapNotNull { it.trim().toIntOrNull()?.coerceAtLeast(0) }
+            if (parts.size == firearmCount) {
+                return parts to parts.sum()
+            }
+        }
+
+        val total = roundsRaw.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
+        if (firearmCount <= 0) {
+            return emptyList<Int>() to total
+        }
+        if (firearmCount == 1) {
+            return listOf(total) to total
+        }
+
+        val base = total / firearmCount
+        val remainder = total % firearmCount
+        val split = List(firearmCount) { idx -> base + if (idx < remainder) 1 else 0 }
+        return split to total
     }
 
     /**

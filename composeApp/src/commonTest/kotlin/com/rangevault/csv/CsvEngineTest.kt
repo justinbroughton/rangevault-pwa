@@ -164,4 +164,56 @@ class CsvEngineTest {
         assertEquals(3, chunks[0].sessionsToCreate.size)
         assertTrue(chunks[0].roundIncrements.isEmpty())
     }
+
+    @Test
+    fun csvImportSplitsCommaSeparatedFirearmsAndDistributesRounds() {
+        val csv = """
+            date,session_type,firearm,rounds_fired,location
+            2026-12-05,LIVE_FIRE,"Staccato HD P4, HK VP9",200,Indoor Range
+            2026-12-06,LIVE_FIRE,"Staccato HD P4, HK VP9","150, 50",Outdoor Range
+            2026-12-07,DRY_FIRE,"Staccato HD P4, Sig Sauer P365",0,Home
+        """.trimIndent()
+
+        val existingFirearms = listOf(
+            Firearm(id = "staccato-hd-p4", name = "Staccato HD P4"),
+            Firearm(id = "hk-vp9", name = "HK VP9")
+        )
+
+        val parsed = CsvEngine.parseCsv(csv)
+        val preview = CsvEngine.buildImportPreview(
+            table = parsed,
+            columnMapping = CsvEngine.autoMapHeaders(parsed.headers),
+            existingFirearms = existingFirearms,
+            existingImportHashes = emptySet(),
+            createMissingFirearms = true
+        )
+
+        assertEquals(0, preview.rowErrors.size)
+        assertEquals(3, preview.sessions.size)
+
+        // Row 1: 200 split evenly -> 100 each
+        val s1 = preview.sessions[0].session
+        assertEquals(200, s1.totalRounds)
+        assertEquals(listOf("staccato-hd-p4", "hk-vp9"), s1.firearmIds)
+        assertEquals(100, s1.firearmEntries[0].roundsFired)
+        assertEquals(100, s1.firearmEntries[1].roundsFired)
+
+        // Row 2: explicit "150, 50" -> 150 and 50
+        val s2 = preview.sessions[1].session
+        assertEquals(200, s2.totalRounds)
+        assertEquals(150, s2.firearmEntries[0].roundsFired)
+        assertEquals(50, s2.firearmEntries[1].roundsFired)
+
+        // Row 3: dry fire with 2 pistols -> 0 rounds each, Sig Sauer P365 detected as missing firearm
+        val s3 = preview.sessions[2].session
+        assertEquals(0, s3.totalRounds)
+        assertEquals(listOf("staccato-hd-p4", "sig-sauer-p365"), s3.firearmIds)
+        assertEquals(1, preview.missingFirearms.size)
+        assertEquals("Sig Sauer P365", preview.missingFirearms[0].name)
+
+        // WriteBatch increments match totals accurately: Staccato = 250, HK VP9 = 150
+        val chunks = CsvEngine.buildWriteBatchChunks(preview, createMissingFirearms = true)
+        assertEquals(250, chunks[0].roundIncrements["staccato-hd-p4"])
+        assertEquals(150, chunks[0].roundIncrements["hk-vp9"])
+    }
 }
