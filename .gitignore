@@ -26,3 +26,10 @@ composeApp/src/jsMain/resources/firebase-config.js
 dist/
 .env
 .env.local
+
+# Android local config, Firebase secrets & signing keys
+local.properties
+androidApp/google-services.json
+androidApp/keystore.properties
+*.jks
+*.keystore
