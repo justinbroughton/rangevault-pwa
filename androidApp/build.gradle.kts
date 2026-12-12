@@ -89,3 +89,17 @@ dependencies {
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
 }
+
+// Automatically mirror signed Play Store AAB to C:\temp on Windows after every release bundle build
+tasks.matching { it.name == "bundleRelease" }.configureEach {
+    doLast {
+        if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
+            val aab = layout.buildDirectory.file("outputs/bundle/release/androidApp-release.aab").get().asFile
+            if (aab.exists()) {
+                val destDir = file("C:/temp")
+                destDir.mkdirs()
+                aab.copyTo(destDir.resolve(aab.name), overwrite = true)
+            }
+        }
+    }
+}
