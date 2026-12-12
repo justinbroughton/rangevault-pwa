@@ -330,47 +330,107 @@ object AndroidHostBridge {
             return
         }
         ioExecutor.execute {
+            val combined = mutableListOf<RangeSearchResult>()
+            val seen = mutableSetOf<String>()
+            var hadSuccess = false
+
+            fun pushUnique(item: RangeSearchResult) {
+                val key = "${(item.latitude * 10000).toInt()},${(item.longitude * 10000).toInt()}"
+                if (seen.add(key)) combined.add(item)
+            }
+
+            val encoded = RangeLocationUtils.encodeQueryParam(trimmed)
+
+            // 1. Photon fuzzy POI + street search
             runCatching {
-                val encoded = RangeLocationUtils.encodeQueryParam(trimmed)
-                val url = URL("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&q=$encoded")
-                val conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 10_000
-                    readTimeout = 10_000
-                    setRequestProperty("Accept", "application/json")
-                    setRequestProperty("User-Agent", "RangeVault-Android/2.1 (https://range-vault.web.app)")
-                }
-                try {
-                    val code = conn.responseCode
-                    if (code !in 200..299) {
-                        throw IllegalStateException("Address lookup failed (HTTP $code). Try pasting a Google Maps link instead.")
-                    }
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    val arr = json.parseToJsonElement(body).jsonArray
-                    arr.mapNotNull { el ->
-                        val obj = el as? JsonObject ?: return@mapNotNull null
-                        val lat = (obj["lat"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: return@mapNotNull null
-                        val lon = (obj["lon"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: return@mapNotNull null
-                        val display = (obj["display_name"] as? JsonPrimitive)?.content?.trim().orEmpty()
-                        val name = (obj["name"] as? JsonPrimitive)?.content?.trim().orEmpty()
-                            .ifBlank { display.substringBefore(",").ifBlank { trimmed } }
+                val body = httpGetJson("https://photon.komoot.io/api/?limit=6&lang=en&q=$encoded")
+                hadSuccess = true
+                val root = json.parseToJsonElement(body) as? JsonObject
+                val features = root?.get("features")?.jsonArray.orEmpty()
+                for (el in features) {
+                    val f = el as? JsonObject ?: continue
+                    val geom = f["geometry"] as? JsonObject ?: continue
+                    val coords = geom["coordinates"]?.jsonArray ?: continue
+                    if (coords.size < 2) continue
+                    val lon = (coords[0] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: continue
+                    val lat = (coords[1] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: continue
+                    val props = f["properties"] as? JsonObject
+                    val house = (props?.get("housenumber") as? JsonPrimitive)?.content?.trim().orEmpty()
+                    val street = (props?.get("street") as? JsonPrimitive)?.content?.trim().orEmpty()
+                    val city = (props?.get("city") as? JsonPrimitive)?.content?.trim()
+                        ?: (props?.get("town") as? JsonPrimitive)?.content?.trim()
+                        ?: (props?.get("village") as? JsonPrimitive)?.content?.trim()
+                        ?: ""
+                    val state = (props?.get("state") as? JsonPrimitive)?.content?.trim().orEmpty()
+                    val postcode = (props?.get("postcode") as? JsonPrimitive)?.content?.trim().orEmpty()
+                    val streetLine = listOf(house, street).filter { it.isNotEmpty() }.joinToString(" ")
+                    val addr = listOf(streetLine, city, state, postcode)
+                        .filter { it.isNotEmpty() }
+                        .joinToString(", ")
+                    val name = (props?.get("name") as? JsonPrimitive)?.content?.trim().orEmpty()
+                        .ifBlank { addr.ifBlank { trimmed } }
+                    pushUnique(
                         RangeSearchResult(
                             displayName = name,
-                            address = display,
+                            address = addr.ifBlank { name },
                             latitude = lat,
                             longitude = lon
                         )
-                    }
-                } finally {
-                    conn.disconnect()
-                }
-            }.onSuccess { results ->
-                runOnMain { onResults(results) }
-            }.onFailure { err ->
-                runOnMain {
-                    onError(err.message ?: "Address search unavailable offline. Paste a Google Maps link or use Current GPS.")
+                    )
                 }
             }
+
+            // 2. Nominatim fallback (strong for exact US street addresses)
+            if (combined.size < 3) {
+                runCatching {
+                    val body = httpGetJson("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&q=$encoded")
+                    hadSuccess = true
+                    val arr = json.parseToJsonElement(body).jsonArray
+                    for (el in arr) {
+                        val obj = el as? JsonObject ?: continue
+                        val lat = (obj["lat"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: continue
+                        val lon = (obj["lon"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: continue
+                        val display = (obj["display_name"] as? JsonPrimitive)?.content?.trim().orEmpty()
+                        val name = (obj["name"] as? JsonPrimitive)?.content?.trim().orEmpty()
+                            .ifBlank { display.substringBefore(",").ifBlank { trimmed } }
+                        pushUnique(
+                            RangeSearchResult(
+                                displayName = name,
+                                address = display.ifBlank { name },
+                                latitude = lat,
+                                longitude = lon
+                            )
+                        )
+                    }
+                }
+            }
+
+            if (!hadSuccess && combined.isEmpty()) {
+                runOnMain {
+                    onError("Address search unavailable offline. Paste a Google Maps link or use Current GPS.")
+                }
+            } else {
+                runOnMain { onResults(combined.take(6)) }
+            }
+        }
+    }
+
+    private fun httpGetJson(urlString: String): String {
+        val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10_000
+            readTimeout = 10_000
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "RangeVault-Android/2.1 (https://range-vault.web.app)")
+        }
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw IllegalStateException("HTTP $code")
+            }
+            return conn.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conn.disconnect()
         }
     }
 

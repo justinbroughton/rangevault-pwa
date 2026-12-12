@@ -477,9 +477,29 @@ private fun RangeEditorDialog(
     var searchQuery by remember { mutableStateOf(initial?.address?.ifBlank { null } ?: initial?.name.orEmpty()) }
     var searchResults by remember { mutableStateOf<List<RangeSearchResult>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
+    var savingWithGeocode by remember { mutableStateOf(false) }
     var mapsPasteText by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    fun finishSave(resolvedLat: Double?, resolvedLng: Double?, resolvedAddr: String?) {
+        val resolvedName = if (isHome) RangeLocation.HOME_RANGE_NAME else name.trim()
+        val cleanAddr = resolvedAddr?.trim()?.takeIf { it.isNotEmpty() }
+        onSave(
+            (initial ?: RangeLocation()).copy(
+                id = if (isHome) RangeLocation.HOME_RANGE_ID else (initial?.id.orEmpty()),
+                name = resolvedName,
+                address = if (isHome) null else cleanAddr,
+                latitude = if (isHome) null else resolvedLat,
+                longitude = if (isHome) null else resolvedLng,
+                radiusFeet = (radiusText.toIntOrNull() ?: RangeLocation.DEFAULT_RADIUS_FEET).coerceIn(100, 5000),
+                mapsUrl = if (isHome) null else RangeLocationUtils.buildGoogleMapsUrl(resolvedName, cleanAddr, resolvedLat, resolvedLng),
+                isHome = isHome,
+                autoTrackEnabled = if (isHome) false else autoTrack,
+                notes = notes.trim().takeIf { it.isNotEmpty() }
+            )
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -533,19 +553,38 @@ private fun RangeEditorDialog(
                             modifier = Modifier.weight(1f)
                         )
                         Button(
-                            enabled = !searching && (searchQuery.isNotBlank() || name.isNotBlank()),
+                            enabled = !searching && (searchQuery.isNotBlank() || address.isNotBlank() || name.isNotBlank()),
                             onClick = {
-                                val q = searchQuery.ifBlank { name }.trim()
+                                val primaryQ = searchQuery.trim().ifBlank { address.trim() }.ifBlank { name.trim() }
+                                val fallbackAddr = address.trim().takeIf { it.isNotEmpty() && !it.equals(primaryQ, ignoreCase = true) }
                                 searching = true
                                 errorMessage = null
                                 statusMessage = null
                                 onSearchAddress(
-                                    q,
+                                    primaryQ,
                                     { results ->
-                                        searching = false
-                                        searchResults = results
-                                        if (results.isEmpty()) {
-                                            errorMessage = "No address matches found. Try adding city/state, or use Open Google Maps + paste link below."
+                                        if (results.isNotEmpty() || fallbackAddr == null) {
+                                            searching = false
+                                            searchResults = results
+                                            if (results.isEmpty()) {
+                                                errorMessage = "No address matches found. Try entering the street address or paste a Google Maps link below."
+                                            }
+                                        } else {
+                                            // Automatic fallback to Street Address field if name lookup missed
+                                            onSearchAddress(
+                                                fallbackAddr,
+                                                { addrResults ->
+                                                    searching = false
+                                                    searchResults = addrResults
+                                                    if (addrResults.isEmpty()) {
+                                                        errorMessage = "No matches found for \"$primaryQ\" or \"$fallbackAddr\". Try Open Google Maps and paste the link below."
+                                                    }
+                                                },
+                                                { err ->
+                                                    searching = false
+                                                    errorMessage = err
+                                                }
+                                            )
                                         }
                                     },
                                     { err ->
@@ -709,35 +748,41 @@ private fun RangeEditorDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                if (!isHome && name.isBlank()) {
-                    errorMessage = "Range name is required."
-                    return@Button
+            Button(
+                enabled = !savingWithGeocode,
+                onClick = {
+                    if (!isHome && name.isBlank()) {
+                        errorMessage = "Range name is required."
+                        return@Button
+                    }
+                    val lat = latText.toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
+                    val lng = lngText.toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
+                    if ((latText.isNotBlank() || lngText.isNotBlank()) && (lat == null || lng == null)) {
+                        errorMessage = "Enter valid latitude (-90..90) and longitude (-180..180), or leave both blank."
+                        return@Button
+                    }
+                    // If user typed a street address without manually clicking Find, auto-resolve GPS coordinates before saving
+                    val typedAddr = address.trim()
+                    if (!isHome && lat == null && lng == null && typedAddr.isNotEmpty()) {
+                        savingWithGeocode = true
+                        onSearchAddress(
+                            typedAddr,
+                            { hits ->
+                                savingWithGeocode = false
+                                val best = hits.firstOrNull()
+                                finishSave(best?.latitude, best?.longitude, typedAddr)
+                            },
+                            { _ ->
+                                savingWithGeocode = false
+                                finishSave(null, null, typedAddr)
+                            }
+                        )
+                        return@Button
+                    }
+                    finishSave(lat, lng, address)
                 }
-                val lat = latText.toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
-                val lng = lngText.toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
-                if ((latText.isNotBlank() || lngText.isNotBlank()) && (lat == null || lng == null)) {
-                    errorMessage = "Enter valid latitude (-90..90) and longitude (-180..180), or leave both blank."
-                    return@Button
-                }
-                val resolvedName = if (isHome) RangeLocation.HOME_RANGE_NAME else name.trim()
-                val resolvedAddress = address.trim().takeIf { it.isNotEmpty() }
-                onSave(
-                    (initial ?: RangeLocation()).copy(
-                        id = if (isHome) RangeLocation.HOME_RANGE_ID else (initial?.id.orEmpty()),
-                        name = resolvedName,
-                        address = if (isHome) null else resolvedAddress,
-                        latitude = if (isHome) null else lat,
-                        longitude = if (isHome) null else lng,
-                        radiusFeet = (radiusText.toIntOrNull() ?: RangeLocation.DEFAULT_RADIUS_FEET).coerceIn(100, 5000),
-                        mapsUrl = if (isHome) null else RangeLocationUtils.buildGoogleMapsUrl(resolvedName, resolvedAddress, lat, lng),
-                        isHome = isHome,
-                        autoTrackEnabled = if (isHome) false else autoTrack,
-                        notes = notes.trim().takeIf { it.isNotEmpty() }
-                    )
-                )
-            }) {
-                Text("Save Range")
+            ) {
+                Text(if (savingWithGeocode) "Locating..." else "Save Range")
             }
         },
         dismissButton = {

@@ -1317,6 +1317,15 @@ export function deleteRange(userId, rangeId, onSuccess, onError) {
   batch.commit().then(() => onSuccess()).catch(() => onError("Failed to delete range."));
 }
 
+function formatPhotonAddress(props) {
+  if (!props || typeof props !== "object") return "";
+  const streetLine = [props.housenumber, props.street].filter(Boolean).join(" ").trim();
+  const parts = [streetLine, props.city || props.town || props.village, props.state, props.postcode]
+    .filter((v) => typeof v === "string" && v.trim().length > 0);
+  if (parts.length > 0) return parts.join(", ");
+  return [props.name, props.county, props.country].filter(Boolean).join(", ");
+}
+
 export function searchAddress(queryText, onResults, onError) {
   const trimmed = (queryText || "").trim();
   if (!trimmed) {
@@ -1324,35 +1333,70 @@ export function searchAddress(queryText, onResults, onError) {
     return;
   }
   (async () => {
+    const combined = [];
+    const seen = new Set();
+    const pushUnique = (item) => {
+      if (!item || !Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) return;
+      const key = `${item.latitude.toFixed(4)},${item.longitude.toFixed(4)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      combined.push(item);
+    };
+
+    let hadSuccess = false;
+
+    // 1. Photon fuzzy POI + street search (great for business names like "Reed's Indoor Range")
     try {
-      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&q=${encodeURIComponent(trimmed)}`;
-      const res = await fetch(url, {
+      const pRes = await fetch(`https://photon.komoot.io/api/?limit=6&lang=en&q=${encodeURIComponent(trimmed)}`, {
         headers: { "Accept": "application/json" }
       });
-      if (!res.ok) {
-        onError(`Address lookup failed (HTTP ${res.status}). Try pasting a Google Maps link instead.`);
-        return;
+      if (pRes.ok) {
+        hadSuccess = true;
+        const pData = await pRes.json();
+        const features = Array.isArray(pData && pData.features) ? pData.features : [];
+        for (const f of features) {
+          const coords = f && f.geometry && Array.isArray(f.geometry.coordinates) ? f.geometry.coordinates : null;
+          if (!coords || coords.length < 2) continue;
+          const lon = parseFloat(coords[0]);
+          const lat = parseFloat(coords[1]);
+          const props = (f && f.properties) || {};
+          const addr = formatPhotonAddress(props);
+          const name = (typeof props.name === "string" && props.name.trim()) ? props.name.trim() : (addr || trimmed);
+          pushUnique({ displayName: name, address: addr || name, latitude: lat, longitude: lon });
+        }
       }
-      const rows = await res.json();
-      const mapped = (Array.isArray(rows) ? rows : [])
-        .map((r) => {
-          const lat = parseFloat(r.lat);
-          const lon = parseFloat(r.lon);
-          if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-          const display = String(r.display_name || "").trim();
-          const name = String(r.name || "").trim() || display.split(",")[0] || trimmed;
-          return {
-            displayName: name,
-            address: display,
-            latitude: lat,
-            longitude: lon
-          };
-        })
-        .filter(Boolean);
-      onResults(JSON.stringify(mapped));
     } catch (_) {
-      onError("Address search unavailable offline. Paste a Google Maps link or use Current GPS instead.");
+      // Fall through to Nominatim
     }
+
+    // 2. Nominatim fallback (especially strong for exact US street addresses)
+    if (combined.length < 3) {
+      try {
+        const nRes = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&q=${encodeURIComponent(trimmed)}`,
+          { headers: { "Accept": "application/json" } }
+        );
+        if (nRes.ok) {
+          hadSuccess = true;
+          const rows = await nRes.json();
+          for (const r of (Array.isArray(rows) ? rows : [])) {
+            const lat = parseFloat(r.lat);
+            const lon = parseFloat(r.lon);
+            const display = String(r.display_name || "").trim();
+            const name = String(r.name || "").trim() || display.split(",")[0] || trimmed;
+            pushUnique({ displayName: name, address: display, latitude: lat, longitude: lon });
+          }
+        }
+      } catch (_) {
+        // Ignore if Photon already succeeded
+      }
+    }
+
+    if (!hadSuccess && combined.length === 0) {
+      onError("Address search unavailable offline. Paste a Google Maps link or use Current GPS instead.");
+      return;
+    }
+    onResults(JSON.stringify(combined.slice(0, 6)));
   })();
 }
 
