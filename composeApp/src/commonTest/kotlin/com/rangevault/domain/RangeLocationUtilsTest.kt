@@ -143,4 +143,30 @@ class RangeLocationUtilsTest {
         assertEquals(listOf("s-mon", "s-wed"), state.unfilledPastVisits.map { it.id })
         assertEquals("s-fri", state.activeVisitSession?.id)
     }
+
+    @Test
+    fun renamedRangeStillMatchesLegacySessionsByOriginalSlug() {
+        val renamedRange = RangeLocation(
+            id = "bat-livermore",
+            name = "Bay Area Tactical Livermore",
+            isHome = false
+        )
+        val legacySession = Session(
+            id = "old-1",
+            sessionDate = "2026-10-15",
+            sessionType = SessionType.LIVE_FIRE,
+            rangeId = null,
+            location = "BAT Livermore"
+        )
+        val dryFireSession = Session(
+            id = "dry-1",
+            sessionDate = "2026-10-16",
+            sessionType = SessionType.DRY_FIRE,
+            rangeId = RangeLocation.HOME_RANGE_ID,
+            location = "Home"
+        )
+        assertTrue(RangeLocationUtils.sessionMatchesRange(legacySession, renamedRange))
+        assertFalse(RangeLocationUtils.sessionMatchesRange(dryFireSession, renamedRange))
+        assertTrue(RangeLocationUtils.sessionMatchesRange(dryFireSession, RangeLocation.defaultHome()))
+    }
 }

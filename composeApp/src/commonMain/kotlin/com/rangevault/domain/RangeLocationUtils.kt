@@ -83,6 +83,28 @@ object RangeLocationUtils {
     }
 
     /**
+     * Determines whether [session] belongs to [range], handling:
+     * 1. Explicit rangeId link
+     * 2. Case-insensitive name match (current or previous name during a rename)
+     * 3. Legacy unlinked sessions whose slugified location matches range.id (e.g., after renaming a seeded range)
+     */
+    fun sessionMatchesRange(
+        session: Session,
+        range: RangeLocation,
+        previousName: String? = null
+    ): Boolean {
+        val isHomeRange = range.isHome || range.id == RangeLocation.HOME_RANGE_ID
+        if (session.sessionType == SessionType.DRY_FIRE) return isHomeRange
+        if (isHomeRange) return false
+        if (session.rangeId == range.id) return true
+        val loc = session.location?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+        if (loc.equals(range.name.trim(), ignoreCase = true)) return true
+        if (!previousName.isNullOrBlank() && loc.equals(previousName.trim(), ignoreCase = true)) return true
+        if (session.rangeId.isNullOrBlank() && RoundCountCalculator.slugify(loc) == range.id) return true
+        return false
+    }
+
+    /**
      * Derives candidate RangeLocation entries from unique non-Home locations in existing sessions
      * that aren't already present in [existingRanges].
      */

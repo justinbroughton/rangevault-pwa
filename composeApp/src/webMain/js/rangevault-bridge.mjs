@@ -1317,6 +1317,31 @@ export function deleteRange(userId, rangeId, onSuccess, onError) {
   batch.commit().then(() => onSuccess()).catch(() => onError("Failed to delete range."));
 }
 
+export function renameRangeSessionsBatch(userId, rangeId, newRangeName, sessionIdsJson, onSuccess, onError) {
+  if (!fbDb) { onError("Firestore unavailable"); return; }
+  (async () => {
+    try {
+      const ids = JSON.parse(sessionIdsJson || "[]").filter((s) => typeof s === "string" && s.length > 0);
+      for (let i = 0; i < ids.length; i += 400) {
+        const chunk = ids.slice(i, i + 400);
+        const batch = writeBatch(fbDb);
+        for (const sid of chunk) {
+          const sRef = doc(fbDb, "users", userId, "sessions", sid);
+          batch.update(sRef, {
+            rangeId,
+            location: newRangeName,
+            updatedAt: serverTimestamp()
+          });
+        }
+        await batch.commit();
+      }
+      onSuccess();
+    } catch (_) {
+      onError("Failed to update linked sessions.");
+    }
+  })();
+}
+
 function formatPhotonAddress(props) {
   if (!props || typeof props !== "object") return "";
   const streetLine = [props.housenumber, props.street].filter(Boolean).join(" ").trim();

@@ -40,6 +40,7 @@ private external object NativeRangeBridge {
     fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun saveRange(userId: String, rangeJson: String, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun deleteRange(userId: String, rangeId: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun renameRangeSessionsBatch(userId: String, rangeId: String, newRangeName: String, sessionIdsJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun searchAddress(query: String, onResults: (String) -> Unit, onError: (String) -> Unit)
     fun openExternalUrl(url: String)
     fun getCurrentLocation(onLocation: (Double, Double) -> Unit, onError: (String) -> Unit)
@@ -202,6 +203,15 @@ actual object PlatformBridge {
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) = NativeRangeBridge.deleteRange(userId, rangeId, onSuccess, onError)
+
+    actual fun renameRangeSessionsBatch(
+        userId: String,
+        rangeId: String,
+        newRangeName: String,
+        sessionIdsJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.renameRangeSessionsBatch(userId, rangeId, newRangeName, sessionIdsJson, onSuccess, onError)
 
     actual fun searchAddress(
         query: String,

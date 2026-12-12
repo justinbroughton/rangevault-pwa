@@ -77,6 +77,15 @@ actual object PlatformBridge {
         onError: (String) -> Unit
     ) = onSuccess()
 
+    actual fun renameRangeSessionsBatch(
+        userId: String,
+        rangeId: String,
+        newRangeName: String,
+        sessionIdsJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = onSuccess()
+
     actual fun searchAddress(
         query: String,
         onResults: (List<RangeSearchResult>) -> Unit,

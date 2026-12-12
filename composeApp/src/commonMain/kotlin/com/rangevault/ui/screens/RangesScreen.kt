@@ -259,12 +259,11 @@ fun RangesScreen(
         } else {
             items(shootingRanges, key = { it.id }) { range ->
                 val visits = state.sessions.filter { s ->
-                    s.sessionType != SessionType.DRY_FIRE &&
-                        (s.rangeId == range.id || s.location?.trim().equals(range.name.trim(), ignoreCase = true))
+                    RangeLocationUtils.sessionMatchesRange(s, range)
                 }
                 val totalRounds = visits.sumOf { it.totalRounds }
                 val activeHere = state.activeVisitSession?.let {
-                    it.rangeId == range.id || it.location?.trim().equals(range.name.trim(), ignoreCase = true)
+                    RangeLocationUtils.sessionMatchesRange(it, range)
                 } == true
 
                 Card(

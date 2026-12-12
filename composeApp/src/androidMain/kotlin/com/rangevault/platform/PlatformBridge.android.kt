@@ -399,6 +399,50 @@ actual object PlatformBridge {
             .addOnFailureListener { AndroidHostBridge.runOnMain { onError("Failed to delete range.") } }
     }
 
+    actual fun renameRangeSessionsBatch(
+        userId: String,
+        rangeId: String,
+        newRangeName: String,
+        sessionIdsJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val db = getDb() ?: run { onError("Firestore unavailable"); return }
+        runCatching {
+            val ids = json.parseToJsonElement(sessionIdsJson).jsonArray
+                .mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { s -> s.isNotBlank() } }
+            if (ids.isEmpty()) {
+                AndroidHostBridge.runOnMain { onSuccess() }
+                return
+            }
+            val sessionsCol = db.collection("users").document(userId).collection("sessions")
+            val chunks = ids.chunked(400)
+            fun commitNext(index: Int) {
+                if (index >= chunks.size) {
+                    AndroidHostBridge.runOnMain { onSuccess() }
+                    return
+                }
+                val batch = db.batch()
+                for (sid in chunks[index]) {
+                    batch.update(
+                        sessionsCol.document(sid),
+                        mapOf(
+                            "rangeId" to rangeId,
+                            "location" to newRangeName,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
+                batch.commit()
+                    .addOnSuccessListener { commitNext(index + 1) }
+                    .addOnFailureListener { AndroidHostBridge.runOnMain { onError("Failed to update linked sessions.") } }
+            }
+            commitNext(0)
+        }.onFailure {
+            onError("Invalid session rename payload.")
+        }
+    }
+
     actual fun searchAddress(
         query: String,
         onResults: (List<RangeSearchResult>) -> Unit,

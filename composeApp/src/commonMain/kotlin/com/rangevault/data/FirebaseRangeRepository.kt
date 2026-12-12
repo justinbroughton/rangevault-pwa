@@ -287,7 +287,7 @@ class FirebaseRangeRepository : RangeRepository {
             autoTrackEnabled = if (isHome) false else range.autoTrackEnabled,
             notes = range.notes?.trim()?.takeIf { it.isNotEmpty() }
         )
-        return suspendCoroutine { cont ->
+        val saveResult = suspendCoroutine<Result<RangeLocation>> { cont ->
             PlatformBridge.saveRange(
                 userId = uid,
                 rangeJson = json.encodeToString(payload),
@@ -296,6 +296,27 @@ class FirebaseRangeRepository : RangeRepository {
                 onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
             )
         }
+        if (saveResult.isSuccess && !payload.isHome) {
+            val matchingSessionIds = _sessions.value
+                .filter { s ->
+                    RangeLocationUtils.sessionMatchesRange(s, payload, previousName = existing?.name) &&
+                        (s.rangeId != payload.id || s.location != payload.name)
+                }
+                .map { it.id }
+            if (matchingSessionIds.isNotEmpty()) {
+                suspendCoroutine<Unit> { cont ->
+                    PlatformBridge.renameRangeSessionsBatch(
+                        userId = uid,
+                        rangeId = payload.id,
+                        newRangeName = payload.name,
+                        sessionIdsJson = json.encodeToString(matchingSessionIds),
+                        onSuccess = { cont.resume(Unit) },
+                        onError = { cont.resume(Unit) }
+                    )
+                }
+            }
+        }
+        return saveResult
     }
 
     override suspend fun deleteRange(rangeId: String): Result<Unit> {

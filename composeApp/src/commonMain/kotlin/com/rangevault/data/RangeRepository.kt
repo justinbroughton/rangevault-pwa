@@ -591,6 +591,17 @@ class DemoRangeRepository(
             val filtered = list.filterNot { it.id == saved.id }
             (filtered + saved).sortedWith(compareByDescending<RangeLocation> { it.isHome }.thenBy { it.name.lowercase() })
         }
+        if (!saved.isHome) {
+            _sessions.update { list ->
+                list.map { s ->
+                    if (RangeLocationUtils.sessionMatchesRange(s, saved, previousName = existing?.name) &&
+                        (s.rangeId != saved.id || s.location != saved.name)
+                    ) {
+                        s.copy(rangeId = saved.id, location = saved.name, updatedAt = now)
+                    } else s
+                }
+            }
+        }
         recordWriteActivity()
         saved
     }
