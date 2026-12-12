@@ -557,8 +557,11 @@ private fun SessionListCard(
                         )
                     }
                     if (photoCount > 0) {
-                        val pending = session.photos.count { it.uploadStatus != PhotoUploadStatus.UPLOADED }
-                        val photoLabel = if (pending > 0) "$photoCount target photos ($pending queued)" else "$photoCount target photos"
+                        val pending = session.photos.count {
+                            it.uploadStatus != PhotoUploadStatus.UPLOADED && it.thumbnailDataUrl.isNullOrBlank()
+                        }
+                        val unit = if (photoCount == 1) "photo" else "photos"
+                        val photoLabel = if (pending > 0) "$photoCount target $unit ($pending queued)" else "$photoCount target $unit"
                         Text(
                             text = photoLabel,
                             style = MaterialTheme.typography.labelSmall,

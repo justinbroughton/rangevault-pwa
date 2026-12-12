@@ -405,7 +405,11 @@ class RangeVaultViewModel(
             firearmId = firearmId,
             distanceYds = resolvedDistance,
             caption = caption?.trim()?.takeIf { it.isNotEmpty() },
-            uploadStatus = if (isOnlineDemo) PhotoUploadStatus.UPLOADED else PhotoUploadStatus.PENDING_OFFLINE,
+            uploadStatus = if (isOnlineDemo || !result.thumbnailDataUrl.isNullOrBlank()) {
+                PhotoUploadStatus.UPLOADED
+            } else {
+                PhotoUploadStatus.PENDING_OFFLINE
+            },
             thumbnailDataUrl = result.thumbnailDataUrl,
             analysis = initialAnalysis,
             localPreviewUrl = result.previewDataUrl

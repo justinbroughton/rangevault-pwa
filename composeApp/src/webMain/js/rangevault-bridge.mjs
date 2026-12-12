@@ -74,6 +74,11 @@ export function isFirebaseConfigured() {
   return getFirebaseConfig() !== null;
 }
 
+function isCloudStorageEnabled() {
+  const cfg = getFirebaseConfig();
+  return Boolean(cfg && cfg.enableCloudStorage === true);
+}
+
 export function isOnline() {
   return typeof navigator !== "undefined" ? navigator.onLine !== false : true;
 }
@@ -226,6 +231,16 @@ async function deletePendingPhotoRecord(photoId) {
   });
 }
 
+async function clearPendingPhotoRecords() {
+  const db = await openPhotoDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PHOTO_STORE, "readwrite");
+    tx.objectStore(PHOTO_STORE).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(new Error("Failed to clear offline photo queue"));
+  });
+}
+
 function createSyncedThumbnailDataUrl(sourceCanvas, width, height) {
   // Produce a compact JPEG thumbnail (<= 40 KB base64) so target photos sync cleanly across
   // phone & PC inside Firestore on the free Spark plan and decode reliably in Skia.
@@ -341,15 +356,17 @@ async function processCapturedFile(userId, sessionId, file, onCaptured, onError)
     const { blob, previewDataUrl, thumbnailDataUrl, mimeType, cvResult } = await compressImageToWebP(file);
     const photoId = generateUuid();
     const storagePath = `users/${userId}/sessions/${sessionId}/${photoId}.webp`;
-    await putPendingPhotoRecord({
-      photoId,
-      userId,
-      sessionId,
-      storagePath,
-      mimeType,
-      blob,
-      createdAt: Date.now()
-    });
+    if (isCloudStorageEnabled()) {
+      await putPendingPhotoRecord({
+        photoId,
+        userId,
+        sessionId,
+        storagePath,
+        mimeType,
+        blob,
+        createdAt: Date.now()
+      });
+    }
     onCaptured(JSON.stringify({
       photoId,
       previewDataUrl,
@@ -763,6 +780,10 @@ export function pickTargetPhotoFromGooglePhotos(userId, sessionId, onCaptured, o
 }
 
 export function getPendingPhotoCount(onCount) {
+  if (!isCloudStorageEnabled()) {
+    clearPendingPhotoRecords().catch(() => {}).finally(() => onCount(0));
+    return;
+  }
   getAllPendingPhotoRecords()
     .then((records) => onCount(records.length))
     .catch(() => onCount(0));
@@ -773,6 +794,10 @@ export function deletePendingPhoto(photoId) {
 }
 
 export function flushPendingPhotos(userId, onUploaded, onPendingCountChanged) {
+  if (!isCloudStorageEnabled()) {
+    clearPendingPhotoRecords().catch(() => {}).finally(() => onPendingCountChanged(0));
+    return;
+  }
   if (!fbStorage || !isOnline()) {
     getPendingPhotoCount(onPendingCountChanged);
     return;
@@ -839,7 +864,7 @@ export function initFirebase(onAuthChanged, onSyncMetaChanged) {
         tabManager: persistentMultipleTabManager()
       })
     });
-    fbStorage = getStorage(fbApp);
+    fbStorage = isCloudStorageEnabled() ? getStorage(fbApp) : null;
 
     onSnapshotsInSync(fbDb, () => {
       emitSyncMeta({ hasPendingWrites: false });
