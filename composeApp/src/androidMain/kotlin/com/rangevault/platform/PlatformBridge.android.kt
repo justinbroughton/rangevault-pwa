@@ -447,6 +447,17 @@ actual object PlatformBridge {
 
     actual fun consumePendingOpenSessionId(): String? = AndroidHostBridge.consumePendingOpenSessionId()
 
+    actual fun observePendingOpenSession(onSessionId: (String) -> Unit) =
+        AndroidHostBridge.observePendingOpenSession(onSessionId)
+
+    actual fun syncUnfilledVisitNotifications(unfilledJson: String) {
+        val ctx = AndroidHostBridge.contextOrNull() ?: return
+        runCatching {
+            val summaries = json.decodeFromString<List<RangeGeofenceManager.UnfilledVisitSummary>>(unfilledJson)
+            RangeGeofenceManager.syncUnfilledNotificationFromState(ctx, summaries)
+        }
+    }
+
     actual fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
         val db = getDb() ?: return {}
         val reg = db.collection("users").document(userId).collection("sessions")
@@ -617,9 +628,12 @@ actual object PlatformBridge {
 
             batch.commit()
                 .addOnSuccessListener {
-                    if ((sessionMap["isActiveVisit"] as? Boolean) == false) {
-                        AndroidHostBridge.contextOrNull()?.let {
-                            RangeGeofenceManager.markVisitFinishedLocally(it, id)
+                    AndroidHostBridge.contextOrNull()?.let { ctx ->
+                        if ((sessionMap["needsReview"] as? Boolean) == false) {
+                            RangeGeofenceManager.markVisitReviewedLocally(ctx, id)
+                        }
+                        if ((sessionMap["isActiveVisit"] as? Boolean) == false) {
+                            RangeGeofenceManager.markVisitFinishedLocally(ctx, id, manuallyStopped = true)
                         }
                     }
                     AndroidHostBridge.runOnMain { onSuccess() }

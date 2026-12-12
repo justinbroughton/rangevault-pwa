@@ -112,6 +112,8 @@ class RangeVaultViewModel(
     private var repository: RangeRepository? = null
     private var collectorJob: Job? = null
     private var lastSyncedGeofenceKey: String? = null
+    private var pendingDeepLinkSessionId: String? = null
+    private var lastSyncedUnfilledNotifJson: String? = null
 
     init {
         PlatformBridge.requestPersistentStorage { granted ->
@@ -120,10 +122,56 @@ class RangeVaultViewModel(
         PlatformBridge.observeServiceWorkerUpdate {
             _uiState.update { it.copy(swUpdateAvailable = true) }
         }
+        PlatformBridge.observePendingOpenSession { sessionId ->
+            handleIncomingDeepLink(sessionId)
+        }
 
         if (PlatformBridge.isFirebaseConfigured()) {
             attachRepository(FirebaseRangeRepository())
         }
+    }
+
+    private fun handleIncomingDeepLink(sessionId: String) {
+        if (sessionId.isBlank()) return
+        if (sessionId == "__UNFILLED_QUEUE__") {
+            // Tapping the multi-visit summary notification closes any open dialog so PendingRangeVisitsScreen is front and center
+            PlatformBridge.consumePendingOpenSessionId()
+            pendingDeepLinkSessionId = null
+            _uiState.update { it.copy(isSessionLoggerOpen = false, editingSession = null, viewingSession = null) }
+            return
+        }
+        pendingDeepLinkSessionId = sessionId
+        tryResolvePendingDeepLink(_uiState.value.sessions)
+    }
+
+    private fun tryResolvePendingDeepLink(sessions: List<Session>): Session? {
+        val targetId = pendingDeepLinkSessionId ?: return null
+        if (sessions.isEmpty()) return null // Wait until Firestore delivers cached/live sessions!
+
+        val unfilledQueue = sessions
+            .filter { it.needsReview && !it.isActiveVisit }
+            .sortedBy { it.startedAt ?: it.sessionDate }
+        val target = sessions.firstOrNull { it.id == targetId } ?: return null
+
+        // Consume deep-link once target is found
+        pendingDeepLinkSessionId = null
+        PlatformBridge.consumePendingOpenSessionId()
+
+        // Respect mandatory unfilled-visits gate: do NOT bypass older unfilled trips to open a new active range visit
+        val allowed = unfilledQueue.isEmpty() || unfilledQueue.any { it.id == target.id }
+        if (!allowed) {
+            _uiState.update { it.copy(isSessionLoggerOpen = false, editingSession = null, viewingSession = null) }
+            return null
+        }
+
+        _uiState.update {
+            it.copy(
+                editingSession = target,
+                isSessionLoggerOpen = true,
+                viewingSession = null
+            )
+        }
+        return target
     }
 
     fun enterDemoMode() {
@@ -173,18 +221,23 @@ class RangeVaultViewModel(
                     }
                 }
 
-                // If user tapped an Android range-arrival notification, open that session ONLY when
-                // no older unfilled visits are blocking the queue (or if the tapped session itself is unfilled).
+                // Keep Android Unfilled Visits summary notification in sync with Firestore state
                 val unfilledQueue = sessions
                     .filter { it.needsReview && !it.isActiveVisit }
                     .sortedBy { it.startedAt ?: it.sessionDate }
-                val pendingSessionId = PlatformBridge.consumePendingOpenSessionId()
-                val deepLinkSession = pendingSessionId?.let { id ->
-                    val target = sessions.firstOrNull { it.id == id }
-                    if (target != null && (unfilledQueue.isEmpty() || unfilledQueue.any { it.id == target.id })) {
-                        target
-                    } else null
+                if (user != null && !user.isDemoMode) {
+                    val unfilledPayload = unfilledQueue.joinToString(prefix = "[", postfix = "]") { s ->
+                        val escapedName = (s.location ?: "Shooting Range").replace("\\", "\\\\").replace("\"", "\\\"")
+                        """{"sessionId":"${s.id}","rangeName":"$escapedName","durationMinutes":${s.durationMinutes ?: 1}}"""
+                    }
+                    if (unfilledPayload != lastSyncedUnfilledNotifJson) {
+                        lastSyncedUnfilledNotifJson = unfilledPayload
+                        PlatformBridge.syncUnfilledVisitNotifications(unfilledPayload)
+                    }
                 }
+
+                // Resolve any pending Android notification tap now that sessions have arrived
+                val deepLinkSession = tryResolvePendingDeepLink(sessions)
 
                 _uiState.update { current ->
                     val refreshedImport = current.csvImport.parsedTable?.let { tbl ->

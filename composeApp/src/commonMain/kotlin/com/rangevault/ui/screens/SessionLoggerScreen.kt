@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -37,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -84,13 +86,16 @@ fun SessionLoggerScreen(
     val savedShootingRanges = remember(state.ranges) {
         state.ranges.filterNot { it.isHome || it.id == RangeLocation.HOME_RANGE_ID }
     }
-    val draftSessionId = remember(editingSession) {
+    // Key draft form state strictly on editingSession?.id so background Firestore updates
+    // (such as departure geofence updating durationMinutes/endedAt) NEVER wipe unsaved edits!
+    val sessionKey = editingSession?.id
+    val draftSessionId = remember(sessionKey) {
         editingSession?.id?.takeIf { it.isNotBlank() } ?: "sess-${PlatformBridge.generateUuid().take(12)}"
     }
 
-    var sessionType by remember(editingSession) { mutableStateOf(editingSession?.sessionType ?: SessionType.LIVE_FIRE) }
-    var sessionDate by remember(editingSession) { mutableStateOf(editingSession?.sessionDate ?: PlatformBridge.todayIsoDate()) }
-    var selectedRangeId by remember(editingSession, savedShootingRanges) {
+    var sessionType by remember(sessionKey) { mutableStateOf(editingSession?.sessionType ?: SessionType.LIVE_FIRE) }
+    var sessionDate by remember(sessionKey) { mutableStateOf(editingSession?.sessionDate ?: PlatformBridge.todayIsoDate()) }
+    var selectedRangeId by remember(sessionKey) {
         mutableStateOf(
             if (editingSession?.sessionType == SessionType.DRY_FIRE) {
                 RangeLocation.HOME_RANGE_ID
@@ -105,7 +110,7 @@ fun SessionLoggerScreen(
             }
         )
     }
-    var location by remember(editingSession) {
+    var location by remember(sessionKey) {
         val initialLoc = when {
             editingSession?.sessionType == SessionType.DRY_FIRE -> RangeLocation.HOME_RANGE_NAME
             editingSession != null -> editingSession.location.orEmpty()
@@ -115,22 +120,32 @@ fun SessionLoggerScreen(
         }
         mutableStateOf(initialLoc)
     }
-    var instructorOrOrg by remember(editingSession) { mutableStateOf(editingSession?.instructorOrOrg.orEmpty()) }
-    var durationText by remember(editingSession) { mutableStateOf(editingSession?.durationMinutes?.toString().orEmpty()) }
-    var notes by remember(editingSession) { mutableStateOf(editingSession?.notes.orEmpty()) }
+    var instructorOrOrg by remember(sessionKey) { mutableStateOf(editingSession?.instructorOrOrg.orEmpty()) }
+    var durationText by remember(sessionKey) { mutableStateOf(editingSession?.durationMinutes?.toString().orEmpty()) }
+    var notes by remember(sessionKey) { mutableStateOf(editingSession?.notes.orEmpty()) }
     var validationError by remember { mutableStateOf<String?>(null) }
+    var showZeroRoundsConfirm by remember { mutableStateOf(false) }
 
-    val entries = remember(editingSession) {
+    // Safely sync auto-calculated duration when departure stops the clock while editor is open
+    LaunchedEffect(sessionKey, editingSession?.durationMinutes) {
+        val autoDuration = editingSession?.durationMinutes
+        if (autoDuration != null && durationText.isBlank()) {
+            durationText = autoDuration.toString()
+        }
+    }
+
+    val entries = remember(sessionKey) {
         mutableStateListOf<FirearmEntry>().apply {
-            if (editingSession != null) {
+            if (editingSession != null && editingSession.firearmEntries.isNotEmpty()) {
                 addAll(editingSession.firearmEntries)
             } else if (activeFirearms.isNotEmpty()) {
                 val defaultGun = activeFirearms.firstOrNull { it.isDefault } ?: activeFirearms.first()
+                val defaultRounds = if (editingSession?.autoLogged == true || editingSession?.needsReview == true) 0 else 100
                 add(
                     FirearmEntry(
                         firearmId = defaultGun.id,
                         firearmNameSnapshot = defaultGun.name,
-                        roundsFired = 100,
+                        roundsFired = defaultRounds,
                         ammoGrain = 124,
                         ammoType = "FMJ"
                     )
@@ -139,7 +154,7 @@ fun SessionLoggerScreen(
         }
     }
 
-    val photos = remember(editingSession) {
+    val photos = remember(sessionKey) {
         mutableStateListOf<SessionPhoto>().apply {
             if (editingSession != null) addAll(editingSession.photos)
         }
@@ -153,6 +168,39 @@ fun SessionLoggerScreen(
     var analyzingRaggedHint by remember { mutableStateOf(false) }
 
     val totalRounds = if (sessionType == SessionType.DRY_FIRE) 0 else entries.sumOf { it.roundsFired.coerceAtLeast(0) }
+
+    fun buildAndCommitSession() {
+        val isDry = sessionType == SessionType.DRY_FIRE
+        val resolvedRangeId = if (isDry) {
+            RangeLocation.HOME_RANGE_ID
+        } else {
+            selectedRangeId ?: savedShootingRanges.firstOrNull {
+                it.name.equals(location.trim(), ignoreCase = true)
+            }?.id
+        }
+        val built = Session(
+            id = draftSessionId,
+            sessionDate = sessionDate.trim(),
+            sessionType = sessionType,
+            rangeId = resolvedRangeId,
+            location = if (isDry) RangeLocation.HOME_RANGE_NAME else location.trim().takeIf { it.isNotEmpty() },
+            instructorOrOrg = instructorOrOrg.trim().takeIf { it.isNotEmpty() },
+            durationMinutes = durationText.trim().toIntOrNull()?.coerceAtLeast(0),
+            totalRounds = totalRounds,
+            firearmIds = entries.map { it.firearmId }.distinct(),
+            firearmEntries = entries.toList(),
+            photos = photos.toList(),
+            notes = notes.trim().takeIf { it.isNotEmpty() },
+            importHash = editingSession?.importHash,
+            startedAt = editingSession?.startedAt,
+            endedAt = editingSession?.endedAt,
+            isActiveVisit = if (isDry) false else (editingSession?.isActiveVisit ?: false),
+            autoLogged = editingSession?.autoLogged ?: false,
+            needsReview = false,
+            createdAt = editingSession?.createdAt
+        )
+        onSave(built)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Header bar
@@ -200,36 +248,14 @@ fun SessionLoggerScreen(
                             return@Button
                         }
                         validationError = null
-                        val isDry = sessionType == SessionType.DRY_FIRE
-                        val resolvedRangeId = if (isDry) {
-                            RangeLocation.HOME_RANGE_ID
-                        } else {
-                            selectedRangeId ?: savedShootingRanges.firstOrNull {
-                                it.name.equals(location.trim(), ignoreCase = true)
-                            }?.id
+                        val isAutoLiveWithZero = sessionType == SessionType.LIVE_FIRE &&
+                            totalRounds == 0 &&
+                            (editingSession?.autoLogged == true || editingSession?.needsReview == true)
+                        if (isAutoLiveWithZero) {
+                            showZeroRoundsConfirm = true
+                            return@Button
                         }
-                        val built = Session(
-                            id = draftSessionId,
-                            sessionDate = sessionDate.trim(),
-                            sessionType = sessionType,
-                            rangeId = resolvedRangeId,
-                            location = if (isDry) RangeLocation.HOME_RANGE_NAME else location.trim().takeIf { it.isNotEmpty() },
-                            instructorOrOrg = instructorOrOrg.trim().takeIf { it.isNotEmpty() },
-                            durationMinutes = durationText.trim().toIntOrNull()?.coerceAtLeast(0),
-                            totalRounds = totalRounds,
-                            firearmIds = entries.map { it.firearmId }.distinct(),
-                            firearmEntries = entries.toList(),
-                            photos = photos.toList(),
-                            notes = notes.trim().takeIf { it.isNotEmpty() },
-                            importHash = editingSession?.importHash,
-                            startedAt = editingSession?.startedAt,
-                            endedAt = editingSession?.endedAt,
-                            isActiveVisit = if (isDry) false else (editingSession?.isActiveVisit ?: false),
-                            autoLogged = editingSession?.autoLogged ?: false,
-                            needsReview = false,
-                            createdAt = editingSession?.createdAt
-                        )
-                        onSave(built)
+                        buildAndCommitSession()
                     },
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -738,6 +764,29 @@ fun SessionLoggerScreen(
 
             item { Spacer(Modifier.height(32.dp)) }
         }
+    }
+
+    if (showZeroRoundsConfirm) {
+        AlertDialog(
+            onDismissRequest = { showZeroRoundsConfirm = false },
+            title = { Text("Save with 0 Rounds?") },
+            text = {
+                Text("This auto-timed Live Fire visit still has 0 rounds logged. Tap 'Enter Rounds' to record how many rounds you shot, or 'Save Anyway' to save with 0 rounds.")
+            },
+            confirmButton = {
+                Button(onClick = { showZeroRoundsConfirm = false }) {
+                    Text("Enter Rounds")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showZeroRoundsConfirm = false
+                    buildAndCommitSession()
+                }) {
+                    Text("Save Anyway")
+                }
+            }
+        )
     }
 
     val openIdx = analyzingPhotoIndex

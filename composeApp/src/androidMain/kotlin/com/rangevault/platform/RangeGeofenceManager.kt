@@ -7,8 +7,11 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.Geofence
@@ -26,14 +29,21 @@ import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Manages hardware-assisted Play Services circular geofences (default 500 ft = 152.4 m) with a
- * 3-minute dwell delay to avoid drive-by false triggers, automatically starting and stopping
- * Firestore range visit sessions and updating live notifications.
+ * Manages hardware-assisted Play Services circular geofences (default 500 ft = 152.4 m) with:
+ * - 3-minute dwell delay (backdated to exact arrival) to avoid drive-by false triggers
+ * - Live ticking OS chronometer notification in the Android notification drawer while at the range
+ * - Offline-safe local persistence & notification updates (works inside indoor bays with no signal)
+ * - 15-minute brief-departure merge so stepping outside 500 ft briefly resumes the same visit
+ * - Single summary notification when multiple past range trips are unfilled
+ * - Quiet auto-dismiss summary notification on departure if the visit was already filled in at the range
  */
 object RangeGeofenceManager {
     const val EXTRA_OPEN_SESSION_ID = "rangevault_open_session_id"
+    const val OPEN_UNFILLED_QUEUE_TOKEN = "__UNFILLED_QUEUE__"
+
     private const val PREFS_NAME = "rangevault_geofence_prefs"
     private const val KEY_USER_ID = "user_id"
     private const val KEY_RANGES_JSON = "ranges_json"
@@ -41,12 +51,23 @@ object RangeGeofenceManager {
     private const val KEY_DEFAULT_FIREARM_NAME = "default_firearm_name"
     private const val KEY_ACTIVE_COUNT = "active_geofence_count"
     private const val KEY_ACTIVE_VISITS = "active_visits_json"
+    private const val KEY_RECENTLY_ENDED = "recently_ended_json"
+    private const val KEY_UNFILLED_VISITS = "unfilled_visits_json"
+    private const val KEY_REVIEWED_SESSIONS = "reviewed_session_ids_json"
 
-    private const val CHANNEL_ID = "rangevault_visits"
-    private const val DWELL_MILLIS = 3 * 60 * 1000 // 3 minutes inside 500 ft before starting clock
+    private const val CHANNEL_ACTIVE_ID = "rangevault_visits"
+    private const val CHANNEL_QUIET_ID = "rangevault_visits_quiet"
+    private const val UNFILLED_SUMMARY_NOTIFICATION_ID = 4110
+    private const val QUIET_SAVED_NOTIFICATION_ID = 4111
+
+    private const val DWELL_MILLIS = 3 * 60 * 1000 // 3 minutes inside 500 ft
     private const val DWELL_BACKDATE_SECONDS = 180L
+    private const val REENTRY_MERGE_WINDOW_SECONDS = 15L * 60L // 15 min brief departure merge
+    private const val MANUAL_STOP_COOLDOWN_SECONDS = 30L * 60L // 30 min cooldown after manual Stop Clock
+    private const val FIRESTORE_RECEIVER_TIMEOUT_MS = 2500L // Never stall BroadcastReceiver when offline
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     @Serializable
     private data class ActiveVisitRecord(
@@ -54,6 +75,23 @@ object RangeGeofenceManager {
         val rangeId: String,
         val rangeName: String,
         val startedAt: String
+    )
+
+    @Serializable
+    private data class RecentlyEndedRecord(
+        val sessionId: String,
+        val rangeId: String,
+        val rangeName: String,
+        val startedAt: String,
+        val endedAt: String,
+        val manuallyStopped: Boolean = false
+    )
+
+    @Serializable
+    data class UnfilledVisitSummary(
+        val sessionId: String,
+        val rangeName: String,
+        val durationMinutes: Int
     )
 
     fun getStatus(context: Context): GeofenceStatus {
@@ -110,6 +148,12 @@ object RangeGeofenceManager {
 
     fun clearAllGeofences(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val activeMap = loadActiveVisits(prefs)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        activeMap.keys.forEach { nm?.cancel(activeNotificationId(it)) }
+        nm?.cancel(UNFILLED_SUMMARY_NOTIFICATION_ID)
+        nm?.cancel(QUIET_SAVED_NOTIFICATION_ID)
+
         prefs.edit().clear().apply()
         val client = LocationServices.getGeofencingClient(context)
         client.removeGeofences(geofencePendingIntent(context))
@@ -136,7 +180,7 @@ object RangeGeofenceManager {
         val trackable = runCatching { json.decodeFromString<List<RangeLocation>>(rawRanges) }
             .getOrDefault(emptyList())
             .filter { !it.isHome && it.autoTrackEnabled && it.hasCoordinates }
-            .take(90) // Play Services allows up to 100 geofences per app
+            .take(90)
 
         client.removeGeofences(pendingIntent).addOnCompleteListener {
             if (trackable.isEmpty()) {
@@ -181,6 +225,15 @@ object RangeGeofenceManager {
         triggeringIds: List<String>,
         onComplete: () -> Unit
     ) {
+        val finished = AtomicBoolean(false)
+        val finishOnce = {
+            if (finished.compareAndSet(false, true)) {
+                onComplete()
+            }
+        }
+        // Safety deadline so offline indoor bays never stall goAsync()
+        mainHandler.postDelayed({ finishOnce() }, FIRESTORE_RECEIVER_TIMEOUT_MS)
+
         runCatching {
             if (FirebaseApp.getApps(context).isEmpty()) {
                 FirebaseApp.initializeApp(context)
@@ -190,7 +243,7 @@ object RangeGeofenceManager {
         val uid = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
             ?: prefs.getString(KEY_USER_ID, null)
         if (uid.isNullOrBlank()) {
-            onComplete()
+            finishOnce()
             return
         }
 
@@ -200,20 +253,20 @@ object RangeGeofenceManager {
 
         val targetIds = triggeringIds.distinct().filter { it in ranges }
         if (targetIds.isEmpty()) {
-            onComplete()
+            finishOnce()
             return
         }
 
         val db = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
         if (db == null) {
-            onComplete()
+            finishOnce()
             return
         }
 
         var remaining = targetIds.size
         val markDone = {
             remaining--
-            if (remaining <= 0) onComplete()
+            if (remaining <= 0) finishOnce()
         }
 
         when (transitionType) {
@@ -230,7 +283,7 @@ object RangeGeofenceManager {
                     handleDeparture(context, db, uid, range, prefs, markDone)
                 }
             }
-            else -> onComplete()
+            else -> finishOnce()
         }
     }
 
@@ -239,16 +292,68 @@ object RangeGeofenceManager {
         db: FirebaseFirestore,
         uid: String,
         range: RangeLocation,
-        prefs: android.content.SharedPreferences,
+        prefs: SharedPreferences,
         onDone: () -> Unit
     ) {
         val activeMap = loadActiveVisits(prefs)
         if (activeMap.containsKey(range.id)) {
+            // Already recording at this range — ensure chronometer notification is visible
+            val current = activeMap[range.id]!!
+            showLiveRecordingNotification(context, range, current.sessionId, current.startedAt)
             onDone()
             return
         }
 
-        val arrivalInstant = Instant.now().minusSeconds(DWELL_BACKDATE_SECONDS)
+        val now = Instant.now()
+        val recentMap = loadRecentlyEnded(prefs)
+        val recent = recentMap[range.id]
+        if (recent != null) {
+            val endedInstant = runCatching { Instant.parse(recent.endedAt) }.getOrNull()
+            val secondsSinceEnd = if (endedInstant != null) now.epochSecond - endedInstant.epochSecond else Long.MAX_VALUE
+
+            // If user manually clicked Stop Clock while packing up, suppress re-trigger for 30 min
+            if (recent.manuallyStopped && secondsSinceEnd in 0..MANUAL_STOP_COOLDOWN_SECONDS) {
+                onDone()
+                return
+            }
+
+            // Brief departure (< 15 min) at the same range: resume the existing visit instead of splitting into 2 logs!
+            if (!recent.manuallyStopped && secondsSinceEnd in 0..REENTRY_MERGE_WINDOW_SECONDS) {
+                recentMap.remove(range.id)
+                saveRecentlyEnded(prefs, recentMap)
+
+                // Remove from unfilled summary list while resumed as live
+                val unfilled = loadUnfilledVisits(prefs).filterNot { it.sessionId == recent.sessionId }
+                saveUnfilledVisits(prefs, unfilled)
+                updateUnfilledSummaryNotification(context, unfilled)
+
+                activeMap[range.id] = ActiveVisitRecord(
+                    sessionId = recent.sessionId,
+                    rangeId = range.id,
+                    rangeName = range.name,
+                    startedAt = recent.startedAt
+                )
+                saveActiveVisits(prefs, activeMap)
+                showLiveRecordingNotification(context, range, recent.sessionId, recent.startedAt)
+
+                // Re-open in Firestore (queued locally immediately even if offline)
+                db.collection("users").document(uid)
+                    .collection("sessions").document(recent.sessionId)
+                    .update(
+                        mapOf(
+                            "endedAt" to null,
+                            "durationMinutes" to null,
+                            "isActiveVisit" to true,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                    .addOnCompleteListener { onDone() }
+                return
+            }
+        }
+
+        // Start a brand-new auto-timed range visit (backdated 3 min to exact arrival)
+        val arrivalInstant = now.minusSeconds(DWELL_BACKDATE_SECONDS)
         val startedAtIso = arrivalInstant.toString()
         val sessionId = "sess-${UUID.randomUUID().toString().take(12)}"
         val today = LocalDate.now().toString()
@@ -296,30 +401,22 @@ object RangeGeofenceManager {
             "updatedAt" to FieldValue.serverTimestamp()
         )
 
+        // Commit local tracking state & live chronometer notification IMMEDIATELY so indoor bays
+        // with no cell signal still start recording and display the timer reliably!
+        activeMap[range.id] = ActiveVisitRecord(
+            sessionId = sessionId,
+            rangeId = range.id,
+            rangeName = range.name,
+            startedAt = startedAtIso
+        )
+        saveActiveVisits(prefs, activeMap)
+        showLiveRecordingNotification(context, range, sessionId, startedAtIso)
+
+        // Persist to Firestore (written immediately to local offline cache and synced when online)
         db.collection("users").document(uid)
             .collection("sessions").document(sessionId)
             .set(sessionPayload)
-            .addOnSuccessListener {
-                activeMap[range.id] = ActiveVisitRecord(
-                    sessionId = sessionId,
-                    rangeId = range.id,
-                    rangeName = range.name,
-                    startedAt = startedAtIso
-                )
-                saveActiveVisits(prefs, activeMap)
-                showVisitNotification(
-                    context = context,
-                    notificationId = range.id.hashCode(),
-                    title = "At ${range.name} — Clock Started",
-                    body = "Auto-timing your visit. Tap to add rounds, ammo, or target photos.",
-                    sessionId = sessionId,
-                    ongoing = true
-                )
-                onDone()
-            }
-            .addOnFailureListener {
-                onDone()
-            }
+            .addOnCompleteListener { onDone() }
     }
 
     private fun handleDeparture(
@@ -327,18 +424,45 @@ object RangeGeofenceManager {
         db: FirebaseFirestore,
         uid: String,
         range: RangeLocation,
-        prefs: android.content.SharedPreferences,
+        prefs: SharedPreferences,
         onDone: () -> Unit
     ) {
         val activeMap = loadActiveVisits(prefs)
         val cached = activeMap.remove(range.id)
         saveActiveVisits(prefs, activeMap)
 
+        // Cancel the live ticking chronometer notification immediately
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        nm?.cancel(activeNotificationId(range.id))
+
         val nowIso = Instant.now().toString()
         val sessionsCol = db.collection("users").document(uid).collection("sessions")
 
         if (cached != null) {
             val elapsed = RangeLocationUtils.computeElapsedMinutes(cached.startedAt, nowIso)
+
+            // Remember for 15-min brief-departure merge
+            val recentMap = loadRecentlyEnded(prefs)
+            recentMap[range.id] = RecentlyEndedRecord(
+                sessionId = cached.sessionId,
+                rangeId = range.id,
+                rangeName = range.name,
+                startedAt = cached.startedAt,
+                endedAt = nowIso,
+                manuallyStopped = false
+            )
+            saveRecentlyEnded(prefs, recentMap)
+
+            val alreadyReviewed = loadReviewedSessionIds(prefs).contains(cached.sessionId)
+            if (alreadyReviewed) {
+                showQuietSavedNotification(context, range.name, elapsed, cached.sessionId)
+            } else {
+                val unfilled = loadUnfilledVisits(prefs).filterNot { it.sessionId == cached.sessionId } +
+                    UnfilledVisitSummary(cached.sessionId, range.name, elapsed)
+                saveUnfilledVisits(prefs, unfilled)
+                updateUnfilledSummaryNotification(context, unfilled)
+            }
+
             sessionsCol.document(cached.sessionId)
                 .update(
                     mapOf(
@@ -348,17 +472,7 @@ object RangeGeofenceManager {
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 )
-                .addOnCompleteListener {
-                    showVisitNotification(
-                        context = context,
-                        notificationId = range.id.hashCode(),
-                        title = "Visit Recorded: ${range.name} ($elapsed min)",
-                        body = "Clock stopped when you left the range. Tap to add or review details.",
-                        sessionId = cached.sessionId,
-                        ongoing = false
-                    )
-                    onDone()
-                }
+                .addOnCompleteListener { onDone() }
             return
         }
 
@@ -374,13 +488,20 @@ object RangeGeofenceManager {
                     return@addOnSuccessListener
                 }
                 val batch = db.batch()
-                var lastSessionId = docs.first().id
-                var lastElapsed = 1
+                val reviewedIds = loadReviewedSessionIds(prefs)
+                val unfilled = loadUnfilledVisits(prefs).toMutableList()
+                var lastReviewedSession: Pair<String, Int>? = null
+
                 for (doc in docs) {
                     val started = doc.getString("startedAt")
                     val elapsed = RangeLocationUtils.computeElapsedMinutes(started, nowIso)
-                    lastSessionId = doc.id
-                    lastElapsed = elapsed
+                    val docNeedsReview = (doc.getBoolean("needsReview") ?: true) && !reviewedIds.contains(doc.id)
+                    if (docNeedsReview) {
+                        unfilled.removeAll { it.sessionId == doc.id }
+                        unfilled.add(UnfilledVisitSummary(doc.id, range.name, elapsed))
+                    } else {
+                        lastReviewedSession = doc.id to elapsed
+                    }
                     batch.update(
                         doc.reference,
                         mapOf(
@@ -391,34 +512,224 @@ object RangeGeofenceManager {
                         )
                     )
                 }
-                batch.commit().addOnCompleteListener {
-                    showVisitNotification(
-                        context = context,
-                        notificationId = range.id.hashCode(),
-                        title = "Visit Recorded: ${range.name} ($lastElapsed min)",
-                        body = "Clock stopped when you left the range. Tap to review details.",
-                        sessionId = lastSessionId,
-                        ongoing = false
-                    )
-                    onDone()
+                saveUnfilledVisits(prefs, unfilled)
+                if (unfilled.isNotEmpty()) {
+                    updateUnfilledSummaryNotification(context, unfilled)
+                } else if (lastReviewedSession != null) {
+                    showQuietSavedNotification(context, range.name, lastReviewedSession.second, lastReviewedSession.first)
                 }
+                batch.commit().addOnCompleteListener { onDone() }
             }
-            .addOnFailureListener {
-                onDone()
-            }
+            .addOnFailureListener { onDone() }
     }
 
-    fun markVisitFinishedLocally(context: Context, sessionId: String) {
+    fun markVisitReviewedLocally(context: Context, sessionId: String) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val reviewed = loadReviewedSessionIds(prefs).toMutableSet()
+        reviewed.add(sessionId)
+        saveReviewedSessionIds(prefs, reviewed)
+
+        val unfilled = loadUnfilledVisits(prefs).filterNot { it.sessionId == sessionId }
+        saveUnfilledVisits(prefs, unfilled)
+        updateUnfilledSummaryNotification(context, unfilled)
+    }
+
+    fun markVisitFinishedLocally(context: Context, sessionId: String, manuallyStopped: Boolean = true) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val activeMap = loadActiveVisits(prefs)
-        val removedKeys = activeMap.entries.filter { it.value.sessionId == sessionId }.map { it.key }
-        if (removedKeys.isNotEmpty()) {
-            removedKeys.forEach { activeMap.remove(it) }
-            saveActiveVisits(prefs, activeMap)
+        val removed = activeMap.entries.filter { it.value.sessionId == sessionId }
+        if (removed.isNotEmpty()) {
+            val nowIso = Instant.now().toString()
+            val recentMap = loadRecentlyEnded(prefs)
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            removedKeys.forEach { nm?.cancel(it.hashCode()) }
+            removed.forEach { (rangeId, rec) ->
+                activeMap.remove(rangeId)
+                nm?.cancel(activeNotificationId(rangeId))
+                recentMap[rangeId] = RecentlyEndedRecord(
+                    sessionId = rec.sessionId,
+                    rangeId = rangeId,
+                    rangeName = rec.rangeName,
+                    startedAt = rec.startedAt,
+                    endedAt = nowIso,
+                    manuallyStopped = manuallyStopped
+                )
+            }
+            saveActiveVisits(prefs, activeMap)
+            saveRecentlyEnded(prefs, recentMap)
         }
+
+        val unfilled = loadUnfilledVisits(prefs).filterNot { it.sessionId == sessionId }
+        saveUnfilledVisits(prefs, unfilled)
+        updateUnfilledSummaryNotification(context, unfilled)
     }
+
+    /**
+     * Keeps the Android notification drawer synchronized with live Firestore state
+     * (e.g., if the user filled in or discarded past visits from the PC Web app or inside the Android app).
+     */
+    fun syncUnfilledNotificationFromState(context: Context, unfilledSummaries: List<UnfilledVisitSummary>) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        saveUnfilledVisits(prefs, unfilledSummaries)
+        updateUnfilledSummaryNotification(context, unfilledSummaries)
+    }
+
+    // --- Notification Builders ---
+
+    private fun showLiveRecordingNotification(
+        context: Context,
+        range: RangeLocation,
+        sessionId: String,
+        startedAtIso: String
+    ) {
+        if (!canPostNotifications(context)) return
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        ensureNotificationChannels(nm)
+
+        val arrivalMillis = runCatching { Instant.parse(startedAtIso).toEpochMilli() }
+            .getOrDefault(System.currentTimeMillis())
+
+        val contentIntent = buildOpenSessionPendingIntent(context, activeNotificationId(range.id), sessionId)
+        val body = "Timer running at the range. Tap to fill in rounds, ammo & target photos."
+
+        val notif = NotificationCompat.Builder(context, CHANNEL_ACTIVE_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setContentTitle("Recording: ${range.name}")
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setWhen(arrivalMillis)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(false)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .apply { if (contentIntent != null) setContentIntent(contentIntent) }
+            .build()
+
+        nm.notify(activeNotificationId(range.id), notif)
+    }
+
+    private fun updateUnfilledSummaryNotification(
+        context: Context,
+        unfilled: List<UnfilledVisitSummary>
+    ) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        if (unfilled.isEmpty()) {
+            nm.cancel(UNFILLED_SUMMARY_NOTIFICATION_ID)
+            return
+        }
+        if (!canPostNotifications(context)) return
+        ensureNotificationChannels(nm)
+
+        val (title, body, targetSessionId) = if (unfilled.size == 1) {
+            val single = unfilled.first()
+            Triple(
+                "Finished: ${single.rangeName} (${single.durationMinutes} min)",
+                "Clock stopped when you left the range. Tap to fill in your log entry.",
+                single.sessionId
+            )
+        } else {
+            val names = unfilled.takeLast(3).joinToString(", ") { "${it.rangeName} (${it.durationMinutes}m)" }
+            Triple(
+                "${unfilled.size} unfilled range visits",
+                "Tap to fill in your past trips: $names",
+                OPEN_UNFILLED_QUEUE_TOKEN
+            )
+        }
+
+        val contentIntent = buildOpenSessionPendingIntent(context, UNFILLED_SUMMARY_NOTIFICATION_ID, targetSessionId)
+        val notif = NotificationCompat.Builder(context, CHANNEL_ACTIVE_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_edit)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setWhen(System.currentTimeMillis())
+            .setShowWhen(true)
+            .setUsesChronometer(false)
+            .setOngoing(false)
+            .setAutoCancel(true)
+            .apply { if (contentIntent != null) setContentIntent(contentIntent) }
+            .build()
+
+        nm.notify(UNFILLED_SUMMARY_NOTIFICATION_ID, notif)
+    }
+
+    private fun showQuietSavedNotification(
+        context: Context,
+        rangeName: String,
+        elapsedMinutes: Int,
+        sessionId: String
+    ) {
+        if (!canPostNotifications(context)) return
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        ensureNotificationChannels(nm)
+
+        val contentIntent = buildOpenSessionPendingIntent(context, QUIET_SAVED_NOTIFICATION_ID, sessionId)
+        val notif = NotificationCompat.Builder(context, CHANNEL_QUIET_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_save)
+            .setContentTitle("Visit Saved: $rangeName ($elapsedMinutes min)")
+            .setContentText("Clock stopped on departure. Tap to view your completed session.")
+            .setWhen(System.currentTimeMillis())
+            .setShowWhen(true)
+            .setUsesChronometer(false)
+            .setOngoing(false)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .apply { if (contentIntent != null) setContentIntent(contentIntent) }
+            .build()
+
+        nm.notify(QUIET_SAVED_NOTIFICATION_ID, notif)
+    }
+
+    private fun ensureNotificationChannels(nm: NotificationManager) {
+        nm.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ACTIVE_ID,
+                "Range Visit Auto-Timer",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Live range timer and finished range visit reminders."
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_QUIET_ID,
+                "Range Visit Summaries",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Quiet confirmations when an already-filled range visit finishes."
+            }
+        )
+    }
+
+    private fun canPostNotifications(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+        return true
+    }
+
+    private fun buildOpenSessionPendingIntent(
+        context: Context,
+        requestCode: Int,
+        sessionId: String
+    ): PendingIntent? {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_SESSION_ID, sessionId)
+        } ?: return null
+        return PendingIntent.getActivity(
+            context,
+            requestCode,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun activeNotificationId(rangeId: String): Int = 5000 + (rangeId.hashCode() and 0x7FFF)
 
     private fun geofencePendingIntent(context: Context): PendingIntent {
         val intent = Intent(context, RangeGeofenceReceiver::class.java)
@@ -430,66 +741,51 @@ object RangeGeofenceManager {
         return PendingIntent.getBroadcast(context, 4109, intent, flags)
     }
 
-    private fun loadActiveVisits(prefs: android.content.SharedPreferences): MutableMap<String, ActiveVisitRecord> {
+    // --- SharedPreferences State Helpers ---
+
+    private fun loadActiveVisits(prefs: SharedPreferences): MutableMap<String, ActiveVisitRecord> {
         val raw = prefs.getString(KEY_ACTIVE_VISITS, "{}") ?: "{}"
         return runCatching {
             json.decodeFromString<Map<String, ActiveVisitRecord>>(raw).toMutableMap()
         }.getOrDefault(mutableMapOf())
     }
 
-    private fun saveActiveVisits(
-        prefs: android.content.SharedPreferences,
-        map: Map<String, ActiveVisitRecord>
-    ) {
+    private fun saveActiveVisits(prefs: SharedPreferences, map: Map<String, ActiveVisitRecord>) {
         prefs.edit().putString(KEY_ACTIVE_VISITS, json.encodeToString(map)).apply()
     }
 
-    private fun showVisitNotification(
-        context: Context,
-        notificationId: Int,
-        title: String,
-        body: String,
-        sessionId: String,
-        ongoing: Boolean
-    ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Range Visit Auto-Timer",
-            NotificationManager.IMPORTANCE_DEFAULT
-        ).apply {
-            description = "Notifies when you arrive at or leave a saved shooting range."
-        }
-        nm.createNotificationChannel(channel)
+    private fun loadRecentlyEnded(prefs: SharedPreferences): MutableMap<String, RecentlyEndedRecord> {
+        val raw = prefs.getString(KEY_RECENTLY_ENDED, "{}") ?: "{}"
+        return runCatching {
+            json.decodeFromString<Map<String, RecentlyEndedRecord>>(raw).toMutableMap()
+        }.getOrDefault(mutableMapOf())
+    }
 
-        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_OPEN_SESSION_ID, sessionId)
-        }
-        val contentIntent = launchIntent?.let {
-            PendingIntent.getActivity(
-                context,
-                notificationId,
-                it,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-        }
+    private fun saveRecentlyEnded(prefs: SharedPreferences, map: Map<String, RecentlyEndedRecord>) {
+        prefs.edit().putString(KEY_RECENTLY_ENDED, json.encodeToString(map)).apply()
+    }
 
-        val notif = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setAutoCancel(!ongoing)
-            .setOngoing(ongoing)
-            .apply { if (contentIntent != null) setContentIntent(contentIntent) }
-            .build()
+    private fun loadUnfilledVisits(prefs: SharedPreferences): List<UnfilledVisitSummary> {
+        val raw = prefs.getString(KEY_UNFILLED_VISITS, "[]") ?: "[]"
+        return runCatching {
+            json.decodeFromString<List<UnfilledVisitSummary>>(raw)
+        }.getOrDefault(emptyList())
+    }
 
-        nm.notify(notificationId, notif)
+    private fun saveUnfilledVisits(prefs: SharedPreferences, list: List<UnfilledVisitSummary>) {
+        prefs.edit().putString(KEY_UNFILLED_VISITS, json.encodeToString(list)).apply()
+    }
+
+    private fun loadReviewedSessionIds(prefs: SharedPreferences): Set<String> {
+        val raw = prefs.getString(KEY_REVIEWED_SESSIONS, "[]") ?: "[]"
+        return runCatching {
+            json.decodeFromString<List<String>>(raw).toSet()
+        }.getOrDefault(emptySet())
+    }
+
+    private fun saveReviewedSessionIds(prefs: SharedPreferences, ids: Set<String>) {
+        // Keep last 50 reviewed IDs so SharedPreferences stays tiny
+        val bounded = ids.toList().takeLast(50)
+        prefs.edit().putString(KEY_REVIEWED_SESSIONS, json.encodeToString(bounded)).apply()
     }
 }

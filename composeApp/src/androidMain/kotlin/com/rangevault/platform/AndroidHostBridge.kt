@@ -56,6 +56,8 @@ object AndroidHostBridge {
     private var pendingGpsCallback: Pair<(Double, Double) -> Unit, (String) -> Unit>? = null
     @Volatile
     private var pendingOpenSessionId: String? = null
+    @Volatile
+    private var pendingOpenSessionListener: ((String) -> Unit)? = null
     private val json = Json { ignoreUnknownKeys = true }
 
     fun currentActivity(): ComponentActivity? = activityRef?.get()
@@ -182,6 +184,18 @@ object AndroidHostBridge {
     fun setPendingOpenSessionId(sessionId: String?) {
         if (!sessionId.isNullOrBlank()) {
             pendingOpenSessionId = sessionId
+            val listener = pendingOpenSessionListener
+            if (listener != null) {
+                runOnMain { listener(sessionId) }
+            }
+        }
+    }
+
+    fun observePendingOpenSession(onSessionId: (String) -> Unit) {
+        pendingOpenSessionListener = onSessionId
+        val existing = pendingOpenSessionId
+        if (!existing.isNullOrBlank()) {
+            runOnMain { onSessionId(existing) }
         }
     }
 

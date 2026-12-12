@@ -104,6 +104,8 @@ actual object PlatformBridge {
     ) = onSynced(GeofenceStatus(supported = false))
 
     actual fun consumePendingOpenSessionId(): String? = null
+    actual fun observePendingOpenSession(onSessionId: (String) -> Unit) {}
+    actual fun syncUnfilledVisitNotifications(unfilledJson: String) {}
 
     actual fun saveFirearm(
         userId: String,

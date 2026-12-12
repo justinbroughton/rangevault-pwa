@@ -165,6 +165,8 @@ expect object PlatformBridge {
     )
 
     fun consumePendingOpenSessionId(): String?
+    fun observePendingOpenSession(onSessionId: (String) -> Unit)
+    fun syncUnfilledVisitNotifications(unfilledJson: String)
 
     fun saveFirearm(
         userId: String,
