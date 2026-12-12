@@ -291,6 +291,7 @@ object RangeGeofenceManager {
             "endedAt" to null,
             "isActiveVisit" to true,
             "autoLogged" to true,
+            "needsReview" to true,
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )

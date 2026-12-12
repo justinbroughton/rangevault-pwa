@@ -69,7 +69,8 @@ service cloud.firestore {
         && (!('startedAt' in data) || isOptionalString(data.startedAt, 64))
         && (!('endedAt' in data) || isOptionalString(data.endedAt, 64))
         && (!('isActiveVisit' in data) || data.isActiveVisit is bool)
-        && (!('autoLogged' in data) || data.autoLogged is bool);
+        && (!('autoLogged' in data) || data.autoLogged is bool)
+        && (!('needsReview' in data) || data.needsReview is bool);
     }
 
     function isValidServiceType(val) {

@@ -3,6 +3,7 @@ package com.rangevault.domain
 import com.rangevault.model.RangeLocation
 import com.rangevault.model.Session
 import com.rangevault.model.SessionType
+import com.rangevault.state.RangeVaultUiState
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -83,5 +84,63 @@ class RangeLocationUtilsTest {
         val seeds = RangeLocationUtils.extractSeedRangesFromSessions(sessions, existing)
         assertEquals(listOf("Target Masters", "Coyote Valley"), seeds.map { it.name })
         assertTrue(seeds.all { !it.isHome && it.radiusFeet == 500 })
+    }
+
+    @Test
+    fun unfilledPastVisitsOrdersChronologicallyAndBlocksEvenWhileNewRangeVisitIsActive() {
+        val mondayFinishedUnfilled = Session(
+            id = "s-mon",
+            sessionDate = "2026-12-07",
+            sessionType = SessionType.LIVE_FIRE,
+            location = "Range A",
+            startedAt = "2026-12-07T18:00:00Z",
+            endedAt = "2026-12-07T19:00:00Z",
+            durationMinutes = 60,
+            isActiveVisit = false,
+            autoLogged = true,
+            needsReview = true
+        )
+        val wednesdayFinishedUnfilled = Session(
+            id = "s-wed",
+            sessionDate = "2026-12-09",
+            sessionType = SessionType.LIVE_FIRE,
+            location = "Range B",
+            startedAt = "2026-12-09T17:00:00Z",
+            endedAt = "2026-12-09T18:10:00Z",
+            durationMinutes = 70,
+            isActiveVisit = false,
+            autoLogged = true,
+            needsReview = true
+        )
+        val thursdayAlreadyFilled = Session(
+            id = "s-thu",
+            sessionDate = "2026-12-10",
+            sessionType = SessionType.LIVE_FIRE,
+            location = "Range A",
+            startedAt = "2026-12-10T17:00:00Z",
+            endedAt = "2026-12-10T18:00:00Z",
+            durationMinutes = 60,
+            isActiveVisit = false,
+            autoLogged = true,
+            needsReview = false
+        )
+        val fridayActiveAtNewRange = Session(
+            id = "s-fri",
+            sessionDate = "2026-12-11",
+            sessionType = SessionType.LIVE_FIRE,
+            location = "Range C",
+            startedAt = "2026-12-11T16:00:00Z",
+            isActiveVisit = true,
+            autoLogged = true,
+            needsReview = true
+        )
+
+        val state = RangeVaultUiState(
+            sessions = listOf(fridayActiveAtNewRange, thursdayAlreadyFilled, wednesdayFinishedUnfilled, mondayFinishedUnfilled)
+        )
+
+        // Oldest unfilled completed visits come first; active visit runs in background without joining unfilledPastVisits yet
+        assertEquals(listOf("s-mon", "s-wed"), state.unfilledPastVisits.map { it.id })
+        assertEquals("s-fri", state.activeVisitSession?.id)
     }
 }

@@ -234,6 +234,7 @@ data class Session(
     val endedAt: String? = null,
     val isActiveVisit: Boolean = false,
     val autoLogged: Boolean = false,
+    val needsReview: Boolean = false,
     val createdAt: String? = null,
     val updatedAt: String? = null
 )

@@ -52,6 +52,7 @@ import com.rangevault.ui.screens.AuthScreen
 import com.rangevault.ui.screens.DashboardScreen
 import com.rangevault.ui.screens.DataImportExportScreen
 import com.rangevault.ui.screens.FirearmsScreen
+import com.rangevault.ui.screens.PendingRangeVisitsScreen
 import com.rangevault.ui.screens.RangesScreen
 import com.rangevault.ui.screens.SessionLoggerScreen
 import com.rangevault.ui.theme.RangeColors
@@ -100,6 +101,22 @@ fun RangeVaultApp(
                         onCancelGooglePhotos = viewModel::cancelGooglePhotosPicker,
                         onSetDefaultFirearm = viewModel::setDefaultFirearm,
                         onFinishActiveVisit = viewModel::finishActiveVisit
+                    )
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
+                return@Surface
+            }
+
+            if (state.unfilledPastVisits.isNotEmpty()) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    PendingRangeVisitsScreen(
+                        unfilledVisits = state.unfilledPastVisits,
+                        activeVisit = state.activeVisitSession,
+                        onFillIn = viewModel::openEditSessionLogger,
+                        onDiscard = viewModel::deleteSession
                     )
                     SnackbarHost(
                         hostState = snackbarHostState,

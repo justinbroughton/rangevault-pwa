@@ -88,6 +88,15 @@ data class RangeVaultUiState(
 ) {
     val activeVisitSession: Session?
         get() = sessions.firstOrNull { it.isActiveVisit }
+
+    /**
+     * Completed auto-logged range visits that have not yet been reviewed/filled in by the user,
+     * ordered oldest first so the user catches up chronologically before using the app.
+     */
+    val unfilledPastVisits: List<Session>
+        get() = sessions
+            .filter { it.needsReview && !it.isActiveVisit }
+            .sortedBy { it.startedAt ?: it.sessionDate }
 }
 
 class RangeVaultViewModel(
@@ -164,9 +173,18 @@ class RangeVaultViewModel(
                     }
                 }
 
-                // If user tapped an Android range-arrival notification, open that live visit directly
+                // If user tapped an Android range-arrival notification, open that session ONLY when
+                // no older unfilled visits are blocking the queue (or if the tapped session itself is unfilled).
+                val unfilledQueue = sessions
+                    .filter { it.needsReview && !it.isActiveVisit }
+                    .sortedBy { it.startedAt ?: it.sessionDate }
                 val pendingSessionId = PlatformBridge.consumePendingOpenSessionId()
-                val deepLinkSession = pendingSessionId?.let { id -> sessions.firstOrNull { it.id == id } }
+                val deepLinkSession = pendingSessionId?.let { id ->
+                    val target = sessions.firstOrNull { it.id == id }
+                    if (target != null && (unfilledQueue.isEmpty() || unfilledQueue.any { it.id == target.id })) {
+                        target
+                    } else null
+                }
 
                 _uiState.update { current ->
                     val refreshedImport = current.csvImport.parsedTable?.let { tbl ->
@@ -381,8 +399,9 @@ class RangeVaultViewModel(
 
     fun saveSession(session: Session) {
         val repo = repository ?: return
+        val reviewedSession = session.copy(needsReview = false)
         scope.launch {
-            repo.saveSession(session)
+            repo.saveSession(reviewedSession)
                 .onSuccess { saved ->
                     val statusHint = if (_uiState.value.syncStatus.isOnline) "Saved" else "Saved offline (queued for sync)"
                     _uiState.update {

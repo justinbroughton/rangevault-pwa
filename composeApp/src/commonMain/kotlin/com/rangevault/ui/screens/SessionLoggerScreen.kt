@@ -172,7 +172,12 @@ fun SessionLoggerScreen(
                     }
                     Column {
                         Text(
-                            text = if (editingSession == null) "Log Session" else "Edit Session",
+                            text = when {
+                                editingSession == null -> "Log Session"
+                                editingSession.needsReview && !editingSession.isActiveVisit -> "Fill In Past Visit"
+                                editingSession.isActiveVisit -> "Live Range Visit"
+                                else -> "Edit Session"
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -221,6 +226,7 @@ fun SessionLoggerScreen(
                             endedAt = editingSession?.endedAt,
                             isActiveVisit = if (isDry) false else (editingSession?.isActiveVisit ?: false),
                             autoLogged = editingSession?.autoLogged ?: false,
+                            needsReview = false,
                             createdAt = editingSession?.createdAt
                         )
                         onSave(built)
