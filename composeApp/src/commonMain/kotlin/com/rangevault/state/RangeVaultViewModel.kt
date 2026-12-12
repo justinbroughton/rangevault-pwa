@@ -390,18 +390,13 @@ class RangeVaultViewModel(
         val uid = _uiState.value.user?.uid ?: "demo-shooter"
         val resolvedSessionId = sessionId.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
         val resolvedDistance = (distanceYds ?: 15).coerceIn(1, 1000)
-        val firearmClickMoa = _uiState.value.firearms
-            .firstOrNull { it.id == firearmId }
-            ?.attachmentsConfig
-            ?.opticClickMoa ?: 1.0
         val isOnlineDemo = _uiState.value.user?.isDemoMode == true && _uiState.value.syncStatus.isOnline
         val initialAnalysis = TargetAnalyzer.analyze(
             preset = TargetPreset.SPLATTERBURST_12,
             targetDiameterIn = TargetPreset.SPLATTERBURST_12.defaultDiameterIn,
             distanceYds = resolvedDistance,
             calibration = result.calibration,
-            rawShots = result.candidateShots,
-            opticClickMoa = firearmClickMoa
+            rawShots = result.candidateShots
         )
         val photo = SessionPhoto(
             photoId = result.photoId,

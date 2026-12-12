@@ -100,11 +100,6 @@ fun TargetAnalyzerDialog(
     var selectedFirearmId by remember { mutableStateOf(photo.firearmId ?: firearms.firstOrNull()?.id) }
     var caption by remember { mutableStateOf(photo.caption.orEmpty()) }
 
-    val defaultClickMoa = existing?.metrics?.opticClickMoa
-        ?: firearms.firstOrNull { it.id == selectedFirearmId }?.attachmentsConfig?.opticClickMoa
-        ?: 1.0
-    var opticClickMoa by remember { mutableStateOf(defaultClickMoa) }
-
     var calibration by remember {
         mutableStateOf(existing?.calibration ?: TargetCalibration(0.5, 0.5, 0.38, 0.75))
     }
@@ -129,14 +124,13 @@ fun TargetAnalyzerDialog(
     val effectiveDiameter = (diameterText.toDoubleOrNull() ?: preset.defaultDiameterIn).coerceIn(1.0, 48.0)
     val effectiveDistance = (distanceText.toIntOrNull() ?: 25).coerceIn(1, 1000)
 
-    val liveAnalysis = remember(preset, effectiveDiameter, effectiveDistance, calibration, shots.toList(), opticClickMoa) {
+    val liveAnalysis = remember(preset, effectiveDiameter, effectiveDistance, calibration, shots.toList()) {
         TargetAnalyzer.analyze(
             preset = preset,
             targetDiameterIn = effectiveDiameter,
             distanceYds = effectiveDistance,
             calibration = calibration,
-            rawShots = shots.toList(),
-            opticClickMoa = opticClickMoa
+            rawShots = shots.toList()
         )
     }
 
@@ -426,7 +420,6 @@ fun TargetAnalyzerDialog(
                                                         text = { Text(gun.name) },
                                                         onClick = {
                                                             selectedFirearmId = gun.id
-                                                            opticClickMoa = gun.attachmentsConfig.opticClickMoa
                                                             firearmMenuOpen = false
                                                         }
                                                     )
@@ -444,21 +437,6 @@ fun TargetAnalyzerDialog(
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
-                                }
-
-                                // Optic click value chips
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text("Optic Click:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    listOf(0.25, 0.5, 1.0).forEach { click ->
-                                        FilterChip(
-                                            selected = opticClickMoa == click,
-                                            onClick = { opticClickMoa = click },
-                                            label = { Text("$click MOA") }
-                                        )
-                                    }
                                 }
 
                                 OutlinedTextField(
@@ -503,7 +481,7 @@ fun MetricsSummaryPanel(analysis: TargetAnalysis) {
 
             if (m.shotCount == 0) {
                 Text(
-                    text = "Tap bullet impacts on the target to compute group size, MOA, ring score, and optic adjustments.",
+                    text = "Tap bullet impacts on the target to compute group size, MOA, ring score, and POI offset.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -540,27 +518,13 @@ fun MetricsSummaryPanel(analysis: TargetAnalysis) {
 
                 HorizontalDivider()
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Point of Impact (POI)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            text = TargetAnalyzer.formatPoiSummary(m),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                        Text("Optic Adjustment", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            text = TargetAnalyzer.formatOpticClicks(m),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text("Point of Impact (POI)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = TargetAnalyzer.formatPoiSummary(m),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }

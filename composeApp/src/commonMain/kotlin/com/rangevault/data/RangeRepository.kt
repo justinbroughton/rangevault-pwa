@@ -107,7 +107,6 @@ class DemoRangeRepository(
                 roundsSinceCleaning = 425, // 85% of 500 -> Amber warning!
                 cleaningIntervalRounds = 500,
                 attachmentsConfig = AttachmentsConfig(
-                    optic = "Trijicon RMR HD",
                     light = "SureFire X300T-B",
                     holster = "Tenicor Malus Sol",
                     carryPosition = "OWB / Range Belt"
@@ -128,7 +127,6 @@ class DemoRangeRepository(
                 roundsSinceCleaning = 560, // 112% of 500 -> Red alert!
                 cleaningIntervalRounds = 500,
                 attachmentsConfig = AttachmentsConfig(
-                    optic = "Holosun SCS VP9",
                     light = "Streamlight TLR-1 HL",
                     holster = "Safariland 6390RDS",
                     carryPosition = "OWB"
@@ -148,7 +146,6 @@ class DemoRangeRepository(
                 roundsSinceCleaning = 150, // 30% -> OK!
                 cleaningIntervalRounds = 500,
                 attachmentsConfig = AttachmentsConfig(
-                    optic = "Holosun EPS Carry",
                     light = "Streamlight TLR-7 Sub",
                     holster = "Tenicor Certum3",
                     carryPosition = "AIWB"
@@ -365,7 +362,7 @@ class DemoRangeRepository(
                         sessionId = "demo-session-4",
                         firearmId = "staccato-hd-p4",
                         distanceYds = 25,
-                        caption = "25yd baseline group prior to optic zero tweak",
+                        caption = "25yd baseline group",
                         shotsInches = listOf(0.85 to 1.25, -0.70 to 0.90, 1.30 to -0.40, 0.10 to 1.65, -0.95 to 0.25)
                     )
                 ),
@@ -417,10 +414,10 @@ class DemoRangeRepository(
                 firearmId = "sig-p365",
                 firearmNameSnapshot = "Sig Sauer P365",
                 serviceDate = d14,
-                serviceType = ServiceType.OPTIC_BATTERY,
+                serviceType = ServiceType.INSPECTION,
                 roundCountAtService = 550,
-                productsUsed = "Energizer CR1620",
-                notes = "Annual preventive EPS Carry battery swap."
+                productsUsed = "Recoil spring check",
+                notes = "Annual preventive spring and extractor inspection."
             ),
             MaintenanceLog(
                 id = "demo-maint-3",

@@ -129,9 +129,6 @@ fun AnalyticsScreen(
     }
 
     val summary = remember(filteredPoints) { TargetAnalyzer.summarizePoints(filteredPoints) }
-    val selectedFirearmClickMoa = remember(selectedFirearmId, state.firearms) {
-        state.firearms.firstOrNull { it.id == selectedFirearmId }?.attachmentsConfig?.opticClickMoa ?: 1.0
-    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -303,8 +300,7 @@ fun AnalyticsScreen(
                     avgPoiXIn = summary.avgPoiXIn,
                     avgPoiYIn = summary.avgPoiYIn,
                     avgPoiXMoa = summary.avgPoiXMoa,
-                    avgPoiYMoa = summary.avgPoiYMoa,
-                    opticClickMoa = selectedFirearmClickMoa
+                    avgPoiYMoa = summary.avgPoiYMoa
                 )
             }
 
@@ -353,21 +349,11 @@ fun AnalyticsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "POI: ${TargetAnalyzer.formatPoiSummary(m)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = TargetAnalyzer.formatOpticClicks(m),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                        Text(
+                            text = "POI: ${TargetAnalyzer.formatPoiSummary(m)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         pt.photo.caption?.let { cap ->
                             Text(cap, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -637,19 +623,14 @@ private fun CompositePoiBullseyeCard(
     avgPoiXIn: Double,
     avgPoiYIn: Double,
     avgPoiXMoa: Double,
-    avgPoiYMoa: Double,
-    opticClickMoa: Double
+    avgPoiYMoa: Double
 ) {
-    val compositeMetrics = remember(avgPoiXIn, avgPoiYIn, avgPoiXMoa, avgPoiYMoa, opticClickMoa) {
-        val safeClick = opticClickMoa.coerceIn(0.05, 4.0)
+    val compositeMetrics = remember(avgPoiXIn, avgPoiYIn, avgPoiXMoa, avgPoiYMoa) {
         TargetMetrics(
             poiOffsetXIn = avgPoiXIn,
             poiOffsetYIn = avgPoiYIn,
             poiOffsetXMoa = avgPoiXMoa,
-            poiOffsetYMoa = avgPoiYMoa,
-            opticClickMoa = safeClick,
-            elevationClicks = (-avgPoiYMoa / safeClick).roundToInt(),
-            windageClicks = (-avgPoiXMoa / safeClick).roundToInt()
+            poiOffsetYMoa = avgPoiYMoa
         )
     }
 
@@ -713,27 +694,13 @@ private fun CompositePoiBullseyeCard(
             }
 
             HorizontalDivider()
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Average POI Offset", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        text = TargetAnalyzer.formatPoiSummary(compositeMetrics),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Text("Suggested Zero Correction", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        text = TargetAnalyzer.formatOpticClicks(compositeMetrics),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text("Average POI Offset", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = TargetAnalyzer.formatPoiSummary(compositeMetrics),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }

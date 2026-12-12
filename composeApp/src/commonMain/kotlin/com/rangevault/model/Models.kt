@@ -57,7 +57,6 @@ data class AttachmentsConfig(
     val opticClickMoa: Double = 1.0
 ) {
     fun activeChips(): List<Pair<String, String>> = buildList {
-        if (optic.isNotBlank()) add("Optic" to optic.trim())
         if (light.isNotBlank()) add("Light" to light.trim())
         if (holster.isNotBlank()) add("Holster" to holster.trim())
         if (carryPosition.isNotBlank()) add("Carry" to carryPosition.trim())

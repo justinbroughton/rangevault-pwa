@@ -295,8 +295,6 @@ private fun FirearmEditorDialog(
     var isActive by remember { mutableStateOf(initial?.isActive ?: true) }
     var isDefault by remember { mutableStateOf(initial?.isDefault ?: false) }
 
-    var optic by remember { mutableStateOf(initial?.attachmentsConfig?.optic.orEmpty()) }
-    var opticClickText by remember { mutableStateOf((initial?.attachmentsConfig?.opticClickMoa ?: 1.0).toString()) }
     var light by remember { mutableStateOf(initial?.attachmentsConfig?.light.orEmpty()) }
     var holster by remember { mutableStateOf(initial?.attachmentsConfig?.holster.orEmpty()) }
     var carryPosition by remember { mutableStateOf(initial?.attachmentsConfig?.carryPosition.orEmpty()) }
@@ -373,14 +371,6 @@ private fun FirearmEditorDialog(
 
                 HorizontalDivider()
                 Text("Attachments & Carry Setup", style = MaterialTheme.typography.labelLarge)
-                OutlinedTextField(value = optic, onValueChange = { optic = it }, label = { Text("Optic") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
-                    value = opticClickText,
-                    onValueChange = { opticClickText = it.filter { c -> c.isDigit() || c == '.' } },
-                    label = { Text("Optic Click Value (MOA/click, e.g. 1.0 or 0.5)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
                 OutlinedTextField(value = light, onValueChange = { light = it }, label = { Text("Weapon Light") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = holster, onValueChange = { holster = it }, label = { Text("Holster") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = carryPosition, onValueChange = { carryPosition = it }, label = { Text("Carry Position (e.g., AIWB, OWB)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -419,11 +409,9 @@ private fun FirearmEditorDialog(
                         baselineRounds = parsedBaseline.coerceAtLeast(0),
                         cleaningIntervalRounds = (intervalText.toIntOrNull() ?: 500).coerceAtLeast(1),
                         attachmentsConfig = AttachmentsConfig(
-                            optic = optic.trim(),
                             light = light.trim(),
                             holster = holster.trim(),
-                            carryPosition = carryPosition.trim(),
-                            opticClickMoa = (opticClickText.toDoubleOrNull() ?: 1.0).coerceIn(0.05, 4.0)
+                            carryPosition = carryPosition.trim()
                         ),
                         isActive = isActive,
                         isDefault = isDefault && isActive
@@ -471,7 +459,7 @@ private fun MaintenanceDrawerDialog(
             ) {
                 Text("Log Cleaning / Service", style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ServiceType.entries.forEach { st ->
+                    ServiceType.entries.filter { it != ServiceType.OPTIC_BATTERY }.forEach { st ->
                         FilterChip(
                             selected = serviceType == st,
                             onClick = { serviceType = st },
