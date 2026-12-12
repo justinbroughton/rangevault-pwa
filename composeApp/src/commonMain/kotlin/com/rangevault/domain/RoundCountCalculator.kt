@@ -2,6 +2,7 @@ package com.rangevault.domain
 
 import com.rangevault.model.AmmoPreset
 import com.rangevault.model.Firearm
+import com.rangevault.model.RangeLocation
 import com.rangevault.model.Session
 import com.rangevault.model.SessionType
 import kotlinx.datetime.DateTimeUnit
@@ -111,14 +112,17 @@ object RoundCountCalculator {
         }
         val total = normalizedEntries.sumOf { it.roundsFired }
         val firearmIds = normalizedEntries.map { it.firearmId }.filter { it.isNotBlank() }.distinct()
+        val isDryFire = session.sessionType == SessionType.DRY_FIRE
         return session.copy(
             sessionDate = session.sessionDate.trim(),
-            location = session.location?.trim()?.takeIf { it.isNotEmpty() },
+            rangeId = if (isDryFire) RangeLocation.HOME_RANGE_ID else session.rangeId?.trim()?.takeIf { it.isNotEmpty() && it != RangeLocation.HOME_RANGE_ID },
+            location = if (isDryFire) RangeLocation.HOME_RANGE_NAME else session.location?.trim()?.takeIf { it.isNotEmpty() },
             instructorOrOrg = session.instructorOrOrg?.trim()?.takeIf { it.isNotEmpty() },
             notes = session.notes?.trim()?.takeIf { it.isNotEmpty() },
             totalRounds = total,
             firearmIds = firearmIds,
-            firearmEntries = normalizedEntries
+            firearmEntries = normalizedEntries,
+            isActiveVisit = if (isDryFire) false else session.isActiveVisit
         )
     }
 
@@ -203,7 +207,9 @@ object RoundCountCalculator {
         )
 
         for (s in sorted) {
-            s.location?.trim()?.takeIf { it.isNotEmpty() }?.let { locations.add(it) }
+            if (s.sessionType != SessionType.DRY_FIRE) {
+                s.location?.trim()?.takeIf { it.isNotEmpty() && !RangeLocationUtils.isHomeName(it) }?.let { locations.add(it) }
+            }
             s.instructorOrOrg?.trim()?.takeIf { it.isNotEmpty() }?.let { instructors.add(it) }
             for (e in s.firearmEntries) {
                 e.ammoBrand?.trim()?.takeIf { it.isNotEmpty() }?.let { ammoBrands.add(it) }

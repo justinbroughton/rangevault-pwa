@@ -1,11 +1,16 @@
 package com.rangevault.platform
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
@@ -13,7 +18,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import com.rangevault.domain.RangeLocationUtils
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import java.lang.ref.WeakReference
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.Executors
 
 /**
@@ -31,10 +47,16 @@ object AndroidHostBridge {
     private var photoPickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>? = null
     private var openCsvLauncher: ActivityResultLauncher<Array<String>>? = null
     private var createFileLauncher: ActivityResultLauncher<String>? = null
+    private var permissionsLauncher: ActivityResultLauncher<Array<String>>? = null
 
     private var pendingPhotoCallback: Pair<(CapturedPhotoResult) -> Unit, (String) -> Unit>? = null
     private var pendingCsvCallback: Pair<(String, String) -> Unit, (String) -> Unit>? = null
     private var pendingExportContent: String? = null
+    private var pendingGeofencePermCallback: ((GeofenceStatus) -> Unit)? = null
+    private var pendingGpsCallback: Pair<(Double, Double) -> Unit, (String) -> Unit>? = null
+    @Volatile
+    private var pendingOpenSessionId: String? = null
+    private val json = Json { ignoreUnknownKeys = true }
 
     fun currentActivity(): ComponentActivity? = activityRef?.get()
     fun contextOrNull(): Context? = appContext ?: activityRef?.get()?.applicationContext
@@ -101,6 +123,50 @@ object AndroidHostBridge {
                 }
             }
         }
+
+        permissionsLauncher = activity.registerForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions()
+        ) { _ ->
+            val ctx = appContext ?: return@registerForActivityResult
+            val gpsCb = pendingGpsCallback
+            if (gpsCb != null) {
+                pendingGpsCallback = null
+                if (hasFineLocation(ctx)) {
+                    fetchCurrentLocationInternal(ctx, gpsCb.first, gpsCb.second)
+                } else {
+                    gpsCb.second("Location permission is required to read current GPS coordinates.")
+                }
+            }
+
+            val geoCb = pendingGeofencePermCallback
+            if (geoCb != null) {
+                val status = RangeGeofenceManager.getStatus(ctx)
+                if (status.hasForegroundPermission && !status.hasBackgroundPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    // Android requires foreground location first, then background ("Allow all the time") as a second prompt
+                    val bgLauncher = permissionsLauncher
+                    if (bgLauncher != null) {
+                        pendingGeofencePermCallback = { finalStatus ->
+                            RangeGeofenceManager.reregisterFromPrefs(ctx) { synced ->
+                                runOnMain { geoCb(synced) }
+                            }
+                        }
+                        runOnMain {
+                            runCatching {
+                                bgLauncher.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+                            }.onFailure {
+                                pendingGeofencePermCallback = null
+                                geoCb(status)
+                            }
+                        }
+                        return@registerForActivityResult
+                    }
+                }
+                pendingGeofencePermCallback = null
+                RangeGeofenceManager.reregisterFromPrefs(ctx) { synced ->
+                    runOnMain { geoCb(synced) }
+                }
+            }
+        }
     }
 
     fun unregisterActivity(activity: ComponentActivity) {
@@ -109,7 +175,193 @@ object AndroidHostBridge {
             photoPickerLauncher = null
             openCsvLauncher = null
             createFileLauncher = null
+            permissionsLauncher = null
         }
+    }
+
+    fun setPendingOpenSessionId(sessionId: String?) {
+        if (!sessionId.isNullOrBlank()) {
+            pendingOpenSessionId = sessionId
+        }
+    }
+
+    fun consumePendingOpenSessionId(): String? {
+        val current = pendingOpenSessionId
+        pendingOpenSessionId = null
+        return current
+    }
+
+    fun requestGeofencePermissions(onUpdated: (GeofenceStatus) -> Unit) {
+        val ctx = contextOrNull()
+        val launcher = permissionsLauncher
+        if (ctx == null || launcher == null) {
+            onUpdated(ctx?.let { RangeGeofenceManager.getStatus(it) } ?: GeofenceStatus(supported = true))
+            return
+        }
+        val status = RangeGeofenceManager.getStatus(ctx)
+        val needed = mutableListOf<String>()
+        if (!status.hasForegroundPermission) {
+            needed.add(Manifest.permission.ACCESS_FINE_LOCATION)
+            needed.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !status.hasNotificationPermission) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (needed.isEmpty() && !status.hasBackgroundPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            needed.add(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        }
+        if (needed.isEmpty()) {
+            RangeGeofenceManager.reregisterFromPrefs(ctx) { synced ->
+                runOnMain { onUpdated(synced) }
+            }
+            return
+        }
+        pendingGeofencePermCallback = onUpdated
+        runOnMain {
+            runCatching { launcher.launch(needed.toTypedArray()) }
+                .onFailure {
+                    pendingGeofencePermCallback = null
+                    onUpdated(status)
+                }
+        }
+    }
+
+    fun getCurrentLocation(
+        onLocation: (Double, Double) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val ctx = contextOrNull()
+        if (ctx == null) {
+            onError("Location unavailable.")
+            return
+        }
+        if (hasFineLocation(ctx)) {
+            fetchCurrentLocationInternal(ctx, onLocation, onError)
+            return
+        }
+        val launcher = permissionsLauncher
+        if (launcher == null) {
+            onError("Allow location permission to read GPS coordinates.")
+            return
+        }
+        pendingGpsCallback = onLocation to onError
+        runOnMain {
+            runCatching {
+                launcher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                )
+            }.onFailure {
+                pendingGpsCallback = null
+                onError("Could not request location permission.")
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun fetchCurrentLocationInternal(
+        ctx: Context,
+        onLocation: (Double, Double) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val client = LocationServices.getFusedLocationProviderClient(ctx)
+        val cts = CancellationTokenSource()
+        client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token)
+            .addOnSuccessListener { loc ->
+                if (loc != null) {
+                    runOnMain { onLocation(loc.latitude, loc.longitude) }
+                } else {
+                    client.lastLocation
+                        .addOnSuccessListener { last ->
+                            if (last != null) {
+                                runOnMain { onLocation(last.latitude, last.longitude) }
+                            } else {
+                                runOnMain { onError("Could not get GPS fix. Make sure Location is turned on.") }
+                            }
+                        }
+                        .addOnFailureListener {
+                            runOnMain { onError("Could not read GPS location.") }
+                        }
+                }
+            }
+            .addOnFailureListener {
+                runOnMain { onError("Could not read GPS location.") }
+            }
+    }
+
+    fun openExternalUrl(url: String) {
+        if (!url.startsWith("https://", ignoreCase = true) && !url.startsWith("http://", ignoreCase = true)) return
+        val act = currentActivity()
+        val ctx = act ?: contextOrNull() ?: return
+        runOnMain {
+            runCatching {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                    if (act == null) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                ctx.startActivity(intent)
+            }
+        }
+    }
+
+    fun searchAddress(
+        query: String,
+        onResults: (List<RangeSearchResult>) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            onResults(emptyList())
+            return
+        }
+        ioExecutor.execute {
+            runCatching {
+                val encoded = RangeLocationUtils.encodeQueryParam(trimmed)
+                val url = URL("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&q=$encoded")
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10_000
+                    readTimeout = 10_000
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", "RangeVault-Android/2.1 (https://range-vault.web.app)")
+                }
+                try {
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        throw IllegalStateException("Address lookup failed (HTTP $code). Try pasting a Google Maps link instead.")
+                    }
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val arr = json.parseToJsonElement(body).jsonArray
+                    arr.mapNotNull { el ->
+                        val obj = el as? JsonObject ?: return@mapNotNull null
+                        val lat = (obj["lat"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: return@mapNotNull null
+                        val lon = (obj["lon"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: return@mapNotNull null
+                        val display = (obj["display_name"] as? JsonPrimitive)?.content?.trim().orEmpty()
+                        val name = (obj["name"] as? JsonPrimitive)?.content?.trim().orEmpty()
+                            .ifBlank { display.substringBefore(",").ifBlank { trimmed } }
+                        RangeSearchResult(
+                            displayName = name,
+                            address = display,
+                            latitude = lat,
+                            longitude = lon
+                        )
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+            }.onSuccess { results ->
+                runOnMain { onResults(results) }
+            }.onFailure { err ->
+                runOnMain {
+                    onError(err.message ?: "Address search unavailable offline. Paste a Google Maps link or use Current GPS.")
+                }
+            }
+        }
+    }
+
+    private fun hasFineLocation(ctx: Context): Boolean {
+        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     }
 
     fun launchPhotoPicker(

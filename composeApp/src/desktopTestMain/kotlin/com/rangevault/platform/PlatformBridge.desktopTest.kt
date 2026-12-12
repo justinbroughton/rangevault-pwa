@@ -58,8 +58,52 @@ actual object PlatformBridge {
     actual fun signOut(onComplete: () -> Unit) = onComplete()
 
     actual fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
+    actual fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
     actual fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
     actual fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
+
+    actual fun saveRange(
+        userId: String,
+        rangeJson: String,
+        isNew: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = onSuccess()
+
+    actual fun deleteRange(
+        userId: String,
+        rangeId: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = onSuccess()
+
+    actual fun searchAddress(
+        query: String,
+        onResults: (List<RangeSearchResult>) -> Unit,
+        onError: (String) -> Unit
+    ) = onResults(emptyList())
+
+    actual fun openExternalUrl(url: String) {}
+
+    actual fun getCurrentLocation(
+        onLocation: (Double, Double) -> Unit,
+        onError: (String) -> Unit
+    ) = onError("GPS unavailable in test JVM.")
+
+    actual fun getGeofenceStatus(): GeofenceStatus = GeofenceStatus(supported = false)
+
+    actual fun requestGeofencePermissions(onUpdated: (GeofenceStatus) -> Unit) =
+        onUpdated(GeofenceStatus(supported = false))
+
+    actual fun syncGeofences(
+        userId: String,
+        rangesJson: String,
+        defaultFirearmId: String?,
+        defaultFirearmName: String?,
+        onSynced: (GeofenceStatus) -> Unit
+    ) = onSynced(GeofenceStatus(supported = false))
+
+    actual fun consumePendingOpenSessionId(): String? = null
 
     actual fun saveFirearm(
         userId: String,

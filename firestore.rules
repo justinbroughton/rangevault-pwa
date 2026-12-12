@@ -37,6 +37,18 @@ service cloud.firestore {
         && data.attachmentsConfig is map;
     }
 
+    function isValidRange(data) {
+      return isNonEmptyString(data.name, 120)
+        && isOptionalString(data.address, 260)
+        && (data.latitude == null || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90))
+        && (data.longitude == null || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180))
+        && isNonNegativeInt(data.radiusFeet, 10000)
+        && isOptionalString(data.mapsUrl, 600)
+        && data.isHome is bool
+        && data.autoTrackEnabled is bool
+        && isOptionalString(data.notes, 2000);
+    }
+
     function isValidSessionType(val) {
       return val in ['LIVE_FIRE', 'DRY_FIRE', 'CLASS', 'MATCH'];
     }
@@ -44,6 +56,7 @@ service cloud.firestore {
     function isValidSession(data) {
       return isIsoDate(data.sessionDate)
         && isValidSessionType(data.sessionType)
+        && (!('rangeId' in data) || isOptionalString(data.rangeId, 128))
         && isOptionalString(data.location, 160)
         && isOptionalString(data.instructorOrOrg, 160)
         && (data.durationMinutes == null || isNonNegativeInt(data.durationMinutes, 14400))
@@ -52,7 +65,11 @@ service cloud.firestore {
         && data.firearmEntries is list && data.firearmEntries.size() <= 25
         && data.photos is list && data.photos.size() <= 30
         && isOptionalString(data.notes, 10000)
-        && isOptionalString(data.importHash, 128);
+        && isOptionalString(data.importHash, 128)
+        && (!('startedAt' in data) || isOptionalString(data.startedAt, 64))
+        && (!('endedAt' in data) || isOptionalString(data.endedAt, 64))
+        && (!('isActiveVisit' in data) || data.isActiveVisit is bool)
+        && (!('autoLogged' in data) || data.autoLogged is bool);
     }
 
     function isValidServiceType(val) {
@@ -77,6 +94,11 @@ service cloud.firestore {
       match /firearms/{firearmId} {
         allow read, delete: if isOwner(userId);
         allow create, update: if isOwner(userId) && isValidFirearm(request.resource.data);
+      }
+
+      match /ranges/{rangeId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidRange(request.resource.data);
       }
 
       match /sessions/{sessionId} {

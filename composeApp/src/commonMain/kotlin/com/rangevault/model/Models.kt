@@ -183,10 +183,44 @@ data class SessionPhoto(
 )
 
 @Serializable
+data class RangeLocation(
+    val id: String = "",
+    val name: String = "",
+    val address: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val radiusFeet: Int = DEFAULT_RADIUS_FEET,
+    val mapsUrl: String? = null,
+    val isHome: Boolean = false,
+    val autoTrackEnabled: Boolean = true,
+    val notes: String? = null,
+    val createdAt: String? = null,
+    val updatedAt: String? = null
+) {
+    val hasCoordinates: Boolean
+        get() = latitude != null && longitude != null
+
+    companion object {
+        const val HOME_RANGE_ID = "home"
+        const val HOME_RANGE_NAME = "Home"
+        const val DEFAULT_RADIUS_FEET = 500
+
+        fun defaultHome(): RangeLocation = RangeLocation(
+            id = HOME_RANGE_ID,
+            name = HOME_RANGE_NAME,
+            isHome = true,
+            autoTrackEnabled = false,
+            notes = "Default location for all dry-fire practice sessions."
+        )
+    }
+}
+
+@Serializable
 data class Session(
     val id: String = "",
     val sessionDate: String = "", // YYYY-MM-DD
     val sessionType: SessionType = SessionType.LIVE_FIRE,
+    val rangeId: String? = null,
     val location: String? = null,
     val instructorOrOrg: String? = null,
     val durationMinutes: Int? = null,
@@ -196,6 +230,10 @@ data class Session(
     val photos: List<SessionPhoto> = emptyList(),
     val notes: String? = null,
     val importHash: String? = null,
+    val startedAt: String? = null,
+    val endedAt: String? = null,
+    val isActiveVisit: Boolean = false,
+    val autoLogged: Boolean = false,
     val createdAt: String? = null,
     val updatedAt: String? = null
 )
@@ -265,9 +303,10 @@ data class SyncStatus(
 
 @Serializable
 data class BackupArchive(
-    val schemaVersion: Int = 2,
+    val schemaVersion: Int = 3,
     val exportedAt: String,
     val firearms: List<Firearm>,
+    val ranges: List<RangeLocation> = emptyList(),
     val sessions: List<Session>,
     val maintenanceLogs: List<MaintenanceLog>
 )

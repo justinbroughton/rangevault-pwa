@@ -46,13 +46,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.rangevault.domain.RangeLocationUtils
+import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.model.DrillEntry
 import com.rangevault.model.Firearm
 import com.rangevault.model.FirearmEntry
 import com.rangevault.model.PhotoUploadStatus
+import com.rangevault.model.RangeLocation
 import com.rangevault.model.Session
 import com.rangevault.model.SessionPhoto
-import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.model.SessionType
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
@@ -75,17 +77,43 @@ fun SessionLoggerScreen(
     onPasteClipboardPhoto: (sessionId: String, firearmId: String?, distanceYds: Int?, caption: String?, onAdded: (SessionPhoto, Boolean, Boolean) -> Unit) -> Unit,
     onDismissPhotoStatus: () -> Unit = {},
     onCancelGooglePhotos: () -> Unit = {},
-    onSetDefaultFirearm: (String) -> Unit = {}
+    onSetDefaultFirearm: (String) -> Unit = {},
+    onFinishActiveVisit: (String) -> Unit = {}
 ) {
     val activeFirearms = remember(state.firearms) { state.firearms.filter { it.isActive } }
+    val savedShootingRanges = remember(state.ranges) {
+        state.ranges.filterNot { it.isHome || it.id == RangeLocation.HOME_RANGE_ID }
+    }
     val draftSessionId = remember(editingSession) {
         editingSession?.id?.takeIf { it.isNotBlank() } ?: "sess-${PlatformBridge.generateUuid().take(12)}"
     }
 
     var sessionType by remember(editingSession) { mutableStateOf(editingSession?.sessionType ?: SessionType.LIVE_FIRE) }
     var sessionDate by remember(editingSession) { mutableStateOf(editingSession?.sessionDate ?: PlatformBridge.todayIsoDate()) }
+    var selectedRangeId by remember(editingSession, savedShootingRanges) {
+        mutableStateOf(
+            if (editingSession?.sessionType == SessionType.DRY_FIRE) {
+                RangeLocation.HOME_RANGE_ID
+            } else {
+                editingSession?.rangeId
+                    ?: editingSession?.location?.let { loc ->
+                        savedShootingRanges.firstOrNull { it.name.equals(loc.trim(), ignoreCase = true) }?.id
+                    }
+                    ?: state.autocomplete.mostRecentLocation?.let { recent ->
+                        savedShootingRanges.firstOrNull { it.name.equals(recent.trim(), ignoreCase = true) }?.id
+                    }
+            }
+        )
+    }
     var location by remember(editingSession) {
-        mutableStateOf(editingSession?.location ?: state.autocomplete.mostRecentLocation.orEmpty())
+        val initialLoc = when {
+            editingSession?.sessionType == SessionType.DRY_FIRE -> RangeLocation.HOME_RANGE_NAME
+            editingSession != null -> editingSession.location.orEmpty()
+            else -> state.autocomplete.mostRecentLocation
+                ?.takeIf { !RangeLocationUtils.isHomeName(it) }
+                ?: savedShootingRanges.firstOrNull()?.name.orEmpty()
+        }
+        mutableStateOf(initialLoc)
     }
     var instructorOrOrg by remember(editingSession) { mutableStateOf(editingSession?.instructorOrOrg.orEmpty()) }
     var durationText by remember(editingSession) { mutableStateOf(editingSession?.durationMinutes?.toString().orEmpty()) }
@@ -167,11 +195,20 @@ fun SessionLoggerScreen(
                             return@Button
                         }
                         validationError = null
+                        val isDry = sessionType == SessionType.DRY_FIRE
+                        val resolvedRangeId = if (isDry) {
+                            RangeLocation.HOME_RANGE_ID
+                        } else {
+                            selectedRangeId ?: savedShootingRanges.firstOrNull {
+                                it.name.equals(location.trim(), ignoreCase = true)
+                            }?.id
+                        }
                         val built = Session(
                             id = draftSessionId,
                             sessionDate = sessionDate.trim(),
                             sessionType = sessionType,
-                            location = location.trim().takeIf { it.isNotEmpty() },
+                            rangeId = resolvedRangeId,
+                            location = if (isDry) RangeLocation.HOME_RANGE_NAME else location.trim().takeIf { it.isNotEmpty() },
                             instructorOrOrg = instructorOrOrg.trim().takeIf { it.isNotEmpty() },
                             durationMinutes = durationText.trim().toIntOrNull()?.coerceAtLeast(0),
                             totalRounds = totalRounds,
@@ -180,6 +217,10 @@ fun SessionLoggerScreen(
                             photos = photos.toList(),
                             notes = notes.trim().takeIf { it.isNotEmpty() },
                             importHash = editingSession?.importHash,
+                            startedAt = editingSession?.startedAt,
+                            endedAt = editingSession?.endedAt,
+                            isActiveVisit = if (isDry) false else (editingSession?.isActiveVisit ?: false),
+                            autoLogged = editingSession?.autoLogged ?: false,
                             createdAt = editingSession?.createdAt
                         )
                         onSave(built)
@@ -198,6 +239,40 @@ fun SessionLoggerScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (editingSession?.isActiveVisit == true) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Live Range Visit In Progress",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "Elapsed: ${RangeLocationUtils.computeElapsedMinutes(editingSession.startedAt, PlatformBridge.nowIsoTimestamp())} min • Stops automatically when you leave 500 ft.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            TextButton(onClick = { onFinishActiveVisit(editingSession.id) }) {
+                                Text("Stop Clock", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
             validationError?.let { err ->
                 item {
                     Surface(
@@ -223,9 +298,19 @@ fun SessionLoggerScreen(
                             FilterChip(
                                 selected = selected,
                                 onClick = {
+                                    val prevType = sessionType
                                     sessionType = type
-                                    if (type == SessionType.DRY_FIRE && location.isBlank()) {
-                                        location = "Home"
+                                    if (type == SessionType.DRY_FIRE) {
+                                        selectedRangeId = RangeLocation.HOME_RANGE_ID
+                                        location = RangeLocation.HOME_RANGE_NAME
+                                    } else if (prevType == SessionType.DRY_FIRE || RangeLocationUtils.isHomeName(location)) {
+                                        val fallbackRange = state.autocomplete.mostRecentLocation
+                                            ?.takeIf { !RangeLocationUtils.isHomeName(it) }
+                                            ?: savedShootingRanges.firstOrNull()?.name.orEmpty()
+                                        location = fallbackRange
+                                        selectedRangeId = savedShootingRanges.firstOrNull {
+                                            it.name.equals(fallbackRange, ignoreCase = true)
+                                        }?.id
                                     }
                                 },
                                 label = { Text(type.label, maxLines = 1) },
@@ -260,26 +345,78 @@ fun SessionLoggerScreen(
                             )
                         }
 
-                        OutlinedTextField(
-                            value = location,
-                            onValueChange = { location = it },
-                            label = { Text("Location / Range") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        if (state.autocomplete.locations.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        if (sessionType == SessionType.DRY_FIRE) {
+                            // Dry fire is always locked to the special Home location and never offers shooting ranges
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = RangeColors.SkyInfo.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.45f)),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                state.autocomplete.locations.take(6).forEach { loc ->
-                                    AssistChip(
-                                        onClick = { location = loc },
-                                        label = { Text(loc, style = MaterialTheme.typography.labelSmall) }
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = RangeIcons.Home,
+                                        contentDescription = null,
+                                        tint = RangeColors.SkyInfo,
+                                        modifier = Modifier.size(18.dp)
                                     )
+                                    Column {
+                                        Text(
+                                            text = "Location: Home",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = RangeColors.SkyInfo
+                                        )
+                                        Text(
+                                            text = "Dry fire is always recorded at Home.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
+                        } else {
+                            if (savedShootingRanges.isNotEmpty()) {
+                                Text(
+                                    text = "Saved Ranges",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    savedShootingRanges.forEach { r ->
+                                        val isPicked = selectedRangeId == r.id ||
+                                            location.trim().equals(r.name.trim(), ignoreCase = true)
+                                        FilterChip(
+                                            selected = isPicked,
+                                            onClick = {
+                                                selectedRangeId = r.id
+                                                location = r.name
+                                            },
+                                            label = { Text(r.name, style = MaterialTheme.typography.labelSmall) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = location,
+                                onValueChange = { typed ->
+                                    location = typed
+                                    selectedRangeId = savedShootingRanges.firstOrNull {
+                                        it.name.equals(typed.trim(), ignoreCase = true)
+                                    }?.id
+                                },
+                                label = { Text("Shooting Range / Location") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
 
                         if (sessionType == SessionType.CLASS || sessionType == SessionType.MATCH || instructorOrOrg.isNotBlank()) {

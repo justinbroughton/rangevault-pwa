@@ -1,9 +1,11 @@
 package com.rangevault.data
 
 import com.rangevault.csv.WriteBatchChunk
+import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.RoundCountCalculator
 import com.rangevault.model.Firearm
 import com.rangevault.model.MaintenanceLog
+import com.rangevault.model.RangeLocation
 import com.rangevault.model.ServiceType
 import com.rangevault.model.Session
 import com.rangevault.model.SyncStatus
@@ -35,6 +37,9 @@ class FirebaseRangeRepository : RangeRepository {
     private val _firearms = MutableStateFlow<List<Firearm>>(emptyList())
     override val firearms: StateFlow<List<Firearm>> = _firearms.asStateFlow()
 
+    private val _ranges = MutableStateFlow<List<RangeLocation>>(emptyList())
+    override val ranges: StateFlow<List<RangeLocation>> = _ranges.asStateFlow()
+
     private val _sessions = MutableStateFlow<List<Session>>(emptyList())
     override val sessions: StateFlow<List<Session>> = _sessions.asStateFlow()
 
@@ -45,8 +50,14 @@ class FirebaseRangeRepository : RangeRepository {
     override val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
 
     private var unsubFirearms: (() -> Unit)? = null
+    private var unsubRanges: (() -> Unit)? = null
     private var unsubSessions: (() -> Unit)? = null
     private var unsubMaintenance: (() -> Unit)? = null
+
+    private var hasReceivedRangesSnapshot = false
+    private var hasReceivedSessionsSnapshot = false
+    private var rawRangesFromFirestore: List<RangeLocation> = emptyList()
+    private var seededRangesForUid: String? = null
 
     override fun start() {
         PlatformBridge.observeOnlineStatus { online ->
@@ -62,8 +73,13 @@ class FirebaseRangeRepository : RangeRepository {
                 if (auth == null) {
                     _user.value = null
                     _firearms.value = emptyList()
+                    _ranges.value = emptyList()
                     _sessions.value = emptyList()
                     _maintenanceLogs.value = emptyList()
+                    hasReceivedRangesSnapshot = false
+                    hasReceivedSessionsSnapshot = false
+                    rawRangesFromFirestore = emptyList()
+                    seededRangesForUid = null
                 } else {
                     _user.value = UserProfile(
                         uid = auth.uid,
@@ -97,11 +113,34 @@ class FirebaseRangeRepository : RangeRepository {
             onError = { /* handled gracefully without leaking sensitive stack traces */ }
         )
 
+        unsubRanges = PlatformBridge.subscribeRanges(
+            userId = uid,
+            onUpdate = { rawJson ->
+                runCatching { json.decodeFromString<List<RangeLocation>>(rawJson) }
+                    .onSuccess { list ->
+                        hasReceivedRangesSnapshot = true
+                        rawRangesFromFirestore = list
+                        val hasHome = list.any { it.isHome || it.id == RangeLocation.HOME_RANGE_ID }
+                        val combined = if (hasHome) list else list + RangeLocation.defaultHome()
+                        _ranges.value = combined.sortedWith(
+                            compareByDescending<RangeLocation> { it.isHome || it.id == RangeLocation.HOME_RANGE_ID }
+                                .thenBy { it.name.lowercase() }
+                        )
+                        maybeSeedRangesFromHistory(uid)
+                    }
+            },
+            onError = {}
+        )
+
         unsubSessions = PlatformBridge.subscribeSessions(
             userId = uid,
             onUpdate = { rawJson ->
                 runCatching { json.decodeFromString<List<Session>>(rawJson) }
-                    .onSuccess { list -> _sessions.value = list.sortedByDescending { it.sessionDate } }
+                    .onSuccess { list ->
+                        hasReceivedSessionsSnapshot = true
+                        _sessions.value = list.sortedByDescending { it.sessionDate }
+                        maybeSeedRangesFromHistory(uid)
+                    }
             },
             onError = {}
         )
@@ -120,8 +159,31 @@ class FirebaseRangeRepository : RangeRepository {
         }
     }
 
+    private fun maybeSeedRangesFromHistory(uid: String) {
+        if (!hasReceivedRangesSnapshot || !hasReceivedSessionsSnapshot) return
+        if (seededRangesForUid == uid) return
+        // Only auto-seed when the user has not yet saved any non-Home ranges
+        if (rawRangesFromFirestore.any { !it.isHome && it.id != RangeLocation.HOME_RANGE_ID }) {
+            seededRangesForUid = uid
+            return
+        }
+        val seeds = RangeLocationUtils.extractSeedRangesFromSessions(_sessions.value, rawRangesFromFirestore)
+        seededRangesForUid = uid
+        if (seeds.isEmpty()) return
+
+        // Persist pinned Home + discovered historical ranges cleanly to Firestore
+        if (rawRangesFromFirestore.none { it.isHome || it.id == RangeLocation.HOME_RANGE_ID }) {
+            val home = RangeLocation.defaultHome()
+            PlatformBridge.saveRange(uid, json.encodeToString(home), true, {}, {})
+        }
+        seeds.forEach { seed ->
+            PlatformBridge.saveRange(uid, json.encodeToString(seed), true, {}, {})
+        }
+    }
+
     private fun unsubscribeAll() {
         unsubFirearms?.invoke(); unsubFirearms = null
+        unsubRanges?.invoke(); unsubRanges = null
         unsubSessions?.invoke(); unsubSessions = null
         unsubMaintenance?.invoke(); unsubMaintenance = null
     }
@@ -192,6 +254,76 @@ class FirebaseRangeRepository : RangeRepository {
                 onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
             )
         }
+    }
+
+    override suspend fun saveRange(range: RangeLocation): Result<RangeLocation> {
+        val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val isHome = range.isHome || range.id == RangeLocation.HOME_RANGE_ID
+        val existing = rawRangesFromFirestore.find { it.id == range.id && range.id.isNotBlank() }
+        val isNew = existing == null
+        val id = when {
+            isHome -> RangeLocation.HOME_RANGE_ID
+            existing != null -> existing.id
+            range.id.isNotBlank() -> range.id
+            else -> {
+                val base = RoundCountCalculator.slugify(range.name)
+                if (base == RangeLocation.HOME_RANGE_ID || _ranges.value.any { it.id == base }) {
+                    "$base-${PlatformBridge.generateUuid().take(6)}"
+                } else base
+            }
+        }
+        val cleanName = if (isHome) RangeLocation.HOME_RANGE_NAME else range.name.trim()
+        val cleanAddress = range.address?.trim()?.takeIf { it.isNotEmpty() }
+        val mapsUrl = range.mapsUrl?.trim()?.takeIf { it.isNotEmpty() }
+            ?: if (!isHome) RangeLocationUtils.buildGoogleMapsUrl(cleanName, cleanAddress, range.latitude, range.longitude) else null
+
+        val payload = range.copy(
+            id = id,
+            name = cleanName,
+            address = cleanAddress,
+            radiusFeet = range.radiusFeet.coerceIn(100, 5000),
+            mapsUrl = mapsUrl,
+            isHome = isHome,
+            autoTrackEnabled = if (isHome) false else range.autoTrackEnabled,
+            notes = range.notes?.trim()?.takeIf { it.isNotEmpty() }
+        )
+        return suspendCoroutine { cont ->
+            PlatformBridge.saveRange(
+                userId = uid,
+                rangeJson = json.encodeToString(payload),
+                isNew = isNew,
+                onSuccess = { cont.resume(Result.success(payload)) },
+                onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
+            )
+        }
+    }
+
+    override suspend fun deleteRange(rangeId: String): Result<Unit> {
+        val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        if (rangeId == RangeLocation.HOME_RANGE_ID) {
+            return Result.failure(IllegalStateException("The Home location cannot be deleted."))
+        }
+        return suspendCoroutine { cont ->
+            PlatformBridge.deleteRange(
+                userId = uid,
+                rangeId = rangeId,
+                onSuccess = { cont.resume(Result.success(Unit)) },
+                onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
+            )
+        }
+    }
+
+    override suspend fun finishActiveVisit(sessionId: String): Result<Session> {
+        val existing = _sessions.value.find { it.id == sessionId }
+            ?: return Result.failure(IllegalArgumentException("Active session not found."))
+        val now = PlatformBridge.nowIsoTimestamp()
+        val elapsed = RangeLocationUtils.computeElapsedMinutes(existing.startedAt, now)
+        val finished = existing.copy(
+            endedAt = now,
+            durationMinutes = elapsed,
+            isActiveVisit = false
+        )
+        return saveSession(finished)
     }
 
     override suspend fun saveSession(session: Session): Result<Session> {

@@ -1018,6 +1018,24 @@ export function subscribeFirearms(userId, onUpdate, onError) {
   );
 }
 
+export function subscribeRanges(userId, onUpdate, onError) {
+  if (!fbDb) return () => {};
+  const colRef = collection(fbDb, "users", userId, "ranges");
+  return onSnapshot(
+    colRef,
+    { includeMetadataChanges: true },
+    (snap) => {
+      emitSyncMeta({
+        fromCache: snap.metadata.fromCache,
+        hasPendingWrites: snap.metadata.hasPendingWrites
+      });
+      const items = snap.docs.map(normalizeDocData);
+      onUpdate(JSON.stringify(items));
+    },
+    () => onError("Failed to sync ranges.")
+  );
+}
+
 export function subscribeSessions(userId, onUpdate, onError) {
   if (!fbDb) return () => {};
   const q = query(collection(fbDb, "users", userId, "sessions"), orderBy("sessionDate", "desc"));
@@ -1257,6 +1275,111 @@ export function commitImportChunk(userId, firearmsJson, sessionsJson, roundIncre
   } catch (_) {
     onError("Invalid import batch payload.");
   }
+}
+
+export function saveRange(userId, rangeJson, isNew, onSuccess, onError) {
+  if (!fbDb) { onError("Firestore unavailable"); return; }
+  try {
+    const range = JSON.parse(rangeJson);
+    const ref = doc(fbDb, "users", userId, "ranges", range.id);
+    const batch = writeBatch(fbDb);
+    const payload = {
+      id: range.id,
+      name: range.name,
+      address: range.address ?? null,
+      latitude: typeof range.latitude === "number" ? range.latitude : null,
+      longitude: typeof range.longitude === "number" ? range.longitude : null,
+      radiusFeet: typeof range.radiusFeet === "number" ? Math.max(100, Math.min(5000, Math.round(range.radiusFeet))) : 500,
+      mapsUrl: range.mapsUrl ?? null,
+      isHome: Boolean(range.isHome),
+      autoTrackEnabled: range.isHome ? false : Boolean(range.autoTrackEnabled),
+      notes: range.notes ?? null,
+      updatedAt: serverTimestamp()
+    };
+    if (isNew) {
+      payload.createdAt = serverTimestamp();
+    }
+    batch.set(ref, payload, { merge: !isNew });
+    batch.commit().then(() => onSuccess()).catch(() => onError("Failed to save range."));
+  } catch (_) {
+    onError("Invalid range payload.");
+  }
+}
+
+export function deleteRange(userId, rangeId, onSuccess, onError) {
+  if (!fbDb) { onError("Firestore unavailable"); return; }
+  if (!rangeId || rangeId === "home") {
+    onError("The Home location cannot be deleted.");
+    return;
+  }
+  const batch = writeBatch(fbDb);
+  batch.delete(doc(fbDb, "users", userId, "ranges", rangeId));
+  batch.commit().then(() => onSuccess()).catch(() => onError("Failed to delete range."));
+}
+
+export function searchAddress(queryText, onResults, onError) {
+  const trimmed = (queryText || "").trim();
+  if (!trimmed) {
+    onResults("[]");
+    return;
+  }
+  (async () => {
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&q=${encodeURIComponent(trimmed)}`;
+      const res = await fetch(url, {
+        headers: { "Accept": "application/json" }
+      });
+      if (!res.ok) {
+        onError(`Address lookup failed (HTTP ${res.status}). Try pasting a Google Maps link instead.`);
+        return;
+      }
+      const rows = await res.json();
+      const mapped = (Array.isArray(rows) ? rows : [])
+        .map((r) => {
+          const lat = parseFloat(r.lat);
+          const lon = parseFloat(r.lon);
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+          const display = String(r.display_name || "").trim();
+          const name = String(r.name || "").trim() || display.split(",")[0] || trimmed;
+          return {
+            displayName: name,
+            address: display,
+            latitude: lat,
+            longitude: lon
+          };
+        })
+        .filter(Boolean);
+      onResults(JSON.stringify(mapped));
+    } catch (_) {
+      onError("Address search unavailable offline. Paste a Google Maps link or use Current GPS instead.");
+    }
+  })();
+}
+
+export function openExternalUrl(url) {
+  if (typeof window === "undefined" || !url) return;
+  if (!/^https?:\/\//i.test(url)) return;
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
+export function getCurrentLocation(onLocation, onError) {
+  if (typeof navigator === "undefined" || !navigator.geolocation) {
+    onError("Geolocation is not supported by this browser.");
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      onLocation(pos.coords.latitude, pos.coords.longitude);
+    },
+    (err) => {
+      if (err && err.code === 1) {
+        onError("Location permission denied. Allow location access in your browser or paste a Google Maps link.");
+      } else {
+        onError("Could not determine current GPS location. Try again or paste a Google Maps link.");
+      }
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+  );
 }
 
 export function updateSessionPhotoUploaded(userId, sessionId, photoId, downloadUrl, onComplete) {

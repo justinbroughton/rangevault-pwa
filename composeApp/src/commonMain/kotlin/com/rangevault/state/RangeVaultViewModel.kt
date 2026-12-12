@@ -15,13 +15,16 @@ import com.rangevault.model.BackupArchive
 import com.rangevault.model.Firearm
 import com.rangevault.model.MaintenanceLog
 import com.rangevault.model.PhotoUploadStatus
+import com.rangevault.model.RangeLocation
 import com.rangevault.model.Session
 import com.rangevault.model.SessionPhoto
 import com.rangevault.model.SessionType
 import com.rangevault.model.SyncStatus
 import com.rangevault.model.TargetPreset
 import com.rangevault.model.UserProfile
+import com.rangevault.platform.GeofenceStatus
 import com.rangevault.platform.PlatformBridge
+import com.rangevault.platform.RangeSearchResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,6 +41,7 @@ import kotlinx.serialization.json.Json
 enum class AppTab(val title: String) {
     DASHBOARD("Dashboard"),
     ANALYTICS("Analytics"),
+    RANGES("Ranges"),
     FIREARMS("Firearms"),
     DATA("Import / Export")
 }
@@ -61,9 +65,11 @@ data class RangeVaultUiState(
     val isStoragePersisted: Boolean? = null,
     val swUpdateAvailable: Boolean = false,
     val firearms: List<Firearm> = emptyList(),
+    val ranges: List<RangeLocation> = emptyList(),
     val sessions: List<Session> = emptyList(),
     val maintenanceLogs: List<MaintenanceLog> = emptyList(),
     val syncStatus: SyncStatus = SyncStatus(),
+    val geofenceStatus: GeofenceStatus = PlatformBridge.getGeofenceStatus(),
     val rollups: ActivityRollup = RoundCountCalculator.calculateRollups(emptyList(), PlatformBridge.todayIsoDate()),
     val autocomplete: AutocompleteMemory = RoundCountCalculator.buildAutocompleteMemory(emptyList()),
     val selectedFirearmFilterId: String? = null,
@@ -79,7 +85,10 @@ data class RangeVaultUiState(
     val photoStatusMessage: String? = null,
     val photoStatusIsError: Boolean = false,
     val bannerMessage: String? = null
-)
+) {
+    val activeVisitSession: Session?
+        get() = sessions.firstOrNull { it.isActiveVisit }
+}
 
 class RangeVaultViewModel(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -93,6 +102,7 @@ class RangeVaultViewModel(
 
     private var repository: RangeRepository? = null
     private var collectorJob: Job? = null
+    private var lastSyncedGeofenceKey: String? = null
 
     init {
         PlatformBridge.requestPersistentStorage { granted ->
@@ -126,17 +136,38 @@ class RangeVaultViewModel(
 
         collectorJob = scope.launch {
             combine(
-                repo.user,
-                repo.firearms,
-                repo.sessions,
-                repo.maintenanceLogs,
-                repo.syncStatus
-            ) { user, firearms, sessions, logs, sync ->
-                Tuple5(user, firearms, sessions, logs, sync)
-            }.collect { (user, firearms, sessions, logs, sync) ->
+                combine(repo.user, repo.firearms, repo.ranges) { u, f, r -> Triple(u, f, r) },
+                combine(repo.sessions, repo.maintenanceLogs, repo.syncStatus) { s, m, sync -> Triple(s, m, sync) }
+            ) { (user, firearms, ranges), (sessions, logs, sync) ->
+                Tuple6(user, firearms, ranges, sessions, logs, sync)
+            }.collect { (user, firearms, ranges, sessions, logs, sync) ->
                 val today = PlatformBridge.todayIsoDate()
                 val rollups = RoundCountCalculator.calculateRollups(sessions, today)
                 val memory = RoundCountCalculator.buildAutocompleteMemory(sessions)
+
+                // Keep Android background 500-ft geofences synchronized with saved ranges & default pistol
+                if (user != null && !user.isDemoMode) {
+                    val defaultGun = firearms.firstOrNull { it.isActive && it.isDefault }
+                        ?: firearms.firstOrNull { it.isActive }
+                    val rangesJson = prettyJson.encodeToString(ranges)
+                    val syncKey = "${user.uid}|${defaultGun?.id}|$rangesJson"
+                    if (syncKey != lastSyncedGeofenceKey) {
+                        lastSyncedGeofenceKey = syncKey
+                        PlatformBridge.syncGeofences(
+                            userId = user.uid,
+                            rangesJson = rangesJson,
+                            defaultFirearmId = defaultGun?.id,
+                            defaultFirearmName = defaultGun?.name
+                        ) { status ->
+                            _uiState.update { it.copy(geofenceStatus = status) }
+                        }
+                    }
+                }
+
+                // If user tapped an Android range-arrival notification, open that live visit directly
+                val pendingSessionId = PlatformBridge.consumePendingOpenSessionId()
+                val deepLinkSession = pendingSessionId?.let { id -> sessions.firstOrNull { it.id == id } }
+
                 _uiState.update { current ->
                     val refreshedImport = current.csvImport.parsedTable?.let { tbl ->
                         val existingHashes = sessions.mapNotNull { it.importHash }.toSet()
@@ -151,15 +182,24 @@ class RangeVaultViewModel(
                         )
                     } ?: current.csvImport
 
+                    val refreshedEditing = current.editingSession?.let { ed ->
+                        sessions.firstOrNull { it.id == ed.id } ?: ed
+                    }
+
                     current.copy(
                         user = user,
                         firearms = firearms,
+                        ranges = ranges,
                         sessions = sessions,
                         maintenanceLogs = logs,
                         syncStatus = sync,
+                        geofenceStatus = PlatformBridge.getGeofenceStatus(),
                         rollups = rollups,
                         autocomplete = memory,
-                        csvImport = refreshedImport
+                        csvImport = refreshedImport,
+                        editingSession = deepLinkSession ?: refreshedEditing,
+                        isSessionLoggerOpen = if (deepLinkSession != null) true else current.isSessionLoggerOpen,
+                        viewingSession = if (deepLinkSession != null) null else current.viewingSession
                     )
                 }
             }
@@ -538,6 +578,105 @@ class RangeVaultViewModel(
         }
     }
 
+    // --- Ranges & Geofence Actions ---
+
+    fun saveRange(range: RangeLocation) {
+        val repo = repository ?: return
+        scope.launch {
+            repo.saveRange(range)
+                .onSuccess { saved ->
+                    val hint = if (!saved.isHome && saved.autoTrackEnabled && saved.hasCoordinates) {
+                        " (${saved.radiusFeet} ft auto-track ready)"
+                    } else ""
+                    _uiState.update { it.copy(bannerMessage = "Saved location: ${saved.name}$hint") }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = "Could not save range: ${err.message}") }
+                }
+        }
+    }
+
+    fun deleteRange(rangeId: String) {
+        val repo = repository ?: return
+        scope.launch {
+            repo.deleteRange(rangeId)
+                .onSuccess {
+                    _uiState.update { it.copy(bannerMessage = "Range removed.") }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = "Could not delete range: ${err.message}") }
+                }
+        }
+    }
+
+    fun finishActiveVisit(sessionId: String) {
+        val repo = repository ?: return
+        scope.launch {
+            repo.finishActiveVisit(sessionId)
+                .onSuccess { finished ->
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = "Visit finished at ${finished.location ?: "range"} (${finished.durationMinutes ?: 1} min)."
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = "Could not stop visit clock: ${err.message}") }
+                }
+        }
+    }
+
+    fun requestGeofencePermissions() {
+        PlatformBridge.requestGeofencePermissions { status ->
+            _uiState.update {
+                it.copy(
+                    geofenceStatus = status,
+                    bannerMessage = when {
+                        status.isFullyReady -> "500-ft automatic range tracking enabled (${status.activeGeofenceCount} ranges monitored)."
+                        status.hasForegroundPermission && !status.hasBackgroundPermission ->
+                            "Select 'Allow all the time' for Location so RangeVault can start & stop the clock in the background."
+                        else -> "Location permission is required for automatic range arrival tracking."
+                    }
+                )
+            }
+            // Force a fresh geofence sync right after permissions change
+            lastSyncedGeofenceKey = null
+            val state = _uiState.value
+            val uid = state.user?.takeIf { !it.isDemoMode }?.uid
+            if (uid != null && status.isFullyReady) {
+                val defaultGun = state.firearms.firstOrNull { it.isActive && it.isDefault }
+                    ?: state.firearms.firstOrNull { it.isActive }
+                PlatformBridge.syncGeofences(
+                    userId = uid,
+                    rangesJson = prettyJson.encodeToString(state.ranges),
+                    defaultFirearmId = defaultGun?.id,
+                    defaultFirearmName = defaultGun?.name
+                ) { updated ->
+                    _uiState.update { it.copy(geofenceStatus = updated) }
+                }
+            }
+        }
+    }
+
+    fun searchRangeAddress(
+        query: String,
+        onResults: (List<RangeSearchResult>) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        PlatformBridge.searchAddress(query, onResults, onError)
+    }
+
+    fun getCurrentGpsLocation(
+        onLocation: (Double, Double) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        PlatformBridge.getCurrentLocation(onLocation, onError)
+    }
+
+    fun openExternalUrl(url: String) {
+        PlatformBridge.openExternalUrl(url)
+    }
+
     fun logMaintenance(log: MaintenanceLog) {
         val repo = repository ?: return
         scope.launch {
@@ -690,6 +829,7 @@ class RangeVaultViewModel(
         val archive = BackupArchive(
             exportedAt = PlatformBridge.nowIsoTimestamp(),
             firearms = state.firearms,
+            ranges = state.ranges,
             sessions = state.sessions,
             maintenanceLogs = state.maintenanceLogs
         )
@@ -702,5 +842,5 @@ class RangeVaultViewModel(
         _uiState.update { it.copy(bannerMessage = "Exported full JSON backup archive.") }
     }
 
-    private data class Tuple5<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, val e: E)
+    private data class Tuple6<A, B, C, D, E, F>(val a: A, val b: B, val c: C, val d: D, val e: E, val f: F)
 }

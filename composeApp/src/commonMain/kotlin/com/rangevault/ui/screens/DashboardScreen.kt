@@ -37,10 +37,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.ActivityCounts
 import com.rangevault.domain.CleaningHealthStatus
+import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.RoundCountCalculator
 import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.model.Firearm
@@ -57,6 +60,7 @@ import com.rangevault.model.PhotoUploadStatus
 import com.rangevault.model.Session
 import com.rangevault.model.SessionPhoto
 import com.rangevault.model.SessionType
+import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.components.TargetAnalyzerDialog
 import com.rangevault.ui.icons.RangeIcons
@@ -72,6 +76,7 @@ fun DashboardScreen(
     onEditSession: (Session) -> Unit,
     onDeleteSession: (String) -> Unit,
     onCloseSessionDetail: () -> Unit,
+    onFinishActiveVisit: (String) -> Unit = {},
     onQuickLogCleaning: (Firearm) -> Unit
 ) {
     val activeFirearms = state.firearms.filter { it.isActive }
@@ -86,6 +91,17 @@ fun DashboardScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Active Auto-Timed Range Visit Banner
+        state.activeVisitSession?.let { activeVisit ->
+            item(key = "active-visit-${activeVisit.id}") {
+                ActiveRangeVisitBanner(
+                    session = activeVisit,
+                    onAddDetails = { onEditSession(activeVisit) },
+                    onStopClock = { onFinishActiveVisit(activeVisit.id) }
+                )
+            }
+        }
+
         // Activity & Progress Rollups
         item {
             ActivityRollupsCard(
@@ -221,6 +237,95 @@ fun DashboardScreen(
             onEdit = { onEditSession(session) },
             onDelete = { onDeleteSession(session.id) }
         )
+    }
+}
+
+@Composable
+private fun ActiveRangeVisitBanner(
+    session: Session,
+    onAddDetails: () -> Unit,
+    onStopClock: () -> Unit
+) {
+    var elapsedMinutes by remember(session.id, session.startedAt) {
+        mutableStateOf(RangeLocationUtils.computeElapsedMinutes(session.startedAt, PlatformBridge.nowIsoTimestamp()))
+    }
+    LaunchedEffect(session.id, session.startedAt) {
+        while (true) {
+            elapsedMinutes = RangeLocationUtils.computeElapsedMinutes(session.startedAt, PlatformBridge.nowIsoTimestamp())
+            delay(15_000L)
+        }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = RangeIcons.MapPin,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "LIVE RANGE VISIT",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = session.location ?: "Shooting Range",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primary
+                ) {
+                    Text(
+                        text = "${elapsedMinutes} min",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            Text(
+                text = "Clock started on arrival and stops automatically when you leave 500 ft. Tap below to add rounds, ammo, or target photos.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onAddDetails,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Add Details / Photos", fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = onStopClock,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Stop Clock")
+                }
+            }
+        }
     }
 }
 

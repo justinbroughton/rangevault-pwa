@@ -1,5 +1,6 @@
 package com.rangevault.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import com.google.firebase.FirebaseApp
 import com.rangevault.RangeVaultApp
 import com.rangevault.platform.AndroidHostBridge
+import com.rangevault.platform.RangeGeofenceManager
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -27,6 +29,7 @@ class MainActivity : ComponentActivity() {
         // Initialize Firebase if google-services.json is bundled; otherwise app starts cleanly in Demo Mode
         runCatching { FirebaseApp.initializeApp(applicationContext) }
         AndroidHostBridge.registerActivity(this)
+        handleNotificationIntent(intent)
 
         setContent {
             Box(
@@ -37,6 +40,19 @@ class MainActivity : ComponentActivity() {
             ) {
                 RangeVaultApp()
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
+    private fun handleNotificationIntent(intent: Intent?) {
+        val openSessionId = intent?.getStringExtra(RangeGeofenceManager.EXTRA_OPEN_SESSION_ID)
+        if (!openSessionId.isNullOrBlank()) {
+            AndroidHostBridge.setPendingOpenSessionId(openSessionId)
         }
     }
 

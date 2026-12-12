@@ -39,6 +39,26 @@ data class FirestoreSyncMeta(
     val hasPendingWrites: Boolean = false
 )
 
+@Serializable
+data class RangeSearchResult(
+    val displayName: String,
+    val address: String,
+    val latitude: Double,
+    val longitude: Double
+)
+
+@Serializable
+data class GeofenceStatus(
+    val supported: Boolean = false,
+    val hasForegroundPermission: Boolean = false,
+    val hasBackgroundPermission: Boolean = false,
+    val hasNotificationPermission: Boolean = true,
+    val activeGeofenceCount: Int = 0
+) {
+    val isFullyReady: Boolean
+        get() = supported && hasForegroundPermission && hasBackgroundPermission
+}
+
 /**
  * Platform bridge abstraction implemented in webMain (wasmJs + js) and stubbed in desktopTest.
  */
@@ -99,8 +119,52 @@ expect object PlatformBridge {
 
     // Firebase Firestore real-time listeners & WriteBatch operations
     fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+
+    fun saveRange(
+        userId: String,
+        rangeJson: String,
+        isNew: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+
+    fun deleteRange(
+        userId: String,
+        rangeId: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+
+    // Address lookup, external Maps launcher, GPS & Android Geofencing
+    fun searchAddress(
+        query: String,
+        onResults: (List<RangeSearchResult>) -> Unit,
+        onError: (String) -> Unit
+    )
+
+    fun openExternalUrl(url: String)
+
+    fun getCurrentLocation(
+        onLocation: (Double, Double) -> Unit,
+        onError: (String) -> Unit
+    )
+
+    fun getGeofenceStatus(): GeofenceStatus
+
+    fun requestGeofencePermissions(onUpdated: (GeofenceStatus) -> Unit)
+
+    fun syncGeofences(
+        userId: String,
+        rangesJson: String,
+        defaultFirearmId: String?,
+        defaultFirearmName: String?,
+        onSynced: (GeofenceStatus) -> Unit
+    )
+
+    fun consumePendingOpenSessionId(): String?
 
     fun saveFirearm(
         userId: String,

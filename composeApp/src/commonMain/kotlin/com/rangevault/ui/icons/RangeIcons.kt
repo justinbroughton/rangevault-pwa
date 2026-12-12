@@ -54,6 +54,33 @@ object RangeIcons {
         }
     }
 
+    val MapPin: ImageVector by lazy {
+        icon("MapPin") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 21f)
+                curveTo(12f, 21f, 19f, 14.5f, 19f, 9.5f)
+                arcTo(7f, 7f, 0f, true, false, 5f, 9.5f)
+                curveTo(5f, 14.5f, 12f, 21f, 12f, 21f)
+                close()
+            }
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f) {
+                moveTo(12f, 7f)
+                arcTo(2.5f, 2.5f, 0f, true, true, 11.99f, 7f)
+                close()
+            }
+        }
+    }
+
+    val Home: ImageVector by lazy {
+        icon("Home") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(3f, 10.5f); lineTo(12f, 3f); lineTo(21f, 10.5f)
+                moveTo(5.5f, 9.5f); lineTo(5.5f, 20f); lineTo(18.5f, 20f); lineTo(18.5f, 9.5f)
+                moveTo(9.5f, 20f); lineTo(9.5f, 14f); lineTo(14.5f, 14f); lineTo(14.5f, 20f)
+            }
+        }
+    }
+
     val Shield: ImageVector by lazy {
         icon("Shield") {
             path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineJoin = StrokeJoin.Round) {

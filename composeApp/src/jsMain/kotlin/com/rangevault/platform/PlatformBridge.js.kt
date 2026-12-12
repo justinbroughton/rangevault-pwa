@@ -35,8 +35,14 @@ private external object NativeRangeBridge {
     fun sendEmailMagicLink(email: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun signOut(onComplete: () -> Unit)
     fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun saveRange(userId: String, rangeJson: String, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun deleteRange(userId: String, rangeId: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun searchAddress(query: String, onResults: (String) -> Unit, onError: (String) -> Unit)
+    fun openExternalUrl(url: String)
+    fun getCurrentLocation(onLocation: (Double, Double) -> Unit, onError: (String) -> Unit)
     fun saveFirearm(userId: String, firearmJson: String, baselineDelta: Int, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun setDefaultFirearmBatch(userId: String, firearmId: String, previousDefaultIdsJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun saveSessionBatch(userId: String, sessionJson: String, roundDeltasJson: String, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
@@ -175,10 +181,65 @@ actual object PlatformBridge {
 
     actual fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
         NativeRangeBridge.subscribeFirearms(userId, onUpdate, onError)
+    actual fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
+        NativeRangeBridge.subscribeRanges(userId, onUpdate, onError)
     actual fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
         NativeRangeBridge.subscribeSessions(userId, onUpdate, onError)
     actual fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
         NativeRangeBridge.subscribeMaintenanceLogs(userId, onUpdate, onError)
+
+    actual fun saveRange(
+        userId: String,
+        rangeJson: String,
+        isNew: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.saveRange(userId, rangeJson, isNew, onSuccess, onError)
+
+    actual fun deleteRange(
+        userId: String,
+        rangeId: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.deleteRange(userId, rangeId, onSuccess, onError)
+
+    actual fun searchAddress(
+        query: String,
+        onResults: (List<RangeSearchResult>) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        NativeRangeBridge.searchAddress(
+            query,
+            { raw ->
+                runCatching { json.decodeFromString<List<RangeSearchResult>>(raw) }
+                    .onSuccess(onResults)
+                    .onFailure { onError("Failed to parse address search results.") }
+            },
+            onError
+        )
+    }
+
+    actual fun openExternalUrl(url: String) = NativeRangeBridge.openExternalUrl(url)
+
+    actual fun getCurrentLocation(
+        onLocation: (Double, Double) -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.getCurrentLocation(onLocation, onError)
+
+    actual fun getGeofenceStatus(): GeofenceStatus = GeofenceStatus(supported = false)
+
+    actual fun requestGeofencePermissions(onUpdated: (GeofenceStatus) -> Unit) =
+        onUpdated(GeofenceStatus(supported = false))
+
+    actual fun syncGeofences(
+        userId: String,
+        rangesJson: String,
+        defaultFirearmId: String?,
+        defaultFirearmName: String?,
+        onSynced: (GeofenceStatus) -> Unit
+    ) = onSynced(GeofenceStatus(supported = false))
+
+    actual fun consumePendingOpenSessionId(): String? = null
 
     actual fun saveFirearm(
         userId: String,

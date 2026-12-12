@@ -292,6 +292,7 @@ actual object PlatformBridge {
     }
 
     actual fun signOut(onComplete: () -> Unit) {
+        AndroidHostBridge.contextOrNull()?.let { RangeGeofenceManager.clearAllGeofences(it) }
         if (isFirebaseConfigured()) {
             FirebaseAuth.getInstance().signOut()
         }
@@ -324,6 +325,127 @@ actual object PlatformBridge {
             }
         return { reg.remove() }
     }
+
+    actual fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
+        val db = getDb() ?: return {}
+        val reg = db.collection("users").document(userId).collection("ranges")
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
+                if (err != null || snap == null) {
+                    AndroidHostBridge.runOnMain { onError("Failed to sync ranges.") }
+                    return@addSnapshotListener
+                }
+                emitSyncMeta(snap.metadata.isFromCache, snap.metadata.hasPendingWrites())
+                val arr = JsonArray(snap.documents.map { docToJsonObject(it) })
+                AndroidHostBridge.runOnMain { onUpdate(arr.toString()) }
+            }
+        return { reg.remove() }
+    }
+
+    actual fun saveRange(
+        userId: String,
+        rangeJson: String,
+        isNew: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val db = getDb() ?: run { onError("Firestore unavailable"); return }
+        runCatching {
+            val map = parseJsonObjectToMutableMap(rangeJson)
+            val id = map["id"] as? String ?: throw IllegalArgumentException("Missing range id")
+            val isHome = (map["isHome"] as? Boolean) == true || id == "home"
+            val payload = mutableMapOf<String, Any?>(
+                "id" to id,
+                "name" to map["name"],
+                "address" to map["address"],
+                "latitude" to map["latitude"],
+                "longitude" to map["longitude"],
+                "radiusFeet" to ((map["radiusFeet"] as? Number)?.toLong()?.coerceIn(100L, 5000L) ?: 500L),
+                "mapsUrl" to map["mapsUrl"],
+                "isHome" to isHome,
+                "autoTrackEnabled" to if (isHome) false else ((map["autoTrackEnabled"] as? Boolean) ?: true),
+                "notes" to map["notes"],
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (isNew) {
+                payload["createdAt"] = FieldValue.serverTimestamp()
+            }
+            val ref = db.collection("users").document(userId).collection("ranges").document(id)
+            val batch = db.batch()
+            if (isNew) {
+                batch.set(ref, payload)
+            } else {
+                batch.set(ref, payload, SetOptions.merge())
+            }
+            batch.commit()
+                .addOnSuccessListener { AndroidHostBridge.runOnMain { onSuccess() } }
+                .addOnFailureListener { AndroidHostBridge.runOnMain { onError("Failed to save range.") } }
+        }.onFailure {
+            onError("Invalid range payload.")
+        }
+    }
+
+    actual fun deleteRange(
+        userId: String,
+        rangeId: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val db = getDb() ?: run { onError("Firestore unavailable"); return }
+        if (rangeId.isBlank() || rangeId == "home") {
+            onError("The Home location cannot be deleted.")
+            return
+        }
+        val batch = db.batch()
+        batch.delete(db.collection("users").document(userId).collection("ranges").document(rangeId))
+        batch.commit()
+            .addOnSuccessListener { AndroidHostBridge.runOnMain { onSuccess() } }
+            .addOnFailureListener { AndroidHostBridge.runOnMain { onError("Failed to delete range.") } }
+    }
+
+    actual fun searchAddress(
+        query: String,
+        onResults: (List<RangeSearchResult>) -> Unit,
+        onError: (String) -> Unit
+    ) = AndroidHostBridge.searchAddress(query, onResults, onError)
+
+    actual fun openExternalUrl(url: String) = AndroidHostBridge.openExternalUrl(url)
+
+    actual fun getCurrentLocation(
+        onLocation: (Double, Double) -> Unit,
+        onError: (String) -> Unit
+    ) = AndroidHostBridge.getCurrentLocation(onLocation, onError)
+
+    actual fun getGeofenceStatus(): GeofenceStatus {
+        val ctx = AndroidHostBridge.contextOrNull() ?: return GeofenceStatus(supported = true)
+        return RangeGeofenceManager.getStatus(ctx)
+    }
+
+    actual fun requestGeofencePermissions(onUpdated: (GeofenceStatus) -> Unit) =
+        AndroidHostBridge.requestGeofencePermissions(onUpdated)
+
+    actual fun syncGeofences(
+        userId: String,
+        rangesJson: String,
+        defaultFirearmId: String?,
+        defaultFirearmName: String?,
+        onSynced: (GeofenceStatus) -> Unit
+    ) {
+        val ctx = AndroidHostBridge.contextOrNull()
+        if (ctx == null) {
+            onSynced(GeofenceStatus(supported = true))
+            return
+        }
+        RangeGeofenceManager.syncGeofences(
+            context = ctx,
+            userId = userId,
+            rangesJson = rangesJson,
+            defaultFirearmId = defaultFirearmId,
+            defaultFirearmName = defaultFirearmName,
+            onSynced = { status -> AndroidHostBridge.runOnMain { onSynced(status) } }
+        )
+    }
+
+    actual fun consumePendingOpenSessionId(): String? = AndroidHostBridge.consumePendingOpenSessionId()
 
     actual fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
         val db = getDb() ?: return {}
@@ -494,7 +616,14 @@ actual object PlatformBridge {
             }
 
             batch.commit()
-                .addOnSuccessListener { AndroidHostBridge.runOnMain { onSuccess() } }
+                .addOnSuccessListener {
+                    if ((sessionMap["isActiveVisit"] as? Boolean) == false) {
+                        AndroidHostBridge.contextOrNull()?.let {
+                            RangeGeofenceManager.markVisitFinishedLocally(it, id)
+                        }
+                    }
+                    AndroidHostBridge.runOnMain { onSuccess() }
+                }
                 .addOnFailureListener { AndroidHostBridge.runOnMain { onError("Failed to save session.") } }
         }.onFailure {
             onError("Invalid session payload.")
@@ -529,7 +658,12 @@ actual object PlatformBridge {
                 }
             }
             batch.commit()
-                .addOnSuccessListener { AndroidHostBridge.runOnMain { onSuccess() } }
+                .addOnSuccessListener {
+                    AndroidHostBridge.contextOrNull()?.let {
+                        RangeGeofenceManager.markVisitFinishedLocally(it, sessionId)
+                    }
+                    AndroidHostBridge.runOnMain { onSuccess() }
+                }
                 .addOnFailureListener { AndroidHostBridge.runOnMain { onError("Failed to delete session.") } }
         }.onFailure {
             onError("Invalid delete request.")

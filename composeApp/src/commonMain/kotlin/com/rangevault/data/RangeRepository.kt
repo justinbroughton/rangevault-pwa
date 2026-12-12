@@ -1,6 +1,7 @@
 package com.rangevault.data
 
 import com.rangevault.csv.WriteBatchChunk
+import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.RoundCountCalculator
 import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.model.AttachmentsConfig
@@ -9,6 +10,7 @@ import com.rangevault.model.Firearm
 import com.rangevault.model.FirearmEntry
 import com.rangevault.model.MaintenanceLog
 import com.rangevault.model.PhotoUploadStatus
+import com.rangevault.model.RangeLocation
 import com.rangevault.model.ServiceType
 import com.rangevault.model.Session
 import com.rangevault.model.SessionPhoto
@@ -30,6 +32,7 @@ import kotlinx.datetime.minus
 interface RangeRepository {
     val user: StateFlow<UserProfile?>
     val firearms: StateFlow<List<Firearm>>
+    val ranges: StateFlow<List<RangeLocation>>
     val sessions: StateFlow<List<Session>>
     val maintenanceLogs: StateFlow<List<MaintenanceLog>>
     val syncStatus: StateFlow<SyncStatus>
@@ -39,7 +42,10 @@ interface RangeRepository {
 
     suspend fun saveFirearm(firearm: Firearm): Result<Firearm>
     suspend fun setDefaultFirearm(firearmId: String): Result<Unit>
+    suspend fun saveRange(range: RangeLocation): Result<RangeLocation>
+    suspend fun deleteRange(rangeId: String): Result<Unit>
     suspend fun saveSession(session: Session): Result<Session>
+    suspend fun finishActiveVisit(sessionId: String): Result<Session>
     suspend fun deleteSession(sessionId: String): Result<Unit>
     suspend fun logMaintenance(log: MaintenanceLog): Result<MaintenanceLog>
     suspend fun commitImportChunks(chunks: List<WriteBatchChunk>): Result<Int>
@@ -70,6 +76,9 @@ class DemoRangeRepository(
 
     private val _firearms = MutableStateFlow<List<Firearm>>(emptyList())
     override val firearms: StateFlow<List<Firearm>> = _firearms.asStateFlow()
+
+    private val _ranges = MutableStateFlow<List<RangeLocation>>(emptyList())
+    override val ranges: StateFlow<List<RangeLocation>> = _ranges.asStateFlow()
 
     private val _sessions = MutableStateFlow<List<Session>>(emptyList())
     override val sessions: StateFlow<List<Session>> = _sessions.asStateFlow()
@@ -431,7 +440,51 @@ class DemoRangeRepository(
             )
         )
 
+        val initialRanges = listOf(
+            RangeLocation.defaultHome().copy(createdAt = d45, updatedAt = d45),
+            RangeLocation(
+                id = "indoor-tactical-range",
+                name = "Indoor Tactical Range",
+                address = "1420 Industrial Way, San Jose, CA",
+                latitude = 37.3382,
+                longitude = -121.8863,
+                radiusFeet = 500,
+                mapsUrl = RangeLocationUtils.buildGoogleMapsUrl("Indoor Tactical Range", null, 37.3382, -121.8863),
+                isHome = false,
+                autoTrackEnabled = true,
+                createdAt = d45,
+                updatedAt = d2
+            ),
+            RangeLocation(
+                id = "outdoor-range",
+                name = "Outdoor Range",
+                address = "14750 Skyline Blvd, Los Gatos, CA",
+                latitude = 37.2431,
+                longitude = -122.1045,
+                radiusFeet = 500,
+                mapsUrl = RangeLocationUtils.buildGoogleMapsUrl("Outdoor Range", null, 37.2431, -122.1045),
+                isHome = false,
+                autoTrackEnabled = true,
+                createdAt = d45,
+                updatedAt = d45
+            ),
+            RangeLocation(
+                id = "bay-area-practical-shooters",
+                name = "Bay Area Practical Shooters",
+                address = "5100 Range Rd, Richmond, CA",
+                latitude = 37.9358,
+                longitude = -122.3477,
+                radiusFeet = 500,
+                mapsUrl = RangeLocationUtils.buildGoogleMapsUrl("Bay Area Practical Shooters", null, 37.9358, -122.3477),
+                isHome = false,
+                autoTrackEnabled = true,
+                createdAt = d45,
+                updatedAt = d6
+            )
+        )
+
         _firearms.value = initialFirearms
+        _ranges.value = initialRanges
         _sessions.value = initialSessions
         _maintenanceLogs.value = initialLogs
     }
@@ -500,6 +553,73 @@ class DemoRangeRepository(
             }
         }
         recordWriteActivity()
+    }
+
+    override suspend fun saveRange(range: RangeLocation): Result<RangeLocation> = runCatching {
+        val now = PlatformBridge.nowIsoTimestamp()
+        val isHome = range.isHome || range.id == RangeLocation.HOME_RANGE_ID
+        val existing = _ranges.value.find { it.id == range.id && range.id.isNotBlank() }
+        val resolvedId = when {
+            isHome -> RangeLocation.HOME_RANGE_ID
+            existing != null -> existing.id
+            range.id.isNotBlank() -> range.id
+            else -> {
+                val base = RoundCountCalculator.slugify(range.name)
+                if (base == RangeLocation.HOME_RANGE_ID || _ranges.value.any { it.id == base }) {
+                    "$base-${PlatformBridge.generateUuid().take(6)}"
+                } else base
+            }
+        }
+        val cleanName = if (isHome) RangeLocation.HOME_RANGE_NAME else range.name.trim()
+        val cleanAddress = range.address?.trim()?.takeIf { it.isNotEmpty() }
+        val mapsUrl = range.mapsUrl?.trim()?.takeIf { it.isNotEmpty() }
+            ?: if (!isHome) RangeLocationUtils.buildGoogleMapsUrl(cleanName, cleanAddress, range.latitude, range.longitude) else null
+
+        val saved = range.copy(
+            id = resolvedId,
+            name = cleanName,
+            address = cleanAddress,
+            radiusFeet = range.radiusFeet.coerceIn(100, 5000),
+            mapsUrl = mapsUrl,
+            isHome = isHome,
+            autoTrackEnabled = if (isHome) false else range.autoTrackEnabled,
+            notes = range.notes?.trim()?.takeIf { it.isNotEmpty() },
+            createdAt = existing?.createdAt ?: now,
+            updatedAt = now
+        )
+        _ranges.update { list ->
+            val filtered = list.filterNot { it.id == saved.id }
+            (filtered + saved).sortedWith(compareByDescending<RangeLocation> { it.isHome }.thenBy { it.name.lowercase() })
+        }
+        recordWriteActivity()
+        saved
+    }
+
+    override suspend fun deleteRange(rangeId: String): Result<Unit> = runCatching {
+        if (rangeId == RangeLocation.HOME_RANGE_ID) {
+            throw IllegalStateException("The Home location cannot be deleted.")
+        }
+        _ranges.update { list -> list.filterNot { it.id == rangeId } }
+        recordWriteActivity()
+    }
+
+    override suspend fun finishActiveVisit(sessionId: String): Result<Session> = runCatching {
+        val existing = _sessions.value.find { it.id == sessionId }
+            ?: throw IllegalArgumentException("Active session not found.")
+        val now = PlatformBridge.nowIsoTimestamp()
+        val elapsed = RangeLocationUtils.computeElapsedMinutes(existing.startedAt, now)
+        val finished = existing.copy(
+            endedAt = now,
+            durationMinutes = elapsed,
+            isActiveVisit = false,
+            updatedAt = now
+        )
+        _sessions.update { list ->
+            val filtered = list.filterNot { it.id == finished.id }
+            (filtered + finished).sortedByDescending { it.sessionDate }
+        }
+        recordWriteActivity()
+        finished
     }
 
     override suspend fun saveSession(session: Session): Result<Session> = runCatching {

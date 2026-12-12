@@ -52,6 +52,7 @@ import com.rangevault.ui.screens.AuthScreen
 import com.rangevault.ui.screens.DashboardScreen
 import com.rangevault.ui.screens.DataImportExportScreen
 import com.rangevault.ui.screens.FirearmsScreen
+import com.rangevault.ui.screens.RangesScreen
 import com.rangevault.ui.screens.SessionLoggerScreen
 import com.rangevault.ui.theme.RangeColors
 import com.rangevault.ui.theme.RangeVaultTheme
@@ -97,7 +98,8 @@ fun RangeVaultApp(
                         onPasteClipboardPhoto = viewModel::pasteTargetPhotoFromClipboard,
                         onDismissPhotoStatus = viewModel::dismissPhotoStatus,
                         onCancelGooglePhotos = viewModel::cancelGooglePhotosPicker,
-                        onSetDefaultFirearm = viewModel::setDefaultFirearm
+                        onSetDefaultFirearm = viewModel::setDefaultFirearm,
+                        onFinishActiveVisit = viewModel::finishActiveVisit
                     )
                     SnackbarHost(
                         hostState = snackbarHostState,
@@ -268,6 +270,7 @@ fun RangeVaultApp(
                                     onEditSession = viewModel::openEditSessionLogger,
                                     onDeleteSession = viewModel::deleteSession,
                                     onCloseSessionDetail = viewModel::closeSessionDetail,
+                                    onFinishActiveVisit = viewModel::finishActiveVisit,
                                     onQuickLogCleaning = { firearm ->
                                         viewModel.logMaintenance(
                                             MaintenanceLog(
@@ -285,6 +288,16 @@ fun RangeVaultApp(
                                 AppTab.ANALYTICS -> AnalyticsScreen(
                                     state = state,
                                     onOpenNewSession = viewModel::openNewSessionLogger
+                                )
+
+                                AppTab.RANGES -> RangesScreen(
+                                    state = state,
+                                    onSaveRange = viewModel::saveRange,
+                                    onDeleteRange = viewModel::deleteRange,
+                                    onRequestGeofencePermissions = viewModel::requestGeofencePermissions,
+                                    onSearchAddress = viewModel::searchRangeAddress,
+                                    onGetCurrentGps = viewModel::getCurrentGpsLocation,
+                                    onOpenMaps = viewModel::openExternalUrl
                                 )
 
                                 AppTab.FIREARMS -> FirearmsScreen(
@@ -317,6 +330,7 @@ fun RangeVaultApp(
 private fun tabIcon(tab: AppTab) = when (tab) {
     AppTab.DASHBOARD -> RangeIcons.Dashboard
     AppTab.ANALYTICS -> RangeIcons.Analytics
+    AppTab.RANGES -> RangeIcons.MapPin
     AppTab.FIREARMS -> RangeIcons.Shield
     AppTab.DATA -> RangeIcons.DataTransfer
 }
