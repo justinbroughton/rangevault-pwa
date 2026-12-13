@@ -123,7 +123,7 @@ fun RangesScreen(
                     ) {
                         Text(
                             text = when {
-                                !geo.supported -> "Automatic 500-ft Visit Timing (Android App)"
+                                !geo.supported -> "Automatic 500-ft Visit Timing (Mobile App)"
                                 geo.isFullyReady -> "500-ft Auto-Tracking Active"
                                 else -> "Enable 500-ft Auto-Tracking"
                             },
@@ -143,13 +143,13 @@ fun RangesScreen(
                     Text(
                         text = when {
                             !geo.supported ->
-                                "Ranges added here sync straight to your Android app. On Android, arriving within 500 ft for 3 minutes starts the visit clock automatically and leaving stops it."
+                                "Ranges added here sync straight to your Android and iOS apps. On mobile, arriving within 500 ft for 3 minutes starts the visit clock automatically and leaving stops it."
                             geo.isFullyReady && readyCount == 0 ->
                                 "Background location is enabled. Add a map address or GPS coordinates to a range below to start 500-ft arrival/departure tracking."
                             geo.isFullyReady ->
                                 "Arriving within 500 ft of a tracked range for 3 minutes automatically starts a live session with your default pistol (0 rds), and leaving stops the clock."
                             geo.hasForegroundPermission && !geo.hasBackgroundPermission ->
-                                "Almost ready — tap below and choose 'Allow all the time' so Android can start & stop the clock when the app is closed."
+                                "Almost ready — tap below and choose 'Always' / 'Allow all the time' so RangeVault can start & stop the clock when the app is closed."
                             else ->
                                 "Grant background location permission so RangeVault automatically starts your range clock after 3 minutes within 500 ft and stops it when you leave."
                         },

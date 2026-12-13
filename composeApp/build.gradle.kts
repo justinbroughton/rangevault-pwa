@@ -64,6 +64,17 @@ kotlin {
         minSdk = 26
     }
 
+    // Native iOS targets consumed by iosApp/RangeVault.xcodeproj on macOS
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64()
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "ComposeApp"
+            isStatic = true
+        }
+    }
+
     // JVM target used for fast commonTest unit test execution locally and in CI
     jvm("desktopTest")
 

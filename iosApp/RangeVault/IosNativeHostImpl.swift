@@ -1,0 +1,1004 @@
+import Foundation
+import UIKit
+import Network
+import PhotosUI
+import UniformTypeIdentifiers
+import FirebaseCore
+import FirebaseAuth
+import FirebaseFirestore
+import GoogleSignIn
+import ComposeApp
+
+/// Concrete Swift implementation of Kotlin's [IosNativeHost] protocol.
+/// Connects RangeVault's shared Compose Multiplatform UI to native iOS Firebase Auth/Firestore,
+/// Google Sign-In, PHPickerViewController, UIDocumentPickerViewController, NWPathMonitor, and CoreLocation.
+final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDelegate, UIDocumentPickerDelegate {
+    static let shared = IosNativeHostImpl()
+
+    private let firestoreCacheBytes: Int64 = 100 * 1024 * 1024
+    private let networkMonitor = NWPathMonitor()
+    private let networkQueue = DispatchQueue(label: "com.rangevault.network")
+    private let ioQueue = DispatchQueue(label: "com.rangevault.io", qos: .userInitiated)
+
+    private var online: Bool = true
+    private var onlineCallbacks: [(String) -> Void] = []
+
+    private var firestoreConfigured = false
+    private var authHandle: AuthStateDidChangeListenerHandle?
+    private var syncMetaCallback: ((String) -> Void)?
+    private var lastFromCache = false
+    private var lastHasPendingWrites = false
+
+    private var pendingPhotoCallback: ((onCaptured: (String) -> Void, onError: (String) -> Void))?
+    private var pendingCsvCallback: ((onLoaded: (String, String) -> Void, onError: (String) -> Void))?
+
+    private var pendingOpenSessionId: String?
+    private var pendingOpenSessionListener: ((String) -> Void)?
+
+    private override init() {
+        super.init()
+        networkMonitor.pathUpdateHandler = { [weak self] path in
+            guard let self else { return }
+            let isConnected = (path.status == .satisfied)
+            self.online = isConnected
+            let flag = isConnected ? "true" : "false"
+            DispatchQueue.main.async {
+                self.onlineCallbacks.forEach { $0(flag) }
+            }
+        }
+        networkMonitor.start(queue: networkQueue)
+    }
+
+    // MARK: - Firebase Configuration & Connectivity
+
+    func isFirebaseConfigured() -> Bool {
+        return FirebaseApp.app() != nil
+    }
+
+    func isOnline() -> Bool {
+        return online
+    }
+
+    func observeOnlineStatus(callback: @escaping (String) -> Void) {
+        DispatchQueue.main.async {
+            self.onlineCallbacks.append(callback)
+            callback(self.online ? "true" : "false")
+        }
+    }
+
+    // MARK: - File Export & CSV Picker
+
+    func exportTextFile(filename: String, mimeType: String, content: String) {
+        DispatchQueue.main.async {
+            let safeName = filename.isEmpty ? "rangevault-export.csv" : filename
+            let tempUrl = FileManager.default.temporaryDirectory.appendingPathComponent(safeName)
+            do {
+                try content.write(to: tempUrl, atomically: true, encoding: .utf8)
+                guard let presenter = Self.topViewController() else { return }
+                let sheet = UIActivityViewController(activityItems: [tempUrl], applicationActivities: nil)
+                if let popover = sheet.popoverPresentationController {
+                    popover.sourceView = presenter.view
+                    popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+                }
+                presenter.present(sheet, animated: true)
+            } catch {
+                // Ignore transient write errors
+            }
+        }
+    }
+
+    func pickCsvDocument(onLoaded: @escaping (String, String) -> Void, onError: @escaping (String) -> Void) {
+        DispatchQueue.main.async {
+            guard let presenter = Self.topViewController() else {
+                onError("File picker is unavailable.")
+                return
+            }
+            self.pendingCsvCallback = (onLoaded, onError)
+            let types: [UTType] = [.commaSeparatedText, .plainText, .data]
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+            picker.delegate = self
+            picker.allowsMultipleSelection = false
+            presenter.present(picker, animated: true)
+        }
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        let cb = pendingCsvCallback
+        pendingCsvCallback = nil
+        guard let url = urls.first, let cb else { return }
+
+        ioQueue.async {
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let text = try String(contentsOf: url, encoding: .utf8)
+                let filename = url.lastPathComponent.isEmpty ? "import.csv" : url.lastPathComponent
+                DispatchQueue.main.async { cb.onLoaded(filename, text) }
+            } catch {
+                DispatchQueue.main.async { cb.onError("Could not read selected CSV file: \(error.localizedDescription)") }
+            }
+        }
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        pendingCsvCallback = nil
+    }
+
+    // MARK: - Native iOS Photo Picker & Clipboard
+
+    func pickTargetPhoto(onCapturedJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
+        DispatchQueue.main.async {
+            guard let presenter = Self.topViewController() else {
+                onError("iOS Photo Picker is unavailable.")
+                return
+            }
+            self.pendingPhotoCallback = (onCapturedJson, onError)
+            var config = PHPickerConfiguration(photoLibrary: .shared())
+            config.filter = .images
+            config.selectionLimit = 1
+            let picker = PHPickerViewController(configuration: config)
+            picker.delegate = self
+            presenter.present(picker, animated: true)
+        }
+    }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        let cb = pendingPhotoCallback
+        pendingPhotoCallback = nil
+        guard let cb else { return }
+
+        guard let provider = results.first?.itemProvider else {
+            return
+        }
+        guard provider.canLoadObject(ofClass: UIImage.self) else {
+            cb.onError("Selected item is not a supported image.")
+            return
+        }
+        provider.loadObject(ofClass: UIImage.self) { object, error in
+            if let error {
+                DispatchQueue.main.async { cb.onError(error.localizedDescription) }
+                return
+            }
+            guard let image = object as? UIImage else {
+                DispatchQueue.main.async { cb.onError("Could not decode selected photo.") }
+                return
+            }
+            self.ioQueue.async {
+                if let json = IosTargetPhotoHelper.process(image: image) {
+                    DispatchQueue.main.async { cb.onCaptured(json) }
+                } else {
+                    DispatchQueue.main.async { cb.onError("Failed to analyze target photo.") }
+                }
+            }
+        }
+    }
+
+    func pasteClipboardPhoto(onCapturedJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
+        DispatchQueue.main.async {
+            guard let image = UIPasteboard.general.image else {
+                onError("No image in clipboard. Copy a target photo first or tap Attach & Analyze Target Photo.")
+                return
+            }
+            self.ioQueue.async {
+                if let json = IosTargetPhotoHelper.process(image: image) {
+                    DispatchQueue.main.async { onCapturedJson(json) }
+                } else {
+                    DispatchQueue.main.async { onError("Failed to analyze pasted target photo.") }
+                }
+            }
+        }
+    }
+
+    // MARK: - Firebase Auth & Google Sign-In
+
+    private func getDb() -> Firestore? {
+        guard isFirebaseConfigured() else { return nil }
+        let db = Firestore.firestore()
+        if !firestoreConfigured {
+            firestoreConfigured = true
+            let settings = FirestoreSettings()
+            settings.cacheSettings = PersistentCacheSettings(sizeBytes: NSNumber(value: firestoreCacheBytes))
+            db.settings = settings
+        }
+        return db
+    }
+
+    private func emitSyncMeta(fromCache: Bool, hasPendingWrites: Bool) {
+        if fromCache == lastFromCache && hasPendingWrites == lastHasPendingWrites { return }
+        lastFromCache = fromCache
+        lastHasPendingWrites = hasPendingWrites
+        let json = Self.encodeJson(["fromCache": fromCache, "hasPendingWrites": hasPendingWrites])
+        DispatchQueue.main.async {
+            self.syncMetaCallback?(json)
+        }
+    }
+
+    func initFirebase(onAuthJson: @escaping (String) -> Void, onSyncMetaJson: @escaping (String) -> Void) {
+        syncMetaCallback = onSyncMetaJson
+        guard isFirebaseConfigured() else {
+            DispatchQueue.main.async { onAuthJson("null") }
+            return
+        }
+
+        _ = getDb()?.addSnapshotsInSyncListener { [weak self] in
+            guard let self else { return }
+            self.emitSyncMeta(fromCache: self.lastFromCache, hasPendingWrites: false)
+        }
+
+        let auth = Auth.auth()
+        if let existing = authHandle {
+            auth.removeStateDidChangeListener(existing)
+        }
+        authHandle = auth.addStateDidChangeListener { _, user in
+            if let user {
+                var payload: [String: Any] = ["uid": user.uid]
+                if let name = user.displayName { payload["displayName"] = name }
+                if let email = user.email { payload["email"] = email }
+                let json = Self.encodeJson(payload)
+                DispatchQueue.main.async { onAuthJson(json) }
+            } else {
+                DispatchQueue.main.async { onAuthJson("null") }
+            }
+        }
+    }
+
+    func signInWithGoogle(onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
+        DispatchQueue.main.async {
+            guard self.isFirebaseConfigured(), let clientID = FirebaseApp.app()?.options.clientID else {
+                onError("Firebase is not configured. Drop GoogleService-Info.plist into iosApp/RangeVault/ and rebuild.")
+                return
+            }
+            guard let presenter = Self.topViewController() else {
+                onError("Unable to present Google Sign-In screen.")
+                return
+            }
+
+            GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
+            GIDSignIn.sharedInstance.signIn(withPresenting: presenter) { result, error in
+                if let error = error as NSError? {
+                    if error.code == GIDSignInError.canceled.rawValue {
+                        DispatchQueue.main.async { onError("Google Sign-In was cancelled.") }
+                    } else {
+                        DispatchQueue.main.async { onError(error.localizedDescription) }
+                    }
+                    return
+                }
+                guard let idToken = result?.user.idToken?.tokenString else {
+                    DispatchQueue.main.async { onError("Google Sign-In did not return an ID token.") }
+                    return
+                }
+                let accessToken = result?.user.accessToken.tokenString ?? ""
+                let credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: accessToken)
+                Auth.auth().signIn(with: credential) { _, authError in
+                    DispatchQueue.main.async {
+                        if let authError {
+                            onError(authError.localizedDescription)
+                        } else {
+                            onSuccess()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func signInEmailPassword(email: String, password: String, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
+        guard isFirebaseConfigured() else { onError("Firebase is not configured."); return }
+        Auth.auth().signIn(withEmail: email, password: password) { _, err in
+            DispatchQueue.main.async {
+                if err != nil { onError("Invalid email or password.") } else { onSuccess() }
+            }
+        }
+    }
+
+    func signUpEmailPassword(email: String, password: String, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
+        guard isFirebaseConfigured() else { onError("Firebase is not configured."); return }
+        Auth.auth().createUser(withEmail: email, password: password) { _, err in
+            DispatchQueue.main.async {
+                if err != nil { onError("Could not create account.") } else { onSuccess() }
+            }
+        }
+    }
+
+    func signOutSession(onComplete: @escaping () -> Void) {
+        IosGeofenceManager.shared.clearAllGeofences()
+        if isFirebaseConfigured() {
+            try? Auth.auth().signOut()
+            GIDSignIn.sharedInstance.signOut()
+        }
+        DispatchQueue.main.async { onComplete() }
+    }
+
+    // MARK: - Firestore Real-Time Subscriptions
+
+    func subscribeFirearms(userId: String, onUpdateJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) -> () -> Void {
+        guard let db = getDb() else { return {} }
+        let reg = db.collection("users").document(userId).collection("firearms")
+            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snap, err in
+                guard let self else { return }
+                if err != nil || snap == nil {
+                    DispatchQueue.main.async { onError("Failed to sync firearms.") }
+                    return
+                }
+                self.emitSyncMeta(fromCache: snap!.metadata.isFromCache, hasPendingWrites: snap!.metadata.hasPendingWrites)
+                let arr = snap!.documents.map { Self.docToJsonDict($0) }
+                let json = Self.encodeJson(arr)
+                DispatchQueue.main.async { onUpdateJson(json) }
+            }
+        return { reg.remove() }
+    }
+
+    func subscribeRanges(userId: String, onUpdateJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) -> () -> Void {
+        guard let db = getDb() else { return {} }
+        let reg = db.collection("users").document(userId).collection("ranges")
+            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snap, err in
+                guard let self else { return }
+                if err != nil || snap == nil {
+                    DispatchQueue.main.async { onError("Failed to sync ranges.") }
+                    return
+                }
+                self.emitSyncMeta(fromCache: snap!.metadata.isFromCache, hasPendingWrites: snap!.metadata.hasPendingWrites)
+                let arr = snap!.documents.map { Self.docToJsonDict($0) }
+                let json = Self.encodeJson(arr)
+                DispatchQueue.main.async { onUpdateJson(json) }
+            }
+        return { reg.remove() }
+    }
+
+    func subscribeSessions(userId: String, onUpdateJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) -> () -> Void {
+        guard let db = getDb() else { return {} }
+        let reg = db.collection("users").document(userId).collection("sessions")
+            .order(by: "sessionDate", descending: true)
+            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snap, err in
+                guard let self else { return }
+                if err != nil || snap == nil {
+                    DispatchQueue.main.async { onError("Failed to sync sessions.") }
+                    return
+                }
+                self.emitSyncMeta(fromCache: snap!.metadata.isFromCache, hasPendingWrites: snap!.metadata.hasPendingWrites)
+                let arr = snap!.documents.map { Self.docToJsonDict($0) }
+                let json = Self.encodeJson(arr)
+                DispatchQueue.main.async { onUpdateJson(json) }
+            }
+        return { reg.remove() }
+    }
+
+    func subscribeMaintenanceLogs(userId: String, onUpdateJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) -> () -> Void {
+        guard let db = getDb() else { return {} }
+        let reg = db.collection("users").document(userId).collection("maintenance_logs")
+            .order(by: "serviceDate", descending: true)
+            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snap, err in
+                guard let self else { return }
+                if err != nil || snap == nil {
+                    DispatchQueue.main.async { onError("Failed to sync maintenance logs.") }
+                    return
+                }
+                self.emitSyncMeta(fromCache: snap!.metadata.isFromCache, hasPendingWrites: snap!.metadata.hasPendingWrites)
+                let arr = snap!.documents.map { Self.docToJsonDict($0) }
+                let json = Self.encodeJson(arr)
+                DispatchQueue.main.async { onUpdateJson(json) }
+            }
+        return { reg.remove() }
+    }
+
+    // MARK: - Ranges CRUD & Rename Cascade
+
+    func saveRange(userId: String, rangeJson: String, isNew: Bool, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        guard let map = Self.parseJsonDict(rangeJson), let id = map["id"] as? String else {
+            onError("Invalid range payload.")
+            return
+        }
+        let isHome = (map["isHome"] as? Bool) == true || id == "home"
+        let rawRadius = (map["radiusFeet"] as? NSNumber)?.int64Value ?? 500
+        let radiusFeet = min(max(rawRadius, 100), 5000)
+
+        var payload: [String: Any] = [
+            "id": id,
+            "name": map["name"] ?? NSNull(),
+            "address": map["address"] ?? NSNull(),
+            "latitude": map["latitude"] ?? NSNull(),
+            "longitude": map["longitude"] ?? NSNull(),
+            "radiusFeet": radiusFeet,
+            "mapsUrl": map["mapsUrl"] ?? NSNull(),
+            "isHome": isHome,
+            "autoTrackEnabled": isHome ? false : ((map["autoTrackEnabled"] as? Bool) ?? true),
+            "notes": map["notes"] ?? NSNull(),
+            "updatedAt": FieldValue.serverTimestamp()
+        ]
+        if isNew {
+            payload["createdAt"] = FieldValue.serverTimestamp()
+        }
+
+        let ref = db.collection("users").document(userId).collection("ranges").document(id)
+        let batch = db.batch()
+        if isNew {
+            batch.setData(payload, forDocument: ref)
+        } else {
+            batch.setData(payload, forDocument: ref, merge: true)
+        }
+        batch.commit { err in
+            DispatchQueue.main.async {
+                if err != nil { onError("Failed to save range.") } else { onSuccess() }
+            }
+        }
+    }
+
+    func deleteRange(userId: String, rangeId: String, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        if rangeId.isEmpty || rangeId == "home" {
+            onError("The Home location cannot be deleted.")
+            return
+        }
+        let ref = db.collection("users").document(userId).collection("ranges").document(rangeId)
+        let batch = db.batch()
+        batch.deleteDocument(ref)
+        batch.commit { err in
+            DispatchQueue.main.async {
+                if err != nil { onError("Failed to delete range.") } else { onSuccess() }
+            }
+        }
+    }
+
+    func renameRangeSessionsBatch(
+        userId: String,
+        rangeId: String,
+        newRangeName: String,
+        sessionIdsJson: String,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        let ids = Self.parseStringArray(sessionIdsJson).filter { !$0.isEmpty }
+        if ids.isEmpty {
+            DispatchQueue.main.async { onSuccess() }
+            return
+        }
+
+        let sessionsCol = db.collection("users").document(userId).collection("sessions")
+        let chunks = stride(from: 0, to: ids.count, by: 400).map { Array(ids[$0..<min($0 + 400, ids.count)]) }
+
+        func commitNext(_ idx: Int) {
+            if idx >= chunks.count {
+                DispatchQueue.main.async { onSuccess() }
+                return
+            }
+            let batch = db.batch()
+            for sid in chunks[idx] {
+                batch.updateData([
+                    "rangeId": rangeId,
+                    "location": newRangeName,
+                    "updatedAt": FieldValue.serverTimestamp()
+                ], forDocument: sessionsCol.document(sid))
+            }
+            batch.commit { err in
+                if err != nil {
+                    DispatchQueue.main.async { onError("Failed to update linked sessions.") }
+                } else {
+                    commitNext(idx + 1)
+                }
+            }
+        }
+        commitNext(0)
+    }
+
+    // MARK: - Address Search, Maps & Geofencing
+
+    func searchAddress(query: String, onResultsJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            DispatchQueue.main.async { onResultsJson("[]") }
+            return
+        }
+
+        ioQueue.async {
+            var combined: [[String: Any]] = []
+            var seen = Set<String>()
+            var hadSuccess = false
+
+            func pushUnique(displayName: String, address: String, lat: Double, lon: Double) {
+                let key = "\(Int(lat * 10000)),\(Int(lon * 10000))"
+                if seen.insert(key).inserted {
+                    combined.append([
+                        "displayName": displayName,
+                        "address": address,
+                        "latitude": lat,
+                        "longitude": lon
+                    ])
+                }
+            }
+
+            var allowed = CharacterSet.urlQueryAllowed
+            allowed.remove(charactersIn: "&=+#")
+            let encoded = trimmed.addingPercentEncoding(withAllowedCharacters: allowed) ?? trimmed
+
+            // 1. Photon fuzzy POI + street search
+            if let data = Self.httpGetSync("https://photon.komoot.io/api/?limit=6&lang=en&q=\(encoded)"),
+               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let features = root["features"] as? [[String: Any]] {
+                hadSuccess = true
+                for f in features {
+                    guard let geom = f["geometry"] as? [String: Any],
+                          let coords = geom["coordinates"] as? [Any],
+                          coords.count >= 2,
+                          let lon = (coords[0] as? NSNumber)?.doubleValue,
+                          let lat = (coords[1] as? NSNumber)?.doubleValue else { continue }
+                    let props = f["properties"] as? [String: Any] ?? [:]
+                    let house = (props["housenumber"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+                    let street = (props["street"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+                    let city = ((props["city"] as? String) ?? (props["town"] as? String) ?? (props["village"] as? String) ?? "")
+                        .trimmingCharacters(in: .whitespaces)
+                    let state = (props["state"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+                    let postcode = (props["postcode"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+                    let streetLine = [house, street].filter { !$0.isEmpty }.joined(separator: " ")
+                    let addr = [streetLine, city, state, postcode].filter { !$0.isEmpty }.joined(separator: ", ")
+                    let rawName = (props["name"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+                    let name = rawName.isEmpty ? (addr.isEmpty ? trimmed : addr) : rawName
+                    pushUnique(displayName: name, address: addr.isEmpty ? name : addr, lat: lat, lon: lon)
+                }
+            }
+
+            // 2. Nominatim fallback
+            if combined.count < 3,
+               let data = Self.httpGetSync("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&q=\(encoded)"),
+               let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+                hadSuccess = true
+                for obj in arr {
+                    guard let latStr = obj["lat"] as? String, let lonStr = obj["lon"] as? String,
+                          let lat = Double(latStr), let lon = Double(lonStr) else { continue }
+                    let display = (obj["display_name"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+                    let rawName = (obj["name"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+                    let firstPart = display.components(separatedBy: ",").first?.trimmingCharacters(in: .whitespaces) ?? ""
+                    let name = rawName.isEmpty ? (firstPart.isEmpty ? trimmed : firstPart) : rawName
+                    pushUnique(displayName: name, address: display.isEmpty ? name : display, lat: lat, lon: lon)
+                }
+            }
+
+            if !hadSuccess && combined.isEmpty {
+                DispatchQueue.main.async {
+                    onError("Address search unavailable offline. Paste a Google Maps link or use Current GPS.")
+                }
+            } else {
+                let json = Self.encodeJson(Array(combined.prefix(6)))
+                DispatchQueue.main.async { onResultsJson(json) }
+            }
+        }
+    }
+
+    func openBrowserLink(targetUrl: String) {
+        let lower = targetUrl.lowercased()
+        guard lower.hasPrefix("https://") || lower.hasPrefix("http://"),
+              let url = URL(string: targetUrl) else { return }
+        DispatchQueue.main.async {
+            UIApplication.shared.open(url)
+        }
+    }
+
+    func fetchCurrentLocation(onLocationJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
+        IosGeofenceManager.shared.fetchCurrentLocation(
+            onLocation: { lat, lng in
+                onLocationJson(Self.encodeJson(["lat": lat, "lng": lng]))
+            },
+            onError: onError
+        )
+    }
+
+    func readGeofenceStatusJson() -> String {
+        return IosGeofenceManager.shared.readStatusJson()
+    }
+
+    func requestGeofencePermissions(onUpdatedJson: @escaping (String) -> Void) {
+        IosGeofenceManager.shared.requestPermissions(onUpdatedJson: onUpdatedJson)
+    }
+
+    func syncGeofences(
+        userId: String,
+        rangesJson: String,
+        defaultFirearmId: String?,
+        defaultFirearmName: String?,
+        onSyncedJson: @escaping (String) -> Void
+    ) {
+        IosGeofenceManager.shared.syncGeofences(
+            userId: userId,
+            rangesJson: rangesJson,
+            defaultFirearmId: defaultFirearmId,
+            defaultFirearmName: defaultFirearmName,
+            onSyncedJson: onSyncedJson
+        )
+    }
+
+    func setPendingOpenSessionId(_ sessionId: String) {
+        DispatchQueue.main.async {
+            self.pendingOpenSessionId = sessionId
+            if let listener = self.pendingOpenSessionListener {
+                listener(sessionId)
+            }
+        }
+    }
+
+    func consumePendingOpenSessionId() -> String? {
+        let current = pendingOpenSessionId
+        pendingOpenSessionId = nil
+        return current
+    }
+
+    func observePendingOpenSession(onSessionId: @escaping (String) -> Void) {
+        DispatchQueue.main.async {
+            self.pendingOpenSessionListener = onSessionId
+            if let existing = self.pendingOpenSessionId, !existing.isEmpty {
+                onSessionId(existing)
+            }
+        }
+    }
+
+    func syncUnfilledVisitNotifications(unfilledJson: String) {
+        IosGeofenceManager.shared.syncUnfilledVisitNotifications(unfilledJson: unfilledJson)
+    }
+
+    // MARK: - Firearms, Sessions, Maintenance & Import Batches
+
+    func saveFirearm(
+        userId: String,
+        firearmJson: String,
+        baselineDelta: Int32,
+        isNew: Bool,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        guard var map = Self.parseJsonDict(firearmJson), let id = map["id"] as? String else {
+            onError("Invalid firearm payload.")
+            return
+        }
+        let isActive = (map["isActive"] as? Bool) ?? true
+        let isDefault = ((map["isDefault"] as? Bool) ?? false) && isActive
+        let ref = db.collection("users").document(userId).collection("firearms").document(id)
+        let batch = db.batch()
+
+        if isNew {
+            map["isDefault"] = isDefault
+            map["createdAt"] = FieldValue.serverTimestamp()
+            map["updatedAt"] = FieldValue.serverTimestamp()
+            batch.setData(map, forDocument: ref)
+        } else {
+            var updatePayload: [String: Any] = [
+                "name": map["name"] ?? NSNull(),
+                "manufacturer": map["manufacturer"] ?? NSNull(),
+                "model": map["model"] ?? NSNull(),
+                "caliber": map["caliber"] ?? NSNull(),
+                "baselineRounds": map["baselineRounds"] ?? Int64(0),
+                "cleaningIntervalRounds": map["cleaningIntervalRounds"] ?? Int64(500),
+                "attachmentsConfig": map["attachmentsConfig"] ?? [String: Any](),
+                "isActive": isActive,
+                "isDefault": isDefault,
+                "updatedAt": FieldValue.serverTimestamp()
+            ]
+            if baselineDelta != 0 {
+                updatePayload["lifetimeRounds"] = FieldValue.increment(Int64(baselineDelta))
+            }
+            batch.updateData(updatePayload, forDocument: ref)
+        }
+
+        batch.commit { err in
+            DispatchQueue.main.async {
+                if err != nil { onError("Failed to save firearm.") } else { onSuccess() }
+            }
+        }
+    }
+
+    func setDefaultFirearmBatch(
+        userId: String,
+        firearmId: String,
+        previousDefaultIdsJson: String,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        let prevIds = Self.parseStringArray(previousDefaultIdsJson)
+        let firearmsCol = db.collection("users").document(userId).collection("firearms")
+        let batch = db.batch()
+
+        for prevId in prevIds where !prevId.isEmpty && prevId != firearmId {
+            batch.updateData([
+                "isDefault": false,
+                "updatedAt": FieldValue.serverTimestamp()
+            ], forDocument: firearmsCol.document(prevId))
+        }
+        if !firearmId.isEmpty {
+            batch.updateData([
+                "isDefault": true,
+                "updatedAt": FieldValue.serverTimestamp()
+            ], forDocument: firearmsCol.document(firearmId))
+        }
+
+        batch.commit { err in
+            DispatchQueue.main.async {
+                if err != nil { onError("Failed to update default firearm.") } else { onSuccess() }
+            }
+        }
+    }
+
+    func saveSessionBatch(
+        userId: String,
+        sessionJson: String,
+        roundDeltasJson: String,
+        isNew: Bool,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        guard var sessionMap = Self.parseJsonDict(sessionJson), let id = sessionMap["id"] as? String else {
+            onError("Invalid session payload.")
+            return
+        }
+        let deltas = Self.parseIntDeltas(roundDeltasJson)
+
+        // Strip transient localPreviewUrl before persisting to Firestore
+        if let rawPhotos = sessionMap["photos"] as? [[String: Any]] {
+            sessionMap["photos"] = rawPhotos.map { photo -> [String: Any] in
+                var copy = photo
+                copy.removeValue(forKey: "localPreviewUrl")
+                return copy
+            }
+        }
+
+        sessionMap["updatedAt"] = FieldValue.serverTimestamp()
+        if isNew {
+            sessionMap["createdAt"] = FieldValue.serverTimestamp()
+        }
+
+        let userDoc = db.collection("users").document(userId)
+        let batch = db.batch()
+        let sessionRef = userDoc.collection("sessions").document(id)
+        if isNew {
+            batch.setData(sessionMap, forDocument: sessionRef)
+        } else {
+            batch.setData(sessionMap, forDocument: sessionRef, merge: true)
+        }
+
+        for (firearmId, delta) in deltas where delta != 0 {
+            let fRef = userDoc.collection("firearms").document(firearmId)
+            batch.updateData([
+                "lifetimeRounds": FieldValue.increment(delta),
+                "roundsSinceCleaning": FieldValue.increment(delta),
+                "updatedAt": FieldValue.serverTimestamp()
+            ], forDocument: fRef)
+        }
+
+        let needsReviewFalse = (sessionMap["needsReview"] as? Bool) == false
+        let isActiveFalse = (sessionMap["isActiveVisit"] as? Bool) == false
+
+        batch.commit { err in
+            DispatchQueue.main.async {
+                if err != nil {
+                    onError("Failed to save session.")
+                } else {
+                    if needsReviewFalse {
+                        IosGeofenceManager.shared.markVisitReviewedLocally(sessionId: id)
+                    }
+                    if isActiveFalse {
+                        IosGeofenceManager.shared.markVisitFinishedLocally(sessionId: id, manuallyStopped: true)
+                    }
+                    onSuccess()
+                }
+            }
+        }
+    }
+
+    func deleteSessionBatch(
+        userId: String,
+        sessionId: String,
+        roundDeltasJson: String,
+        photoStoragePathsJson: String,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        let deltas = Self.parseIntDeltas(roundDeltasJson)
+        let userDoc = db.collection("users").document(userId)
+        let batch = db.batch()
+        batch.deleteDocument(userDoc.collection("sessions").document(sessionId))
+
+        for (firearmId, delta) in deltas where delta != 0 {
+            let fRef = userDoc.collection("firearms").document(firearmId)
+            batch.updateData([
+                "lifetimeRounds": FieldValue.increment(delta),
+                "roundsSinceCleaning": FieldValue.increment(delta),
+                "updatedAt": FieldValue.serverTimestamp()
+            ], forDocument: fRef)
+        }
+
+        batch.commit { err in
+            DispatchQueue.main.async {
+                if err != nil {
+                    onError("Failed to delete session.")
+                } else {
+                    IosGeofenceManager.shared.markVisitFinishedLocally(sessionId: sessionId, manuallyStopped: true)
+                    onSuccess()
+                }
+            }
+        }
+    }
+
+    func logMaintenanceBatch(
+        userId: String,
+        logJson: String,
+        resetCleaningCounter: Bool,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        guard var logMap = Self.parseJsonDict(logJson), let id = logMap["id"] as? String else {
+            onError("Invalid maintenance payload.")
+            return
+        }
+        let firearmId = logMap["firearmId"] as? String
+        logMap["createdAt"] = FieldValue.serverTimestamp()
+
+        let userDoc = db.collection("users").document(userId)
+        let batch = db.batch()
+        batch.setData(logMap, forDocument: userDoc.collection("maintenance_logs").document(id))
+        if resetCleaningCounter, let fId = firearmId, !fId.isEmpty {
+            batch.updateData([
+                "roundsSinceCleaning": Int64(0),
+                "updatedAt": FieldValue.serverTimestamp()
+            ], forDocument: userDoc.collection("firearms").document(fId))
+        }
+
+        batch.commit { err in
+            DispatchQueue.main.async {
+                if err != nil { onError("Failed to log maintenance.") } else { onSuccess() }
+            }
+        }
+    }
+
+    func commitImportChunk(
+        userId: String,
+        firearmsJson: String,
+        sessionsJson: String,
+        roundIncrementsJson: String,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        let firearms = Self.parseDictArray(firearmsJson)
+        let sessions = Self.parseDictArray(sessionsJson)
+        var increments = Self.parseIntDeltas(roundIncrementsJson)
+
+        let userDoc = db.collection("users").document(userId)
+        let batch = db.batch()
+
+        for var f in firearms {
+            guard let id = f["id"] as? String else { continue }
+            let initialDelta = increments.removeValue(forKey: id) ?? 0
+            let baseline = (f["baselineRounds"] as? NSNumber)?.int64Value ?? 0
+            f["lifetimeRounds"] = baseline + initialDelta
+            f["roundsSinceCleaning"] = initialDelta
+            f["createdAt"] = FieldValue.serverTimestamp()
+            f["updatedAt"] = FieldValue.serverTimestamp()
+            batch.setData(f, forDocument: userDoc.collection("firearms").document(id))
+        }
+
+        for var s in sessions {
+            guard let id = s["id"] as? String else { continue }
+            s["createdAt"] = FieldValue.serverTimestamp()
+            s["updatedAt"] = FieldValue.serverTimestamp()
+            batch.setData(s, forDocument: userDoc.collection("sessions").document(id))
+        }
+
+        for (firearmId, delta) in increments where delta != 0 {
+            batch.updateData([
+                "lifetimeRounds": FieldValue.increment(delta),
+                "roundsSinceCleaning": FieldValue.increment(delta),
+                "updatedAt": FieldValue.serverTimestamp()
+            ], forDocument: userDoc.collection("firearms").document(firearmId))
+        }
+
+        batch.commit { err in
+            DispatchQueue.main.async {
+                if err != nil { onError("Failed to commit CSV import batch.") } else { onSuccess() }
+            }
+        }
+    }
+
+    // MARK: - Utilities
+
+    private static func topViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let activeScene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        let keyWindow = activeScene?.windows.first { $0.isKeyWindow } ?? activeScene?.windows.first
+        var top = keyWindow?.rootViewController
+        while let presented = top?.presentedViewController {
+            top = presented
+        }
+        return top
+    }
+
+    private static func httpGetSync(_ urlString: String) -> Data? {
+        guard let url = URL(string: urlString) else { return nil }
+        var req = URLRequest(url: url, timeoutInterval: 10)
+        req.httpMethod = "GET"
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue("RangeVault-iOS/2.1 (https://range-vault.web.app)", forHTTPHeaderField: "User-Agent")
+
+        let sem = DispatchSemaphore(value: 0)
+        var resultData: Data?
+        URLSession.shared.dataTask(with: req) { data, response, _ in
+            if let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) {
+                resultData = data
+            }
+            sem.signal()
+        }.resume()
+        _ = sem.wait(timeout: .now() + 11)
+        return resultData
+    }
+
+    private static func parseJsonDict(_ raw: String) -> [String: Any]? {
+        guard let data = raw.data(using: .utf8) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
+    private static func parseDictArray(_ raw: String) -> [[String: Any]] {
+        guard let data = raw.data(using: .utf8) else { return [] }
+        return ((try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]) ?? []
+    }
+
+    private static func parseStringArray(_ raw: String) -> [String] {
+        guard let data = raw.data(using: .utf8) else { return [] }
+        return ((try? JSONSerialization.jsonObject(with: data)) as? [String]) ?? []
+    }
+
+    private static func parseIntDeltas(_ raw: String) -> [String: Int64] {
+        guard let dict = parseJsonDict(raw.isEmpty ? "{}" : raw) else { return [:] }
+        var result: [String: Int64] = [:]
+        for (k, v) in dict {
+            if let num = v as? NSNumber {
+                result[k] = num.int64Value
+            }
+        }
+        return result
+    }
+
+    private static func docToJsonDict(_ doc: QueryDocumentSnapshot) -> [String: Any] {
+        var dict = convertFirestoreMap(doc.data())
+        dict["id"] = doc.documentID
+        return dict
+    }
+
+    private static func convertFirestoreMap(_ map: [String: Any]) -> [String: Any] {
+        var out: [String: Any] = [:]
+        for (k, v) in map {
+            out[k] = convertFirestoreValue(v)
+        }
+        return out
+    }
+
+    private static func convertFirestoreValue(_ value: Any) -> Any {
+        if let ts = value as? Timestamp {
+            return IosGeofenceManager.formatIsoTimestamp(ts.dateValue())
+        }
+        if let date = value as? Date {
+            return IosGeofenceManager.formatIsoTimestamp(date)
+        }
+        if let arr = value as? [Any] {
+            return arr.map { convertFirestoreValue($0) }
+        }
+        if let map = value as? [String: Any] {
+            return convertFirestoreMap(map)
+        }
+        if value is String || value is NSNumber || value is NSNull {
+            return value
+        }
+        return String(describing: value)
+    }
+
+    private static func encodeJson(_ object: Any) -> String {
+        guard JSONSerialization.isValidJSONObject(object),
+              let data = try? JSONSerialization.data(withJSONObject: object),
+              let str = String(data: data, encoding: .utf8) else {
+            return "{}"
+        }
+        return str
+    }
+}

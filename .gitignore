@@ -33,3 +33,10 @@ androidApp/google-services.json
 androidApp/keystore.properties
 *.jks
 *.keystore
+
+# iOS local Firebase secrets, signing assets & Xcode user state
+iosApp/RangeVault/GoogleService-Info.plist
+iosApp/RangeVault.xcodeproj/xcuserdata/
+iosApp/RangeVault.xcodeproj/project.xcworkspace/xcuserdata/
+*.mobileprovision
+*.p12
