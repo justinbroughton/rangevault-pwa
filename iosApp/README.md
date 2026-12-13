@@ -34,3 +34,14 @@ Native iOS target sharing the Kotlin Multiplatform UI, business logic, and 12" S
 
 ## Updating Later
 - Bump `CURRENT_PROJECT_VERSION` (build number) in Xcode (or `iosApp/RangeVault.xcodeproj/project.pbxproj`), run `git pull`, then **Product → Archive → Distribute App**. TestFlight notifies your iPhones automatically.
+
+## Cloud Build & TestFlight via GitHub Actions (No Local Mac / Xcode Needed)
+The workflow at `.github/workflows/ios-testflight.yml` runs on Apple Silicon `macos-15` runners and supports two modes from GitHub → **Actions → iOS Build & TestFlight → Run workflow**:
+
+1. **`verify-build` (no Apple Developer credentials required):** Resolves Swift Packages and compiles the full Kotlin + Swift Release iOS build to confirm zero errors.
+2. **`testflight` (signed Archive + direct upload to TestFlight):** Uses Apple's Cloud-Managed Automatic Signing via an App Store Connect API Key (no local Keychain `.p12` export required). Add these 5 repository secrets in GitHub → **Settings → Secrets and variables → Actions**:
+   - `GOOGLE_SERVICE_INFO_PLIST_BASE64` — `base64 -i iosApp/RangeVault/GoogleService-Info.plist | tr -d '\n'`
+   - `APPLE_TEAM_ID` — 10-character Team ID from Apple Developer → Membership
+   - `ASC_KEY_ID` — Key ID from App Store Connect → Users and Access → Integrations → App Store Connect API (App Manager role)
+   - `ASC_ISSUER_ID` — Issuer ID shown above the API keys table in App Store Connect
+   - `ASC_PRIVATE_KEY_BASE64` — `base64 -i AuthKey_<KEYID>.p8 | tr -d '\n'`
