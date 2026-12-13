@@ -214,7 +214,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
         }
     }
 
-    func initFirebase(onAuthJson: @escaping (String) -> Void, onSyncMetaJson: @escaping (String) -> Void) {
+    func doInitFirebase(onAuthJson: @escaping (String) -> Void, onSyncMetaJson: @escaping (String) -> Void) {
         syncMetaCallback = onSyncMetaJson
         guard isFirebaseConfigured() else {
             DispatchQueue.main.async { onAuthJson("null") }
