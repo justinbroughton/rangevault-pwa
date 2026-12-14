@@ -14,14 +14,14 @@ Native iOS target sharing the Kotlin Multiplatform UI, business logic, and 12" S
    cd rangevault-pwa
    ```
 2. **Add iOS app in Firebase Console** (`range-vault` project → Project Settings → Your apps → Add app → iOS):
-   - **Apple bundle ID**: `com.rangevault.app`
+   - **Apple bundle ID**: `com.justinbroughton.rangevault`
    - **App nickname**: `RangeVault iOS`
    - Download **`GoogleService-Info.plist`** and place it at:
      `iosApp/RangeVault/GoogleService-Info.plist`
    - *(The Xcode build script automatically bundles `GoogleService-Info.plist` and injects `REVERSED_CLIENT_ID` into `CFBundleURLTypes` for Google Sign-In — no manual Info.plist editing required!)*
 3. **Create the app record in App Store Connect**:
    - Go to [App Store Connect](https://appstoreconnect.apple.com) → **My Apps → + → New App**
-   - Platform: **iOS**, Name: **RangeVault**, Bundle ID: **`com.rangevault.app`**, SKU: `rangevault-ios`
+   - Platform: **iOS**, Name: **RangeVault**, Bundle ID: **`com.justinbroughton.rangevault`**, SKU: `rangevault-ios`
 4. **Open in Xcode & select your Signing Team**:
    - Open `iosApp/RangeVault.xcodeproj` in Xcode.
    - Wait ~1 minute for Xcode to finish resolving the `firebase-ios-sdk` and `GoogleSignIn-iOS` Swift Packages.
@@ -42,6 +42,6 @@ The workflow at `.github/workflows/ios-testflight.yml` runs on Apple Silicon `ma
 2. **`testflight` (signed Archive + direct upload to TestFlight):** Uses Apple's Cloud-Managed Automatic Signing via an App Store Connect API Key (no local Keychain `.p12` export required). Add these 5 repository secrets in GitHub → **Settings → Secrets and variables → Actions**:
    - `GOOGLE_SERVICE_INFO_PLIST_BASE64` — `base64 -i iosApp/RangeVault/GoogleService-Info.plist | tr -d '\n'`
    - `APPLE_TEAM_ID` — 10-character Team ID from Apple Developer → Membership
-   - `ASC_KEY_ID` — Key ID from App Store Connect → Users and Access → Integrations → App Store Connect API (App Manager role)
+   - `ASC_KEY_ID` — Key ID from App Store Connect → Users and Access → Integrations → App Store Connect API (Admin role, required for automatic cloud signing)
    - `ASC_ISSUER_ID` — Issuer ID shown above the API keys table in App Store Connect
    - `ASC_PRIVATE_KEY_BASE64` — `base64 -i AuthKey_<KEYID>.p8 | tr -d '\n'`

@@ -14,7 +14,7 @@ on:
       bundle_id:
         description: "iOS Bundle Identifier (must match Firebase & App Store Connect)"
         required: false
-        default: "com.rangevault.app"
+        default: "com.justinbroughton.rangevault"
         type: string
       build_number:
         description: "Optional build number override (defaults to GitHub run number)"
@@ -87,7 +87,7 @@ jobs:
         if: ${{ (inputs.mode || 'verify-build') == 'verify-build' }}
         working-directory: iosApp
         env:
-          BUNDLE_ID: ${{ inputs.bundle_id || 'com.rangevault.app' }}
+          BUNDLE_ID: ${{ inputs.bundle_id || 'com.justinbroughton.rangevault' }}
         run: |
           xcodebuild build \
             -project RangeVault.xcodeproj \
@@ -126,7 +126,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY_BASE64: ${{ secrets.ASC_PRIVATE_KEY_BASE64 }}
-          BUNDLE_ID: ${{ inputs.bundle_id || 'com.rangevault.app' }}
+          BUNDLE_ID: ${{ inputs.bundle_id || 'com.justinbroughton.rangevault' }}
           BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
         run: |
           KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
