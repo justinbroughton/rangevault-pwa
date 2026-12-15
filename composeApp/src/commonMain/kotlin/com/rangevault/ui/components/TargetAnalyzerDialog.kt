@@ -534,7 +534,13 @@ fun TargetAnalyzerDialog(
                         ) {
                             FilterChip(
                                 selected = toolMode == AnalyzerToolMode.MARK_SHOTS,
-                                onClick = { toolMode = AnalyzerToolMode.MARK_SHOTS },
+                                onClick = {
+                                    if (toolMode != AnalyzerToolMode.MARK_SHOTS && shots.isEmpty() && decodedBitmap != null) {
+                                        runRoiRedetect()
+                                    } else {
+                                        toolMode = AnalyzerToolMode.MARK_SHOTS
+                                    }
+                                },
                                 label = { Text("Mark (${shots.size})") }
                             )
                             FilterChip(
@@ -718,24 +724,50 @@ fun TargetAnalyzerDialog(
                                             }
                                         }
                                     }
-                                    Row(
+                                    FlowRow(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        if (decodedBitmap != null) {
+                                        val rx1 = calibration.rulerX1
+                                        val ry1 = calibration.rulerY1
+                                        val rx2 = calibration.rulerX2
+                                        val ry2 = calibration.rulerY2
+                                        if (rx1 != null && ry1 != null && rx2 != null && ry2 != null) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    calibration = calibration.copy(
+                                                        centerX = ((rx1 + rx2) / 2.0).coerceIn(0.03, 0.97),
+                                                        centerY = ((ry1 + ry2) / 2.0).coerceIn(0.03, 0.97)
+                                                    )
+                                                },
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) {
+                                                Text("Center + Between Dots")
+                                            }
+                                        }
+                                        if (decodedBitmap != null && shots.isNotEmpty()) {
                                             OutlinedButton(
                                                 onClick = { runRoiRedetect() },
                                                 shape = RoundedCornerShape(10.dp)
                                             ) {
-                                                Text("Auto-Detect Holes", fontWeight = FontWeight.SemiBold)
+                                                Text("Re-Detect Holes", fontWeight = FontWeight.SemiBold)
                                             }
                                         }
                                         Button(
-                                            onClick = { toolMode = AnalyzerToolMode.MARK_SHOTS },
+                                            onClick = {
+                                                if (shots.isEmpty() && decodedBitmap != null) {
+                                                    runRoiRedetect()
+                                                } else {
+                                                    toolMode = AnalyzerToolMode.MARK_SHOTS
+                                                }
+                                            },
                                             shape = RoundedCornerShape(10.dp)
                                         ) {
-                                            Text("Done → Mark Shots", fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                if (shots.isEmpty() && decodedBitmap != null) "Detect & Mark Shots" else "Done → Mark Shots",
+                                                fontWeight = FontWeight.SemiBold
+                                            )
                                         }
                                     }
                                 }

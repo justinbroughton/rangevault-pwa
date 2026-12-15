@@ -295,13 +295,15 @@ object PaperTargetCv {
                 val fullCenterX = cropOriginX + cxWork * stride + stride * 0.5
                 val fullCenterY = cropOriginY + cyWork * stride + stride * 0.5
 
+                val isCluster = (area > expectedHoleArea * 3.8) ||
+                    (area > expectedHoleArea * 2.9 && elongation > 1.35)
                 blobs.add(
                     HoleBlob(
                         normX = (fullCenterX / fullWidth.toDouble()).coerceIn(0.0, 1.0),
                         normY = (fullCenterY / fullHeight.toDouble()).coerceIn(0.0, 1.0),
                         area = area,
                         darknessScore = (255.0 - meanLum) * fillRatio,
-                        isLargeCluster = area > expectedHoleArea * 2.15
+                        isLargeCluster = isCluster
                     )
                 )
             }
