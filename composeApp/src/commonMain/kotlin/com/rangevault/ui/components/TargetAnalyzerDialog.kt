@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -39,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -49,8 +51,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -60,6 +65,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -78,6 +84,7 @@ import com.rangevault.model.TargetPreset
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -85,15 +92,15 @@ import kotlin.math.roundToInt
 
 enum class AnalyzerToolMode {
     MARK_SHOTS,
-    ALIGN_RING,
-    PAN_ZOOM
+    ALIGN_RING
 }
 
-private data class LoupeState(
-    val fingerPx: Offset,
+private data class CornerScopeState(
     val normX: Double,
     val normY: Double,
-    val editingShotIndex: Int
+    val fingerPx: Offset,
+    val draggingShotIndex: Int?, // null when aligning ring center
+    val isAlignMode: Boolean
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -138,6 +145,7 @@ fun TargetAnalyzerDialog(
     }
 
     var toolMode by remember { mutableStateOf(AnalyzerToolMode.MARK_SHOTS) }
+    var selectedShotIndex by remember { mutableStateOf<Int?>(null) }
     var zoomLevel by remember { mutableFloatStateOf(1f) }
     var panNormX by remember { mutableFloatStateOf(0f) }
     var panNormY by remember { mutableFloatStateOf(0f) }
@@ -152,6 +160,18 @@ fun TargetAnalyzerDialog(
     val imageSource = photo.localPreviewUrl ?: photo.thumbnailDataUrl
     val decodedBitmap: ImageBitmap? = remember(imageSource) {
         imageSource?.let { PlatformBridge.decodeDataUrlToImageBitmap(it) }
+    }
+
+    // Keep calibration aspect ratio strictly synced with actual decoded bitmap dimensions
+    // so normalized coordinates map 1:1 to pixels with zero vertical/horizontal stretch.
+    LaunchedEffect(decodedBitmap) {
+        val bmp = decodedBitmap ?: return@LaunchedEffect
+        if (bmp.width > 0 && bmp.height > 0) {
+            val trueAspect = bmp.width.toDouble() / bmp.height.toDouble()
+            if (abs(calibration.aspectRatio - trueAspect) > 0.005) {
+                calibration = calibration.copy(aspectRatio = trueAspect)
+            }
+        }
     }
 
     val effectiveDiameter = (diameterText.toDoubleOrNull() ?: preset.defaultDiameterIn).coerceIn(1.0, 48.0)
@@ -189,10 +209,11 @@ fun TargetAnalyzerDialog(
         )
         shots.clear()
         shots.addAll(res.candidateShots)
+        selectedShotIndex = null
         hasRaggedHint = res.hasRaggedCluster
         val diamLabel = TargetAnalyzer.formatDecimal(effectiveDiameter, if (effectiveDiameter % 1.0 == 0.0) 0 else 1)
         detectBanner = if (res.candidateShots.isEmpty()) {
-            "No chartreuse splatter found inside the $diamLabel\" ring. Raise Sensitivity or press & hold on the target to place shots with the magnifying loupe."
+            "No chartreuse splatter found inside the $diamLabel\" ring. Raise Sensitivity or tap bullet holes manually."
         } else {
             "Re-detected ${res.candidateShots.size} candidate impact(s) inside the $diamLabel\" ring."
         }
@@ -268,7 +289,7 @@ fun TargetAnalyzerDialog(
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
                         .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Contextual hints
                     if (!readOnly && (autoCalibratedHint || hasRaggedHint || detectBanner != null)) {
@@ -283,11 +304,11 @@ fun TargetAnalyzerDialog(
                             val hintMsg = buildString {
                                 if (detectBanner != null) {
                                     append(detectBanner)
-                                    if (hasRaggedHint) append(" Ragged multi-shot cluster detected — press & hold to open the magnifying loupe and mark each overlapping hole.")
+                                    if (hasRaggedHint) append(" Ragged cluster detected — tap to add overlapping shots, then drag any shot to fine-tune with the corner zoom.")
                                 } else {
                                     if (autoCalibratedHint) append("Auto-aligned target ring & detected ${shots.size} candidate impact(s). ")
-                                    if (hasRaggedHint) append("Ragged multi-shot cluster detected — press & hold (or drag) to open the 3.5× magnifying loupe and place each overlapping shot.")
-                                    else append("Tap to add/remove shots, press & hold to aim with the magnifying loupe, or use Align Ring + Re-Detect for smaller 2\"–8\" targets.")
+                                    if (hasRaggedHint) append("Ragged cluster detected — zoom in, tap overlapping holes, and drag any shot to aim with the corner zoom.")
+                                    else append("Tap a hole to add a shot, tap a shot to select/delete it, or drag a shot to fine-tune with the corner zoom.")
                                 }
                             }
                             Text(
@@ -304,11 +325,16 @@ fun TargetAnalyzerDialog(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        val canvasAspect = calibration.aspectRatio.toFloat().coerceIn(0.6f, 1.6f)
+                        val canvasAspect = if (decodedBitmap != null && decodedBitmap.height > 0) {
+                            (decodedBitmap.width.toFloat() / decodedBitmap.height.toFloat()).coerceIn(0.45f, 1.8f)
+                        } else {
+                            calibration.aspectRatio.toFloat().coerceIn(0.5f, 1.8f)
+                        }
                         TargetOverlayCanvas(
                             bitmap = decodedBitmap,
                             analysis = liveAnalysis,
                             toolMode = toolMode,
+                            selectedShotIndex = selectedShotIndex,
                             readOnly = readOnly,
                             zoom = zoomLevel,
                             panNormX = panNormX,
@@ -316,12 +342,11 @@ fun TargetAnalyzerDialog(
                             onAddShot = { nx, ny ->
                                 if (!readOnly && shots.size < 100) {
                                     shots.add(ShotMarker(nx.coerceIn(0.0, 1.0), ny.coerceIn(0.0, 1.0)))
+                                    selectedShotIndex = shots.lastIndex
                                 }
                             },
-                            onRemoveShot = { idx ->
-                                if (!readOnly && idx in shots.indices) {
-                                    shots.removeAt(idx)
-                                }
+                            onSelectShot = { idx ->
+                                selectedShotIndex = if (selectedShotIndex == idx) null else idx
                             },
                             onMoveShot = { idx, nx, ny ->
                                 if (!readOnly && idx in shots.indices) {
@@ -329,6 +354,7 @@ fun TargetAnalyzerDialog(
                                         x = nx.coerceIn(0.0, 1.0),
                                         y = ny.coerceIn(0.0, 1.0)
                                     )
+                                    selectedShotIndex = idx
                                 }
                             },
                             onAlignRingCenter = { nx, ny ->
@@ -360,6 +386,52 @@ fun TargetAnalyzerDialog(
                         )
                     }
 
+                    // Selected-shot action bar (zero accidental duplicates or accidental deletes)
+                    val selIdx = selectedShotIndex
+                    if (!readOnly && toolMode == AnalyzerToolMode.MARK_SHOTS && selIdx != null && selIdx in shots.indices) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = RangeColors.SkyInfo.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Shot #${selIdx + 1} selected",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = RangeColors.SkyInfo
+                                    )
+                                    Text(
+                                        text = "Drag the cyan ring to fine-tune with corner zoom",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Button(
+                                    onClick = {
+                                        if (selIdx in shots.indices) {
+                                            shots.removeAt(selIdx)
+                                        }
+                                        selectedShotIndex = null
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.error,
+                                        contentColor = MaterialTheme.colorScheme.onError
+                                    ),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Delete Shot", fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+
                     // Mode + Re-Detect + Zoom + Undo toolbar
                     if (!readOnly) {
                         Row(
@@ -370,27 +442,25 @@ fun TargetAnalyzerDialog(
                             FilterChip(
                                 selected = toolMode == AnalyzerToolMode.MARK_SHOTS,
                                 onClick = { toolMode = AnalyzerToolMode.MARK_SHOTS },
-                                label = { Text("Mark Shots (${shots.size})") }
+                                label = { Text("Mark (${shots.size})") }
                             )
                             FilterChip(
                                 selected = toolMode == AnalyzerToolMode.ALIGN_RING,
-                                onClick = { toolMode = AnalyzerToolMode.ALIGN_RING },
+                                onClick = {
+                                    selectedShotIndex = null
+                                    toolMode = AnalyzerToolMode.ALIGN_RING
+                                },
                                 label = { Text("Align Ring") }
-                            )
-                            FilterChip(
-                                selected = toolMode == AnalyzerToolMode.PAN_ZOOM,
-                                onClick = { toolMode = AnalyzerToolMode.PAN_ZOOM },
-                                label = { Text("Pan") }
                             )
                             if (decodedBitmap != null) {
                                 AssistChip(
                                     onClick = { runRoiRedetect() },
-                                    label = { Text("Re-Detect Shots", fontWeight = FontWeight.SemiBold) }
+                                    label = { Text("Re-Detect", fontWeight = FontWeight.SemiBold) }
                                 )
                             }
                             listOf(1f, 2f, 3f).forEach { z ->
                                 FilterChip(
-                                    selected = kotlin.math.abs(zoomLevel - z) < 0.15f,
+                                    selected = abs(zoomLevel - z) < 0.15f,
                                     onClick = {
                                         zoomLevel = z
                                         if (z == 1f) { panNormX = 0f; panNormY = 0f }
@@ -404,13 +474,23 @@ fun TargetAnalyzerDialog(
                                 )
                             }
                             TextButton(
-                                onClick = { if (shots.isNotEmpty()) shots.removeAt(shots.lastIndex) },
+                                onClick = {
+                                    if (shots.isNotEmpty()) {
+                                        shots.removeAt(shots.lastIndex)
+                                        if (selectedShotIndex != null && selectedShotIndex!! >= shots.size) {
+                                            selectedShotIndex = null
+                                        }
+                                    }
+                                },
                                 enabled = shots.isNotEmpty()
                             ) {
                                 Text("Undo")
                             }
                             TextButton(
-                                onClick = { shots.clear() },
+                                onClick = {
+                                    shots.clear()
+                                    selectedShotIndex = null
+                                },
                                 enabled = shots.isNotEmpty()
                             ) {
                                 Text("Clear")
@@ -419,7 +499,7 @@ fun TargetAnalyzerDialog(
 
                         if (toolMode == AnalyzerToolMode.MARK_SHOTS) {
                             Text(
-                                text = "Tip: Press & hold or drag to aim with the 3.5× magnifying loupe • Drag a shot to move it • Pinch with two fingers to zoom.",
+                                text = "Tap hole to add • Tap shot to select/delete • Drag any shot to fine-tune in corner zoom • Drag empty area or pinch to zoom/pan.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -433,7 +513,7 @@ fun TargetAnalyzerDialog(
                             ) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(
-                                        text = "Drag to center the red crosshair on the bullseye (works for 2\"–12\" targets or one bullseye on a multi-target sheet). Pinch or slide to match the ${TargetAnalyzer.formatDecimal(effectiveDiameter, 1)}\" outer rim:",
+                                        text = "Drag to center the red crosshair on the bullseye (corner zoom shows exact center). Pinch or slide to match the ${TargetAnalyzer.formatDecimal(effectiveDiameter, 1)}\" outer rim:",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -526,6 +606,7 @@ fun TargetAnalyzerDialog(
                                                         diameterText = p.defaultDiameterIn.toString()
                                                         presetMenuOpen = false
                                                         if (p.defaultDiameterIn <= 6.0) {
+                                                            selectedShotIndex = null
                                                             toolMode = AnalyzerToolMode.ALIGN_RING
                                                         }
                                                     }
@@ -635,7 +716,7 @@ fun MetricsSummaryPanel(analysis: TargetAnalysis) {
 
             if (m.shotCount == 0) {
                 Text(
-                    text = "Tap or press & hold on bullet impacts to compute group size, MOA, ring score, and POI offset.",
+                    text = "Tap bullet impacts on the target to compute group size, MOA, ring score, and POI offset.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -710,12 +791,13 @@ fun TargetOverlayCanvas(
     bitmap: ImageBitmap?,
     analysis: TargetAnalysis,
     toolMode: AnalyzerToolMode = AnalyzerToolMode.MARK_SHOTS,
+    selectedShotIndex: Int? = null,
     readOnly: Boolean = false,
     zoom: Float = 1f,
     panNormX: Float = 0f,
     panNormY: Float = 0f,
     onAddShot: (Double, Double) -> Unit = { _, _ -> },
-    onRemoveShot: (Int) -> Unit = {},
+    onSelectShot: (Int?) -> Unit = {},
     onMoveShot: (Int, Double, Double) -> Unit = { _, _, _ -> },
     onAlignRingCenter: (Double, Double) -> Unit = { _, _ -> },
     onAlignRingRadiusScale: (Double) -> Unit = {},
@@ -723,14 +805,18 @@ fun TargetOverlayCanvas(
     modifier: Modifier = Modifier
 ) {
     var canvasSize by remember { mutableStateOf(IntSize(1, 1)) }
-    var activeLoupe by remember { mutableStateOf<LoupeState?>(null) }
+    var activeScope by remember { mutableStateOf<CornerScopeState?>(null) }
+
+    val density = LocalDensity.current
+    val minGrabPx = with(density) { 26.dp.toPx() }
+    val grabPaddingPx = with(density) { 10.dp.toPx() }
 
     val latestAnalysis by rememberUpdatedState(analysis)
     val latestZoom by rememberUpdatedState(zoom)
     val latestPanX by rememberUpdatedState(panNormX)
     val latestPanY by rememberUpdatedState(panNormY)
     val latestAddShot by rememberUpdatedState(onAddShot)
-    val latestRemoveShot by rememberUpdatedState(onRemoveShot)
+    val latestSelectShot by rememberUpdatedState(onSelectShot)
     val latestMoveShot by rememberUpdatedState(onMoveShot)
     val latestAlignCenter by rememberUpdatedState(onAlignRingCenter)
     val latestAlignRadiusScale by rememberUpdatedState(onAlignRingRadiusScale)
@@ -747,19 +833,26 @@ fun TargetOverlayCanvas(
         return nx.toDouble() to ny.toDouble()
     }
 
-    fun normToView(nx: Double, ny: Double, w: Float, h: Float): Offset {
-        val vx = ((nx.toFloat() - 0.5f - panNormX) * zoom + 0.5f) * w
-        val vy = ((ny.toFloat() - 0.5f - panNormY) * zoom + 0.5f) * h
+    fun normToView(nx: Double, ny: Double, w: Float, h: Float, z: Float = zoom, px: Float = panNormX, py: Float = panNormY): Offset {
+        val vx = ((nx.toFloat() - 0.5f - px) * z + 0.5f) * w
+        val vy = ((ny.toFloat() - 0.5f - py) * z + 0.5f) * h
         return Offset(vx, vy)
     }
 
-    fun findHitShotIndex(nx: Double, ny: Double): Int {
-        val cal = latestAnalysis.calibration
-        val hitThresh = 0.036 / latestZoom
+    fun findHitShotIndexByPx(touchPx: Offset): Int {
+        val w = canvasSize.width.coerceAtLeast(1).toFloat()
+        val h = canvasSize.height.coerceAtLeast(1).toFloat()
+        val a = latestAnalysis
+        val outerR = (a.calibration.radiusNorm * w * latestZoom).toFloat()
+        val halfDiam = a.targetDiameterIn.coerceAtLeast(0.5) / 2.0
+        val bulletR = ((a.caliberDiameterIn.coerceIn(0.17, 0.75) / 2.0 / halfDiam) * outerR).toFloat()
+        val grabR = max(minGrabPx, bulletR + grabPaddingPx)
+
         var bestIdx = -1
-        var bestDist = hitThresh
-        latestAnalysis.shots.forEachIndexed { idx, s ->
-            val d = hypot(s.x - nx, (s.y - ny) / cal.aspectRatio.coerceIn(0.2, 5.0))
+        var bestDist = grabR
+        a.shots.forEachIndexed { idx, s ->
+            val p = normToView(s.x, s.y, w, h, latestZoom, latestPanX, latestPanY)
+            val d = hypot(p.x - touchPx.x, p.y - touchPx.y)
             if (d < bestDist) {
                 bestDist = d
                 bestIdx = idx
@@ -786,10 +879,21 @@ fun TargetOverlayCanvas(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val downPos = down.position
-                    val (downNx, downNy) = viewToNorm(downPos)
-                    val hitIdx = if (toolMode == AnalyzerToolMode.MARK_SHOTS) findHitShotIndex(downNx, downNy) else -1
+                    val hitIdx = if (toolMode == AnalyzerToolMode.MARK_SHOTS) findHitShotIndexByPx(downPos) else -1
+                    // Offset from finger to grabbed shot center so dragging doesn't jump the shot under the finger
+                    val grabOffsetPx = if (hitIdx >= 0) {
+                        val s = latestAnalysis.shots[hitIdx]
+                        val sp = normToView(
+                            s.x, s.y,
+                            canvasSize.width.coerceAtLeast(1).toFloat(),
+                            canvasSize.height.coerceAtLeast(1).toFloat(),
+                            latestZoom, latestPanX, latestPanY
+                        )
+                        sp - downPos
+                    } else {
+                        Offset.Zero
+                    }
 
-                    var loupeOpen = false
                     var multiTouch = false
                     var movedBeyondSlop = false
                     var lastPos = downPos
@@ -797,49 +901,30 @@ fun TargetOverlayCanvas(
                     var lastCentroid = downPos
 
                     while (true) {
-                        val event = if (toolMode == AnalyzerToolMode.MARK_SHOTS && !loupeOpen && !multiTouch) {
-                            withTimeoutOrNull(170L) { awaitPointerEvent() }
-                        } else {
-                            awaitPointerEvent()
-                        }
-
-                        if (event == null) {
-                            // Press-and-hold threshold reached -> open magnifying loupe
-                            loupeOpen = true
-                            val (nx, ny) = viewToNorm(lastPos)
-                            activeLoupe = LoupeState(lastPos, nx, ny, hitIdx)
-                            continue
-                        }
-
+                        val event = awaitPointerEvent()
                         val pressed = event.changes.filter { it.pressed }
-                        if (pressed.isEmpty()) {
-                            if (!multiTouch) {
-                                val inBounds = lastPos.x in 0f..canvasSize.width.toFloat() &&
-                                    lastPos.y in 0f..canvasSize.height.toFloat()
-                                val (endNx, endNy) = viewToNorm(lastPos)
 
-                                when (toolMode) {
-                                    AnalyzerToolMode.MARK_SHOTS -> {
-                                        if (loupeOpen) {
-                                            activeLoupe = null
-                                            if (inBounds) {
-                                                if (hitIdx >= 0) latestMoveShot(hitIdx, endNx, endNy)
-                                                else latestAddShot(endNx, endNy)
+                        if (pressed.isEmpty()) {
+                            if (!multiTouch && !movedBeyondSlop) {
+                                val inBounds = downPos.x in 0f..canvasSize.width.toFloat() &&
+                                    downPos.y in 0f..canvasSize.height.toFloat()
+                                if (inBounds) {
+                                    val (downNx, downNy) = viewToNorm(downPos)
+                                    when (toolMode) {
+                                        AnalyzerToolMode.MARK_SHOTS -> {
+                                            if (hitIdx >= 0) {
+                                                latestSelectShot(hitIdx)
+                                            } else {
+                                                latestAddShot(downNx, downNy)
                                             }
-                                        } else if (inBounds) {
-                                            if (hitIdx >= 0) latestRemoveShot(hitIdx)
-                                            else latestAddShot(downNx, downNy)
                                         }
-                                    }
-                                    AnalyzerToolMode.ALIGN_RING -> {
-                                        if (!movedBeyondSlop && inBounds) {
+                                        AnalyzerToolMode.ALIGN_RING -> {
                                             latestAlignCenter(downNx, downNy)
                                         }
                                     }
-                                    AnalyzerToolMode.PAN_ZOOM -> Unit
                                 }
                             }
-                            activeLoupe = null
+                            activeScope = null
                             break
                         }
 
@@ -848,15 +933,14 @@ fun TargetOverlayCanvas(
                             val centroid = (pressed[0].position + pressed[1].position) / 2f
                             if (!multiTouch) {
                                 multiTouch = true
-                                loupeOpen = false
-                                activeLoupe = null
+                                activeScope = null
                                 lastPinchDist = dist
                                 lastCentroid = centroid
                             } else {
                                 val scaleFactor = if (lastPinchDist > 12f) dist / lastPinchDist else 1f
                                 val delta = centroid - lastCentroid
                                 if (toolMode == AnalyzerToolMode.ALIGN_RING) {
-                                    if (scaleFactor in 0.7f..1.4f && kotlin.math.abs(scaleFactor - 1f) > 0.002f) {
+                                    if (scaleFactor in 0.7f..1.4f && abs(scaleFactor - 1f) > 0.002f) {
                                         latestAlignRadiusScale(scaleFactor.toDouble())
                                     }
                                 } else {
@@ -881,34 +965,47 @@ fun TargetOverlayCanvas(
                             movedBeyondSlop = true
                         }
 
+                        if (!movedBeyondSlop) continue
+
                         when (toolMode) {
                             AnalyzerToolMode.MARK_SHOTS -> {
-                                if (!loupeOpen && movedBeyondSlop) {
-                                    loupeOpen = true
-                                }
-                                if (loupeOpen) {
+                                if (hitIdx >= 0) {
+                                    // Dragging an existing shot marker -> move smoothly + show exact Corner Scope Zoom!
                                     p.consume()
-                                    val (nx, ny) = viewToNorm(lastPos)
-                                    activeLoupe = LoupeState(lastPos, nx, ny, hitIdx)
-                                }
-                            }
-                            AnalyzerToolMode.ALIGN_RING -> {
-                                if (movedBeyondSlop) {
-                                    p.consume()
-                                    val w = canvasSize.width.coerceAtLeast(1).toDouble()
-                                    val h = canvasSize.height.coerceAtLeast(1).toDouble()
-                                    val cal = latestAnalysis.calibration
-                                    latestAlignCenter(
-                                        cal.centerX + deltaPx.x / (w * latestZoom),
-                                        cal.centerY + deltaPx.y / (h * latestZoom)
+                                    val targetPos = lastPos + grabOffsetPx
+                                    val (nx, ny) = viewToNorm(targetPos)
+                                    val clampedX = nx.coerceIn(0.0, 1.0)
+                                    val clampedY = ny.coerceIn(0.0, 1.0)
+                                    latestMoveShot(hitIdx, clampedX, clampedY)
+                                    activeScope = CornerScopeState(
+                                        normX = clampedX,
+                                        normY = clampedY,
+                                        fingerPx = lastPos,
+                                        draggingShotIndex = hitIdx,
+                                        isAlignMode = false
                                     )
-                                }
-                            }
-                            AnalyzerToolMode.PAN_ZOOM -> {
-                                if (movedBeyondSlop && latestZoom > 1f) {
+                                } else if (latestZoom > 1.01f) {
+                                    // Dragging empty background when zoomed in -> PAN (never drops stray dots!)
                                     p.consume()
                                     applyPinchAndPan(1f, deltaPx.x, deltaPx.y)
                                 }
+                                // Dragging empty background at 1x -> let user scroll dialog cleanly without dropping stray dots!
+                            }
+                            AnalyzerToolMode.ALIGN_RING -> {
+                                p.consume()
+                                val w = canvasSize.width.coerceAtLeast(1).toDouble()
+                                val h = canvasSize.height.coerceAtLeast(1).toDouble()
+                                val cal = latestAnalysis.calibration
+                                val nextX = (cal.centerX + deltaPx.x / (w * latestZoom)).coerceIn(0.03, 0.97)
+                                val nextY = (cal.centerY + deltaPx.y / (h * latestZoom)).coerceIn(0.03, 0.97)
+                                latestAlignCenter(nextX, nextY)
+                                activeScope = CornerScopeState(
+                                    normX = nextX,
+                                    normY = nextY,
+                                    fingerPx = lastPos,
+                                    draggingShotIndex = null,
+                                    isAlignMode = true
+                                )
                             }
                         }
                     }
@@ -931,7 +1028,7 @@ fun TargetOverlayCanvas(
                 )
             )
         } else {
-            drawVectorSplatterburstBackground(analysis, w, h, ::normToView)
+            drawVectorSplatterburstBackground(analysis, w, h) { nx, ny, cw, ch -> normToView(nx, ny, cw, ch) }
         }
 
         // 2. Calibrated concentric target rings & red bullseye crosshair
@@ -990,139 +1087,141 @@ fun TargetOverlayCanvas(
         val trueBulletRadiusPx = ((bulletRadiusIn / halfDiam) * outerRadiusPx).toFloat()
         val displayBulletR = max(6.5f, trueBulletRadiusPx)
 
-        val loupe = activeLoupe
         analysis.shots.forEachIndexed { idx, shot ->
-            if (loupe != null && loupe.editingShotIndex == idx) return@forEachIndexed
             val p = normToView(shot.x, shot.y, w, h)
-            drawCircle(color = RangeColors.TacticalOrange.copy(alpha = 0.42f), radius = displayBulletR, center = p)
-            drawCircle(color = Color.White, radius = displayBulletR, center = p, style = Stroke(width = 2f))
-            drawCircle(color = RangeColors.TacticalOrange, radius = 2.4f, center = p)
+            val isSelected = idx == selectedShotIndex
+            val fillColor = if (isSelected) RangeColors.SkyInfo.copy(alpha = 0.35f) else RangeColors.TacticalOrange.copy(alpha = 0.38f)
+            val rimColor = if (isSelected) RangeColors.SkyInfo else Color.White
+            val dotColor = if (isSelected) Color.White else RangeColors.TacticalOrange
+            drawCircle(color = fillColor, radius = displayBulletR, center = p)
+            drawCircle(color = rimColor, radius = displayBulletR, center = p, style = Stroke(width = if (isSelected) 3f else 2f))
+            drawCircle(color = dotColor, radius = 2.5f, center = p)
         }
 
-        // 5. Floating 3.5x Precision Magnifying Loupe while placing or moving a shot
-        if (loupe != null) {
-            val previewPos = normToView(loupe.normX, loupe.normY, w, h)
-            // Subtle preview ring under finger
-            drawCircle(
-                color = RangeColors.TacticalOrange.copy(alpha = 0.6f),
-                radius = displayBulletR,
-                center = previewPos,
-                style = Stroke(width = 2f)
-            )
-            drawMagnifyingLoupe(
+        // 5. Docked Pixel-Exact Corner Scope Zoom PiP while dragging a shot or bullseye center
+        val scope = activeScope
+        if (scope != null && bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
+            drawCornerScopePip(
                 bitmap = bitmap,
                 analysis = analysis,
-                loupe = loupe,
+                scope = scope,
                 canvasW = w,
                 canvasH = h,
-                viewZoom = zoom,
-                outerRadiusPxAt1x = (cal.radiusNorm * w).toFloat()
+                viewZoom = zoom
             )
         }
     }
 }
 
-private fun DrawScope.drawMagnifyingLoupe(
-    bitmap: ImageBitmap?,
+/**
+ * Renders a docked square Picture-in-Picture 2.5x close-up in the top-left corner of the canvas
+ * (automatically shifting to top-right if the user's finger is in the top-left quadrant).
+ * Maps bitmap pixels 1:1 into a square crop so the crosshair aligns with exact sub-pixel accuracy.
+ */
+private fun DrawScope.drawCornerScopePip(
+    bitmap: ImageBitmap,
     analysis: TargetAnalysis,
-    loupe: LoupeState,
+    scope: CornerScopeState,
     canvasW: Float,
     canvasH: Float,
-    viewZoom: Float,
-    outerRadiusPxAt1x: Float
+    viewZoom: Float
 ) {
-    val lensRadius = 58.dp.toPx()
-    val offsetY = 96.dp.toPx()
-    val margin = 8.dp.toPx()
+    val boxSize = 114.dp.toPx().coerceAtMost(min(canvasW, canvasH) * 0.42f)
+    val margin = 10.dp.toPx()
+    val cornerRadius = 12.dp.toPx()
 
-    val cx = loupe.fingerPx.x.coerceIn(lensRadius + margin, (canvasW - lensRadius - margin).coerceAtLeast(lensRadius))
-    val cy = if (loupe.fingerPx.y - offsetY - lensRadius >= margin) {
-        loupe.fingerPx.y - offsetY
-    } else {
-        (loupe.fingerPx.y + offsetY).coerceAtMost((canvasH - lensRadius - margin).coerceAtLeast(lensRadius))
+    val fingerInTopLeft = scope.fingerPx.x < (boxSize + margin * 2.5f) && scope.fingerPx.y < (boxSize + margin * 2.5f)
+    val boxLeft = if (fingerInTopLeft) (canvasW - boxSize - margin).coerceAtLeast(margin) else margin
+    val boxTop = margin
+
+    val bmpW = bitmap.width
+    val bmpH = bitmap.height
+    val imgCx = (scope.normX * bmpW).toFloat()
+    val imgCy = (scope.normY * bmpH).toFloat()
+
+    // Compute a square source crop in bitmap pixels giving ~2.5x magnification over current view
+    val screenPxPerBmpPx = (canvasW * viewZoom) / bmpW.toFloat()
+    val bmpPxAcrossBoxAt1x = boxSize / screenPxPerBmpPx.coerceAtLeast(0.01f)
+    val minCrop = min(48, min(bmpW, bmpH)).coerceAtLeast(8)
+    val maxCrop = min(bmpW, bmpH)
+    val srcSide = (bmpPxAcrossBoxAt1x / 2.5f).roundToInt().coerceIn(minCrop, maxCrop)
+
+    val srcLeft = (imgCx - srcSide / 2f).roundToInt().coerceIn(0, (bmpW - srcSide).coerceAtLeast(0))
+    val srcTop = (imgCy - srcSide / 2f).roundToInt().coerceIn(0, (bmpH - srcSide).coerceAtLeast(0))
+
+    fun bmpToPip(bx: Float, by: Float): Offset {
+        val rx = (bx - srcLeft) / srcSide.toFloat()
+        val ry = (by - srcTop) / srcSide.toFloat()
+        return Offset(boxLeft + rx * boxSize, boxTop + ry * boxSize)
     }
-    val lensCenter = Offset(cx, cy)
 
-    // Tether line from loupe edge to aim point
-    drawLine(
-        color = Color.White.copy(alpha = 0.55f),
-        start = lensCenter,
-        end = loupe.fingerPx,
-        strokeWidth = 1.5f
-    )
+    val boxRect = Rect(boxLeft, boxTop, boxLeft + boxSize, boxTop + boxSize)
+    val clipRoundRect = Path().apply {
+        addRoundRect(RoundRect(boxRect, CornerRadius(cornerRadius, cornerRadius)))
+    }
 
-    val loupeMagnification = 3.5f
-    val totalZoom = viewZoom * loupeMagnification
+    val cal = analysis.calibration
     val halfDiam = analysis.targetDiameterIn.coerceAtLeast(0.5) / 2.0
     val bulletRadiusIn = analysis.caliberDiameterIn.coerceIn(0.17, 0.75) / 2.0
-    val loupeBulletRadiusPx = ((bulletRadiusIn / halfDiam) * outerRadiusPxAt1x * totalZoom).toFloat().coerceIn(5f, lensRadius * 0.85f)
+    val bulletRadiusBmpPx = (cal.radiusNorm * bmpW * (bulletRadiusIn / halfDiam)).toFloat()
+    val bulletRadiusPipPx = ((bulletRadiusBmpPx / srcSide.toFloat()) * boxSize).coerceIn(5f, boxSize * 0.42f)
 
-    // Clipped lens interior
-    val lensPath = Path().apply {
-        addOval(Rect(cx - lensRadius, cy - lensRadius, cx + lensRadius, cy + lensRadius))
-    }
-
-    clipPath(lensPath) {
-        drawRect(
-            color = Color(0xFF101214),
-            topLeft = Offset(cx - lensRadius, cy - lensRadius),
-            size = androidx.compose.ui.geometry.Size(lensRadius * 2f, lensRadius * 2f)
+    clipPath(clipRoundRect) {
+        drawRect(color = Color(0xFF101214), topLeft = Offset(boxLeft, boxTop), size = Size(boxSize, boxSize))
+        drawImage(
+            image = bitmap,
+            srcOffset = IntOffset(srcLeft, srcTop),
+            srcSize = IntSize(srcSide, srcSide),
+            dstOffset = IntOffset(boxLeft.roundToInt(), boxTop.roundToInt()),
+            dstSize = IntSize(boxSize.roundToInt(), boxSize.roundToInt())
         )
 
-        if (bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
-            val normSpanX = (2f * lensRadius) / (canvasW * totalZoom)
-            val normSpanY = (2f * lensRadius) / (canvasH * totalZoom)
-
-            val srcW = (normSpanX * bitmap.width).roundToInt().coerceIn(4, bitmap.width)
-            val srcH = (normSpanY * bitmap.height).roundToInt().coerceIn(4, bitmap.height)
-            val centerImgX = (loupe.normX * bitmap.width).roundToInt()
-            val centerImgY = (loupe.normY * bitmap.height).roundToInt()
-
-            val idealSrcLeft = centerImgX - srcW / 2
-            val idealSrcTop = centerImgY - srcH / 2
-            val clampedSrcLeft = idealSrcLeft.coerceIn(0, (bitmap.width - srcW).coerceAtLeast(0))
-            val clampedSrcTop = idealSrcTop.coerceIn(0, (bitmap.height - srcH).coerceAtLeast(0))
-
-            // Shift destination slightly if source clamped at image boundary so reticle stays aligned with pixels
-            val shiftPxX = ((clampedSrcLeft - idealSrcLeft).toFloat() / srcW.toFloat()) * (lensRadius * 2f)
-            val shiftPxY = ((clampedSrcTop - idealSrcTop).toFloat() / srcH.toFloat()) * (lensRadius * 2f)
-
-            drawImage(
-                image = bitmap,
-                srcOffset = IntOffset(clampedSrcLeft, clampedSrcTop),
-                srcSize = IntSize(srcW, srcH),
-                dstOffset = IntOffset((cx - lensRadius + shiftPxX).roundToInt(), (cy - lensRadius + shiftPxY).roundToInt()),
-                dstSize = IntSize((lensRadius * 2f).roundToInt(), (lensRadius * 2f).roundToInt())
-            )
-        }
-
-        // Draw neighboring shots magnified inside the loupe for ragged one-hole separation
-        analysis.shots.forEachIndexed { idx, s ->
-            if (idx == loupe.editingShotIndex) return@forEachIndexed
-            val dxPx = ((s.x - loupe.normX) * canvasW * totalZoom).toFloat()
-            val dyPx = ((s.y - loupe.normY) * canvasH * totalZoom).toFloat()
-            if (hypot(dxPx, dyPx) <= lensRadius + loupeBulletRadiusPx) {
-                val p = Offset(cx + dxPx, cy + dyPx)
-                drawCircle(color = RangeColors.SkyInfo.copy(alpha = 0.25f), radius = loupeBulletRadiusPx, center = p)
-                drawCircle(color = RangeColors.SkyInfo, radius = loupeBulletRadiusPx, center = p, style = Stroke(width = 1.6f))
-                drawCircle(color = Color.White, radius = 2f, center = p)
+        // Neighboring shots inside the crop so overlapping holes in a ragged cluster align cleanly
+        if (!scope.isAlignMode) {
+            analysis.shots.forEachIndexed { idx, s ->
+                if (idx == scope.draggingShotIndex) return@forEachIndexed
+                val p = bmpToPip((s.x * bmpW).toFloat(), (s.y * bmpH).toFloat())
+                if (p.x in (boxLeft - bulletRadiusPipPx)..(boxLeft + boxSize + bulletRadiusPipPx) &&
+                    p.y in (boxTop - bulletRadiusPipPx)..(boxTop + boxSize + bulletRadiusPipPx)
+                ) {
+                    drawCircle(color = RangeColors.TacticalOrange.copy(alpha = 0.25f), radius = bulletRadiusPipPx, center = p)
+                    drawCircle(color = Color.White.copy(alpha = 0.85f), radius = bulletRadiusPipPx, center = p, style = Stroke(width = 1.5f))
+                    drawCircle(color = RangeColors.TacticalOrange, radius = 2f, center = p)
+                }
             }
         }
 
-        // Center crosshair & true caliber ring
-        drawLine(Color.White.copy(alpha = 0.55f), Offset(cx - lensRadius, cy), Offset(cx - loupeBulletRadiusPx - 3f, cy), strokeWidth = 1f)
-        drawLine(Color.White.copy(alpha = 0.55f), Offset(cx + loupeBulletRadiusPx + 3f, cy), Offset(cx + lensRadius, cy), strokeWidth = 1f)
-        drawLine(Color.White.copy(alpha = 0.55f), Offset(cx, cy - lensRadius), Offset(cx, cy - loupeBulletRadiusPx - 3f), strokeWidth = 1f)
-        drawLine(Color.White.copy(alpha = 0.55f), Offset(cx, cy + loupeBulletRadiusPx + 3f), Offset(cx, cy + lensRadius), strokeWidth = 1f)
+        // Exact crosshair & reticle centered on the dragged point
+        val aimPx = bmpToPip(imgCx, imgCy)
+        val accent = if (scope.isAlignMode) Color(0xFFFF5252) else RangeColors.SkyInfo
+        val gap = if (scope.isAlignMode) 6f else (bulletRadiusPipPx + 3f)
+        drawLine(Color.White.copy(alpha = 0.65f), Offset(boxLeft, aimPx.y), Offset((aimPx.x - gap).coerceAtLeast(boxLeft), aimPx.y), strokeWidth = 1.1f)
+        drawLine(Color.White.copy(alpha = 0.65f), Offset((aimPx.x + gap).coerceAtMost(boxLeft + boxSize), aimPx.y), Offset(boxLeft + boxSize, aimPx.y), strokeWidth = 1.1f)
+        drawLine(Color.White.copy(alpha = 0.65f), Offset(aimPx.x, boxTop), Offset(aimPx.x, (aimPx.y - gap).coerceAtLeast(boxTop)), strokeWidth = 1.1f)
+        drawLine(Color.White.copy(alpha = 0.65f), Offset(aimPx.x, (aimPx.y + gap).coerceAtMost(boxTop + boxSize)), Offset(aimPx.x, boxTop + boxSize), strokeWidth = 1.1f)
 
-        drawCircle(color = RangeColors.TacticalOrange.copy(alpha = 0.22f), radius = loupeBulletRadiusPx, center = lensCenter)
-        drawCircle(color = RangeColors.TacticalOrange, radius = loupeBulletRadiusPx, center = lensCenter, style = Stroke(width = 2.2f))
-        drawCircle(color = Color.White, radius = 2.2f, center = lensCenter)
+        if (!scope.isAlignMode) {
+            drawCircle(color = accent.copy(alpha = 0.18f), radius = bulletRadiusPipPx, center = aimPx)
+            drawCircle(color = accent, radius = bulletRadiusPipPx, center = aimPx, style = Stroke(width = 2.2f))
+        }
+        drawCircle(color = accent, radius = 2.6f, center = aimPx)
     }
 
-    // Outer bezel
-    drawCircle(color = Color.Black.copy(alpha = 0.7f), radius = lensRadius + 2.5f, center = lensCenter, style = Stroke(width = 5f))
-    drawCircle(color = Color.White, radius = lensRadius, center = lensCenter, style = Stroke(width = 2.4f))
+    // Crisp dark + accent scope frame
+    drawRoundRect(
+        color = Color.Black.copy(alpha = 0.75f),
+        topLeft = Offset(boxLeft - 2f, boxTop - 2f),
+        size = Size(boxSize + 4f, boxSize + 4f),
+        cornerRadius = CornerRadius(cornerRadius + 2f, cornerRadius + 2f),
+        style = Stroke(width = 4f)
+    )
+    drawRoundRect(
+        color = if (scope.isAlignMode) Color(0xFFFFEB3B) else RangeColors.SkyInfo,
+        topLeft = Offset(boxLeft, boxTop),
+        size = Size(boxSize, boxSize),
+        cornerRadius = CornerRadius(cornerRadius, cornerRadius),
+        style = Stroke(width = 2.2f)
+    )
 }
 
 private fun DrawScope.drawVectorSplatterburstBackground(
