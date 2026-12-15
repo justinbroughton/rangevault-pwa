@@ -72,8 +72,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.rangevault.domain.PaperTargetCv
 import com.rangevault.domain.SplatterburstCv
 import com.rangevault.domain.TargetAnalyzer
+import com.rangevault.domain.TargetDetectorMode
 import com.rangevault.model.CalibrationMode
 import com.rangevault.model.CaliberSpec
 import com.rangevault.model.Firearm
@@ -166,6 +168,8 @@ fun TargetAnalyzerDialog(
     var panNormX by remember { mutableFloatStateOf(0f) }
     var panNormY by remember { mutableFloatStateOf(0f) }
     var cvSensitivity by remember { mutableFloatStateOf(0.5f) }
+    var detectorMode by remember { mutableStateOf(TargetDetectorMode.AUTO) }
+    var showDetectorControls by remember { mutableStateOf(false) }
     var hasRaggedHint by remember { mutableStateOf(raggedClusterHint) }
     var detectBanner by remember { mutableStateOf<String?>(null) }
 
@@ -246,22 +250,35 @@ fun TargetAnalyzerDialog(
             detectBanner = "Target image unavailable for re-detection."
             return
         }
-        val res = SplatterburstCv.detectSplatterInRoi(
-            bitmap = bmp,
-            calibration = effectiveCalibration,
-            targetDiameterIn = effectiveDiameter,
-            caliberDiameterIn = selectedCaliber.diameterIn,
-            sensitivity = cvSensitivity
-        )
+        val resolvedMode = detectorMode.resolveForPreset(preset)
+        val res = when (resolvedMode) {
+            TargetDetectorMode.SPLATTERBURST -> SplatterburstCv.detectSplatterInRoi(
+                bitmap = bmp,
+                calibration = effectiveCalibration,
+                targetDiameterIn = effectiveDiameter,
+                caliberDiameterIn = selectedCaliber.diameterIn,
+                sensitivity = cvSensitivity
+            )
+            TargetDetectorMode.PAPER_DARK_HOLES,
+            TargetDetectorMode.AUTO -> PaperTargetCv.detectDarkHolesInRoi(
+                bitmap = bmp,
+                preset = preset,
+                calibration = effectiveCalibration,
+                targetDiameterIn = effectiveDiameter,
+                caliberDiameterIn = selectedCaliber.diameterIn,
+                sensitivity = cvSensitivity
+            )
+        }
         shots.clear()
         shots.addAll(res.candidateShots)
         selectedShotIndex = null
         hasRaggedHint = res.hasRaggedCluster
-        val diamLabel = TargetAnalyzer.formatDecimal(effectiveDiameter, if (effectiveDiameter % 1.0 == 0.0) 0 else 1)
+        showDetectorControls = true
+        val modeName = if (resolvedMode == TargetDetectorMode.SPLATTERBURST) "Splatterburst" else "Paper/Cardboard"
         detectBanner = if (res.candidateShots.isEmpty()) {
-            "No chartreuse splatter found inside the $diamLabel\" ring. Raise Sensitivity or tap bullet holes manually."
+            "$modeName detector found 0 holes. Adjust Sensitivity below and tap Re-Detect, or tap holes manually."
         } else {
-            "Re-detected ${res.candidateShots.size} candidate impact(s) inside the $diamLabel\" ring."
+            "$modeName detector found ${res.candidateShots.size} candidate impact(s). Tap any false positive to delete, or drag any shot to fine-tune."
         }
         toolMode = AnalyzerToolMode.MARK_SHOTS
     }
@@ -534,7 +551,7 @@ fun TargetAnalyzerDialog(
                                 onClick = { activateRulerMode() },
                                 label = { Text("2-Pt Ruler") }
                             )
-                            if (decodedBitmap != null && preset.isSplatterburst) {
+                            if (decodedBitmap != null) {
                                 AssistChip(
                                     onClick = { runRoiRedetect() },
                                     label = { Text("Re-Detect", fontWeight = FontWeight.SemiBold) }
@@ -585,6 +602,23 @@ fun TargetAnalyzerDialog(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (showDetectorControls && decodedBitmap != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    DetectorControlsSection(
+                                        preset = preset,
+                                        detectorMode = detectorMode,
+                                        sensitivity = cvSensitivity,
+                                        onModeChanged = { detectorMode = it },
+                                        onSensitivityChanged = { cvSensitivity = it },
+                                        onRedetect = { runRoiRedetect() },
+                                        onHide = { showDetectorControls = false }
+                                    )
+                                }
+                            }
                         }
 
                         if (toolMode == AnalyzerToolMode.ALIGN_RING) {
@@ -614,29 +648,16 @@ fun TargetAnalyzerDialog(
                                         },
                                         valueRange = 0.04f..0.48f
                                     )
-                                    if (decodedBitmap != null && preset.isSplatterburst) {
+                                    if (decodedBitmap != null) {
                                         HorizontalDivider()
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "Splatter Sensitivity (${(cvSensitivity * 100).roundToInt()}%)",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Button(
-                                                onClick = { runRoiRedetect() },
-                                                shape = RoundedCornerShape(10.dp)
-                                            ) {
-                                                Text("Re-Detect Inside Ring", fontWeight = FontWeight.SemiBold)
-                                            }
-                                        }
-                                        Slider(
-                                            value = cvSensitivity,
-                                            onValueChange = { cvSensitivity = it },
-                                            valueRange = 0f..1f
+                                        DetectorControlsSection(
+                                            preset = preset,
+                                            detectorMode = detectorMode,
+                                            sensitivity = cvSensitivity,
+                                            onModeChanged = { detectorMode = it },
+                                            onSensitivityChanged = { cvSensitivity = it },
+                                            onRedetect = { runRoiRedetect() },
+                                            onHide = null
                                         )
                                     }
                                 }
@@ -657,7 +678,7 @@ fun TargetAnalyzerDialog(
                                         color = RangeColors.SkyInfo
                                     )
                                     Text(
-                                        text = "1. Drag cyan handles A & B across any known distance (corner zoom opens while dragging).\n2. Select or type that length in inches.\n3. Tap or drag the red + onto your Point of Aim (POA).",
+                                        text = "1. Drag the cyan & orange dots across any known distance (corner zoom opens while dragging).\n2. Select or type that length in inches.\n3. Tap or drag the red + onto your Point of Aim (POA).",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -697,12 +718,25 @@ fun TargetAnalyzerDialog(
                                             }
                                         }
                                     }
-                                    Button(
-                                        onClick = { toolMode = AnalyzerToolMode.MARK_SHOTS },
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.align(Alignment.End)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("Done Calibrating → Mark Shots", fontWeight = FontWeight.SemiBold)
+                                        if (decodedBitmap != null) {
+                                            OutlinedButton(
+                                                onClick = { runRoiRedetect() },
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) {
+                                                Text("Auto-Detect Holes", fontWeight = FontWeight.SemiBold)
+                                            }
+                                        }
+                                        Button(
+                                            onClick = { toolMode = AnalyzerToolMode.MARK_SHOTS },
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Text("Done → Mark Shots", fontWeight = FontWeight.SemiBold)
+                                        }
                                     }
                                 }
                             }
@@ -854,6 +888,67 @@ fun TargetAnalyzerDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DetectorControlsSection(
+    preset: TargetPreset,
+    detectorMode: TargetDetectorMode,
+    sensitivity: Float,
+    onModeChanged: (TargetDetectorMode) -> Unit,
+    onSensitivityChanged: (Float) -> Unit,
+    onRedetect: () -> Unit,
+    onHide: (() -> Unit)?
+) {
+    val resolved = detectorMode.resolveForPreset(preset)
+    val resolvedName = if (resolved == TargetDetectorMode.SPLATTERBURST) "Splatterburst" else "Paper/Cardboard"
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(if (onHide != null) 12.dp else 0.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Auto-Detect ($resolvedName) • ${(sensitivity * 100).roundToInt()}%",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (onHide != null) {
+                    TextButton(onClick = onHide) {
+                        Text("Hide")
+                    }
+                }
+                Button(
+                    onClick = onRedetect,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Re-Detect", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            TargetDetectorMode.entries.forEach { mode ->
+                FilterChip(
+                    selected = detectorMode == mode,
+                    onClick = { onModeChanged(mode) },
+                    label = { Text(mode.label) }
+                )
+            }
+        }
+        Slider(
+            value = sensitivity,
+            onValueChange = onSensitivityChanged,
+            valueRange = 0f..1f
+        )
     }
 }
 
@@ -1443,17 +1538,17 @@ private fun DrawScope.drawTargetZoneOverlay(
             }
         }
         TargetGeometryType.USPSA_METRIC -> {
-            // D-zone (18"x24"), C-zone (12"x18" + head 6"x6"), A-zone (6"x11" + head 4"x2")
-            drawInchRect(0.0, 0.0, 18.0, 24.0, secondaryColor, 1.4f, dashed = true)
-            drawInchRect(0.0, 0.0, 12.0, 18.0, secondaryColor, 1.6f, dashed = true)
+            // D-zone (18"x23" top at +7.5" shoulder), C-zone (12"x17" + head 6"x6"), A-zone (6"x11" + head 4"x2")
+            drawInchRect(0.0, -4.0, 18.0, 23.0, secondaryColor, 1.4f, dashed = true)
+            drawInchRect(0.0, -1.0, 12.0, 17.0, secondaryColor, 1.6f, dashed = true)
             drawInchRect(0.0, 10.5, 6.0, 6.0, secondaryColor, 1.5f, dashed = true)
             drawInchRect(0.0, 0.0, 6.0, 11.0, primaryColor, if (isAlign) 3f else 2.2f, dashed = false)
             drawInchRect(0.0, 10.5, 4.0, 2.0, primaryColor, 2f, dashed = false)
         }
         TargetGeometryType.IDPA_SILHOUETTE -> {
-            // Outer -3 (18"x24"), Body -1 (12"x18"), Chest -0 (8" circle), Head -0 (6"x6")
-            drawInchRect(0.0, 0.0, 18.0, 24.0, secondaryColor, 1.4f, dashed = true)
-            drawInchRect(0.0, 0.0, 12.0, 18.0, secondaryColor, 1.6f, dashed = true)
+            // Outer -3 (18"x23" top at +7.5" shoulder), Body -1 (12"x17"), Chest -0 (8" circle), Head -0 (6"x6")
+            drawInchRect(0.0, -4.0, 18.0, 23.0, secondaryColor, 1.4f, dashed = true)
+            drawInchRect(0.0, -1.0, 12.0, 17.0, secondaryColor, 1.6f, dashed = true)
             drawInchRect(0.0, 10.5, 6.0, 6.0, primaryColor, 2f, dashed = false)
             drawCircle(primaryColor, radius = 4.0f * pxPerInch, center = centerPx, style = Stroke(width = if (isAlign) 3f else 2.2f))
         }

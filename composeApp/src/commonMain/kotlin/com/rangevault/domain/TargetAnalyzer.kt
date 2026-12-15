@@ -201,30 +201,30 @@ object TargetAnalyzer {
                 }
             }
             TargetGeometryType.USPSA_METRIC -> {
-                // Official USPSA Metric silhouette (POA centered in 6"x11" torso A-zone; head A-box at +10.5" Y)
+                // Official USPSA Metric silhouette (POA centered in 6"x11" torso A-zone; shoulder at +7.5" Y, head at +10.5" Y)
                 val inTorsoA = isInsideRectWithGauge(dxIn, dyIn, 0.0, 0.0, 3.0, 5.5, bulletR)
                 val inHeadA = isInsideRectWithGauge(dxIn, dyIn, 0.0, 10.5, 2.0, 1.0, bulletR)
                 if (inTorsoA || inHeadA) return ShotScoreResult(5, 5, "A")
 
-                val inTorsoC = isInsideRectWithGauge(dxIn, dyIn, 0.0, 0.0, 6.0, 9.0, bulletR)
+                val inTorsoC = isInsideRectWithGauge(dxIn, dyIn, 0.0, -1.0, 6.0, 8.5, bulletR)
                 val inHeadC = isInsideRectWithGauge(dxIn, dyIn, 0.0, 10.5, 3.0, 3.0, bulletR)
                 if (inTorsoC || inHeadC) return ShotScoreResult(3, 5, "C")
 
-                val inTorsoD = isInsideRectWithGauge(dxIn, dyIn, 0.0, 0.0, 9.0, 12.0, bulletR)
+                val inTorsoD = isInsideRectWithGauge(dxIn, dyIn, 0.0, -4.0, 9.0, 11.5, bulletR)
                 if (inTorsoD) return ShotScoreResult(1, 5, "D")
 
                 ShotScoreResult(0, 5, "M")
             }
             TargetGeometryType.IDPA_SILHOUETTE -> {
-                // Official IDPA silhouette (8" chest -0 circle centered at POA, 6"x6" head -0 at +10.5" Y)
+                // Official IDPA silhouette (8" chest -0 circle centered at POA, shoulder at +7.5" Y, 6"x6" head -0 at +10.5" Y)
                 val inChestZero = effR <= 4.0
                 val inHeadZero = isInsideRectWithGauge(dxIn, dyIn, 0.0, 10.5, 3.0, 3.0, bulletR)
                 if (inChestZero || inHeadZero) return ShotScoreResult(5, 5, "-0", pointsDown = 0)
 
-                val inBodyMinus1 = isInsideRectWithGauge(dxIn, dyIn, 0.0, 0.0, 6.0, 9.0, bulletR)
+                val inBodyMinus1 = isInsideRectWithGauge(dxIn, dyIn, 0.0, -1.0, 6.0, 8.5, bulletR)
                 if (inBodyMinus1) return ShotScoreResult(4, 5, "-1", pointsDown = 1)
 
-                val inOuterMinus3 = isInsideRectWithGauge(dxIn, dyIn, 0.0, 0.0, 9.0, 12.0, bulletR)
+                val inOuterMinus3 = isInsideRectWithGauge(dxIn, dyIn, 0.0, -4.0, 9.0, 11.5, bulletR)
                 if (inOuterMinus3) return ShotScoreResult(2, 5, "-3", pointsDown = 3)
 
                 ShotScoreResult(0, 5, "M", pointsDown = 5)
