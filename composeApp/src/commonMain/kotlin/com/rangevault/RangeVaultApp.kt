@@ -2,6 +2,9 @@ package com.rangevault
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +32,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -40,13 +45,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.rangevault.model.MaintenanceLog
 import com.rangevault.model.ServiceType
 import com.rangevault.platform.PlatformBridge
@@ -76,8 +90,24 @@ fun RangeVaultApp(
 
     LaunchedEffect(state.bannerMessage) {
         val msg = state.bannerMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(message = msg, duration = SnackbarDuration.Long)
-        viewModel.dismissBanner()
+        snackbarHostState.currentSnackbarData?.dismiss()
+        val isErrorLike = msg.contains("failed", ignoreCase = true) ||
+            msg.contains("could not", ignoreCase = true) ||
+            msg.contains("error", ignoreCase = true)
+        val autoDismissMs = if (isErrorLike) 4_000L else 2_500L
+        val timerJob = launch {
+            delay(autoDismissMs)
+            snackbarHostState.currentSnackbarData?.dismiss()
+        }
+        try {
+            snackbarHostState.showSnackbar(
+                message = msg,
+                duration = SnackbarDuration.Indefinite
+            )
+        } finally {
+            timerJob.cancel()
+            viewModel.dismissBanner()
+        }
     }
 
     RangeVaultTheme(darkTheme = state.isDarkMode) {
@@ -110,7 +140,7 @@ fun RangeVaultApp(
                         onSetDefaultFirearm = viewModel::setDefaultFirearm,
                         onFinishActiveVisit = viewModel::finishActiveVisit
                     )
-                    SnackbarHost(
+                    SwipeableSnackbarHost(
                         hostState = snackbarHostState,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
@@ -126,7 +156,7 @@ fun RangeVaultApp(
                         onFillIn = viewModel::openEditSessionLogger,
                         onDiscard = viewModel::deleteSession
                     )
-                    SnackbarHost(
+                    SwipeableSnackbarHost(
                         hostState = snackbarHostState,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
@@ -148,7 +178,7 @@ fun RangeVaultApp(
 
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
-                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    snackbarHost = { SwipeableSnackbarHost(snackbarHostState) },
                     topBar = {
                         Column {
                             TopAppBar(
@@ -507,6 +537,46 @@ fun RangeVaultApp(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SwipeableSnackbarHost(
+    hostState: SnackbarHostState,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val dismissThresholdPx = with(density) { 84.dp.toPx() }
+    val fadeDistancePx = with(density) { 200.dp.toPx() }
+
+    SnackbarHost(
+        hostState = hostState,
+        modifier = modifier
+    ) { data ->
+        var offsetX by remember(data) { mutableFloatStateOf(0f) }
+        val alpha = (1f - (abs(offsetX) / fadeDistancePx)).coerceIn(0.25f, 1f)
+
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(offsetX.roundToInt(), 0) }
+                .alpha(alpha)
+                .draggable(
+                    orientation = Orientation.Horizontal,
+                    state = rememberDraggableState { delta ->
+                        offsetX += delta
+                    },
+                    onDragStopped = { velocity ->
+                        if (abs(offsetX) >= dismissThresholdPx || abs(velocity) > 900f) {
+                            data.dismiss()
+                        } else {
+                            offsetX = 0f
+                        }
+                    }
+                )
+                .clickable { data.dismiss() }
+        ) {
+            Snackbar(snackbarData = data)
         }
     }
 }
