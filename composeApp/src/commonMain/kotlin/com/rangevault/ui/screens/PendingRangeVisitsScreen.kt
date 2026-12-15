@@ -185,7 +185,7 @@ fun PendingRangeVisitsScreen(
                             .map { it.firearmNameSnapshot }
                             .filter { it.isNotBlank() }
                             .joinToString(", ")
-                            .ifBlank { "No pistol selected yet" }
+                            .ifBlank { "No firearm selected yet" }
                         Text(
                             text = "Pre-filled: $gunsText (0 rds) — add rounds, ammo, drills, or target photos.",
                             style = MaterialTheme.typography.bodySmall,

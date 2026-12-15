@@ -1079,10 +1079,12 @@ export function saveFirearm(userId, firearmJson, baselineDelta, isNew, onSuccess
     const ref = doc(fbDb, "users", userId, "firearms", firearm.id);
     const batch = writeBatch(fbDb);
     const resolvedDefault = Boolean(firearm.isDefault && firearm.isActive);
+    const isBorrowedOrRented = Boolean(firearm.isBorrowedOrRented);
     if (isNew) {
       batch.set(ref, {
         ...firearm,
         isDefault: resolvedDefault,
+        isBorrowedOrRented,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });
@@ -1097,6 +1099,7 @@ export function saveFirearm(userId, firearmJson, baselineDelta, isNew, onSuccess
         attachmentsConfig: firearm.attachmentsConfig || {},
         isActive: firearm.isActive,
         isDefault: resolvedDefault,
+        isBorrowedOrRented,
         updatedAt: serverTimestamp()
       };
       if (baselineDelta !== 0) {

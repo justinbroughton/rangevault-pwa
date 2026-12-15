@@ -2,6 +2,7 @@ package com.rangevault.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +25,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.CleaningHealthStatus
+import com.rangevault.domain.FirearmCatalog
 import com.rangevault.domain.RoundCountCalculator
 import com.rangevault.model.AttachmentsConfig
 import com.rangevault.model.Firearm
@@ -92,7 +97,7 @@ fun FirearmsScreen(
                 Button(onClick = { showAddDialog = true }, shape = RoundedCornerShape(10.dp)) {
                     Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add Pistol")
+                    Text("Add Firearm")
                 }
             }
         }
@@ -129,7 +134,11 @@ fun FirearmsScreen(
                         verticalAlignment = Alignment.Top
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                itemVerticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(firearm.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 if (firearm.isDefault && firearm.isActive) {
                                     Surface(
@@ -142,6 +151,21 @@ fun FirearmsScreen(
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                if (firearm.isBorrowedOrRented) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = RangeColors.SkyInfo.copy(alpha = 0.16f),
+                                        border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.5f))
+                                    ) {
+                                        Text(
+                                            text = "RENTED / BORROWED",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = RangeColors.SkyInfo,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
@@ -165,68 +189,73 @@ fun FirearmsScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Baseline: ${formatNumber(firearm.baselineRounds)}",
+                                text = if (firearm.isBorrowedOrRented) "Rounds fired" else "Baseline: ${formatNumber(firearm.baselineRounds)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    // Attachments & Carry Setup
-                    val chips = firearm.attachmentsConfig.activeChips()
-                    if (chips.isNotEmpty()) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            chips.forEach { (k, v) ->
-                                Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                    Text(
-                                        text = "$k: $v",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
+                    if (!firearm.isBorrowedOrRented) {
+                        // Attachments & Carry Setup
+                        val chips = firearm.attachmentsConfig.activeChips()
+                        if (chips.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                chips.forEach { (k, v) ->
+                                    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                        Text(
+                                            text = "$k: $v",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    // Cleaning bar
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Since Cleaning", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                text = "${health.roundsSinceCleaning} / ${health.cleaningIntervalRounds} rds (${health.percent}%)",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = healthColor
+                        // Cleaning bar
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Since Cleaning", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    text = "${health.roundsSinceCleaning} / ${health.cleaningIntervalRounds} rds (${health.percent}%)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = healthColor
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { health.progress },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                                color = healthColor,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
                             )
                         }
-                        LinearProgressIndicator(
-                            progress = { health.progress },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                            color = healthColor,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
-                            onClick = { maintenanceDrawerFirearm = firearm },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Icon(RangeIcons.Wrench, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Maintenance (${logs.size})")
+                        if (!firearm.isBorrowedOrRented) {
+                            OutlinedButton(
+                                onClick = { maintenanceDrawerFirearm = firearm },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Icon(RangeIcons.Wrench, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Maintenance (${logs.size})")
+                            }
                         }
                         OutlinedButton(
                             onClick = { editingFirearm = firearm },
+                            modifier = if (firearm.isBorrowedOrRented) Modifier.fillMaxWidth() else Modifier,
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Icon(RangeIcons.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Edit Gear")
+                            Text("Edit Firearm")
                         }
                     }
 
@@ -237,7 +266,7 @@ fun FirearmsScreen(
                         ) {
                             Icon(RangeIcons.Target, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Set as Default Pistol for New Sessions", style = MaterialTheme.typography.labelMedium)
+                            Text("Set as Default Firearm for New Sessions", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -268,7 +297,6 @@ fun FirearmsScreen(
     }
 
     maintenanceDrawerFirearm?.let { gun ->
-        // Always grab latest live snapshot of firearm so lifetimeRounds / roundsSinceCleaning refresh immediately
         val liveGun = state.firearms.find { it.id == gun.id } ?: gun
         val gunLogs = state.maintenanceLogs.filter { it.firearmId == liveGun.id }
         MaintenanceDrawerDialog(
@@ -286,10 +314,49 @@ private fun FirearmEditorDialog(
     onDismiss: () -> Unit,
     onSave: (Firearm) -> Unit
 ) {
-    var name by remember { mutableStateOf(initial?.name.orEmpty()) }
-    var manufacturer by remember { mutableStateOf(initial?.manufacturer.orEmpty()) }
-    var model by remember { mutableStateOf(initial?.model.orEmpty()) }
+    val initialMfgMatch = remember(initial) { FirearmCatalog.findManufacturerMatch(initial?.manufacturer) }
+    val initialIsCustomMfg = remember(initial) {
+        initial != null && !initial.manufacturer.isNullOrBlank() && initialMfgMatch == null
+    }
+    var selectedMfgChoice by remember {
+        mutableStateOf(
+            when {
+                initialMfgMatch != null -> initialMfgMatch
+                initialIsCustomMfg -> FirearmCatalog.OTHER_OPTION
+                else -> ""
+            }
+        )
+    }
+    var customManufacturer by remember {
+        mutableStateOf(if (initialIsCustomMfg) initial?.manufacturer.orEmpty() else "")
+    }
+
+    val initialModelMatch = remember(initial, initialMfgMatch) {
+        if (initialMfgMatch != null) FirearmCatalog.findModelMatch(initialMfgMatch, initial?.model) else null
+    }
+    val initialIsCustomModel = remember(initial, initialMfgMatch, initialModelMatch) {
+        initial != null && !initial.model.isNullOrBlank() && initialModelMatch == null
+    }
+    var selectedModelChoice by remember {
+        mutableStateOf(
+            when {
+                initialModelMatch != null -> initialModelMatch.model
+                initialIsCustomModel -> FirearmCatalog.OTHER_OPTION
+                else -> ""
+            }
+        )
+    }
+    var customModel by remember {
+        mutableStateOf(if (initialIsCustomModel) initial?.model.orEmpty() else "")
+    }
+
+    var nickname by remember { mutableStateOf(initial?.name.orEmpty()) }
+    var nicknameManuallyEdited by remember { mutableStateOf(initial != null) }
+
     var caliber by remember { mutableStateOf(initial?.caliber ?: "9mm") }
+    var caliberManuallyEdited by remember { mutableStateOf(initial != null) }
+
+    var isBorrowedOrRented by remember { mutableStateOf(initial?.isBorrowedOrRented ?: false) }
     var baselineText by remember { mutableStateOf((initial?.baselineRounds ?: 0).toString()) }
     var intervalText by remember { mutableStateOf((initial?.cleaningIntervalRounds ?: 500).toString()) }
     var isActive by remember { mutableStateOf(initial?.isActive ?: true) }
@@ -298,14 +365,35 @@ private fun FirearmEditorDialog(
     var light by remember { mutableStateOf(initial?.attachmentsConfig?.light.orEmpty()) }
     var holster by remember { mutableStateOf(initial?.attachmentsConfig?.holster.orEmpty()) }
     var carryPosition by remember { mutableStateOf(initial?.attachmentsConfig?.carryPosition.orEmpty()) }
+
+    var mfgMenuOpen by remember { mutableStateOf(false) }
+    var modelMenuOpen by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val parsedBaseline = baselineText.toIntOrNull() ?: 0
-    val baselineDelta = if (initial != null) RoundCountCalculator.calculateBaselineDelta(initial.baselineRounds, parsedBaseline) else 0
+    val isCustomMfg = selectedMfgChoice == FirearmCatalog.OTHER_OPTION
+    val resolvedManufacturer = if (isCustomMfg) customManufacturer.trim() else selectedMfgChoice.trim()
+    val availableModels = remember(selectedMfgChoice) {
+        if (isCustomMfg || selectedMfgChoice.isBlank()) emptyList()
+        else FirearmCatalog.modelsForManufacturer(selectedMfgChoice)
+    }
+    val isCustomModel = isCustomMfg || selectedModelChoice == FirearmCatalog.OTHER_OPTION || (selectedMfgChoice.isNotBlank() && availableModels.isEmpty())
+    val resolvedModel = if (isCustomModel) customModel.trim() else selectedModelChoice.trim()
+    val defaultNick = FirearmCatalog.defaultNickname(resolvedManufacturer, resolvedModel)
+
+    fun syncAutoNickname(nextMfg: String, nextModel: String) {
+        if (!nicknameManuallyEdited) {
+            nickname = FirearmCatalog.defaultNickname(nextMfg, nextModel)
+        }
+    }
+
+    val parsedBaseline = if (isBorrowedOrRented) (initial?.baselineRounds ?: 0) else (baselineText.toIntOrNull() ?: 0)
+    val baselineDelta = if (initial != null && !isBorrowedOrRented) {
+        RoundCountCalculator.calculateBaselineDelta(initial.baselineRounds, parsedBaseline)
+    } else 0
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Add Firearm Profile" else "Edit ${initial.name}") },
+        title = { Text(if (initial == null) "Add Firearm" else "Edit ${initial.name}") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -314,66 +402,248 @@ private fun FirearmEditorDialog(
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
+
+                // 1. Manufacturer Dropdown (+ Other / Custom)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { mfgMenuOpen = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Manufacturer",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = selectedMfgChoice.ifBlank { "Select Manufacturer..." },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (selectedMfgChoice.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Icon(RangeIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = mfgMenuOpen,
+                        onDismissRequest = { mfgMenuOpen = false },
+                        modifier = Modifier.heightIn(max = 320.dp)
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(FirearmCatalog.OTHER_OPTION, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) },
+                            onClick = {
+                                selectedMfgChoice = FirearmCatalog.OTHER_OPTION
+                                selectedModelChoice = FirearmCatalog.OTHER_OPTION
+                                mfgMenuOpen = false
+                                syncAutoNickname(customManufacturer, customModel)
+                            }
+                        )
+                        HorizontalDivider()
+                        FirearmCatalog.manufacturerNames.forEach { mfg ->
+                            DropdownMenuItem(
+                                text = { Text(mfg) },
+                                onClick = {
+                                    val changed = selectedMfgChoice != mfg
+                                    selectedMfgChoice = mfg
+                                    if (changed) {
+                                        selectedModelChoice = ""
+                                        customModel = ""
+                                    }
+                                    mfgMenuOpen = false
+                                    syncAutoNickname(mfg, if (changed) "" else resolvedModel)
+                                }
+                            )
+                        }
+                    }
+                }
+
+                if (isCustomMfg) {
+                    OutlinedTextField(
+                        value = customManufacturer,
+                        onValueChange = {
+                            customManufacturer = it
+                            syncAutoNickname(it, resolvedModel)
+                        },
+                        label = { Text("Custom Manufacturer") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                // 2. Model Dropdown (when catalog Manufacturer selected) or Custom Model input
+                if (!isCustomMfg && availableModels.isNotEmpty()) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { modelMenuOpen = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Model",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = selectedModelChoice.ifBlank { "Select Model..." },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (selectedModelChoice.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                Icon(RangeIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = modelMenuOpen,
+                            onDismissRequest = { modelMenuOpen = false },
+                            modifier = Modifier.heightIn(max = 320.dp)
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(FirearmCatalog.OTHER_OPTION, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) },
+                                onClick = {
+                                    selectedModelChoice = FirearmCatalog.OTHER_OPTION
+                                    modelMenuOpen = false
+                                    syncAutoNickname(resolvedManufacturer, customModel)
+                                }
+                            )
+                            HorizontalDivider()
+                            availableModels.forEach { opt ->
+                                DropdownMenuItem(
+                                    text = { Text("${opt.model} (${opt.defaultCaliber})") },
+                                    onClick = {
+                                        selectedModelChoice = opt.model
+                                        if (!caliberManuallyEdited) {
+                                            caliber = opt.defaultCaliber
+                                        }
+                                        modelMenuOpen = false
+                                        syncAutoNickname(resolvedManufacturer, opt.model)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (isCustomModel) {
+                    OutlinedTextField(
+                        value = customModel,
+                        onValueChange = {
+                            customModel = it
+                            syncAutoNickname(resolvedManufacturer, it)
+                        },
+                        label = { Text(if (isCustomMfg) "Model" else "Custom Model") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                // 3. Nickname (below Manufacturer & Model, defaults to "<Manufacturer> <Model>")
                 OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Pistol Name *") },
+                    value = nickname,
+                    onValueChange = {
+                        nickname = it
+                        nicknameManuallyEdited = it.isNotBlank() && it.trim() != defaultNick
+                    },
+                    label = { Text("Nickname") },
+                    placeholder = { Text(defaultNick.ifBlank { "e.g., Justin's Staccato" }) },
+                    supportingText = if (defaultNick.isNotBlank() && nickname.isBlank()) {
+                        { Text("Defaults to \"$defaultNick\"") }
+                    } else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = manufacturer,
-                        onValueChange = { manufacturer = it },
-                        label = { Text("Manufacturer") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = model,
-                        onValueChange = { model = it },
-                        label = { Text("Model") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+
+                // 4. Caliber (+ Clean Interval when owned)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = caliber,
-                        onValueChange = { caliber = it },
+                        onValueChange = {
+                            caliber = it
+                            caliberManuallyEdited = true
+                        },
                         label = { Text("Caliber") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
-                        value = intervalText,
-                        onValueChange = { intervalText = it.filter(Char::isDigit) },
-                        label = { Text("Clean Interval") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                OutlinedTextField(
-                    value = baselineText,
-                    onValueChange = { baselineText = it.filter(Char::isDigit) },
-                    label = { Text("Baseline Rounds (prior to app)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (initial != null && baselineDelta != 0) {
-                    val sign = if (baselineDelta > 0) "+" else ""
-                    Text(
-                        text = "Lifetime rounds will adjust by $sign$baselineDelta (to ${(initial.lifetimeRounds + baselineDelta).coerceAtLeast(0)}).",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    if (!isBorrowedOrRented) {
+                        OutlinedTextField(
+                            value = intervalText,
+                            onValueChange = { intervalText = it.filter(Char::isDigit) },
+                            label = { Text("Clean Interval") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
 
-                HorizontalDivider()
-                Text("Attachments & Carry Setup", style = MaterialTheme.typography.labelLarge)
-                OutlinedTextField(value = light, onValueChange = { light = it }, label = { Text("Weapon Light") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = holster, onValueChange = { holster = it }, label = { Text("Holster") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = carryPosition, onValueChange = { carryPosition = it }, label = { Text("Carry Position (e.g., AIWB, OWB)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                // 5. Rented / Borrowed Toggle
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isBorrowedOrRented) RangeColors.SkyInfo.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isBorrowedOrRented) RangeColors.SkyInfo.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Switch(
+                            checked = isBorrowedOrRented,
+                            onCheckedChange = { isBorrowedOrRented = it }
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Rented / Borrowed Firearm",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Tracks rounds you fire without cleaning alerts, maintenance logs, baseline rounds, or carry gear.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                if (!isBorrowedOrRented) {
+                    OutlinedTextField(
+                        value = baselineText,
+                        onValueChange = { baselineText = it.filter(Char::isDigit) },
+                        label = { Text("Baseline Rounds (prior to app)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (initial != null && baselineDelta != 0) {
+                        val sign = if (baselineDelta > 0) "+" else ""
+                        Text(
+                            text = "Lifetime rounds will adjust by $sign$baselineDelta (to ${(initial.lifetimeRounds + baselineDelta).coerceAtLeast(0)}).",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    HorizontalDivider()
+                    Text("Attachments & Carry Setup", style = MaterialTheme.typography.labelLarge)
+                    OutlinedTextField(value = light, onValueChange = { light = it }, label = { Text("Weapon Light") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = holster, onValueChange = { holster = it }, label = { Text("Holster") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = carryPosition, onValueChange = { carryPosition = it }, label = { Text("Carry Position (e.g., AIWB, OWB)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Switch(
@@ -389,32 +659,38 @@ private fun FirearmEditorDialog(
                 if (isActive) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Switch(checked = isDefault, onCheckedChange = { isDefault = it })
-                        Text("Default pistol when logging new sessions")
+                        Text("Default firearm when logging new sessions")
                     }
                 }
             }
         },
         confirmButton = {
             Button(onClick = {
-                if (name.isBlank()) {
-                    error = "Firearm name is required."
+                val finalNickname = nickname.trim().ifBlank { defaultNick }
+                if (finalNickname.isBlank()) {
+                    error = "Select a Manufacturer & Model or enter a Nickname."
                     return@Button
                 }
                 onSave(
                     (initial ?: Firearm()).copy(
-                        name = name.trim(),
-                        manufacturer = manufacturer.trim().takeIf { it.isNotEmpty() },
-                        model = model.trim().takeIf { it.isNotEmpty() },
+                        name = finalNickname,
+                        manufacturer = resolvedManufacturer.takeIf { it.isNotEmpty() },
+                        model = resolvedModel.takeIf { it.isNotEmpty() },
                         caliber = caliber.trim().ifEmpty { "9mm" },
                         baselineRounds = parsedBaseline.coerceAtLeast(0),
                         cleaningIntervalRounds = (intervalText.toIntOrNull() ?: 500).coerceAtLeast(1),
-                        attachmentsConfig = AttachmentsConfig(
-                            light = light.trim(),
-                            holster = holster.trim(),
-                            carryPosition = carryPosition.trim()
-                        ),
+                        attachmentsConfig = if (isBorrowedOrRented) {
+                            AttachmentsConfig()
+                        } else {
+                            AttachmentsConfig(
+                                light = light.trim(),
+                                holster = holster.trim(),
+                                carryPosition = carryPosition.trim()
+                            )
+                        },
                         isActive = isActive,
-                        isDefault = isDefault && isActive
+                        isDefault = isDefault && isActive,
+                        isBorrowedOrRented = isBorrowedOrRented
                     )
                 )
             }) {
@@ -484,7 +760,7 @@ private fun MaintenanceDrawerDialog(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Wear notes, spring swap, battery, etc.") },
+                    label = { Text("Wear notes, spring swap, etc.") },
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -520,7 +796,11 @@ private fun MaintenanceDrawerDialog(
                 HorizontalDivider()
                 Text("Service History (${logs.size})", style = MaterialTheme.typography.titleSmall)
                 if (logs.isEmpty()) {
-                    Text("No service logs recorded yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = "No maintenance logs recorded yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 } else {
                     logs.forEach { log ->
                         Surface(
@@ -528,16 +808,16 @@ private fun MaintenanceDrawerDialog(
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("${log.serviceType.label} • ${log.serviceDate}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-                                    Text("@ ${formatNumber(log.roundCountAtService)} rds", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    Text(log.serviceType.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                    Text("${log.serviceDate} • ${formatNumber(log.roundCountAtService)} rds", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 log.productsUsed?.let {
-                                    Text("Products: $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Products: $it", style = MaterialTheme.typography.bodySmall)
                                 }
                                 log.notes?.let {
-                                    Text(it, style = MaterialTheme.typography.bodySmall)
+                                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -546,7 +826,7 @@ private fun MaintenanceDrawerDialog(
             }
         },
         confirmButton = {
-            OutlinedButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text("Done") }
         }
     )
 }

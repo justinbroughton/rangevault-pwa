@@ -111,7 +111,7 @@ fun DataImportExportScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Bulk CSV Importer", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "Consecutive rows sharing (date, session_type, location) are grouped into a single multi-pistol / multi-drill session and deduplicated deterministically via SHA-256 importHash.",
+                        text = "Consecutive rows sharing (date, session_type, location) are grouped into a single multi-firearm / multi-drill session and deduplicated deterministically via SHA-256 importHash.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

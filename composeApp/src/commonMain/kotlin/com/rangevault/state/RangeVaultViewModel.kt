@@ -627,7 +627,7 @@ class RangeVaultViewModel(
         scope.launch {
             repo.saveFirearm(firearm)
                 .onSuccess { saved ->
-                    val suffix = if (saved.isDefault) " (Default pistol)" else ""
+                    val suffix = if (saved.isDefault) " (Default firearm)" else ""
                     _uiState.update { it.copy(bannerMessage = "Saved firearm profile: ${saved.name}$suffix") }
                 }
                 .onFailure { err ->
@@ -638,14 +638,14 @@ class RangeVaultViewModel(
 
     fun setDefaultFirearm(firearmId: String) {
         val repo = repository ?: return
-        val name = _uiState.value.firearms.find { it.id == firearmId }?.name ?: "selected pistol"
+        val name = _uiState.value.firearms.find { it.id == firearmId }?.name ?: "selected firearm"
         scope.launch {
             repo.setDefaultFirearm(firearmId)
                 .onSuccess {
-                    _uiState.update { it.copy(bannerMessage = "Default pistol set to $name.") }
+                    _uiState.update { it.copy(bannerMessage = "Default firearm set to $name.") }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = "Could not set default pistol: ${err.message}") }
+                    _uiState.update { it.copy(bannerMessage = "Could not set default firearm: ${err.message}") }
                 }
         }
     }

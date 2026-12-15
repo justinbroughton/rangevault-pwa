@@ -653,11 +653,13 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
         }
         let isActive = (map["isActive"] as? Bool) ?? true
         let isDefault = ((map["isDefault"] as? Bool) ?? false) && isActive
+        let isBorrowedOrRented = (map["isBorrowedOrRented"] as? Bool) ?? false
         let ref = db.collection("users").document(userId).collection("firearms").document(id)
         let batch = db.batch()
 
         if isNew {
             map["isDefault"] = isDefault
+            map["isBorrowedOrRented"] = isBorrowedOrRented
             map["createdAt"] = FieldValue.serverTimestamp()
             map["updatedAt"] = FieldValue.serverTimestamp()
             batch.setData(map, forDocument: ref)
@@ -672,6 +674,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
                 "attachmentsConfig": map["attachmentsConfig"] ?? [String: Any](),
                 "isActive": isActive,
                 "isDefault": isDefault,
+                "isBorrowedOrRented": isBorrowedOrRented,
                 "updatedAt": FieldValue.serverTimestamp()
             ]
             if baselineDelta != 0 {

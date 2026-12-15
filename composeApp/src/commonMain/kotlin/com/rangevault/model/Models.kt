@@ -77,6 +77,7 @@ data class Firearm(
     val attachmentsConfig: AttachmentsConfig = AttachmentsConfig(),
     val isActive: Boolean = true,
     val isDefault: Boolean = false,
+    val isBorrowedOrRented: Boolean = false,
     val createdAt: String? = null,
     val updatedAt: String? = null
 )

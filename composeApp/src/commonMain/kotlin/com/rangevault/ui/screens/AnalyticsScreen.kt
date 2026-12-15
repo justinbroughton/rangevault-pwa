@@ -162,7 +162,7 @@ fun AnalyticsScreen(
                         FilterChip(
                             selected = selectedFirearmId == null,
                             onClick = { selectedFirearmId = null; selectedPointIdx = null },
-                            label = { Text("All Pistols") }
+                            label = { Text("All Firearms") }
                         )
                         state.firearms.forEach { gun ->
                             FilterChip(

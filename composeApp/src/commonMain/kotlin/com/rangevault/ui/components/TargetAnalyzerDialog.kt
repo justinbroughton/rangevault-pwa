@@ -892,10 +892,10 @@ fun TargetAnalyzerDialog(
                                     }
 
                                     if (firearms.isNotEmpty()) {
-                                        val selectedGunName = firearms.firstOrNull { it.id == selectedFirearmId }?.name ?: "Select Pistol"
+                                        val selectedGunName = firearms.firstOrNull { it.id == selectedFirearmId }?.name ?: "Select Firearm"
                                         Box {
                                             OutlinedButton(onClick = { firearmMenuOpen = true }, shape = RoundedCornerShape(10.dp)) {
-                                                Text("Pistol: $selectedGunName")
+                                                Text("Firearm: $selectedGunName")
                                                 Spacer(Modifier.width(4.dp))
                                                 Icon(RangeIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
                                             }
@@ -1111,19 +1111,20 @@ private fun DetectorControlsSection(
             Text(
                 text = "Auto-Detect ($resolvedName) • ${(sensitivity * 100).roundToInt()}%",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (onHide != null) {
                     TextButton(onClick = onHide) {
-                        Text("Hide")
+                        Text("Hide", maxLines = 1)
                     }
                 }
                 Button(
                     onClick = onRedetect,
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Re-Detect", fontWeight = FontWeight.SemiBold)
+                    Text("Re-Detect", fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }

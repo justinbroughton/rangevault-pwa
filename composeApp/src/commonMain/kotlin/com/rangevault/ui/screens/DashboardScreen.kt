@@ -138,7 +138,7 @@ fun DashboardScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Text(
-                        text = "No active firearms yet. Add your pistols in the Firearms tab or import a CSV.",
+                        text = "No active firearms yet. Add your firearms in the Firearms tab or import a CSV.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp)
@@ -197,7 +197,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Filtered by pistol: $gunName",
+                        text = "Filtered by firearm: $gunName",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -408,7 +408,7 @@ private fun FirearmSummaryCard(
     }
     val borderColor = if (isSelectedFilter) {
         MaterialTheme.colorScheme.primary
-    } else if (health.status == CleaningHealthStatus.DUE) {
+    } else if (!firearm.isBorrowedOrRented && health.status == CleaningHealthStatus.DUE) {
         RangeColors.AlertCrimson.copy(alpha = 0.6f)
     } else {
         MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
@@ -464,6 +464,21 @@ private fun FirearmSummaryCard(
                                 )
                             }
                         }
+                        if (firearm.isBorrowedOrRented) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = RangeColors.SkyInfo.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.5f))
+                            ) {
+                                Text(
+                                    text = "RENTED / BORROWED",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = RangeColors.SkyInfo,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
                     val subtitle = listOfNotNull(firearm.manufacturer, firearm.model)
                         .filter { it.isNotBlank() }
@@ -485,93 +500,95 @@ private fun FirearmSummaryCard(
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "lifetime rds",
+                        text = if (firearm.isBorrowedOrRented) "rounds fired" else "lifetime rds",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            // Active Gear Chips
-            val gearChips = firearm.attachmentsConfig.activeChips()
-            if (gearChips.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    gearChips.forEach { (k, v) ->
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)
-                        ) {
-                            Text(
-                                text = "$k: $v",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Cleaning Health Bar
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (health.status != CleaningHealthStatus.OK) {
-                            Icon(
-                                imageVector = RangeIcons.Warning,
-                                contentDescription = "Cleaning alert",
-                                tint = healthColor,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                        val statusTag = when (health.status) {
-                            CleaningHealthStatus.DUE -> "Cleaning Due (${health.percent}%)"
-                            CleaningHealthStatus.WARNING -> "Clean Soon (${health.percent}%)"
-                            CleaningHealthStatus.OK -> "Cleaning Health"
-                        }
-                        Text(
-                            text = statusTag,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (health.status == CleaningHealthStatus.OK) MaterialTheme.colorScheme.onSurfaceVariant else healthColor
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "${health.roundsSinceCleaning} / ${health.cleaningIntervalRounds} rds",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = healthColor
-                        )
-                        if (health.status != CleaningHealthStatus.OK) {
+            if (!firearm.isBorrowedOrRented) {
+                // Active Gear Chips
+                val gearChips = firearm.attachmentsConfig.activeChips()
+                if (gearChips.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        gearChips.forEach { (k, v) ->
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = healthColor.copy(alpha = 0.16f),
-                                modifier = Modifier.clickable(onClick = onQuickClean)
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)
                             ) {
                                 Text(
-                                    text = "Log Clean",
+                                    text = "$k: $v",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = healthColor,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
                         }
                     }
                 }
-                LinearProgressIndicator(
-                    progress = { health.progress },
-                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
-                    color = healthColor,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+
+                // Cleaning Health Bar
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (health.status != CleaningHealthStatus.OK) {
+                                Icon(
+                                    imageVector = RangeIcons.Warning,
+                                    contentDescription = "Cleaning alert",
+                                    tint = healthColor,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                            val statusTag = when (health.status) {
+                                CleaningHealthStatus.DUE -> "Cleaning Due (${health.percent}%)"
+                                CleaningHealthStatus.WARNING -> "Clean Soon (${health.percent}%)"
+                                CleaningHealthStatus.OK -> "Cleaning Health"
+                            }
+                            Text(
+                                text = statusTag,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (health.status == CleaningHealthStatus.OK) MaterialTheme.colorScheme.onSurfaceVariant else healthColor
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "${health.roundsSinceCleaning} / ${health.cleaningIntervalRounds} rds",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = healthColor
+                            )
+                            if (health.status != CleaningHealthStatus.OK) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = healthColor.copy(alpha = 0.16f),
+                                    modifier = Modifier.clickable(onClick = onQuickClean)
+                                ) {
+                                    Text(
+                                        text = "Log Clean",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = healthColor,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    LinearProgressIndicator(
+                        progress = { health.progress },
+                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
+                        color = healthColor,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                }
             }
         }
     }

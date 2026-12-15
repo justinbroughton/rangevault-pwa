@@ -484,7 +484,7 @@ fun SessionLoggerScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Pistols Used (${entries.size})", style = MaterialTheme.typography.titleMedium)
+                    Text("Firearms Used (${entries.size})", style = MaterialTheme.typography.titleMedium)
                     BoxDropdownAddPistol(
                         expanded = showAddPistolMenu,
                         onExpand = { showAddPistolMenu = true },
@@ -818,7 +818,7 @@ private fun BoxDropdownAddPistol(
         OutlinedButton(onClick = onExpand, shape = RoundedCornerShape(10.dp)) {
             Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Add Pistol")
+            Text("Add Firearm")
         }
         DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
             if (firearms.isEmpty()) {
@@ -934,7 +934,7 @@ private fun PistolEntryEditorCard(
 
                 if (canRemove) {
                     IconButton(onClick = onRemove) {
-                        Icon(RangeIcons.Close, contentDescription = "Remove pistol")
+                        Icon(RangeIcons.Close, contentDescription = "Remove firearm")
                     }
                 }
             }

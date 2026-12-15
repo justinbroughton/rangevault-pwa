@@ -147,7 +147,7 @@ fun RangesScreen(
                             geo.isFullyReady && readyCount == 0 ->
                                 "Background location is enabled. Add a map address or GPS coordinates to a range below to start 500-ft arrival/departure tracking."
                             geo.isFullyReady ->
-                                "Arriving within 500 ft of a tracked range for 3 minutes automatically starts a live session with your default pistol (0 rds), and leaving stops the clock."
+                                "Arriving within 500 ft of a tracked range for 3 minutes automatically starts a live session with your default firearm (0 rds), and leaving stops the clock."
                             geo.hasForegroundPermission && !geo.hasBackgroundPermission ->
                                 "Almost ready — tap below and choose 'Always' / 'Allow all the time' so RangeVault can start & stop the clock when the app is closed."
                             else ->
