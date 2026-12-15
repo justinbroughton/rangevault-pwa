@@ -560,6 +560,7 @@ private fun RangeEditorDialog(
     var notes by remember { mutableStateOf(initial?.notes.orEmpty()) }
 
     var searchQuery by remember { mutableStateOf(initial?.address?.ifBlank { null } ?: initial?.name.orEmpty()) }
+    var searchQueryEditedManually by remember { mutableStateOf(!initial?.address.isNullOrBlank()) }
     var searchResults by remember { mutableStateOf<List<RangeSearchResult>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var savingWithGeocode by remember { mutableStateOf(false) }
@@ -614,7 +615,9 @@ private fun RangeEditorDialog(
                         value = name,
                         onValueChange = {
                             name = it
-                            if (searchQuery.isBlank()) searchQuery = it
+                            if (!searchQueryEditedManually) {
+                                searchQuery = it
+                            }
                         },
                         label = { Text("Range Name *") },
                         singleLine = true,
@@ -632,7 +635,10 @@ private fun RangeEditorDialog(
                     ) {
                         OutlinedTextField(
                             value = searchQuery,
-                            onValueChange = { searchQuery = it },
+                            onValueChange = {
+                                searchQuery = it
+                                searchQueryEditedManually = it.isNotBlank() && it != name
+                            },
                             label = { Text("Search name or street address") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)

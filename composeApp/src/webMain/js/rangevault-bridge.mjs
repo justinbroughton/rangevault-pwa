@@ -1463,27 +1463,47 @@ function haversineMiles(lat1, lon1, lat2, lon2) {
 export function findNearbyRanges(latitude, longitude, radiusMiles, onResults, onError) {
   (async () => {
     const safeMiles = Math.max(5, Math.min(100, Number(radiusMiles) || 50));
-    const radiusMeters = Math.round(safeMiles * 1609.344);
+    const dLat = safeMiles / 69.0;
+    const cosLat = Math.max(0.15, Math.cos((latitude * Math.PI) / 180));
+    const dLon = safeMiles / (69.0 * cosLat);
+    const minLat = Math.max(-89.9, latitude - dLat);
+    const maxLat = Math.min(89.9, latitude + dLat);
+    const minLon = Math.max(-179.9, longitude - dLon);
+    const maxLon = Math.min(179.9, longitude + dLon);
+    const photonBbox = `${minLon.toFixed(4)},${minLat.toFixed(4)},${maxLon.toFixed(4)},${maxLat.toFixed(4)}`;
+    const overpassBbox = `${minLat.toFixed(4)},${minLon.toFixed(4)},${maxLat.toFixed(4)},${maxLon.toFixed(4)}`;
+
     const combined = [];
     const seenCoords = new Set();
     const seenNames = new Set();
     let hadSuccess = false;
 
-    const isExcluded = (name, tags = "") => {
-      const lower = `${name} ${tags}`.toLowerCase();
+    const excludedOsmKeys = new Set(["highway", "waterway", "natural", "place", "boundary", "railway", "landuse"]);
+    const excludedOsmValues = new Set(["pier", "ruins", "footway", "residential", "unclassified", "road", "path", "track"]);
+
+    const isExcluded = (name, osmKey = "", osmValue = "") => {
+      if (excludedOsmKeys.has(String(osmKey).toLowerCase())) return true;
+      if (excludedOsmValues.has(String(osmValue).toLowerCase())) return true;
+      const lower = `${name} ${osmKey} ${osmValue}`.toLowerCase();
       return (
         lower.includes("golf") ||
         lower.includes("driving range") ||
         lower.includes("archery") ||
         lower.includes("paintball") ||
         lower.includes("airsoft") ||
-        lower.includes("laser tag")
+        lower.includes("laser tag") ||
+        lower.includes("nerf") ||
+        lower.includes("bb gun") ||
+        lower.includes("bb  gun") ||
+        lower.includes("pier") ||
+        lower.includes("ruins") ||
+        lower.includes("bocce")
       );
     };
 
-    const pushUnique = (name, address, lat, lon, tags = "") => {
+    const pushUnique = (name, address, lat, lon, osmKey = "", osmValue = "") => {
       const cleanName = (name || "").trim();
-      if (!cleanName || !Number.isFinite(lat) || !Number.isFinite(lon) || isExcluded(cleanName, tags)) return;
+      if (!cleanName || !Number.isFinite(lat) || !Number.isFinite(lon) || isExcluded(cleanName, osmKey, osmValue)) return;
       const distMi = haversineMiles(latitude, longitude, lat, lon);
       if (distMi > safeMiles) return;
       const coordKey = `${Math.trunc(lat * 800)},${Math.trunc(lon * 800)}`;
@@ -1500,53 +1520,68 @@ export function findNearbyRanges(latitude, longitude, radiusMiles, onResults, on
       });
     };
 
-    try {
-      const q = `[out:json][timeout:15];(nwr["sport"="shooting"](around:${radiusMeters},${latitude},${longitude});nwr["club"="shooting"](around:${radiusMeters},${latitude},${longitude});nwr["amenity"="shooting_range"](around:${radiusMeters},${latitude},${longitude});nwr["leisure"="shooting_ground"](around:${radiusMeters},${latitude},${longitude}););out center tags 40;`;
-      const oRes = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`, {
-        headers: { Accept: "application/json" }
-      });
-      if (oRes.ok) {
-        hadSuccess = true;
-        const oData = await oRes.json();
-        for (const el of oData.elements || []) {
-          const lat = el.lat ?? el.center?.lat;
-          const lon = el.lon ?? el.center?.lon;
-          const t = el.tags || {};
-          if (!t.name) continue;
-          const streetLine = [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" ");
-          const addr = [streetLine, t["addr:city"], t["addr:state"], t["addr:postcode"]].filter(Boolean).join(", ");
-          pushUnique(t.name, addr, Number(lat), Number(lon), t.sport || "");
-        }
-      }
-    } catch (_) {}
-
-    for (const term of ["shooting range", "gun range", "rod and gun club"]) {
+    const fetchWithTimeout = async (url, timeoutMs) => {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
       try {
-        const pRes = await fetch(
-          `https://photon.komoot.io/api/?limit=15&lang=en&lat=${latitude}&lon=${longitude}&q=${encodeURIComponent(term)}`,
-          { headers: { Accept: "application/json" } }
-        );
-        if (pRes.ok) {
-          hadSuccess = true;
-          const pData = await pRes.json();
-          for (const f of pData.features || []) {
-            const coords = f?.geometry?.coordinates;
-            const props = f?.properties || {};
-            if (!coords || coords.length < 2 || !props.name) continue;
-            const streetLine = [props.housenumber, props.street].filter(Boolean).join(" ");
-            const city = props.city || props.town || props.village || "";
-            const addr = [streetLine, city, props.state, props.postcode].filter(Boolean).join(", ");
-            pushUnique(props.name, addr, Number(coords[1]), Number(coords[0]), props.osm_value || "");
-          }
-        }
-      } catch (_) {}
-    }
+        return await fetch(url, {
+          headers: { Accept: "application/json" },
+          signal: controller ? controller.signal : undefined
+        });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+
+    // 1. Parallel bbox-bounded Photon POI queries (fast & catches rifle/pistol, indoor, rod & gun, gun clubs, trap/skeet)
+    const terms = ["shooting range", "rifle pistol range", "gun range", "rod and gun", "gun club", "trap skeet"];
+    const photonTasks = terms.map(async (term) => {
+      const pRes = await fetchWithTimeout(
+        `https://photon.komoot.io/api/?limit=20&lang=en&bbox=${encodeURIComponent(photonBbox)}&lat=${latitude}&lon=${longitude}&q=${encodeURIComponent(term)}`,
+        7000
+      );
+      if (!pRes.ok) return;
+      hadSuccess = true;
+      const pData = await pRes.json();
+      for (const f of pData.features || []) {
+        const coords = f?.geometry?.coordinates;
+        const props = f?.properties || {};
+        if (!coords || coords.length < 2 || !props.name) continue;
+        const streetLine = [props.housenumber, props.street].filter(Boolean).join(" ");
+        const city = props.city || props.town || props.village || "";
+        const addr = [streetLine, city, props.state, props.postcode].filter(Boolean).join(", ");
+        pushUnique(props.name, addr, Number(coords[1]), Number(coords[0]), props.osm_key || "", props.osm_value || "");
+      }
+    });
+
+    // 2. Opportunistic fast bbox Overpass query in parallel (capped at 6s so server congestion never stalls UI)
+    const overpassTask = (async () => {
+      const q = `[out:json][timeout:6][bbox:${overpassBbox}];(nwr["sport"="shooting"];nwr["club"="shooting"];nwr["amenity"="shooting_range"];nwr["leisure"="shooting_ground"];);out center tags 60;`;
+      const oRes = await fetchWithTimeout(
+        `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`,
+        6000
+      );
+      if (!oRes.ok) return;
+      hadSuccess = true;
+      const oData = await oRes.json();
+      for (const el of oData.elements || []) {
+        const lat = el.lat ?? el.center?.lat;
+        const lon = el.lon ?? el.center?.lon;
+        const t = el.tags || {};
+        if (!t.name) continue;
+        const streetLine = [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" ");
+        const addr = [streetLine, t["addr:city"], t["addr:state"], t["addr:postcode"]].filter(Boolean).join(", ");
+        pushUnique(t.name, addr, Number(lat), Number(lon), "", t.sport || "");
+      }
+    })();
+
+    await Promise.allSettled([...photonTasks, overpassTask]);
 
     combined.sort((a, b) => (a.distanceMiles ?? 999) - (b.distanceMiles ?? 999));
     if (!hadSuccess && combined.length === 0) {
       onError("Could not search nearby ranges offline.");
     } else {
-      onResults(JSON.stringify(combined.slice(0, 25)));
+      onResults(JSON.stringify(combined.slice(0, 30)));
     }
   })();
 }

@@ -596,7 +596,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
             longitudinalMeters: radiusMeters * 2.0
         )
 
-        let queries = ["shooting range", "gun range", "rod and gun club"]
+        let queries = ["shooting range", "rifle pistol range", "gun range", "rod and gun club", "gun club"]
         let group = DispatchGroup()
         let lock = NSLock()
         var candidates: [(dict: [String: Any], dist: Double)] = []
@@ -607,7 +607,8 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
         func isExcluded(_ text: String) -> Bool {
             let l = text.lowercased()
             return l.contains("golf") || l.contains("driving range") || l.contains("archery") ||
-                l.contains("paintball") || l.contains("airsoft") || l.contains("laser tag")
+                l.contains("paintball") || l.contains("airsoft") || l.contains("laser tag") ||
+                l.contains("bb gun") || l.contains("pier") || l.contains("ruins") || l.contains("bocce")
         }
 
         for q in queries {

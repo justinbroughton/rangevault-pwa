@@ -438,26 +438,51 @@ object AndroidHostBridge {
     ) {
         ioExecutor.execute {
             val safeMiles = radiusMiles.coerceIn(5, 100)
-            val radiusMeters = (safeMiles * 1609.344).toInt()
+            val dLat = safeMiles / 69.0
+            val cosLat = kotlin.math.cos(Math.toRadians(latitude)).coerceAtLeast(0.15)
+            val dLon = safeMiles / (69.0 * cosLat)
+            val minLat = (latitude - dLat).coerceAtLeast(-89.9)
+            val maxLat = (latitude + dLat).coerceAtMost(89.9)
+            val minLon = (longitude - dLon).coerceAtLeast(-179.9)
+            val maxLon = (longitude + dLon).coerceAtMost(179.9)
+            val photonBbox = "${String.format(java.util.Locale.US, "%.4f", minLon)}," +
+                "${String.format(java.util.Locale.US, "%.4f", minLat)}," +
+                "${String.format(java.util.Locale.US, "%.4f", maxLon)}," +
+                "${String.format(java.util.Locale.US, "%.4f", maxLat)}"
+            val overpassBbox = "${String.format(java.util.Locale.US, "%.4f", minLat)}," +
+                "${String.format(java.util.Locale.US, "%.4f", minLon)}," +
+                "${String.format(java.util.Locale.US, "%.4f", maxLat)}," +
+                "${String.format(java.util.Locale.US, "%.4f", maxLon)}"
+
             val combined = mutableListOf<RangeSearchResult>()
             val seenCoords = mutableSetOf<String>()
             val seenNames = mutableSetOf<String>()
             var hadSuccess = false
 
-            fun isExcludedNonFirearmVenue(name: String, tags: String = ""): Boolean {
-                val lower = "$name $tags".lowercase()
+            val excludedOsmKeys = setOf("highway", "waterway", "natural", "place", "boundary", "railway", "landuse")
+            val excludedOsmValues = setOf("pier", "ruins", "footway", "residential", "unclassified", "road", "path", "track")
+
+            fun isExcludedNonFirearmVenue(name: String, osmKey: String = "", osmValue: String = ""): Boolean {
+                if (osmKey.lowercase() in excludedOsmKeys) return true
+                if (osmValue.lowercase() in excludedOsmValues) return true
+                val lower = "$name $osmKey $osmValue".lowercase()
                 return lower.contains("golf") ||
                     lower.contains("driving range") ||
                     lower.contains("archery") ||
                     lower.contains("paintball") ||
                     lower.contains("airsoft") ||
                     lower.contains("laser tag") ||
-                    lower.contains("nerf")
+                    lower.contains("nerf") ||
+                    lower.contains("bb gun") ||
+                    lower.contains("bb  gun") ||
+                    lower.contains("pier") ||
+                    lower.contains("ruins") ||
+                    lower.contains("bocce")
             }
 
-            fun pushUnique(name: String, address: String, lat: Double, lon: Double, extraTags: String = "") {
+            fun pushUnique(name: String, address: String, lat: Double, lon: Double, osmKey: String = "", osmValue: String = "") {
                 val cleanName = name.trim()
-                if (cleanName.isBlank() || isExcludedNonFirearmVenue(cleanName, extraTags)) return
+                if (cleanName.isBlank() || isExcludedNonFirearmVenue(cleanName, osmKey, osmValue)) return
                 val distMi = haversineMiles(latitude, longitude, lat, lon)
                 if (distMi > safeMiles.toDouble()) return
                 val roundedDist = kotlin.math.round(distMi * 10.0) / 10.0
@@ -469,7 +494,7 @@ object AndroidHostBridge {
                 combined.add(
                     RangeSearchResult(
                         displayName = cleanName,
-                        address = address.trim().ifBlank { "${String.format("%.4f", lat)}, ${String.format("%.4f", lon)}" },
+                        address = address.trim().ifBlank { "${String.format(java.util.Locale.US, "%.4f", lat)}, ${String.format(java.util.Locale.US, "%.4f", lon)}" },
                         latitude = lat,
                         longitude = lon,
                         distanceMiles = roundedDist
@@ -477,52 +502,21 @@ object AndroidHostBridge {
                 )
             }
 
-            // 1. OpenStreetMap Overpass API: dedicated shooting ranges & shooting clubs within radius
-            runCatching {
-                val overpassQuery = """
-                    [out:json][timeout:15];
-                    (
-                      nwr["sport"="shooting"](around:$radiusMeters,$latitude,$longitude);
-                      nwr["club"="shooting"](around:$radiusMeters,$latitude,$longitude);
-                      nwr["amenity"="shooting_range"](around:$radiusMeters,$latitude,$longitude);
-                      nwr["leisure"="shooting_ground"](around:$radiusMeters,$latitude,$longitude);
-                    );
-                    out center tags 40;
-                """.trimIndent()
-                val encodedQ = RangeLocationUtils.encodeQueryParam(overpassQuery)
-                val body = httpGetJson("https://overpass-api.de/api/interpreter?data=$encodedQ")
-                hadSuccess = true
-                val root = json.parseToJsonElement(body) as? JsonObject
-                val elements = root?.get("elements")?.jsonArray.orEmpty()
-                for (el in elements) {
-                    val obj = el as? JsonObject ?: continue
-                    val center = obj["center"] as? JsonObject
-                    val lat = (obj["lat"] as? JsonPrimitive)?.content?.toDoubleOrNull()
-                        ?: (center?.get("lat") as? JsonPrimitive)?.content?.toDoubleOrNull()
-                        ?: continue
-                    val lon = (obj["lon"] as? JsonPrimitive)?.content?.toDoubleOrNull()
-                        ?: (center?.get("lon") as? JsonPrimitive)?.content?.toDoubleOrNull()
-                        ?: continue
-                    val tags = obj["tags"] as? JsonObject ?: continue
-                    val name = (tags["name"] as? JsonPrimitive)?.content?.trim().orEmpty()
-                    if (name.isBlank()) continue
-                    val house = (tags["addr:housenumber"] as? JsonPrimitive)?.content?.trim().orEmpty()
-                    val street = (tags["addr:street"] as? JsonPrimitive)?.content?.trim().orEmpty()
-                    val city = (tags["addr:city"] as? JsonPrimitive)?.content?.trim().orEmpty()
-                    val state = (tags["addr:state"] as? JsonPrimitive)?.content?.trim().orEmpty()
-                    val postcode = (tags["addr:postcode"] as? JsonPrimitive)?.content?.trim().orEmpty()
-                    val streetLine = listOf(house, street).filter { it.isNotEmpty() }.joinToString(" ")
-                    val addr = listOf(streetLine, city, state, postcode).filter { it.isNotEmpty() }.joinToString(", ")
-                    val sportTag = (tags["sport"] as? JsonPrimitive)?.content.orEmpty()
-                    pushUnique(name, addr, lat, lon, sportTag)
-                }
-            }
-
-            // 2. Geo-biased Photon POI search ("shooting range" & "gun range") to catch commercial indoor ranges
-            listOf("shooting range", "gun range", "rod and gun club").forEach { term ->
+            // 1. Fast bbox-bounded Photon POI search across shooting, rifle/pistol, indoor, rod & gun, and trap/skeet ranges
+            listOf(
+                "shooting range",
+                "rifle pistol range",
+                "gun range",
+                "rod and gun",
+                "gun club",
+                "trap skeet"
+            ).forEach { term ->
                 runCatching {
                     val enc = RangeLocationUtils.encodeQueryParam(term)
-                    val body = httpGetJson("https://photon.komoot.io/api/?limit=15&lang=en&lat=$latitude&lon=$longitude&q=$enc")
+                    val body = httpGetJson(
+                        "https://photon.komoot.io/api/?limit=20&lang=en&bbox=$photonBbox&lat=$latitude&lon=$longitude&q=$enc",
+                        timeoutMs = 7_000
+                    )
                     hadSuccess = true
                     val root = json.parseToJsonElement(body) as? JsonObject
                     val features = root?.get("features")?.jsonArray.orEmpty()
@@ -546,13 +540,51 @@ object AndroidHostBridge {
                         val postcode = (props?.get("postcode") as? JsonPrimitive)?.content?.trim().orEmpty()
                         val streetLine = listOf(house, street).filter { it.isNotEmpty() }.joinToString(" ")
                         val addr = listOf(streetLine, city, state, postcode).filter { it.isNotEmpty() }.joinToString(", ")
+                        val osmKey = (props?.get("osm_key") as? JsonPrimitive)?.content.orEmpty()
                         val osmValue = (props?.get("osm_value") as? JsonPrimitive)?.content.orEmpty()
-                        pushUnique(name, addr, lat, lon, osmValue)
+                        pushUnique(name, addr, lat, lon, osmKey, osmValue)
                     }
                 }
             }
 
-            val sorted = combined.sortedBy { it.distanceMiles ?: Double.MAX_VALUE }.take(25)
+            // 2. Opportunistic fast bbox Overpass query (short timeout so server congestion never stalls discovery)
+            runCatching {
+                val overpassQuery = "[out:json][timeout:6][bbox:$overpassBbox];(" +
+                    """nwr["sport"="shooting"];nwr["club"="shooting"];nwr["amenity"="shooting_range"];nwr["leisure"="shooting_ground"];""" +
+                    ");out center tags 60;"
+                val encodedQ = RangeLocationUtils.encodeQueryParam(overpassQuery)
+                val body = httpGetJson(
+                    "https://overpass-api.de/api/interpreter?data=$encodedQ",
+                    timeoutMs = 6_000
+                )
+                hadSuccess = true
+                val root = json.parseToJsonElement(body) as? JsonObject
+                val elements = root?.get("elements")?.jsonArray.orEmpty()
+                for (el in elements) {
+                    val obj = el as? JsonObject ?: continue
+                    val center = obj["center"] as? JsonObject
+                    val lat = (obj["lat"] as? JsonPrimitive)?.content?.toDoubleOrNull()
+                        ?: (center?.get("lat") as? JsonPrimitive)?.content?.toDoubleOrNull()
+                        ?: continue
+                    val lon = (obj["lon"] as? JsonPrimitive)?.content?.toDoubleOrNull()
+                        ?: (center?.get("lon") as? JsonPrimitive)?.content?.toDoubleOrNull()
+                        ?: continue
+                    val tags = obj["tags"] as? JsonObject ?: continue
+                    val name = (tags["name"] as? JsonPrimitive)?.content?.trim().orEmpty()
+                    if (name.isBlank()) continue
+                    val house = (tags["addr:housenumber"] as? JsonPrimitive)?.content?.trim().orEmpty()
+                    val street = (tags["addr:street"] as? JsonPrimitive)?.content?.trim().orEmpty()
+                    val city = (tags["addr:city"] as? JsonPrimitive)?.content?.trim().orEmpty()
+                    val state = (tags["addr:state"] as? JsonPrimitive)?.content?.trim().orEmpty()
+                    val postcode = (tags["addr:postcode"] as? JsonPrimitive)?.content?.trim().orEmpty()
+                    val streetLine = listOf(house, street).filter { it.isNotEmpty() }.joinToString(" ")
+                    val addr = listOf(streetLine, city, state, postcode).filter { it.isNotEmpty() }.joinToString(", ")
+                    val sportTag = (tags["sport"] as? JsonPrimitive)?.content.orEmpty()
+                    pushUnique(name, addr, lat, lon, "", sportTag)
+                }
+            }
+
+            val sorted = combined.sortedBy { it.distanceMiles ?: Double.MAX_VALUE }.take(30)
             if (!hadSuccess && sorted.isEmpty()) {
                 runOnMain { onError("Could not search nearby ranges offline. Check your connection or add a range manually.") }
             } else {
@@ -571,13 +603,13 @@ object AndroidHostBridge {
         return rMiles * 2.0 * kotlin.math.atan2(kotlin.math.sqrt(a), kotlin.math.sqrt(1.0 - a))
     }
 
-    private fun httpGetJson(urlString: String): String {
+    private fun httpGetJson(urlString: String, timeoutMs: Int = 10_000): String {
         val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            connectTimeout = 10_000
-            readTimeout = 10_000
+            connectTimeout = timeoutMs
+            readTimeout = timeoutMs
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "RangeVault-Android/2.1 (https://range-vault.web.app)")
+            setRequestProperty("User-Agent", "RangeVault-Android/2.6 (https://range-vault.web.app)")
         }
         try {
             val code = conn.responseCode
