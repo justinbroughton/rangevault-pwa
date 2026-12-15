@@ -31,12 +31,6 @@ on:
           - macos-15-intel
           - macos-26-intel
           - macos-15
-  push:
-    branches:
-      - main
-    paths:
-      - "iosApp/**"
-      - "composeApp/src/iosMain/**"
 
 permissions:
   contents: read
