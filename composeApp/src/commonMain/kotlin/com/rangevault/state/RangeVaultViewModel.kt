@@ -11,6 +11,10 @@ import com.rangevault.domain.ActivityRollup
 import com.rangevault.domain.AutocompleteMemory
 import com.rangevault.domain.RoundCountCalculator
 import com.rangevault.domain.TargetAnalyzer
+import com.rangevault.i18n.AppLanguage
+import com.rangevault.i18n.PREF_APP_LANGUAGE
+import com.rangevault.i18n.localizedLabel
+import com.rangevault.i18n.tr
 import com.rangevault.model.BackupArchive
 import com.rangevault.model.Firearm
 import com.rangevault.model.MaintenanceLog
@@ -75,6 +79,10 @@ data class RangeVaultUiState(
     val user: UserProfile? = null,
     val activeTab: AppTab = AppTab.DASHBOARD,
     val isDarkMode: Boolean = true, // OLED Dark Mode default (#121212)
+    val appLanguage: AppLanguage = AppLanguage.fromStorageKey(
+        PlatformBridge.getLocalStringPref(PREF_APP_LANGUAGE, AppLanguage.AUTO.storageKey)
+    ),
+    val deviceLanguageCode: String = PlatformBridge.getDeviceLanguageCode(),
     val isStoragePersisted: Boolean? = null,
     val swUpdateAvailable: Boolean = false,
     val firearms: List<Firearm> = emptyList(),
@@ -110,6 +118,9 @@ data class RangeVaultUiState(
     val photoStatusIsError: Boolean = false,
     val bannerMessage: String? = null
 ) {
+    val isSpanish: Boolean
+        get() = appLanguage.resolvesToSpanish(deviceLanguageCode)
+
     val activeVisitSession: Session?
         get() = sessions.firstOrNull { it.isActiveVisit }
 
@@ -565,6 +576,23 @@ class RangeVaultViewModel(
         _uiState.update { it.copy(isDarkMode = !it.isDarkMode) }
     }
 
+    fun setAppLanguage(language: AppLanguage) {
+        PlatformBridge.setLocalStringPref(PREF_APP_LANGUAGE, language.storageKey)
+        val deviceCode = PlatformBridge.getDeviceLanguageCode()
+        val willBeSpanish = language.resolvesToSpanish(deviceCode)
+        _uiState.update {
+            it.copy(
+                appLanguage = language,
+                deviceLanguageCode = deviceCode,
+                bannerMessage = tr(
+                    willBeSpanish,
+                    "Language set to ${if (language == AppLanguage.AUTO) "Auto (English)" else "English"}.",
+                    "Idioma cambiado a ${if (language == AppLanguage.AUTO) "Automático (Español)" else "Español"}."
+                )
+            )
+        }
+    }
+
     fun dismissBanner() {
         _uiState.update { it.copy(bannerMessage = null) }
     }
@@ -655,17 +683,23 @@ class RangeVaultViewModel(
         scope.launch {
             repo.saveSession(reviewedSession)
                 .onSuccess { saved ->
-                    val statusHint = if (_uiState.value.syncStatus.isOnline) "Saved" else "Saved offline (queued for sync)"
+                    val isEs = _uiState.value.isSpanish
+                    val statusHint = if (_uiState.value.syncStatus.isOnline) {
+                        tr(isEs, "Saved", "Guardado")
+                    } else {
+                        tr(isEs, "Saved offline (queued for sync)", "Guardado sin conexión")
+                    }
                     _uiState.update {
                         it.copy(
                             isSessionLoggerOpen = false,
                             editingSession = null,
-                            bannerMessage = "$statusHint: ${saved.sessionType.label} (${saved.totalRounds} rds)"
+                            bannerMessage = "$statusHint: ${saved.sessionType.localizedLabel(isEs)} (${saved.totalRounds} ${tr(isEs, "rds", "disp.")})"
                         )
                     }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = "Failed to save session: ${err.message}") }
+                    val isEs = _uiState.value.isSpanish
+                    _uiState.update { it.copy(bannerMessage = tr(isEs, "Failed to save session: ${err.message}", "No se pudo guardar la sesión: ${err.message}")) }
                 }
         }
     }
@@ -675,17 +709,19 @@ class RangeVaultViewModel(
         scope.launch {
             repo.deleteSession(sessionId)
                 .onSuccess {
+                    val isEs = _uiState.value.isSpanish
                     _uiState.update {
                         it.copy(
                             viewingSession = null,
                             isSessionLoggerOpen = false,
                             editingSession = null,
-                            bannerMessage = "Session deleted and firearm round counts recalculated."
+                            bannerMessage = tr(isEs, "Session deleted and firearm round counts recalculated.", "Sesión eliminada y conteo de disparos recalculado.")
                         )
                     }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = "Delete failed: ${err.message}") }
+                    val isEs = _uiState.value.isSpanish
+                    _uiState.update { it.copy(bannerMessage = tr(isEs, "Delete failed: ${err.message}", "Error al eliminar: ${err.message}")) }
                 }
         }
     }
@@ -826,25 +862,40 @@ class RangeVaultViewModel(
         scope.launch {
             repo.saveFirearm(firearm)
                 .onSuccess { saved ->
-                    val suffix = if (saved.isDefault) " (Default firearm)" else ""
-                    _uiState.update { it.copy(bannerMessage = "Saved firearm profile: ${saved.name}$suffix") }
+                    val isEs = _uiState.value.isSpanish
+                    val suffix = if (saved.isDefault) tr(isEs, " (Default firearm)", " (Arma principal)") else ""
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = tr(
+                                isEs,
+                                "Saved firearm profile: ${saved.name}$suffix",
+                                "Arma guardada: ${saved.name}$suffix"
+                            )
+                        )
+                    }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = "Could not save firearm: ${err.message}") }
+                    val isEs = _uiState.value.isSpanish
+                    _uiState.update { it.copy(bannerMessage = tr(isEs, "Could not save firearm: ${err.message}", "No se pudo guardar el arma: ${err.message}")) }
                 }
         }
     }
 
     fun setDefaultFirearm(firearmId: String) {
         val repo = repository ?: return
-        val name = _uiState.value.firearms.find { it.id == firearmId }?.name ?: "selected firearm"
+        val isEs = _uiState.value.isSpanish
+        val name = _uiState.value.firearms.find { it.id == firearmId }?.name ?: tr(isEs, "selected firearm", "arma seleccionada")
         scope.launch {
             repo.setDefaultFirearm(firearmId)
                 .onSuccess {
-                    _uiState.update { it.copy(bannerMessage = "Default firearm set to $name.") }
+                    _uiState.update {
+                        it.copy(bannerMessage = tr(isEs, "Default firearm set to $name.", "Arma principal cambiada a $name."))
+                    }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = "Could not set default firearm: ${err.message}") }
+                    _uiState.update {
+                        it.copy(bannerMessage = tr(isEs, "Could not set default firearm: ${err.message}", "No se pudo fijar el arma principal: ${err.message}"))
+                    }
                 }
         }
     }
@@ -856,13 +907,17 @@ class RangeVaultViewModel(
         scope.launch {
             repo.saveRange(range)
                 .onSuccess { saved ->
+                    val isEs = _uiState.value.isSpanish
                     val hint = if (!saved.isHome && saved.autoTrackEnabled && saved.hasCoordinates) {
-                        " (${saved.radiusFeet} ft auto-track ready)"
+                        tr(isEs, " (${saved.radiusFeet} ft auto-track ready)", " (rastreo de ${saved.radiusFeet} ft listo)")
                     } else ""
-                    _uiState.update { it.copy(bannerMessage = "Saved location: ${saved.name}$hint") }
+                    _uiState.update {
+                        it.copy(bannerMessage = tr(isEs, "Saved location: ${saved.name}$hint", "Ubicación guardada: ${saved.name}$hint"))
+                    }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = "Could not save range: ${err.message}") }
+                    val isEs = _uiState.value.isSpanish
+                    _uiState.update { it.copy(bannerMessage = tr(isEs, "Could not save range: ${err.message}", "No se pudo guardar el campo: ${err.message}")) }
                 }
         }
     }
@@ -880,6 +935,7 @@ class RangeVaultViewModel(
             }
             val addedSlugs = rangesToAdd.map { RoundCountCalculator.slugify(it.name) }.toSet()
             _uiState.update { current ->
+                val isEs = current.isSpanish
                 current.copy(
                     nearbyRanges = current.nearbyRanges.filterNot {
                         RoundCountCalculator.slugify(it.displayName) in addedSlugs
@@ -887,9 +943,12 @@ class RangeVaultViewModel(
                     nearbyRangesVisible = false,
                     nearbyRangesDismissed = true,
                     bannerMessage = when {
-                        addedCount > 0 ->
-                            "Added $addedCount shooting ${if (addedCount == 1) "range" else "ranges"} with 500-ft auto-tracking."
-                        lastError != null -> "Could not add ranges: $lastError"
+                        addedCount > 0 -> tr(
+                            isEs,
+                            "Added $addedCount shooting ${if (addedCount == 1) "range" else "ranges"} with 500-ft auto-tracking.",
+                            "Se ${if (addedCount == 1) "agregó 1 campo de tiro" else "agregaron $addedCount campos de tiro"} con rastreo automático de 500 ft."
+                        )
+                        lastError != null -> tr(isEs, "Could not add ranges: $lastError", "No se pudieron agregar los campos: $lastError")
                         else -> current.bannerMessage
                     }
                 )
@@ -996,10 +1055,12 @@ class RangeVaultViewModel(
         scope.launch {
             repo.deleteRange(rangeId)
                 .onSuccess {
-                    _uiState.update { it.copy(bannerMessage = "Range removed.") }
+                    val isEs = _uiState.value.isSpanish
+                    _uiState.update { it.copy(bannerMessage = tr(isEs, "Range removed.", "Campo eliminado.")) }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = "Could not delete range: ${err.message}") }
+                    val isEs = _uiState.value.isSpanish
+                    _uiState.update { it.copy(bannerMessage = tr(isEs, "Could not delete range: ${err.message}", "No se pudo eliminar el campo: ${err.message}")) }
                 }
         }
     }
@@ -1009,14 +1070,20 @@ class RangeVaultViewModel(
         scope.launch {
             repo.finishActiveVisit(sessionId)
                 .onSuccess { finished ->
+                    val isEs = _uiState.value.isSpanish
                     _uiState.update {
                         it.copy(
-                            bannerMessage = "Visit finished at ${finished.location ?: "range"} (${finished.durationMinutes ?: 1} min)."
+                            bannerMessage = tr(
+                                isEs,
+                                "Visit finished at ${finished.location ?: "range"} (${finished.durationMinutes ?: 1} min).",
+                                "Visita finalizada en ${finished.location ?: "el campo"} (${finished.durationMinutes ?: 1} min)."
+                            )
                         )
                     }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = "Could not stop visit clock: ${err.message}") }
+                    val isEs = _uiState.value.isSpanish
+                    _uiState.update { it.copy(bannerMessage = tr(isEs, "Could not stop visit clock: ${err.message}", "No se pudo detener el reloj: ${err.message}")) }
                 }
         }
     }
@@ -1033,13 +1100,25 @@ class RangeVaultViewModel(
         }
         PlatformBridge.requestGeofencePermissions { status ->
             _uiState.update {
+                val isEs = it.isSpanish
                 it.copy(
                     geofenceStatus = status,
                     bannerMessage = when {
-                        status.isFullyReady -> "500-ft automatic range tracking enabled (${status.activeGeofenceCount} ranges monitored)."
-                        status.hasForegroundPermission && !status.hasBackgroundPermission ->
-                            "Select 'Allow all the time' for Location so RangeVault can start & stop the clock in the background."
-                        else -> "Location permission is required for automatic range arrival tracking."
+                        status.isFullyReady -> tr(
+                            isEs,
+                            "500-ft automatic range tracking enabled (${status.activeGeofenceCount} ranges monitored).",
+                            "Rastreo automático de 500 ft activado (${status.activeGeofenceCount} campos monitoreados)."
+                        )
+                        status.hasForegroundPermission && !status.hasBackgroundPermission -> tr(
+                            isEs,
+                            "Select 'Allow all the time' for Location so RangeVault can start & stop the clock in the background.",
+                            "Elige 'Siempre' / 'Permitir todo el tiempo' en Ubicación para iniciar y detener el reloj en segundo plano."
+                        )
+                        else -> tr(
+                            isEs,
+                            "Location permission is required for automatic range arrival tracking.",
+                            "Se requiere permiso de ubicación para el rastreo automático."
+                        )
                     }
                 )
             }
@@ -1086,13 +1165,23 @@ class RangeVaultViewModel(
         scope.launch {
             repo.logMaintenance(log)
                 .onSuccess { saved ->
-                    val resetNote = if (saved.serviceType.name == "CLEANING") " — cleaning counter reset to 0." else "."
+                    val isEs = _uiState.value.isSpanish
+                    val resetNote = if (saved.serviceType.name == "CLEANING") {
+                        tr(isEs, " — cleaning counter reset to 0.", " — contador de limpieza reiniciado a 0.")
+                    } else "."
                     _uiState.update {
-                        it.copy(bannerMessage = "Logged ${saved.serviceType.label} for ${saved.firearmNameSnapshot}$resetNote")
+                        it.copy(
+                            bannerMessage = tr(
+                                isEs,
+                                "Logged ${saved.serviceType.label} for ${saved.firearmNameSnapshot}$resetNote",
+                                "Registrado: ${saved.serviceType.localizedLabel(true)} para ${saved.firearmNameSnapshot}$resetNote"
+                            )
+                        )
                     }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = "Failed to log maintenance: ${err.message}") }
+                    val isEs = _uiState.value.isSpanish
+                    _uiState.update { it.copy(bannerMessage = tr(isEs, "Failed to log maintenance: ${err.message}", "No se pudo registrar el mantenimiento: ${err.message}")) }
                 }
         }
     }

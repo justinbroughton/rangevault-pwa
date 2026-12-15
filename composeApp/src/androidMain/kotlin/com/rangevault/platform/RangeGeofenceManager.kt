@@ -575,6 +575,18 @@ object RangeGeofenceManager {
 
     // --- Notification Builders ---
 
+    private fun isSpanishLocale(context: Context): Boolean {
+        val pref = context.getSharedPreferences("rangevault_ui_prefs", Context.MODE_PRIVATE)
+            .getString("app_language", "auto")
+            ?.trim()
+            ?.lowercase()
+        return when (pref) {
+            "es" -> true
+            "en" -> false
+            else -> java.util.Locale.getDefault().language.lowercase().startsWith("es")
+        }
+    }
+
     private fun showLiveRecordingNotification(
         context: Context,
         range: RangeLocation,
@@ -588,12 +600,18 @@ object RangeGeofenceManager {
         val arrivalMillis = runCatching { Instant.parse(startedAtIso).toEpochMilli() }
             .getOrDefault(System.currentTimeMillis())
 
+        val isEs = isSpanishLocale(context)
         val contentIntent = buildOpenSessionPendingIntent(context, activeNotificationId(range.id), sessionId)
-        val body = "Timer running at the range. Tap to fill in rounds, ammo & target photos."
+        val title = if (isEs) "Registrando: ${range.name}" else "Recording: ${range.name}"
+        val body = if (isEs) {
+            "Reloj activo en el campo de tiro. Toca para agregar disparos, munición y fotos."
+        } else {
+            "Timer running at the range. Tap to fill in rounds, ammo & target photos."
+        }
 
         val notif = NotificationCompat.Builder(context, CHANNEL_ACTIVE_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("Recording: ${range.name}")
+            .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setWhen(arrivalMillis)
@@ -621,18 +639,23 @@ object RangeGeofenceManager {
         if (!canPostNotifications(context)) return
         ensureNotificationChannels(nm)
 
+        val isEs = isSpanishLocale(context)
         val (title, body, targetSessionId) = if (unfilled.size == 1) {
             val single = unfilled.first()
             Triple(
-                "Finished: ${single.rangeName} (${single.durationMinutes} min)",
-                "Clock stopped when you left the range. Tap to fill in your log entry.",
+                if (isEs) "Finalizada: ${single.rangeName} (${single.durationMinutes} min)"
+                else "Finished: ${single.rangeName} (${single.durationMinutes} min)",
+                if (isEs) "El reloj se detuvo al salir del campo. Toca para completar tu registro."
+                else "Clock stopped when you left the range. Tap to fill in your log entry.",
                 single.sessionId
             )
         } else {
             val names = unfilled.takeLast(3).joinToString(", ") { "${it.rangeName} (${it.durationMinutes}m)" }
             Triple(
-                "${unfilled.size} unfilled range visits",
-                "Tap to fill in your past trips: $names",
+                if (isEs) "${unfilled.size} visitas pendientes por completar"
+                else "${unfilled.size} unfilled range visits",
+                if (isEs) "Toca para completar tus visitas anteriores: $names"
+                else "Tap to fill in your past trips: $names",
                 OPEN_UNFILLED_QUEUE_TOKEN
             )
         }
@@ -664,11 +687,18 @@ object RangeGeofenceManager {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         ensureNotificationChannels(nm)
 
+        val isEs = isSpanishLocale(context)
         val contentIntent = buildOpenSessionPendingIntent(context, QUIET_SAVED_NOTIFICATION_ID, sessionId)
         val notif = NotificationCompat.Builder(context, CHANNEL_QUIET_ID)
             .setSmallIcon(android.R.drawable.ic_menu_save)
-            .setContentTitle("Visit Saved: $rangeName ($elapsedMinutes min)")
-            .setContentText("Clock stopped on departure. Tap to view your completed session.")
+            .setContentTitle(
+                if (isEs) "Visita guardada: $rangeName ($elapsedMinutes min)"
+                else "Visit Saved: $rangeName ($elapsedMinutes min)"
+            )
+            .setContentText(
+                if (isEs) "El reloj se detuvo al salir. Toca para ver tu sesión completa."
+                else "Clock stopped on departure. Tap to view your completed session."
+            )
             .setWhen(System.currentTimeMillis())
             .setShowWhen(true)
             .setUsesChronometer(false)

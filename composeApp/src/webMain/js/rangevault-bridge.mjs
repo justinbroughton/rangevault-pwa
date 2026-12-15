@@ -1450,6 +1450,30 @@ export function setLocalBoolPref(key, value) {
   } catch (_) {}
 }
 
+export function getLocalStringPref(key, defaultValue) {
+  try {
+    const raw = window.localStorage.getItem(`rv_str_${key}`);
+    return raw === null ? String(defaultValue || "") : String(raw);
+  } catch (_) {
+    return String(defaultValue || "");
+  }
+}
+
+export function setLocalStringPref(key, value) {
+  try {
+    window.localStorage.setItem(`rv_str_${key}`, String(value ?? ""));
+  } catch (_) {}
+}
+
+export function getDeviceLanguageCode() {
+  try {
+    const lang = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
+    return String(lang).split(/[-_]/)[0].toLowerCase() || "en";
+  } catch (_) {
+    return "en";
+  }
+}
+
 function haversineMiles(lat1, lon1, lat2, lon2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);

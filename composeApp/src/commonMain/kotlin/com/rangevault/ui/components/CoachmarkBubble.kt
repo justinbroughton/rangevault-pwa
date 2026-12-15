@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.rangevault.i18n.tr
 import com.rangevault.ui.theme.RangeColors
 
 enum class CoachArrowDirection {
@@ -126,7 +127,7 @@ fun CoachmarkBubble(
                             onCheckedChange = onDontAskAgainChanged
                         )
                         Text(
-                            text = "Don't ask me again",
+                            text = tr("Don't ask me again", "No volver a preguntar"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

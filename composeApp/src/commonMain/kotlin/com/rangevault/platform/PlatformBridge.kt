@@ -165,6 +165,9 @@ expect object PlatformBridge {
 
     fun getLocalBoolPref(key: String, defaultValue: Boolean): Boolean
     fun setLocalBoolPref(key: String, value: Boolean)
+    fun getLocalStringPref(key: String, defaultValue: String): String
+    fun setLocalStringPref(key: String, value: String)
+    fun getDeviceLanguageCode(): String
 
     fun openExternalUrl(url: String)
 

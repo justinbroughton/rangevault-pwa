@@ -87,6 +87,8 @@ actual object PlatformBridge {
     ) = onSuccess()
 
     private val localBoolPrefs = mutableMapOf<String, Boolean>()
+    private val localStringPrefs = mutableMapOf<String, String>()
+    var testDeviceLanguageCode: String = "en"
 
     actual fun searchAddress(
         query: String,
@@ -108,6 +110,15 @@ actual object PlatformBridge {
     actual fun setLocalBoolPref(key: String, value: Boolean) {
         localBoolPrefs[key] = value
     }
+
+    actual fun getLocalStringPref(key: String, defaultValue: String): String =
+        localStringPrefs[key] ?: defaultValue
+
+    actual fun setLocalStringPref(key: String, value: String) {
+        localStringPrefs[key] = value
+    }
+
+    actual fun getDeviceLanguageCode(): String = testDeviceLanguageCode
 
     actual fun openExternalUrl(url: String) {}
 

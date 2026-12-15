@@ -314,6 +314,16 @@ actual object PlatformBridge {
         host()?.writeLocalFlag(key, value)
     }
 
+    actual fun getLocalStringPref(key: String, defaultValue: String): String =
+        host()?.readLocalText(key, defaultValue) ?: defaultValue
+
+    actual fun setLocalStringPref(key: String, value: String) {
+        host()?.writeLocalText(key, value)
+    }
+
+    actual fun getDeviceLanguageCode(): String =
+        host()?.readDeviceLanguageCode() ?: "en"
+
     actual fun openExternalUrl(url: String) {
         host()?.openBrowserLink(url)
     }

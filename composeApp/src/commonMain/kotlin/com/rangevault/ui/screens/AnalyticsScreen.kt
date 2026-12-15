@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.AnalyzedTargetPoint
 import com.rangevault.domain.TargetAnalyzer
+import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.tr
 import com.rangevault.model.TargetMetrics
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
@@ -73,17 +75,30 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private enum class ChartMetricMode(val label: String) {
-    MOA("MOA"),
-    INCHES("Inches"),
-    SCORE("Ring Score %")
+private enum class ChartMetricMode {
+    MOA,
+    INCHES,
+    SCORE;
+
+    fun localizedLabel(isEs: Boolean): String = when (this) {
+        MOA -> "MOA"
+        INCHES -> tr(isEs, "Inches", "Pulgadas")
+        SCORE -> tr(isEs, "Ring Score %", "Puntaje %")
+    }
 }
 
-private enum class TimeWindow(val label: String, val days: Int?) {
-    D30("30D", 30),
-    D90("90D", 90),
-    YTD("YTD", -1),
-    ALL("All", null)
+private enum class TimeWindow(val days: Int?) {
+    D30(30),
+    D90(90),
+    YTD(-1),
+    ALL(null);
+
+    fun localizedLabel(isEs: Boolean): String = when (this) {
+        D30 -> "30D"
+        D90 -> "90D"
+        YTD -> tr(isEs, "YTD", "Año")
+        ALL -> tr(isEs, "All", "Todo")
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -92,6 +107,7 @@ fun AnalyticsScreen(
     state: RangeVaultUiState,
     onOpenNewSession: () -> Unit
 ) {
+    val isEs = LocalIsSpanish.current
     val allPoints = remember(state.sessions, state.firearms) {
         TargetAnalyzer.extractAnalyticsPoints(state.sessions, state.firearms)
     }
@@ -137,9 +153,12 @@ fun AnalyticsScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Accuracy & Target Analytics", style = MaterialTheme.typography.titleLarge)
+                Text(tr("Accuracy & Target Analytics", "Precisión y gráficas de blancos"), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    text = "Track MOA, Mean Radius, Extreme Spread, Splatterburst & bullseye ring scores, and POI drift over time.",
+                    text = tr(
+                        "Track MOA, Mean Radius, Extreme Spread, Splatterburst & bullseye ring scores, and POI drift over time.",
+                        "Mide MOA, radio medio, dispersión máxima, puntaje de anillos y desviación del punto de impacto (POI) en el tiempo."
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -162,7 +181,7 @@ fun AnalyticsScreen(
                         FilterChip(
                             selected = selectedFirearmId == null,
                             onClick = { selectedFirearmId = null; selectedPointIdx = null },
-                            label = { Text("All Firearms") }
+                            label = { Text(tr("All Firearms", "Todas las armas")) }
                         )
                         state.firearms.forEach { gun ->
                             FilterChip(
@@ -185,7 +204,7 @@ fun AnalyticsScreen(
                         FilterChip(
                             selected = selectedDistanceYds == null,
                             onClick = { selectedDistanceYds = null; selectedPointIdx = null },
-                            label = { Text("All Yds") }
+                            label = { Text(tr("All Yds", "Todas yds")) }
                         )
                         distinctDistances.forEach { yds ->
                             FilterChip(
@@ -202,7 +221,7 @@ fun AnalyticsScreen(
                             FilterChip(
                                 selected = timeWindow == tw,
                                 onClick = { timeWindow = tw; selectedPointIdx = null },
-                                label = { Text(tw.label) }
+                                label = { Text(tw.localizedLabel(isEs)) }
                             )
                         }
                     }
@@ -212,7 +231,7 @@ fun AnalyticsScreen(
                             FilterChip(
                                 selected = metricMode == mode,
                                 onClick = { metricMode = mode },
-                                label = { Text(mode.label) }
+                                label = { Text(mode.localizedLabel(isEs)) }
                             )
                         }
                     }
@@ -238,16 +257,19 @@ fun AnalyticsScreen(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(40.dp)
                         )
-                        Text("No analyzed targets yet for this filter", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("No analyzed targets yet for this filter", "Aún no hay blancos analizados para este filtro"), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "Tap + Log Session (or edit any past range visit) and use \"Attach & Analyze Target Photo\" to score a 12\" Splatterburst target and chart your accuracy over time.",
+                            text = tr(
+                                "Tap + Log Session (or edit any past range visit) and use \"Attach & Analyze Target Photo\" to score a target and chart your accuracy over time.",
+                                "Toca + Registrar (o edita una visita anterior) y usa \"Adjuntar y analizar blanco\" para medir tus agrupaciones y ver tu progreso."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Button(onClick = onOpenNewSession, shape = RoundedCornerShape(10.dp)) {
                             Icon(RangeIcons.Camera, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Log Session with Target Photo")
+                            Text(tr("Log Session with Target Photo", "Registrar sesión con foto de blanco"))
                         }
                     }
                 }
@@ -262,21 +284,21 @@ fun AnalyticsScreen(
                 ) {
                     val bestPt = summary.bestGroupPoint
                     KpiCard(
-                        title = "Best Group PR",
+                        title = tr("Best Group PR", "Mejor agrupación"),
                         value = bestPt?.let { "${TargetAnalyzer.formatDecimal(it.analysis.metrics.meanRadiusMoa)} MOA" } ?: "—",
-                        sub = bestPt?.let { "${TargetAnalyzer.formatDecimal(it.analysis.metrics.extremeSpreadIn)}\" ES @ ${it.analysis.distanceYds}yd" } ?: "",
+                        sub = bestPt?.let { "${TargetAnalyzer.formatDecimal(it.analysis.metrics.extremeSpreadIn)}\" ${tr(isEs, "ES", "DM")} @ ${it.analysis.distanceYds}yd" } ?: "",
                         accent = RangeColors.SyncEmerald
                     )
                     KpiCard(
-                        title = "Avg Mean Radius",
+                        title = tr("Avg Mean Radius", "Radio medio prom."),
                         value = "${TargetAnalyzer.formatDecimal(summary.avgMeanRadiusMoa)} MOA",
-                        sub = "${TargetAnalyzer.formatDecimal(summary.avgMeanRadiusIn)}\" avg MR",
+                        sub = "${TargetAnalyzer.formatDecimal(summary.avgMeanRadiusIn)}\" ${tr(isEs, "avg MR", "RM prom.")}",
                         accent = RangeColors.TacticalOrange
                     )
                     KpiCard(
-                        title = "Avg Ring Score",
+                        title = tr("Avg Ring Score", "Puntaje prom."),
                         value = "${TargetAnalyzer.formatDecimal(summary.avgScorePercent, 1)}%",
-                        sub = "${summary.targetCount} targets • ${summary.totalShots} shots",
+                        sub = tr("${summary.targetCount} targets • ${summary.totalShots} shots", "${summary.targetCount} blancos • ${summary.totalShots} tiros"),
                         accent = RangeColors.SkyInfo
                     )
                 }
@@ -307,7 +329,7 @@ fun AnalyticsScreen(
             // Chronological Analyzed Targets List
             item {
                 Text(
-                    text = "Analyzed Targets (${filteredPoints.size})",
+                    text = tr("Analyzed Targets (${filteredPoints.size})", "Blancos analizados (${filteredPoints.size})"),
                     style = MaterialTheme.typography.titleMedium
                 )
             }
@@ -345,7 +367,10 @@ fun AnalyticsScreen(
                             }
                         }
                         Text(
-                            text = "Mean Radius: ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA (${TargetAnalyzer.formatDecimal(m.meanRadiusIn)}\")  •  Extreme Spread: ${TargetAnalyzer.formatDecimal(m.extremeSpreadMoa)} MOA (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\")  •  ${m.shotCount} shots",
+                            text = tr(
+                                "Mean Radius: ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA (${TargetAnalyzer.formatDecimal(m.meanRadiusIn)}\")  •  Extreme Spread: ${TargetAnalyzer.formatDecimal(m.extremeSpreadMoa)} MOA (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\")  •  ${m.shotCount} shots",
+                                "Radio medio: ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA (${TargetAnalyzer.formatDecimal(m.meanRadiusIn)}\")  •  Dispersión máx.: ${TargetAnalyzer.formatDecimal(m.extremeSpreadMoa)} MOA (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\")  •  ${m.shotCount} tiros"
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -441,14 +466,18 @@ private fun AccuracyTrendChartCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val isEs = LocalIsSpanish.current
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Accuracy Over Time (${metricMode.label})", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = if (metricMode == ChartMetricMode.SCORE) "Higher is better" else "Lower is tighter",
+                    tr("Accuracy Over Time (${metricMode.localizedLabel(false)})", "Precisión en el tiempo (${metricMode.localizedLabel(true)})"),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = if (metricMode == ChartMetricMode.SCORE) tr("Higher is better", "Mayor es mejor") else tr("Lower is tighter", "Menor es mejor"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -457,10 +486,10 @@ private fun AccuracyTrendChartCard(
             // Legend
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (metricMode == ChartMetricMode.SCORE) {
-                    LegendDot(RangeColors.SyncEmerald, "Ring Score %")
+                    LegendDot(RangeColors.SyncEmerald, tr("Ring Score %", "Puntaje %"))
                 } else {
-                    LegendDot(RangeColors.TacticalOrange, "Mean Radius (solid)")
-                    LegendDot(RangeColors.SkyInfo, "Extreme Spread (dashed)")
+                    LegendDot(RangeColors.TacticalOrange, tr("Mean Radius (solid)", "Radio medio (sólida)"))
+                    LegendDot(RangeColors.SkyInfo, tr("Extreme Spread (dashed)", "Dispersión máx. (punteada)"))
                 }
             }
 
@@ -609,7 +638,7 @@ private fun AccuracyTrendChartCard(
                         )
                     }
                     TextButton(onClick = { onInspectPoint(activePt) }) {
-                        Text("Inspect")
+                        Text(tr("Inspect", "Ver"))
                     }
                 }
             }
@@ -641,9 +670,12 @@ private fun CompositePoiBullseyeCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Composite POI Diagnostic (12\" Splatterburst Scale)", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Composite POI Diagnostic (12\" Splatterburst Scale)", "Diagnóstico compuesto de POI (Escala 12\")"), style = MaterialTheme.typography.titleMedium)
             Text(
-                text = "Plots each analyzed target's group center (MPI) relative to the red bullseye to spot systematic windage/elevation bias.",
+                text = tr(
+                    "Plots each analyzed target's group center (MPI) relative to the red bullseye to spot systematic windage/elevation bias.",
+                    "Muestra el centro de agrupación (MPI) de cada blanco respecto al centro para detectar tendencias de deriva o elevación."
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -695,7 +727,7 @@ private fun CompositePoiBullseyeCard(
 
             HorizontalDivider()
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text("Average POI Offset", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Average POI Offset", "Desviación promedio del POI"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     text = TargetAnalyzer.formatPoiSummary(compositeMetrics),
                     style = MaterialTheme.typography.bodySmall,

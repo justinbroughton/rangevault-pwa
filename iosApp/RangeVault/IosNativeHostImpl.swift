@@ -580,6 +580,20 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
         UserDefaults.standard.set(flagValue, forKey: "rv_flag_\(prefKey)")
     }
 
+    func readLocalText(prefKey: String, defaultText: String) -> String {
+        return UserDefaults.standard.string(forKey: "rv_str_\(prefKey)") ?? defaultText
+    }
+
+    func writeLocalText(prefKey: String, textValue: String) {
+        UserDefaults.standard.set(textValue, forKey: "rv_str_\(prefKey)")
+    }
+
+    func readDeviceLanguageCode() -> String {
+        let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
+        let code = preferred.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? "en"
+        return code.lowercased()
+    }
+
     func findNearbyRanges(
         latitude: Double,
         longitude: Double,

@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.sp
 import com.rangevault.domain.CleaningHealthStatus
 import com.rangevault.domain.FirearmCatalog
 import com.rangevault.domain.RoundCountCalculator
+import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.localizedLabel
+import com.rangevault.i18n.tr
 import com.rangevault.model.AttachmentsConfig
 import com.rangevault.model.Firearm
 import com.rangevault.model.MaintenanceLog
@@ -92,13 +95,16 @@ fun FirearmsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        text = "Firearms & Gear",
+                        text = tr("Firearms & Gear", "Armas y equipo"),
                         style = MaterialTheme.typography.titleLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${state.firearms.count { it.isActive }} active • ${state.firearms.count { !it.isActive }} retired",
+                        text = tr(
+                            "${state.firearms.count { it.isActive }} active • ${state.firearms.count { !it.isActive }} retired",
+                            "${state.firearms.count { it.isActive }} activas • ${state.firearms.count { !it.isActive }} retiradas"
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -112,7 +118,7 @@ fun FirearmsScreen(
                 ) {
                     Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Add Firearm", maxLines = 1, softWrap = false)
+                    Text(tr("Add Firearm", "Agregar arma"), maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -120,11 +126,14 @@ fun FirearmsScreen(
         if (state.hasLoadedInitialData && state.firearms.isEmpty()) {
             item {
                 CoachmarkBubble(
-                    title = "Add Your First Firearm",
-                    body = "Tap Add Firearm above to choose from common manufacturers & models, enter a custom one, or mark a rented/borrowed firearm.",
+                    title = tr("Add Your First Firearm", "Agrega tu primera arma"),
+                    body = tr(
+                        "Tap Add Firearm above to choose from common manufacturers & models, enter a custom one, or mark a rented/borrowed firearm.",
+                        "Toca Agregar arma arriba para elegir marca y modelo, ingresar una personalizada o marcar una rentada/prestada."
+                    ),
                     arrowDirection = CoachArrowDirection.UP,
                     arrowBias = 0.82f,
-                    primaryActionLabel = "Add Firearm",
+                    primaryActionLabel = tr("Add Firearm", "Agregar arma"),
                     onPrimaryAction = { showAddDialog = true },
                     dismissLabel = null,
                     modifier = Modifier.fillMaxWidth()
@@ -138,7 +147,7 @@ fun FirearmsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Switch(checked = showRetired, onCheckedChange = { showRetired = it })
-                Text("Show retired firearms", style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Show retired firearms", "Mostrar armas retiradas"), style = MaterialTheme.typography.bodyMedium)
             }
         }
 
@@ -177,7 +186,7 @@ fun FirearmsScreen(
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                                     ) {
                                         Text(
-                                            text = "DEFAULT",
+                                            text = tr("DEFAULT", "PRINCIPAL"),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary,
@@ -192,7 +201,7 @@ fun FirearmsScreen(
                                         border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.5f))
                                     ) {
                                         Text(
-                                            text = "RENTED / BORROWED",
+                                            text = tr("RENTED / BORROWED", "RENTADA / PRESTADA"),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = RangeColors.SkyInfo,
@@ -202,7 +211,7 @@ fun FirearmsScreen(
                                 }
                                 if (!firearm.isActive) {
                                     Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                        Text("RETIRED", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                        Text(tr("RETIRED", "RETIRADA"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                                     }
                                 }
                             }
@@ -213,13 +222,17 @@ fun FirearmsScreen(
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "${formatNumber(firearm.lifetimeRounds)} rds",
+                                text = tr("${formatNumber(firearm.lifetimeRounds)} rds", "${formatNumber(firearm.lifetimeRounds)} disp."),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = if (firearm.isBorrowedOrRented) "Rounds fired" else "Baseline: ${formatNumber(firearm.baselineRounds)}",
+                                text = if (firearm.isBorrowedOrRented) {
+                                    tr("Rounds fired", "Disparos hechos")
+                                } else {
+                                    tr("Baseline: ${formatNumber(firearm.baselineRounds)}", "Iniciales: ${formatNumber(firearm.baselineRounds)}")
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -246,9 +259,12 @@ fun FirearmsScreen(
                         // Cleaning bar
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Since Cleaning", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(tr("Since Cleaning", "Desde limpieza"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
-                                    text = "${health.roundsSinceCleaning} / ${health.cleaningIntervalRounds} rds (${health.percent}%)",
+                                    text = tr(
+                                        "${health.roundsSinceCleaning} / ${health.cleaningIntervalRounds} rds (${health.percent}%)",
+                                        "${health.roundsSinceCleaning} / ${health.cleaningIntervalRounds} disp. (${health.percent}%)"
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = healthColor
@@ -277,7 +293,7 @@ fun FirearmsScreen(
                                 Icon(RangeIcons.Wrench, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(5.dp))
                                 Text(
-                                    text = "Maintenance (${logs.size})",
+                                    text = tr("Maintenance (${logs.size})", "Servicio (${logs.size})"),
                                     fontSize = 13.sp,
                                     maxLines = 1,
                                     softWrap = false,
@@ -294,7 +310,7 @@ fun FirearmsScreen(
                             Icon(RangeIcons.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(5.dp))
                             Text(
-                                text = "Edit Firearm",
+                                text = tr("Edit Firearm", "Editar arma"),
                                 fontSize = 13.sp,
                                 maxLines = 1,
                                 softWrap = false,
@@ -310,7 +326,7 @@ fun FirearmsScreen(
                         ) {
                             Icon(RangeIcons.Target, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Set as Default Firearm for New Sessions", style = MaterialTheme.typography.labelMedium)
+                            Text(tr("Set as Default Firearm for New Sessions", "Marcar como arma principal"), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -435,9 +451,17 @@ private fun FirearmEditorDialog(
         RoundCountCalculator.calculateBaselineDelta(initial.baselineRounds, parsedBaseline)
     } else 0
 
+    val isEs = LocalIsSpanish.current
+    val otherLabel = tr("Other / Custom...", "Otro / Personalizado...")
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Add Firearm" else "Edit ${initial.name}") },
+        title = {
+            Text(
+                if (initial == null) tr("Add Firearm", "Agregar arma")
+                else tr("Edit ${initial.name}", "Editar ${initial.name}")
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -461,12 +485,16 @@ private fun FirearmEditorDialog(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Manufacturer",
+                                    text = tr("Manufacturer", "Marca / Fabricante"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = selectedMfgChoice.ifBlank { "Select Manufacturer..." },
+                                    text = when {
+                                        selectedMfgChoice == FirearmCatalog.OTHER_OPTION -> otherLabel
+                                        selectedMfgChoice.isBlank() -> tr("Select Manufacturer...", "Seleccionar marca...")
+                                        else -> selectedMfgChoice
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (selectedMfgChoice.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                                 )
@@ -480,7 +508,7 @@ private fun FirearmEditorDialog(
                         modifier = Modifier.heightIn(max = 320.dp)
                     ) {
                         DropdownMenuItem(
-                            text = { Text(FirearmCatalog.OTHER_OPTION, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) },
+                            text = { Text(otherLabel, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) },
                             onClick = {
                                 selectedMfgChoice = FirearmCatalog.OTHER_OPTION
                                 selectedModelChoice = FirearmCatalog.OTHER_OPTION
@@ -514,7 +542,7 @@ private fun FirearmEditorDialog(
                             customManufacturer = it
                             syncAutoNickname(it, resolvedModel)
                         },
-                        label = { Text("Custom Manufacturer") },
+                        label = { Text(tr("Custom Manufacturer", "Marca personalizada")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -535,12 +563,16 @@ private fun FirearmEditorDialog(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Model",
+                                        text = tr("Model", "Modelo"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = selectedModelChoice.ifBlank { "Select Model..." },
+                                        text = when {
+                                            selectedModelChoice == FirearmCatalog.OTHER_OPTION -> otherLabel
+                                            selectedModelChoice.isBlank() -> tr("Select Model...", "Seleccionar modelo...")
+                                            else -> selectedModelChoice
+                                        },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = if (selectedModelChoice.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                                     )
@@ -554,7 +586,7 @@ private fun FirearmEditorDialog(
                             modifier = Modifier.heightIn(max = 320.dp)
                         ) {
                             DropdownMenuItem(
-                                text = { Text(FirearmCatalog.OTHER_OPTION, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) },
+                                text = { Text(otherLabel, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) },
                                 onClick = {
                                     selectedModelChoice = FirearmCatalog.OTHER_OPTION
                                     modelMenuOpen = false
@@ -586,7 +618,7 @@ private fun FirearmEditorDialog(
                             customModel = it
                             syncAutoNickname(resolvedManufacturer, it)
                         },
-                        label = { Text(if (isCustomMfg) "Model" else "Custom Model") },
+                        label = { Text(if (isCustomMfg) tr("Model", "Modelo") else tr("Custom Model", "Modelo personalizado")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -599,10 +631,10 @@ private fun FirearmEditorDialog(
                         nickname = it
                         nicknameManuallyEdited = it.isNotBlank() && it.trim() != defaultNick
                     },
-                    label = { Text("Nickname") },
-                    placeholder = { Text(defaultNick.ifBlank { "e.g., Justin's Staccato" }) },
+                    label = { Text(tr("Nickname", "Apodo / Nombre")) },
+                    placeholder = { Text(defaultNick.ifBlank { tr("e.g., Justin's Staccato", "ej. Staccato de Justin") }) },
                     supportingText = if (defaultNick.isNotBlank() && nickname.isBlank()) {
-                        { Text("Defaults to \"$defaultNick\"") }
+                        { Text(tr("Defaults to \"$defaultNick\"", "Por defecto: \"$defaultNick\"")) }
                     } else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -616,7 +648,7 @@ private fun FirearmEditorDialog(
                             caliber = it
                             caliberManuallyEdited = true
                         },
-                        label = { Text("Caliber") },
+                        label = { Text(tr("Caliber", "Calibre")) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -624,7 +656,7 @@ private fun FirearmEditorDialog(
                         OutlinedTextField(
                             value = intervalText,
                             onValueChange = { intervalText = it.filter(Char::isDigit) },
-                            label = { Text("Clean Interval") },
+                            label = { Text(tr("Clean Interval", "Intervalo limpieza")) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -652,12 +684,15 @@ private fun FirearmEditorDialog(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Rented / Borrowed Firearm",
+                                text = tr("Rented / Borrowed Firearm", "Arma rentada / prestada"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Tracks rounds you fire without cleaning alerts, maintenance logs, baseline rounds, or carry gear.",
+                                text = tr(
+                                    "Tracks rounds you fire without cleaning alerts, maintenance logs, baseline rounds, or carry gear.",
+                                    "Cuenta tus disparos sin alertas de limpieza, historial de mantenimiento, conteo inicial ni accesorios."
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -669,24 +704,27 @@ private fun FirearmEditorDialog(
                     OutlinedTextField(
                         value = baselineText,
                         onValueChange = { baselineText = it.filter(Char::isDigit) },
-                        label = { Text("Baseline Rounds (prior to app)") },
+                        label = { Text(tr("Baseline Rounds (prior to app)", "Disparos iniciales (antes de la app)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (initial != null && baselineDelta != 0) {
                         val sign = if (baselineDelta > 0) "+" else ""
                         Text(
-                            text = "Lifetime rounds will adjust by $sign$baselineDelta (to ${(initial.lifetimeRounds + baselineDelta).coerceAtLeast(0)}).",
+                            text = tr(
+                                "Lifetime rounds will adjust by $sign$baselineDelta (to ${(initial.lifetimeRounds + baselineDelta).coerceAtLeast(0)}).",
+                                "Los disparos totales se ajustarán en $sign$baselineDelta (a ${(initial.lifetimeRounds + baselineDelta).coerceAtLeast(0)})."
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
 
                     HorizontalDivider()
-                    Text("Attachments & Carry Setup", style = MaterialTheme.typography.labelLarge)
-                    OutlinedTextField(value = light, onValueChange = { light = it }, label = { Text("Weapon Light") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = holster, onValueChange = { holster = it }, label = { Text("Holster") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = carryPosition, onValueChange = { carryPosition = it }, label = { Text("Carry Position (e.g., AIWB, OWB)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text(tr("Attachments & Carry Setup", "Accesorios y porte"), style = MaterialTheme.typography.labelLarge)
+                    OutlinedTextField(value = light, onValueChange = { light = it }, label = { Text(tr("Weapon Light", "Linterna táctica")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = holster, onValueChange = { holster = it }, label = { Text(tr("Holster", "Funda")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = carryPosition, onValueChange = { carryPosition = it }, label = { Text(tr("Carry Position (e.g., AIWB, OWB)", "Posición de porte (ej. AIWB, OWB)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -697,13 +735,16 @@ private fun FirearmEditorDialog(
                             if (!it) isDefault = false
                         }
                     )
-                    Text(if (isActive) "Active (shown in quick-entry pickers)" else "Retired (hidden from quick-entry)")
+                    Text(
+                        if (isActive) tr("Active (shown in quick-entry pickers)", "Activa (visible al registrar sesiones)")
+                        else tr("Retired (hidden from quick-entry)", "Retirada (oculta del registro rápido)")
+                    )
                 }
 
                 if (isActive) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Switch(checked = isDefault, onCheckedChange = { isDefault = it })
-                        Text("Default firearm when logging new sessions")
+                        Text(tr("Default firearm when logging new sessions", "Arma principal al registrar nuevas sesiones"))
                     }
                 }
             }
@@ -712,7 +753,11 @@ private fun FirearmEditorDialog(
             Button(onClick = {
                 val finalNickname = nickname.trim().ifBlank { defaultNick }
                 if (finalNickname.isBlank()) {
-                    error = "Select a Manufacturer & Model or enter a Nickname."
+                    error = tr(
+                        isEs,
+                        "Select a Manufacturer & Model or enter a Nickname.",
+                        "Selecciona marca y modelo o escribe un apodo."
+                    )
                     return@Button
                 }
                 onSave(
@@ -738,11 +783,11 @@ private fun FirearmEditorDialog(
                     )
                 )
             }) {
-                Text("Save Firearm")
+                Text(tr("Save Firearm", "Guardar arma"))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(tr("Cancel", "Cancelar")) }
         }
     )
 }
@@ -755,6 +800,7 @@ private fun MaintenanceDrawerDialog(
     onDismiss: () -> Unit,
     onLogService: (MaintenanceLog) -> Unit
 ) {
+    val isEs = LocalIsSpanish.current
     var serviceType by remember { mutableStateOf(ServiceType.CLEANING) }
     var serviceDate by remember { mutableStateOf(PlatformBridge.todayIsoDate()) }
     var productsUsed by remember { mutableStateOf("") }
@@ -764,9 +810,12 @@ private fun MaintenanceDrawerDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text("Maintenance — ${firearm.name}")
+                Text(tr("Maintenance — ${firearm.name}", "Mantenimiento — ${firearm.name}"))
                 Text(
-                    text = "Lifetime: ${formatNumber(firearm.lifetimeRounds)} rds • Since clean: ${firearm.roundsSinceCleaning} rds",
+                    text = tr(
+                        "Lifetime: ${formatNumber(firearm.lifetimeRounds)} rds • Since clean: ${firearm.roundsSinceCleaning} rds",
+                        "Totales: ${formatNumber(firearm.lifetimeRounds)} disp. • Desde limpieza: ${firearm.roundsSinceCleaning} disp."
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -777,40 +826,43 @@ private fun MaintenanceDrawerDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Log Cleaning / Service", style = MaterialTheme.typography.titleSmall)
+                Text(tr("Log Cleaning / Service", "Registrar limpieza / servicio"), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ServiceType.entries.filter { it != ServiceType.OPTIC_BATTERY }.forEach { st ->
                         FilterChip(
                             selected = serviceType == st,
                             onClick = { serviceType = st },
-                            label = { Text(st.label, style = MaterialTheme.typography.labelSmall) }
+                            label = { Text(st.localizedLabel(isEs), style = MaterialTheme.typography.labelSmall) }
                         )
                     }
                 }
                 OutlinedTextField(
                     value = serviceDate,
                     onValueChange = { serviceDate = it },
-                    label = { Text("Service Date (YYYY-MM-DD)") },
+                    label = { Text(tr("Service Date (YYYY-MM-DD)", "Fecha de servicio (AAAA-MM-DD)")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = productsUsed,
                     onValueChange = { productsUsed = it },
-                    label = { Text("Products Used (e.g. Slip 2000 725 + EWL)") },
+                    label = { Text(tr("Products Used (e.g. Slip 2000 725 + EWL)", "Productos usados (ej. Slip 2000)")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Wear notes, spring swap, etc.") },
+                    label = { Text(tr("Wear notes, spring swap, etc.", "Notas de desgaste, cambio de resorte, etc.")) },
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (serviceType == ServiceType.CLEANING) {
                     Text(
-                        text = "Logging a Cleaning resets roundsSinceCleaning to 0.",
+                        text = tr(
+                            "Logging a Cleaning resets rounds since cleaning to 0.",
+                            "Registrar una limpieza reinicia el contador de limpieza a 0."
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = RangeColors.SyncEmerald
                     )
@@ -834,14 +886,14 @@ private fun MaintenanceDrawerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Record ${serviceType.label}")
+                    Text(tr("Record ${serviceType.label}", "Registrar ${serviceType.localizedLabel(true)}"))
                 }
 
                 HorizontalDivider()
-                Text("Service History (${logs.size})", style = MaterialTheme.typography.titleSmall)
+                Text(tr("Service History (${logs.size})", "Historial de servicio (${logs.size})"), style = MaterialTheme.typography.titleSmall)
                 if (logs.isEmpty()) {
                     Text(
-                        text = "No maintenance logs recorded yet.",
+                        text = tr("No maintenance logs recorded yet.", "Aún no hay registros de mantenimiento."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -854,11 +906,15 @@ private fun MaintenanceDrawerDialog(
                         ) {
                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(log.serviceType.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                                    Text("${log.serviceDate} • ${formatNumber(log.roundCountAtService)} rds", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(log.serviceType.localizedLabel(isEs), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        tr("${log.serviceDate} • ${formatNumber(log.roundCountAtService)} rds", "${log.serviceDate} • ${formatNumber(log.roundCountAtService)} disp."),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                                 log.productsUsed?.let {
-                                    Text("Products: $it", style = MaterialTheme.typography.bodySmall)
+                                    Text(tr("Products: $it", "Productos: $it"), style = MaterialTheme.typography.bodySmall)
                                 }
                                 log.notes?.let {
                                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -870,7 +926,7 @@ private fun MaintenanceDrawerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text(tr("Done", "Listo")) }
         }
     )
 }

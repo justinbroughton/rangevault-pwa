@@ -47,6 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.RangeLocationUtils
+import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.tr
 import com.rangevault.model.RangeLocation
 import com.rangevault.model.SessionType
 import com.rangevault.platform.RangeSearchResult
@@ -112,9 +114,12 @@ fun RangesScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Text("Ranges & Locations", style = MaterialTheme.typography.titleLarge)
+                    Text(tr("Ranges & Locations", "Campos y ubicaciones"), style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "${shootingRanges.size} shooting ${if (shootingRanges.size == 1) "range" else "ranges"} • Home dry-fire location",
+                        text = tr(
+                            "${shootingRanges.size} shooting ${if (shootingRanges.size == 1) "range" else "ranges"} • Home dry-fire location",
+                            "${shootingRanges.size} ${if (shootingRanges.size == 1) "campo de tiro" else "campos de tiro"} • Casa para tiro en seco"
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -130,7 +135,7 @@ fun RangesScreen(
                     ) {
                         Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("Add Range", maxLines = 1, softWrap = false)
+                        Text(tr("Add Range", "Agregar campo"), maxLines = 1, softWrap = false)
                     }
                     OutlinedButton(
                         onClick = onDiscoverNearbyRanges,
@@ -141,7 +146,7 @@ fun RangesScreen(
                         Icon(RangeIcons.MapPin, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = if (state.nearbyRangesLoading) "Searching..." else "Nearby (50 mi)",
+                            text = if (state.nearbyRangesLoading) tr("Searching...", "Buscando...") else tr("Nearby (50 mi)", "Cerca (50 mi)"),
                             maxLines = 1,
                             softWrap = false
                         )
@@ -173,9 +178,9 @@ fun RangesScreen(
                     ) {
                         Text(
                             text = when {
-                                !geo.supported -> "Automatic 500-ft Visit Timing (Mobile App)"
-                                geo.isFullyReady -> "500-ft Auto-Tracking Active"
-                                else -> "Enable 500-ft Auto-Tracking"
+                                !geo.supported -> tr("Automatic 500-ft Visit Timing (Mobile App)", "Registro automático a 500 ft (App móvil)")
+                                geo.isFullyReady -> tr("500-ft Auto-Tracking Active", "Rastreo automático de 500 ft activo")
+                                else -> tr("Enable 500-ft Auto-Tracking", "Activar rastreo automático (500 ft)")
                             },
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
@@ -183,7 +188,7 @@ fun RangesScreen(
                         )
                         if (geo.supported && geo.isFullyReady) {
                             Text(
-                                text = "${geo.activeGeofenceCount} monitored",
+                                text = tr("${geo.activeGeofenceCount} monitored", "${geo.activeGeofenceCount} activos"),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = accent
@@ -193,15 +198,30 @@ fun RangesScreen(
                     Text(
                         text = when {
                             !geo.supported ->
-                                "Ranges added here sync straight to your Android and iOS apps. On mobile, arriving within 500 ft for 3 minutes starts the visit clock automatically and leaving stops it."
+                                tr(
+                                    "Ranges added here sync straight to your Android and iOS apps. On mobile, arriving within 500 ft for 3 minutes starts the visit clock automatically and leaving stops it.",
+                                    "Los campos agregados aquí se sincronizan con Android y iOS. En el teléfono, llegar a 500 ft por 3 minutos inicia el reloj automáticamente y al salir se detiene."
+                                )
                             geo.isFullyReady && readyCount == 0 ->
-                                "Background location is enabled. Add a map address or GPS coordinates to a range below to start 500-ft arrival/departure tracking."
+                                tr(
+                                    "Background location is enabled. Add a map address or GPS coordinates to a range below to start 500-ft arrival/departure tracking.",
+                                    "La ubicación en segundo plano está activa. Agrega una dirección o GPS a un campo abajo para iniciar el rastreo automático."
+                                )
                             geo.isFullyReady ->
-                                "Arriving within 500 ft of a tracked range for 3 minutes automatically starts a live session with your default firearm (0 rds), and leaving stops the clock."
+                                tr(
+                                    "Arriving within 500 ft of a tracked range for 3 minutes automatically starts a live session with your default firearm (0 rds), and leaving stops the clock.",
+                                    "Al permanecer a menos de 500 ft de un campo por 3 minutos se inicia una sesión con tu arma principal (0 disp.) y al salir se detiene el reloj."
+                                )
                             geo.hasForegroundPermission && !geo.hasBackgroundPermission ->
-                                "Almost ready — tap below and choose 'Always' / 'Allow all the time' so RangeVault can start & stop the clock when the app is closed."
+                                tr(
+                                    "Almost ready — tap below and choose 'Always' / 'Allow all the time' so RangeVault can start & stop the clock when the app is closed.",
+                                    "Casi listo — toca abajo y elige 'Siempre' / 'Permitir todo el tiempo' para iniciar y detener el reloj con la app cerrada."
+                                )
                             else ->
-                                "Grant background location permission so RangeVault automatically starts your range clock after 3 minutes within 500 ft and stops it when you leave."
+                                tr(
+                                    "Grant background location permission so RangeVault automatically starts your range clock after 3 minutes within 500 ft and stops it when you leave.",
+                                    "Otorga permiso de ubicación para que RangeVault inicie el reloj tras 3 minutos a 500 ft del campo y lo detenga al salir."
+                                )
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
@@ -212,7 +232,8 @@ fun RangesScreen(
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Text(
-                                if (geo.hasForegroundPermission) "Allow Background Location" else "Enable Auto-Tracking",
+                                if (geo.hasForegroundPermission) tr("Allow Background Location", "Permitir ubicación siempre")
+                                else tr("Enable Auto-Tracking", "Activar ubicación"),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -231,18 +252,24 @@ fun RangesScreen(
             item {
                 val hasFg = state.geofenceStatus.hasForegroundPermission
                 CoachmarkBubble(
-                    title = if (hasFg) "Allow Background Location" else "Enable Location Services",
+                    title = if (hasFg) tr("Allow Background Location", "Permitir ubicación siempre") else tr("Enable Location Services", "Activar servicios de ubicación"),
                     body = if (hasFg) {
-                        "Tap Allow Background Location above and choose Always / Allow all the time so RangeVault can find ranges within 50 miles and auto-time visits when the app is closed."
+                        tr(
+                            "Tap Allow Background Location above and choose Always / Allow all the time so RangeVault can find ranges within 50 miles and auto-time visits when the app is closed.",
+                            "Toca Permitir ubicación siempre arriba y elige Siempre para encontrar campos de tiro en un radio de 50 millas y registrar visitas automáticamente."
+                        )
                     } else {
-                        "Tap Enable Auto-Tracking above to turn on Location Services. Once enabled, we'll find shooting ranges within 50 miles for you to add."
+                        tr(
+                            "Tap Enable Auto-Tracking above to turn on Location Services. Once enabled, we'll find shooting ranges within 50 miles for you to add.",
+                            "Toca Activar ubicación arriba para encender los servicios de ubicación. Al activarlos, buscaremos campos de tiro a menos de 50 millas."
+                        )
                     },
                     arrowDirection = CoachArrowDirection.UP,
                     arrowBias = 0.22f,
                     accentColor = RangeColors.TacticalAmber,
-                    primaryActionLabel = if (hasFg) "Allow Background" else "Enable",
+                    primaryActionLabel = if (hasFg) tr("Allow Background", "Permitir siempre") else tr("Enable", "Activar"),
                     onPrimaryAction = onRequestGeofencePermissions,
-                    dismissLabel = "Dismiss",
+                    dismissLabel = tr("Dismiss", "Descartar"),
                     onDismiss = { onDismissLocationPrompt(dontAskLocationChecked) },
                     showDontAskAgain = true,
                     dontAskAgainChecked = dontAskLocationChecked,
@@ -292,7 +319,7 @@ fun RangesScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = homeRange.name,
+                                text = tr("Home", "Casa"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -302,7 +329,7 @@ fun RangesScreen(
                                 border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.5f))
                             ) {
                                 Text(
-                                    text = "DRY FIRE",
+                                    text = tr("DRY FIRE", "TIRO EN SECO"),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = RangeColors.SkyInfo,
@@ -311,18 +338,25 @@ fun RangesScreen(
                             }
                         }
                         TextButton(onClick = { editingRange = homeRange }) {
-                            Text("Edit Notes")
+                            Text(tr("Edit Notes", "Editar notas"))
                         }
                     }
 
                     Text(
-                        text = "All Dry Fire sessions are automatically locked to Home and never prompt for a shooting range. Home is never geofence-tracked.",
+                        text = tr(
+                            "All Dry Fire sessions are automatically locked to Home and never prompt for a shooting range. Home is never geofence-tracked.",
+                            "Todas las sesiones de tiro en seco se guardan automáticamente en Casa y nunca activan rastreo GPS."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "${dryFireSessions.size} dry-fire ${if (dryFireSessions.size == 1) "session" else "sessions"}" +
-                            if (dryFireMinutes > 0) " • $dryFireMinutes min total" else "",
+                        text = tr(
+                            "${dryFireSessions.size} dry-fire ${if (dryFireSessions.size == 1) "session" else "sessions"}" +
+                                if (dryFireMinutes > 0) " • $dryFireMinutes min total" else "",
+                            "${dryFireSessions.size} ${if (dryFireSessions.size == 1) "sesión" else "sesiones"} de tiro en seco" +
+                                if (dryFireMinutes > 0) " • $dryFireMinutes min en total" else ""
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         color = RangeColors.SkyInfo,
                         fontWeight = FontWeight.SemiBold
@@ -343,9 +377,12 @@ fun RangesScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("No Shooting Ranges Added Yet", style = MaterialTheme.typography.titleSmall)
+                        Text(tr("No Shooting Ranges Added Yet", "Aún no hay campos de tiro"), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            text = "Tap Add Range to name your range, look up its address & map coordinates, and enable 500-ft auto-timed visits.",
+                            text = tr(
+                                "Tap Add Range to name your range, look up its address & map coordinates, and enable 500-ft auto-timed visits.",
+                                "Toca Agregar campo o Cerca (50 mi) para guardar tus campos de tiro y activar el registro automático al llegar."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -390,7 +427,7 @@ fun RangesScreen(
                                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                                         ) {
                                             Text(
-                                                text = "LIVE NOW",
+                                                text = tr("LIVE NOW", "EN VIVO"),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.primary,
@@ -407,7 +444,10 @@ fun RangesScreen(
                                     )
                                 } else {
                                     Text(
-                                        text = "No address set — tap Edit to look up on Google Maps & enable 500-ft auto-tracking",
+                                        text = tr(
+                                            "No address set — tap Edit to look up on Google Maps & enable 500-ft auto-tracking",
+                                            "Sin dirección — toca Editar para buscar en mapas y activar el rastreo de 500 ft"
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = RangeColors.TacticalAmber
                                     )
@@ -415,7 +455,7 @@ fun RangesScreen(
                                 if (range.hasCoordinates) {
                                     val coordText = "${RangeLocationUtils.formatCoord(range.latitude!!)}, ${RangeLocationUtils.formatCoord(range.longitude!!)}"
                                     Text(
-                                        text = "GPS: $coordText • ${range.radiusFeet} ft radius",
+                                        text = tr("GPS: $coordText • ${range.radiusFeet} ft radius", "GPS: $coordText • radio de ${range.radiusFeet} ft"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -424,13 +464,16 @@ fun RangesScreen(
 
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = "${visits.size} ${if (visits.size == 1) "visit" else "visits"}",
+                                    text = tr(
+                                        "${visits.size} ${if (visits.size == 1) "visit" else "visits"}",
+                                        "${visits.size} ${if (visits.size == 1) "visita" else "visitas"}"
+                                    ),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "${formatNumber(totalRounds)} rds",
+                                    text = tr("${formatNumber(totalRounds)} rds", "${formatNumber(totalRounds)} disp."),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -444,7 +487,11 @@ fun RangesScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (range.hasCoordinates) "Auto-track visits (${range.radiusFeet} ft)" else "Add map coordinates to auto-track",
+                                text = if (range.hasCoordinates) {
+                                    tr("Auto-track visits (${range.radiusFeet} ft)", "Registrar visitas auto. (${range.radiusFeet} ft)")
+                                } else {
+                                    tr("Add map coordinates to auto-track", "Agrega GPS para rastreo automático")
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (range.hasCoordinates) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -491,10 +538,10 @@ fun RangesScreen(
                             ) {
                                 Icon(RangeIcons.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Edit", maxLines = 1, softWrap = false)
+                                Text(tr("Edit", "Editar"), maxLines = 1, softWrap = false)
                             }
                             IconButton(onClick = { deletingRange = range }) {
-                                Icon(RangeIcons.Delete, contentDescription = "Delete range", tint = MaterialTheme.colorScheme.error)
+                                Icon(RangeIcons.Delete, contentDescription = tr("Delete range", "Eliminar campo"), tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -534,20 +581,25 @@ fun RangesScreen(
     deletingRange?.let { target ->
         AlertDialog(
             onDismissRequest = { deletingRange = null },
-            title = { Text("Remove ${target.name}?") },
+            title = { Text(tr("Remove ${target.name}?", "¿Eliminar ${target.name}?")) },
             text = {
-                Text("This removes the saved range and stops auto-tracking for it. Your past logged sessions will stay intact.")
+                Text(
+                    tr(
+                        "This removes the saved range and stops auto-tracking for it. Your past logged sessions will stay intact.",
+                        "Esto elimina el campo guardado y detiene su rastreo automático. Tus sesiones anteriores se conservan."
+                    )
+                )
             },
             confirmButton = {
                 Button(onClick = {
                     onDeleteRange(target.id)
                     deletingRange = null
                 }) {
-                    Text("Remove")
+                    Text(tr("Remove", "Eliminar"))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deletingRange = null }) { Text("Cancel") }
+                TextButton(onClick = { deletingRange = null }) { Text(tr("Cancel", "Cancelar")) }
             }
         )
     }
@@ -562,6 +614,7 @@ private fun RangeEditorDialog(
     onGetCurrentGps: (onLocation: (Double, Double) -> Unit, onError: (String) -> Unit) -> Unit,
     onOpenMaps: (String) -> Unit
 ) {
+    val isEs = LocalIsSpanish.current
     val isHome = initial?.isHome == true || initial?.id == RangeLocation.HOME_RANGE_ID
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
     var address by remember { mutableStateOf(initial?.address.orEmpty()) }
@@ -604,9 +657,9 @@ private fun RangeEditorDialog(
         title = {
             Text(
                 when {
-                    isHome -> "Edit Home Location"
-                    initial == null -> "Add Shooting Range"
-                    else -> "Edit ${initial.name}"
+                    isHome -> tr("Edit Home Location", "Editar ubicación de Casa")
+                    initial == null -> tr("Add Shooting Range", "Agregar campo de tiro")
+                    else -> tr("Edit ${initial.name}", "Editar ${initial.name}")
                 }
             )
         },
@@ -631,13 +684,13 @@ private fun RangeEditorDialog(
                                 searchQuery = it
                             }
                         },
-                        label = { Text("Range Name *") },
+                        label = { Text(tr("Range Name *", "Nombre del campo *")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     HorizontalDivider()
-                    Text("Look Up Address & Map Pin", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Look Up Address & Map Pin", "Buscar dirección y ubicación GPS"), style = MaterialTheme.typography.labelLarge)
 
                     // Built-in Free Address Lookup
                     Row(
@@ -651,7 +704,7 @@ private fun RangeEditorDialog(
                                 searchQuery = it
                                 searchQueryEditedManually = it.isNotBlank() && it != name
                             },
-                            label = { Text("Search name or street address") },
+                            label = { Text(tr("Search name or street address", "Buscar nombre o dirección")) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -670,7 +723,11 @@ private fun RangeEditorDialog(
                                             searching = false
                                             searchResults = results
                                             if (results.isEmpty()) {
-                                                errorMessage = "No address matches found. Try entering the street address or paste a Google Maps link below."
+                                                errorMessage = tr(
+                                                    isEs,
+                                                    "No address matches found. Try entering the street address or paste a Google Maps link below.",
+                                                    "No se encontraron coincidencias. Intenta escribir la dirección o pega un enlace de Google Maps abajo."
+                                                )
                                             }
                                         } else {
                                             // Automatic fallback to Street Address field if name lookup missed
@@ -680,7 +737,11 @@ private fun RangeEditorDialog(
                                                     searching = false
                                                     searchResults = addrResults
                                                     if (addrResults.isEmpty()) {
-                                                        errorMessage = "No matches found for \"$primaryQ\" or \"$fallbackAddr\". Try Open Google Maps and paste the link below."
+                                                        errorMessage = tr(
+                                                            isEs,
+                                                            "No matches found for \"$primaryQ\" or \"$fallbackAddr\". Try Open Google Maps and paste the link below.",
+                                                            "Sin resultados para \"$primaryQ\" ni \"$fallbackAddr\". Abre Google Maps y pega el enlace abajo."
+                                                        )
                                                     }
                                                 },
                                                 { err ->
@@ -698,13 +759,13 @@ private fun RangeEditorDialog(
                             },
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text(if (searching) "..." else "Find")
+                            Text(if (searching) "..." else tr("Find", "Buscar"))
                         }
                     }
 
                     if (searchResults.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Tap a match to set address & GPS:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            Text(tr("Tap a match to set address & GPS:", "Toca un resultado para asignar dirección y GPS:"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             searchResults.forEach { hit ->
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
@@ -717,7 +778,7 @@ private fun RangeEditorDialog(
                                             latText = RangeLocationUtils.formatCoord(hit.latitude)
                                             lngText = RangeLocationUtils.formatCoord(hit.longitude)
                                             searchResults = emptyList()
-                                            statusMessage = "Location set from search result."
+                                            statusMessage = tr(isEs, "Location set from search result.", "Ubicación asignada desde la búsqueda.")
                                             errorMessage = null
                                         }
                                 ) {
@@ -746,7 +807,7 @@ private fun RangeEditorDialog(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text("Open Google Maps", style = MaterialTheme.typography.labelMedium)
+                            Text(tr("Open Google Maps", "Abrir Google Maps"), style = MaterialTheme.typography.labelMedium)
                         }
                         OutlinedButton(
                             onClick = {
@@ -756,7 +817,7 @@ private fun RangeEditorDialog(
                                     { lat, lng ->
                                         latText = RangeLocationUtils.formatCoord(lat)
                                         lngText = RangeLocationUtils.formatCoord(lng)
-                                        statusMessage = "Captured current GPS coordinates."
+                                        statusMessage = tr(isEs, "Captured current GPS coordinates.", "Coordenadas GPS actuales capturadas.")
                                     },
                                     { err -> errorMessage = err }
                                 )
@@ -764,7 +825,7 @@ private fun RangeEditorDialog(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text("Use Current GPS", style = MaterialTheme.typography.labelMedium)
+                            Text(tr("Use Current GPS", "Usar GPS actual"), style = MaterialTheme.typography.labelMedium)
                         }
                     }
 
@@ -777,11 +838,11 @@ private fun RangeEditorDialog(
                             if (parsed != null) {
                                 latText = RangeLocationUtils.formatCoord(parsed.first)
                                 lngText = RangeLocationUtils.formatCoord(parsed.second)
-                                statusMessage = "Extracted GPS coordinates from Google Maps link!"
+                                statusMessage = tr(isEs, "Extracted GPS coordinates from Google Maps link!", "Coordenadas GPS extraídas del enlace.")
                                 errorMessage = null
                             }
                         },
-                        label = { Text("Paste Google Maps URL or lat, lng") },
+                        label = { Text(tr("Paste Google Maps URL or lat, lng", "Pegar URL de Google Maps o lat, lng")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -789,7 +850,7 @@ private fun RangeEditorDialog(
                     OutlinedTextField(
                         value = address,
                         onValueChange = { address = it },
-                        label = { Text("Street Address") },
+                        label = { Text(tr("Street Address", "Dirección")) },
                         singleLine = false,
                         maxLines = 2,
                         modifier = Modifier.fillMaxWidth()
@@ -799,14 +860,14 @@ private fun RangeEditorDialog(
                         OutlinedTextField(
                             value = latText,
                             onValueChange = { latText = it.filter { c -> c.isDigit() || c == '.' || c == '-' } },
-                            label = { Text("Latitude") },
+                            label = { Text(tr("Latitude", "Latitud")) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             value = lngText,
                             onValueChange = { lngText = it.filter { c -> c.isDigit() || c == '.' || c == '-' } },
-                            label = { Text("Longitude") },
+                            label = { Text(tr("Longitude", "Longitud")) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -820,7 +881,7 @@ private fun RangeEditorDialog(
                         OutlinedTextField(
                             value = radiusText,
                             onValueChange = { radiusText = it.filter(Char::isDigit) },
-                            label = { Text("Radius (ft)") },
+                            label = { Text(tr("Radius (ft)", "Radio (ft)")) },
                             singleLine = true,
                             modifier = Modifier.width(120.dp)
                         )
@@ -830,12 +891,15 @@ private fun RangeEditorDialog(
                             modifier = Modifier.weight(1f)
                         ) {
                             Switch(checked = autoTrack, onCheckedChange = { autoTrack = it })
-                            Text("Auto-track visits", style = MaterialTheme.typography.bodySmall)
+                            Text(tr("Auto-track visits", "Rastrear visitas"), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 } else {
                     Text(
-                        text = "Home is reserved for Dry Fire sessions and is never geofence-tracked.",
+                        text = tr(
+                            "Home is reserved for Dry Fire sessions and is never geofence-tracked.",
+                            "Casa está reservada para sesiones de tiro en seco y nunca activa rastreo GPS."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -844,7 +908,7 @@ private fun RangeEditorDialog(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Notes (bay distances, hours, membership)") },
+                    label = { Text(tr("Notes (bay distances, hours, membership)", "Notas (distancias, horarios, membresía)")) },
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -855,13 +919,17 @@ private fun RangeEditorDialog(
                 enabled = !savingWithGeocode,
                 onClick = {
                     if (!isHome && name.isBlank()) {
-                        errorMessage = "Range name is required."
+                        errorMessage = tr(isEs, "Range name is required.", "El nombre del campo es obligatorio.")
                         return@Button
                     }
                     val lat = latText.toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
                     val lng = lngText.toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
                     if ((latText.isNotBlank() || lngText.isNotBlank()) && (lat == null || lng == null)) {
-                        errorMessage = "Enter valid latitude (-90..90) and longitude (-180..180), or leave both blank."
+                        errorMessage = tr(
+                            isEs,
+                            "Enter valid latitude (-90..90) and longitude (-180..180), or leave both blank.",
+                            "Ingresa una latitud (-90..90) y longitud (-180..180) válidas, o déjalas vacías."
+                        )
                         return@Button
                     }
                     // If user typed a street address without manually clicking Find, auto-resolve GPS coordinates before saving
@@ -885,11 +953,11 @@ private fun RangeEditorDialog(
                     finishSave(lat, lng, address)
                 }
             ) {
-                Text(if (savingWithGeocode) "Locating..." else "Save Range")
+                Text(if (savingWithGeocode) tr("Locating...", "Ubicando...") else tr("Save Range", "Guardar campo"))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(tr("Cancel", "Cancelar")) }
         }
     )
 }
@@ -936,14 +1004,14 @@ private fun NearbyRangesDiscoveryCard(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "Shooting Ranges Within 50 Miles",
+                        text = tr("Shooting Ranges Within 50 Miles", "Campos de tiro a menos de 50 millas"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Close")
+                    Text(tr("Close", "Cerrar"))
                 }
             }
 
@@ -959,7 +1027,7 @@ private fun NearbyRangesDiscoveryCard(
                             strokeWidth = 2.5.dp
                         )
                         Text(
-                            text = "Finding shooting ranges near your current location...",
+                            text = tr("Finding shooting ranges near your current location...", "Buscando campos de tiro cerca de tu ubicación..."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -977,17 +1045,20 @@ private fun NearbyRangesDiscoveryCard(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(onClick = onRetry, shape = RoundedCornerShape(10.dp)) {
-                            Text("Retry")
+                            Text(tr("Retry", "Reintentar"))
                         }
                         OutlinedButton(onClick = onAddManually, shape = RoundedCornerShape(10.dp)) {
-                            Text("Add Manually")
+                            Text(tr("Add Manually", "Agregar manualmente"))
                         }
                     }
                 }
 
                 results.isEmpty() -> {
                     Text(
-                        text = "No new shooting ranges were found within 50 miles of your current location. You can still add your local range manually by name or Google Maps link.",
+                        text = tr(
+                            "No new shooting ranges were found within 50 miles of your current location. You can still add your local range manually by name or Google Maps link.",
+                            "No se encontraron nuevos campos de tiro a menos de 50 millas. Aún puedes agregar tu campo manualmente por nombre o enlace de Google Maps."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -996,10 +1067,10 @@ private fun NearbyRangesDiscoveryCard(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(onClick = onAddManually, shape = RoundedCornerShape(10.dp)) {
-                            Text("Add Manually")
+                            Text(tr("Add Manually", "Agregar manualmente"))
                         }
                         OutlinedButton(onClick = onRetry, shape = RoundedCornerShape(10.dp)) {
-                            Text("Search Again")
+                            Text(tr("Search Again", "Buscar de nuevo"))
                         }
                     }
                 }
@@ -1011,7 +1082,10 @@ private fun NearbyRangesDiscoveryCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Check the ranges you shoot at (${results.size} found):",
+                            text = tr(
+                                "Check the ranges you shoot at (${results.size} found):",
+                                "Marca los campos donde disparas (${results.size} encontrados):"
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1022,7 +1096,7 @@ private fun NearbyRangesDiscoveryCard(
                                     selectedKeys = if (allSelected) emptySet() else results.map(::keyFor).toSet()
                                 }
                             ) {
-                                Text(if (allSelected) "Clear All" else "Select All")
+                                Text(if (allSelected) tr("Clear All", "Quitar todos") else tr("Select All", "Seleccionar todos"))
                             }
                         }
                     }
@@ -1117,12 +1191,12 @@ private fun NearbyRangesDiscoveryCard(
                         ) {
                             val count = selectedKeys.size
                             Text(
-                                text = if (count > 0) "Add Selected ($count)" else "Add Selected Ranges",
+                                text = if (count > 0) tr("Add Selected ($count)", "Agregar ($count)") else tr("Add Selected Ranges", "Agregar seleccionados"),
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         OutlinedButton(onClick = onAddManually, shape = RoundedCornerShape(10.dp)) {
-                            Text("Add Manually")
+                            Text(tr("Add Manually", "Agregar manualmente"))
                         }
                     }
                 }

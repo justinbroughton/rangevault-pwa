@@ -429,6 +429,20 @@ object AndroidHostBridge {
             .apply()
     }
 
+    fun getLocalStringPref(key: String, defaultValue: String): String {
+        val ctx = contextOrNull() ?: return defaultValue
+        return ctx.getSharedPreferences("rangevault_ui_prefs", Context.MODE_PRIVATE)
+            .getString(key, defaultValue) ?: defaultValue
+    }
+
+    fun setLocalStringPref(key: String, value: String) {
+        val ctx = contextOrNull() ?: return
+        ctx.getSharedPreferences("rangevault_ui_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .putString(key, value)
+            .apply()
+    }
+
     fun findNearbyRanges(
         latitude: Double,
         longitude: Double,

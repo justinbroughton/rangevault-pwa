@@ -44,6 +44,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rangevault.csv.CsvEngine
 import com.rangevault.csv.CsvTargetField
+import com.rangevault.i18n.AppLanguage
+import com.rangevault.i18n.LanguageSelectorRow
+import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.localizedLabel
+import com.rangevault.i18n.tr
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -60,12 +65,14 @@ fun DataImportExportScreen(
     onCommitImport: () -> Unit,
     onExportSessionsCsv: () -> Unit,
     onExportJsonBackup: () -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit = {},
     onLaunchEmptySandbox: () -> Unit = {},
     onLaunchSampleSandbox: () -> Unit = {},
     onResetSandbox: () -> Unit = {},
     onExitSandbox: () -> Unit = {},
     onResetOnboardingTips: () -> Unit = {}
 ) {
+    val isEs = LocalIsSpanish.current
     val importState = state.csvImport
     var pasteText by remember(importState.rawText) { mutableStateOf(importState.rawText) }
 
@@ -74,6 +81,32 @@ fun DataImportExportScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Language / Idioma Preference Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr("Language / Idioma", "Idioma / Language"), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = tr(
+                            "Auto follows your device's system language, or choose English / Español manually.",
+                            "Auto sigue el idioma de tu dispositivo, o elige English / Español manualmente."
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LanguageSelectorRow(
+                        selected = state.appLanguage,
+                        onSelect = onSelectLanguage
+                    )
+                }
+            }
+        }
+
         // Export Panel
         item {
             Card(
@@ -83,9 +116,12 @@ fun DataImportExportScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Full Export & Backup Archive", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Full Export & Backup Archive", "Exportación y respaldo completo"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "Export all ${state.sessions.size} sessions as a flattened spreadsheet CSV or download a complete JSON Firestore snapshot (firearms, sessions, maintenance logs).",
+                        text = tr(
+                            "Export all ${state.sessions.size} sessions as a flattened spreadsheet CSV or download a complete JSON Firestore snapshot (firearms, sessions, maintenance logs).",
+                            "Exporta tus ${state.sessions.size} sesiones como hoja CSV o descarga un respaldo JSON completo (armas, sesiones y mantenimiento)."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -93,12 +129,12 @@ fun DataImportExportScreen(
                         Button(onClick = onExportSessionsCsv, shape = RoundedCornerShape(10.dp)) {
                             Icon(RangeIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Export Sessions CSV")
+                            Text(tr("Export Sessions CSV", "Exportar sesiones CSV"))
                         }
                         OutlinedButton(onClick = onExportJsonBackup, shape = RoundedCornerShape(10.dp)) {
                             Icon(RangeIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Export JSON Backup")
+                            Text(tr("Export JSON Backup", "Exportar respaldo JSON"))
                         }
                     }
                 }
@@ -114,9 +150,12 @@ fun DataImportExportScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Bulk CSV Importer", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Bulk CSV Importer", "Importador masivo CSV"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "Consecutive rows sharing (date, session_type, location) are grouped into a single multi-firearm / multi-drill session and deduplicated deterministically via SHA-256 importHash.",
+                        text = tr(
+                            "Consecutive rows sharing (date, session_type, location) are grouped into a single multi-firearm / multi-drill session and deduplicated deterministically via SHA-256 importHash.",
+                            "Las filas consecutivas con la misma fecha, tipo y campo se agrupan en una sola sesión y se evita importar duplicados."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -125,26 +164,26 @@ fun DataImportExportScreen(
                         Button(onClick = onPickCsvFile, shape = RoundedCornerShape(10.dp)) {
                             Icon(RangeIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Select CSV File")
+                            Text(tr("Select CSV File", "Elegir archivo CSV"))
                         }
                         OutlinedButton(onClick = onDownloadTemplate, shape = RoundedCornerShape(10.dp)) {
                             Icon(RangeIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Download CSV Template")
+                            Text(tr("Download CSV Template", "Descargar plantilla CSV"))
                         }
                         TextButton(onClick = {
                             val sample = CsvEngine.generateTemplateCsv()
                             pasteText = sample
                             onLoadCsvText("sample-template.csv", sample)
                         }) {
-                            Text("Load Sample CSV")
+                            Text(tr("Load Sample CSV", "Cargar CSV de ejemplo"))
                         }
                     }
 
                     OutlinedTextField(
                         value = pasteText,
                         onValueChange = { pasteText = it },
-                        label = { Text("Or paste CSV content here") },
+                        label = { Text(tr("Or paste CSV content here", "O pega el contenido CSV aquí")) },
                         minLines = 3,
                         maxLines = 6,
                         modifier = Modifier.fillMaxWidth()
@@ -155,11 +194,11 @@ fun DataImportExportScreen(
                             onClick = { onLoadCsvText(importState.filename ?: "pasted.csv", pasteText) },
                             enabled = pasteText.isNotBlank()
                         ) {
-                            Text("Parse & Preview CSV")
+                            Text(tr("Parse & Preview CSV", "Analizar y previsualizar"))
                         }
                         if (importState.filename != null) {
                             Text(
-                                text = "Loaded: ${importState.filename}",
+                                text = tr("Loaded: ${importState.filename}", "Cargado: ${importState.filename}"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.align(Alignment.CenterVertically)
@@ -196,7 +235,10 @@ fun DataImportExportScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "Interactive Column Mapper (${table.headers.size} columns • ${table.rows.size} rows)",
+                            text = tr(
+                                "Interactive Column Mapper (${table.headers.size} columns • ${table.rows.size} rows)",
+                                "Mapeo de columnas (${table.headers.size} columnas • ${table.rows.size} filas)"
+                            ),
                             style = MaterialTheme.typography.titleMedium
                         )
                         table.headers.forEachIndexed { colIdx, headerName ->
@@ -224,14 +266,14 @@ fun DataImportExportScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Import Validation Preview", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Import Validation Preview", "Vista previa de importación"), style = MaterialTheme.typography.titleMedium)
 
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MetricBadge("New Sessions", preview.newSessionCount.toString(), RangeColors.SyncEmerald)
-                            MetricBadge("Duplicates Skipped", preview.duplicateCount.toString(), RangeColors.TacticalAmber)
-                            MetricBadge("Total New Rounds", formatNumber(preview.totalNewRounds), MaterialTheme.colorScheme.primary)
+                            MetricBadge(tr("New Sessions", "Nuevas sesiones"), preview.newSessionCount.toString(), RangeColors.SyncEmerald)
+                            MetricBadge(tr("Duplicates Skipped", "Duplicados"), preview.duplicateCount.toString(), RangeColors.TacticalAmber)
+                            MetricBadge(tr("Total New Rounds", "Nuevos disparos"), formatNumber(preview.totalNewRounds), MaterialTheme.colorScheme.primary)
                             if (preview.rowErrors.isNotEmpty()) {
-                                MetricBadge("Row Errors", preview.rowErrors.size.toString(), RangeColors.AlertCrimson)
+                                MetricBadge(tr("Row Errors", "Errores"), preview.rowErrors.size.toString(), RangeColors.AlertCrimson)
                             }
                         }
 
@@ -243,9 +285,15 @@ fun DataImportExportScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Auto-create missing firearm profiles (${preview.missingFirearms.size})", style = MaterialTheme.typography.labelLarge)
                                     Text(
-                                        text = preview.missingFirearms.joinToString(", ") { "${it.name} (${it.totalRounds} rds)" },
+                                        tr(
+                                            "Auto-create missing firearm profiles (${preview.missingFirearms.size})",
+                                            "Crear automáticamente armas faltantes (${preview.missingFirearms.size})"
+                                        ),
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                    Text(
+                                        text = preview.missingFirearms.joinToString(", ") { "${it.name} (${it.totalRounds} ${tr(isEs, "rds", "disp.")})" },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -283,7 +331,10 @@ fun DataImportExportScreen(
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             } else {
                                 Text(
-                                    text = "Commit $eligibleCount Sessions (${chunks.size} Firestore ${if (chunks.size == 1) "Batch" else "Batches"})",
+                                    text = tr(
+                                        "Commit $eligibleCount Sessions (${chunks.size} Firestore ${if (chunks.size == 1) "Batch" else "Batches"})",
+                                        "Importar $eligibleCount sesiones (${chunks.size} ${if (chunks.size == 1) "lote" else "lotes"})"
+                                    ),
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -311,7 +362,7 @@ fun DataImportExportScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${s.sessionDate} • ${s.sessionType.label} • ${s.totalRounds} rds",
+                                text = "${s.sessionDate} • ${s.sessionType.localizedLabel(isEs)} • ${s.totalRounds} ${tr("rds", "disp.")}",
                                 style = MaterialTheme.typography.labelLarge
                             )
                             Surface(
@@ -319,7 +370,7 @@ fun DataImportExportScreen(
                                 color = if (item.isDuplicate) RangeColors.TacticalAmber.copy(alpha = 0.18f) else RangeColors.SyncEmerald.copy(alpha = 0.18f)
                             ) {
                                 Text(
-                                    text = if (item.isDuplicate) "DUPLICATE (SKIP)" else "READY",
+                                    text = if (item.isDuplicate) tr("DUPLICATE (SKIP)", "DUPLICADO (OMITIR)") else tr("READY", "LISTO"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (item.isDuplicate) RangeColors.TacticalAmber else RangeColors.SyncEmerald,
                                     fontWeight = FontWeight.Bold,
@@ -328,12 +379,15 @@ fun DataImportExportScreen(
                             }
                         }
                         val firearmsSummary = if (s.firearmEntries.isEmpty()) {
-                            "No firearm specified"
+                            tr("No firearm specified", "Sin arma especificada")
                         } else {
-                            s.firearmEntries.joinToString(" + ") { "${it.firearmNameSnapshot} (${it.roundsFired} rds, ${it.drills.size} drills)" }
+                            s.firearmEntries.joinToString(" + ") { "${it.firearmNameSnapshot} (${it.roundsFired} ${tr(isEs, "rds", "disp.")}, ${it.drills.size} ${tr(isEs, "drills", "ej.")})" }
                         }
                         Text(
-                            text = "Rows ${item.sourceRowNumbers.joinToString(", ")} • ${s.location ?: "No location"} • $firearmsSummary",
+                            text = tr(
+                                "Rows ${item.sourceRowNumbers.joinToString(", ")} • ${s.location ?: "No location"} • $firearmsSummary",
+                                "Filas ${item.sourceRowNumbers.joinToString(", ")} • ${s.location ?: "Sin ubicación"} • $firearmsSummary"
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

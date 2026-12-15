@@ -50,6 +50,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.TargetAnalyzer
+import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.localizedLabel
+import com.rangevault.i18n.tr
 import com.rangevault.model.DrillEntry
 import com.rangevault.model.Firearm
 import com.rangevault.model.FirearmEntry
@@ -82,6 +85,7 @@ fun SessionLoggerScreen(
     onSetDefaultFirearm: (String) -> Unit = {},
     onFinishActiveVisit: (String) -> Unit = {}
 ) {
+    val isEs = LocalIsSpanish.current
     val activeFirearms = remember(state.firearms) { state.firearms.filter { it.isActive } }
     val savedShootingRanges = remember(state.ranges) {
         state.ranges.filterNot { it.isHome || it.id == RangeLocation.HOME_RANGE_ID }
@@ -216,21 +220,25 @@ fun SessionLoggerScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(onClick = onCancel) {
-                        Icon(RangeIcons.Close, contentDescription = "Close")
+                        Icon(RangeIcons.Close, contentDescription = tr("Close", "Cerrar"))
                     }
                     Column {
                         Text(
                             text = when {
-                                editingSession == null -> "Log Session"
-                                editingSession.needsReview && !editingSession.isActiveVisit -> "Fill In Past Visit"
-                                editingSession.isActiveVisit -> "Live Range Visit"
-                                else -> "Edit Session"
+                                editingSession == null -> tr("Log Session", "Registrar sesión")
+                                editingSession.needsReview && !editingSession.isActiveVisit -> tr("Fill In Past Visit", "Completar visita")
+                                editingSession.isActiveVisit -> tr("Live Range Visit", "Visita activa al campo")
+                                else -> tr("Edit Session", "Editar sesión")
                             },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (sessionType == SessionType.DRY_FIRE) "Dry Fire (0 live rds)" else "$totalRounds total rounds",
+                            text = if (sessionType == SessionType.DRY_FIRE) {
+                                tr("Dry Fire (0 live rds)", "Tiro en seco (0 disp. reales)")
+                            } else {
+                                tr("$totalRounds total rounds", "$totalRounds disparos totales")
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -240,11 +248,11 @@ fun SessionLoggerScreen(
                 Button(
                     onClick = {
                         if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(sessionDate.trim())) {
-                            validationError = "Date must be formatted as YYYY-MM-DD."
+                            validationError = tr(isEs, "Date must be formatted as YYYY-MM-DD.", "La fecha debe tener formato AAAA-MM-DD.")
                             return@Button
                         }
                         if (entries.isEmpty()) {
-                            validationError = "Add at least one firearm to this session."
+                            validationError = tr(isEs, "Add at least one firearm to this session.", "Agrega al menos un arma a esta sesión.")
                             return@Button
                         }
                         validationError = null
@@ -261,7 +269,7 @@ fun SessionLoggerScreen(
                 ) {
                     Icon(RangeIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Save", fontWeight = FontWeight.Bold)
+                    Text(tr("Save", "Guardar"), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -286,19 +294,22 @@ fun SessionLoggerScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Live Range Visit In Progress",
+                                    text = tr("Live Range Visit In Progress", "Visita activa en curso"),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "Elapsed: ${RangeLocationUtils.computeElapsedMinutes(editingSession.startedAt, PlatformBridge.nowIsoTimestamp())} min • Stops automatically when you leave 500 ft.",
+                                    text = tr(
+                                        "Elapsed: ${RangeLocationUtils.computeElapsedMinutes(editingSession.startedAt, PlatformBridge.nowIsoTimestamp())} min • Stops automatically when you leave 500 ft.",
+                                        "Transcurrido: ${RangeLocationUtils.computeElapsedMinutes(editingSession.startedAt, PlatformBridge.nowIsoTimestamp())} min • Se detiene al salir de 500 ft."
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             TextButton(onClick = { onFinishActiveVisit(editingSession.id) }) {
-                                Text("Stop Clock", fontWeight = FontWeight.Bold)
+                                Text(tr("Stop Clock", "Detener"), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -320,7 +331,7 @@ fun SessionLoggerScreen(
             // 1-Tap Session Type Segmented Buttons
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Session Type", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Session Type", "Tipo de sesión"), style = MaterialTheme.typography.labelLarge)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -345,7 +356,7 @@ fun SessionLoggerScreen(
                                         }?.id
                                     }
                                 },
-                                label = { Text(type.label, maxLines = 1) },
+                                label = { Text(type.localizedLabel(isEs), maxLines = 1) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -364,7 +375,7 @@ fun SessionLoggerScreen(
                             OutlinedTextField(
                                 value = sessionDate,
                                 onValueChange = { sessionDate = it },
-                                label = { Text("Date (YYYY-MM-DD)") },
+                                label = { Text(tr("Date (YYYY-MM-DD)", "Fecha (AAAA-MM-DD)")) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1.3f)
                             )
@@ -398,13 +409,13 @@ fun SessionLoggerScreen(
                                     )
                                     Column {
                                         Text(
-                                            text = "Location: Home",
+                                            text = tr("Location: Home", "Ubicación: Casa"),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = RangeColors.SkyInfo
                                         )
                                         Text(
-                                            text = "Dry fire is always recorded at Home.",
+                                            text = tr("Dry fire is always recorded at Home.", "El tiro en seco siempre se registra en Casa."),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -414,7 +425,7 @@ fun SessionLoggerScreen(
                         } else {
                             if (savedShootingRanges.isNotEmpty()) {
                                 Text(
-                                    text = "Saved Ranges",
+                                    text = tr("Saved Ranges", "Campos guardados"),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -445,7 +456,7 @@ fun SessionLoggerScreen(
                                         it.name.equals(typed.trim(), ignoreCase = true)
                                     }?.id
                                 },
-                                label = { Text("Shooting Range / Location") },
+                                label = { Text(tr("Shooting Range / Location", "Campo de tiro / Ubicación")) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -455,7 +466,7 @@ fun SessionLoggerScreen(
                             OutlinedTextField(
                                 value = instructorOrOrg,
                                 onValueChange = { instructorOrOrg = it },
-                                label = { Text("Instructor / Training Org / Match Club") },
+                                label = { Text(tr("Instructor / Training Org / Match Club", "Instructor / Escuela / Club")) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -484,7 +495,7 @@ fun SessionLoggerScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Firearms Used (${entries.size})", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Firearms Used (${entries.size})", "Armas usadas (${entries.size})"), style = MaterialTheme.typography.titleMedium)
                     BoxDropdownAddPistol(
                         expanded = showAddPistolMenu,
                         onExpand = { showAddPistolMenu = true },
@@ -535,9 +546,9 @@ fun SessionLoggerScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Target Photos & Accuracy (${photos.size})", style = MaterialTheme.typography.titleSmall)
+                            Text(tr("Target Photos & Accuracy (${photos.size})", "Fotos de blancos y precisión (${photos.size})"), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                text = "12\" Splatterburst CV + Sync",
+                                text = tr("Offline Target CV + Sync", "Análisis sin conexión"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -568,7 +579,7 @@ fun SessionLoggerScreen(
                                     )
                                     if (state.photoPickerBusy) {
                                         TextButton(onClick = onCancelGooglePhotos) {
-                                            Text("Cancel", color = statusColor, fontWeight = FontWeight.Bold)
+                                            Text(tr("Cancel", "Cancelar"), color = statusColor, fontWeight = FontWeight.Bold)
                                         }
                                     } else {
                                         IconButton(
@@ -577,7 +588,7 @@ fun SessionLoggerScreen(
                                         ) {
                                             Icon(
                                                 imageVector = RangeIcons.Close,
-                                                contentDescription = "Dismiss message",
+                                                contentDescription = tr("Dismiss message", "Cerrar mensaje"),
                                                 tint = statusColor,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -598,7 +609,7 @@ fun SessionLoggerScreen(
                             OutlinedTextField(
                                 value = photoCaptionDraft,
                                 onValueChange = { photoCaptionDraft = it },
-                                label = { Text("Caption (optional)") },
+                                label = { Text(tr("Caption (optional)", "Descripción (opcional)")) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
@@ -624,7 +635,7 @@ fun SessionLoggerScreen(
                         ) {
                             Icon(RangeIcons.Camera, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Attach & Analyze Target Photo", fontWeight = FontWeight.Bold)
+                            Text(tr("Attach & Analyze Target Photo", "Adjuntar y analizar blanco"), fontWeight = FontWeight.Bold)
                         }
 
                         Row(
@@ -654,7 +665,7 @@ fun SessionLoggerScreen(
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Text(if (state.photoPickerBusy) "Cancel Picker" else "Google Photos")
+                                    Text(if (state.photoPickerBusy) tr("Cancel Picker", "Cancelar") else "Google Photos")
                                 }
                             }
                             OutlinedButton(
@@ -675,7 +686,7 @@ fun SessionLoggerScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Paste Image")
+                                Text(tr("Paste Image", "Pegar imagen"))
                             }
                         }
 
@@ -695,7 +706,7 @@ fun SessionLoggerScreen(
                                         Text(
                                             text = listOfNotNull(
                                                 photo.distanceYds?.let { "${it} yds" },
-                                                photo.caption ?: analysis?.preset?.label ?: "Target photo #${pIdx + 1}"
+                                                photo.caption ?: analysis?.preset?.localizedLabel(isEs) ?: tr("Target photo #${pIdx + 1}", "Foto de blanco #${pIdx + 1}")
                                             ).joinToString(" • "),
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.SemiBold
@@ -703,13 +714,16 @@ fun SessionLoggerScreen(
                                         if (analysis != null && analysis.metrics.shotCount > 0) {
                                             val m = analysis.metrics
                                             Text(
-                                                text = "${m.shotCount} shots • ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA MR (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" ES) • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
+                                                text = tr(
+                                                    "${m.shotCount} shots • ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA MR (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" ES) • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
+                                                    "${m.shotCount} tiros • ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA RM (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" DM) • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%"
+                                                ),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                         } else {
                                             Text(
-                                                text = "Tap Analyze to mark shots & calculate MOA",
+                                                text = tr("Tap Analyze to mark shots & calculate MOA", "Toca Analizar para marcar tiros y calcular MOA"),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = RangeColors.TacticalAmber
                                             )
@@ -720,13 +734,13 @@ fun SessionLoggerScreen(
                                         analyzingRaggedHint = false
                                         analyzingPhotoIndex = pIdx
                                     }) {
-                                        Text("Analyze")
+                                        Text(tr("Analyze", "Analizar"))
                                     }
                                     IconButton(onClick = {
                                         PlatformBridge.deletePendingPhoto(photo.photoId)
                                         photos.removeAt(pIdx)
                                     }) {
-                                        Icon(RangeIcons.Delete, contentDescription = "Remove photo", tint = MaterialTheme.colorScheme.error)
+                                        Icon(RangeIcons.Delete, contentDescription = tr("Remove photo", "Quitar foto"), tint = MaterialTheme.colorScheme.error)
                                     }
                                 }
                             }
@@ -740,7 +754,7 @@ fun SessionLoggerScreen(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Takeaways, Grip/Trigger Notes, Malfunctions") },
+                    label = { Text(tr("Takeaways, Grip/Trigger Notes, Malfunctions", "Notas, agarre/gatillo, fallas o aprendizajes")) },
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -757,7 +771,7 @@ fun SessionLoggerScreen(
                     ) {
                         Icon(RangeIcons.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Delete Session & Recalculate Rounds")
+                        Text(tr("Delete Session & Recalculate Rounds", "Eliminar sesión y recalcular disparos"))
                     }
                 }
             }
@@ -769,13 +783,18 @@ fun SessionLoggerScreen(
     if (showZeroRoundsConfirm) {
         AlertDialog(
             onDismissRequest = { showZeroRoundsConfirm = false },
-            title = { Text("Save with 0 Rounds?") },
+            title = { Text(tr("Save with 0 Rounds?", "¿Guardar con 0 disparos?")) },
             text = {
-                Text("This auto-timed Live Fire visit still has 0 rounds logged. Tap 'Enter Rounds' to record how many rounds you shot, or 'Save Anyway' to save with 0 rounds.")
+                Text(
+                    tr(
+                        "This auto-timed Live Fire visit still has 0 rounds logged. Tap 'Enter Rounds' to record how many rounds you shot, or 'Save Anyway' to save with 0 rounds.",
+                        "Esta visita automática aún tiene 0 disparos. Toca 'Ingresar disparos' para agregar cuántos tiraste, o 'Guardar así' para dejarla en 0."
+                    )
+                )
             },
             confirmButton = {
                 Button(onClick = { showZeroRoundsConfirm = false }) {
-                    Text("Enter Rounds")
+                    Text(tr("Enter Rounds", "Ingresar disparos"))
                 }
             },
             dismissButton = {
@@ -783,7 +802,7 @@ fun SessionLoggerScreen(
                     showZeroRoundsConfirm = false
                     buildAndCommitSession()
                 }) {
-                    Text("Save Anyway")
+                    Text(tr("Save Anyway", "Guardar así"))
                 }
             }
         )
@@ -818,14 +837,15 @@ private fun BoxDropdownAddPistol(
         OutlinedButton(onClick = onExpand, shape = RoundedCornerShape(10.dp)) {
             Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Add Firearm")
+            Text(tr("Add Firearm", "Agregar arma"))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
             if (firearms.isEmpty()) {
-                DropdownMenuItem(text = { Text("No active firearms") }, onClick = onDismiss)
+                DropdownMenuItem(text = { Text(tr("No active firearms", "Sin armas activas")) }, onClick = onDismiss)
             } else {
+                val defaultSuffix = tr(" • Default", " • Principal")
                 firearms.forEach { gun ->
-                    val defaultTag = if (gun.isDefault) " • Default" else ""
+                    val defaultTag = if (gun.isDefault) defaultSuffix else ""
                     DropdownMenuItem(
                         text = { Text("${gun.name} (${gun.caliber})$defaultTag") },
                         onClick = { onSelect(gun) }
@@ -883,8 +903,9 @@ private fun PistolEntryEditorCard(
                                 )
                             }
                             DropdownMenu(expanded = switchMenuOpen, onDismissRequest = { switchMenuOpen = false }) {
+                                val defaultSuffix = tr(" • Default", " • Principal")
                                 activeFirearms.forEach { gun ->
-                                    val defaultTag = if (gun.isDefault) " • Default" else ""
+                                    val defaultTag = if (gun.isDefault) defaultSuffix else ""
                                     DropdownMenuItem(
                                         text = { Text("${gun.name} (${gun.caliber})$defaultTag") },
                                         onClick = {
@@ -915,7 +936,7 @@ private fun PistolEntryEditorCard(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                         ) {
                             Text(
-                                text = "DEFAULT",
+                                text = tr("DEFAULT", "PRINCIPAL"),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -927,21 +948,21 @@ private fun PistolEntryEditorCard(
                             onClick = onSetDefault,
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                         ) {
-                            Text("Set Default", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                            Text(tr("Set Default", "Hacer principal"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
 
                 if (canRemove) {
                     IconButton(onClick = onRemove) {
-                        Icon(RangeIcons.Close, contentDescription = "Remove firearm")
+                        Icon(RangeIcons.Close, contentDescription = tr("Remove firearm", "Quitar arma"))
                     }
                 }
             }
 
             if (!isDryFire) {
                 // Round Count Quick-Chips (+50 .. +250) + direct input
-                Text("Rounds Fired", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Rounds Fired", "Disparos realizados"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ROUND_QUICK_CHIPS.forEach { step ->
                         AssistChip(
@@ -956,17 +977,17 @@ private fun PistolEntryEditorCard(
                         onValueChange = { v ->
                             onChange(entry.copy(roundsFired = v.filter(Char::isDigit).toIntOrNull() ?: 0))
                         },
-                        label = { Text("Rounds") },
+                        label = { Text(tr("Rounds", "Disparos")) },
                         singleLine = true,
                         modifier = Modifier.width(120.dp)
                     )
                     TextButton(onClick = { onChange(entry.copy(roundsFired = 0)) }) {
-                        Text("Reset")
+                        Text(tr("Reset", "Cero"))
                     }
                 }
 
                 // Ammo Preset Chips
-                Text("Ammo Load", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Ammo Load", "Munición"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -991,21 +1012,21 @@ private fun PistolEntryEditorCard(
                     OutlinedTextField(
                         value = entry.ammoGrain?.toString().orEmpty(),
                         onValueChange = { v -> onChange(entry.copy(ammoGrain = v.filter(Char::isDigit).toIntOrNull())) },
-                        label = { Text("Grain") },
+                        label = { Text(tr("Grain", "Granos")) },
                         singleLine = true,
                         modifier = Modifier.weight(0.7f)
                     )
                     OutlinedTextField(
                         value = entry.ammoType.orEmpty(),
                         onValueChange = { onChange(entry.copy(ammoType = it)) },
-                        label = { Text("Type") },
+                        label = { Text(tr("Type", "Tipo")) },
                         singleLine = true,
                         modifier = Modifier.weight(0.8f)
                     )
                     OutlinedTextField(
                         value = entry.ammoBrand.orEmpty(),
                         onValueChange = { onChange(entry.copy(ammoBrand = it)) },
-                        label = { Text("Brand") },
+                        label = { Text(tr("Brand", "Marca")) },
                         singleLine = true,
                         modifier = Modifier.weight(1.5f)
                     )
@@ -1026,7 +1047,7 @@ private fun PistolEntryEditorCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("Drills (${entry.drills.size})")
+                    Text(tr("Drills (${entry.drills.size})", "Ejercicios (${entry.drills.size})"))
                 }
                 TextButton(onClick = {
                     drillsExpanded = true
@@ -1034,7 +1055,7 @@ private fun PistolEntryEditorCard(
                 }) {
                     Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Add Drill")
+                    Text(tr("Add Drill", "Agregar ejercicio"))
                 }
             }
 
@@ -1054,7 +1075,7 @@ private fun PistolEntryEditorCard(
                                         updated[dIdx] = drill.copy(name = v)
                                         onChange(entry.copy(drills = updated))
                                     },
-                                    label = { Text("Drill Name") },
+                                    label = { Text(tr("Drill Name", "Nombre del ejercicio")) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1062,7 +1083,7 @@ private fun PistolEntryEditorCard(
                                     val updated = entry.drills.toMutableList().apply { removeAt(dIdx) }
                                     onChange(entry.copy(drills = updated))
                                 }) {
-                                    Icon(RangeIcons.Delete, contentDescription = "Remove drill", tint = MaterialTheme.colorScheme.error)
+                                    Icon(RangeIcons.Delete, contentDescription = tr("Remove drill", "Quitar ejercicio"), tint = MaterialTheme.colorScheme.error)
                                 }
                             }
 
@@ -1114,7 +1135,7 @@ private fun PistolEntryEditorCard(
                                         updated[dIdx] = drill.copy(firstShotSec = v.toDoubleOrNull())
                                         onChange(entry.copy(drills = updated))
                                     },
-                                    label = { Text("1st(s)") },
+                                    label = { Text(tr("1st(s)", "1.º(s)")) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1125,7 +1146,7 @@ private fun PistolEntryEditorCard(
                                         updated[dIdx] = drill.copy(bestTimeSec = v.toDoubleOrNull())
                                         onChange(entry.copy(drills = updated))
                                     },
-                                    label = { Text("Best(s)") },
+                                    label = { Text(tr("Best(s)", "Mej.(s)")) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1138,7 +1159,7 @@ private fun PistolEntryEditorCard(
                                     updated[dIdx] = drill.copy(scoreOrNotes = v)
                                     onChange(entry.copy(drills = updated))
                                 },
-                                label = { Text("Score / Group Size / Notes") },
+                                label = { Text(tr("Score / Group Size / Notes", "Puntaje / Agrupación / Notas")) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )

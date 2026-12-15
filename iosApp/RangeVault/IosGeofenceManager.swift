@@ -546,6 +546,21 @@ final class IosGeofenceManager: NSObject, CLLocationManagerDelegate, UNUserNotif
 
     // MARK: - Standard iOS Notifications & Delegate
 
+    private func isSpanishLocale() -> Bool {
+        let pref = defaults.string(forKey: "rv_str_app_language")?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        switch pref {
+        case "es":
+            return true
+        case "en":
+            return false
+        default:
+            let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
+            return preferred.lowercased().hasPrefix("es")
+        }
+    }
+
     private func scheduleRecordingNotification(
         rangeName: String,
         rangeId: String,
@@ -553,10 +568,13 @@ final class IosGeofenceManager: NSObject, CLLocationManagerDelegate, UNUserNotif
         startedAtIso: String,
         delaySeconds: TimeInterval
     ) {
+        let isEs = isSpanishLocale()
         let startLabel = Self.formatShortClockTime(iso: startedAtIso)
         let content = UNMutableNotificationContent()
-        content.title = "Recording: \(rangeName)"
-        content.body = "Started at \(startLabel). Tap to log rounds, ammo & target photos."
+        content.title = isEs ? "Registrando: \(rangeName)" : "Recording: \(rangeName)"
+        content.body = isEs
+            ? "Inició a las \(startLabel). Toca para agregar disparos, munición y fotos."
+            : "Started at \(startLabel). Tap to log rounds, ammo & target photos."
         content.sound = .default
         content.userInfo = [Self.openSessionUserInfoKey: sessionId]
 
@@ -577,15 +595,24 @@ final class IosGeofenceManager: NSObject, CLLocationManagerDelegate, UNUserNotif
             return
         }
 
+        let isEs = isSpanishLocale()
         let content = UNMutableNotificationContent()
         if unfilled.count == 1, let single = unfilled.first {
-            content.title = "Finished: \(single.rangeName) (\(single.durationMinutes) min)"
-            content.body = "Clock stopped when you left the range. Tap to fill in your log entry."
+            content.title = isEs
+                ? "Finalizada: \(single.rangeName) (\(single.durationMinutes) min)"
+                : "Finished: \(single.rangeName) (\(single.durationMinutes) min)"
+            content.body = isEs
+                ? "El reloj se detuvo al salir del campo. Toca para completar tu registro."
+                : "Clock stopped when you left the range. Tap to fill in your log entry."
             content.userInfo = [Self.openSessionUserInfoKey: single.sessionId]
         } else {
             let names = unfilled.suffix(3).map { "\($0.rangeName) (\($0.durationMinutes)m)" }.joined(separator: ", ")
-            content.title = "\(unfilled.count) unfilled range visits"
-            content.body = "Tap to fill in your past trips: \(names)"
+            content.title = isEs
+                ? "\(unfilled.count) visitas pendientes por completar"
+                : "\(unfilled.count) unfilled range visits"
+            content.body = isEs
+                ? "Toca para completar tus visitas anteriores: \(names)"
+                : "Tap to fill in your past trips: \(names)"
             content.userInfo = [Self.openSessionUserInfoKey: Self.openUnfilledQueueToken]
         }
         content.sound = .default
@@ -599,9 +626,14 @@ final class IosGeofenceManager: NSObject, CLLocationManagerDelegate, UNUserNotif
     }
 
     private func showQuietSavedNotification(rangeName: String, elapsedMinutes: Int, sessionId: String) {
+        let isEs = isSpanishLocale()
         let content = UNMutableNotificationContent()
-        content.title = "Visit Saved: \(rangeName) (\(elapsedMinutes) min)"
-        content.body = "Clock stopped on departure. Tap to view your completed session."
+        content.title = isEs
+            ? "Visita guardada: \(rangeName) (\(elapsedMinutes) min)"
+            : "Visit Saved: \(rangeName) (\(elapsedMinutes) min)"
+        content.body = isEs
+            ? "El reloj se detuvo al salir. Toca para ver tu sesión completa."
+            : "Clock stopped on departure. Tap to view your completed session."
         content.sound = nil
         content.userInfo = [Self.openSessionUserInfoKey: sessionId]
 

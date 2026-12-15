@@ -56,6 +56,9 @@ interface IosNativeHost {
     )
     fun readLocalFlag(prefKey: String, defaultFlag: Boolean): Boolean
     fun writeLocalFlag(prefKey: String, flagValue: Boolean)
+    fun readLocalText(prefKey: String, defaultText: String): String
+    fun writeLocalText(prefKey: String, textValue: String)
+    fun readDeviceLanguageCode(): String
     fun openBrowserLink(targetUrl: String)
     fun fetchCurrentLocation(onLocationJson: (String) -> Unit, onError: (String) -> Unit)
 

@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.RangeLocationUtils
+import com.rangevault.i18n.tr
 import com.rangevault.model.Session
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.ui.icons.RangeIcons
@@ -74,12 +75,18 @@ fun PendingRangeVisitsScreen(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Unfilled Range ${if (unfilledVisits.size == 1) "Visit" else "Visits"} (${unfilledVisits.size})",
+                        text = tr(
+                            "Unfilled Range ${if (unfilledVisits.size == 1) "Visit" else "Visits"} (${unfilledVisits.size})",
+                            "${if (unfilledVisits.size == 1) "Visita pendiente" else "Visitas pendientes"} (${unfilledVisits.size})"
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Fill in or discard past range trips before continuing.",
+                        text = tr(
+                            "Fill in or discard past range trips before continuing.",
+                            "Completa o descarta tus visitas anteriores al campo de tiro antes de continuar."
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -120,13 +127,19 @@ fun PendingRangeVisitsScreen(
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "NEW VISIT TIMER RUNNING IN BACKGROUND",
+                                text = tr(
+                                    "NEW VISIT TIMER RUNNING IN BACKGROUND",
+                                    "TEMPORIZADOR DE NUEVA VISITA EN SEGUNDO PLANO"
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "${activeVisit.location ?: "Shooting Range"} • $elapsed min elapsed. Complete your past ${if (unfilledVisits.size == 1) "visit" else "visits"} below to continue with today's session.",
+                                text = tr(
+                                    "${activeVisit.location ?: "Shooting Range"} • $elapsed min elapsed. Complete your past ${if (unfilledVisits.size == 1) "visit" else "visits"} below to continue with today's session.",
+                                    "${activeVisit.location ?: "Campo de tiro"} • $elapsed min transcurridos. Completa ${if (unfilledVisits.size == 1) "tu visita anterior" else "tus visitas anteriores"} abajo para continuar con la sesión de hoy."
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -153,7 +166,7 @@ fun PendingRangeVisitsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(
-                                    text = visit.location ?: "Shooting Range",
+                                    text = visit.location ?: tr("Shooting Range", "Campo de tiro"),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -172,7 +185,7 @@ fun PendingRangeVisitsScreen(
                                 border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.55f))
                             ) {
                                 Text(
-                                    text = "NEEDS DETAILS",
+                                    text = tr("NEEDS DETAILS", "FALTA COMPLETAR"),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = RangeColors.TacticalAmber,
@@ -185,9 +198,12 @@ fun PendingRangeVisitsScreen(
                             .map { it.firearmNameSnapshot }
                             .filter { it.isNotBlank() }
                             .joinToString(", ")
-                            .ifBlank { "No firearm selected yet" }
+                            .ifBlank { tr("No firearm selected yet", "Ninguna arma seleccionada") }
                         Text(
-                            text = "Pre-filled: $gunsText (0 rds) — add rounds, ammo, drills, or target photos.",
+                            text = tr(
+                                "Pre-filled: $gunsText (0 rds) — add rounds, ammo, drills, or target photos.",
+                                "Prellenado: $gunsText (0 disp.) — agrega disparos, munición, ejercicios o fotos de blancos."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -203,13 +219,13 @@ fun PendingRangeVisitsScreen(
                             ) {
                                 Icon(RangeIcons.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Fill In Entry", fontWeight = FontWeight.Bold)
+                                Text(tr("Fill In Entry", "Completar sesión"), fontWeight = FontWeight.Bold)
                             }
                             OutlinedButton(
                                 onClick = { discardingSession = visit },
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Discard", color = MaterialTheme.colorScheme.error)
+                                Text(tr("Discard", "Descartar"), color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -221,20 +237,32 @@ fun PendingRangeVisitsScreen(
     discardingSession?.let { target ->
         AlertDialog(
             onDismissRequest = { discardingSession = null },
-            title = { Text("Discard visit at ${target.location ?: "range"}?") },
+            title = {
+                Text(
+                    tr(
+                        "Discard visit at ${target.location ?: "range"}?",
+                        "¿Descartar visita en ${target.location ?: "el campo de tiro"}?"
+                    )
+                )
+            },
             text = {
-                Text("Use Discard if you didn't actually shoot during this trip (${target.sessionDate}, ${target.durationMinutes ?: 0} min). This permanently removes the auto-logged entry.")
+                Text(
+                    tr(
+                        "Use Discard if you didn't actually shoot during this trip (${target.sessionDate}, ${target.durationMinutes ?: 0} min). This permanently removes the auto-logged entry.",
+                        "Usa Descartar si no disparaste en esta visita (${target.sessionDate}, ${target.durationMinutes ?: 0} min). Esto elimina permanentemente el registro automático."
+                    )
+                )
             },
             confirmButton = {
                 Button(onClick = {
                     onDiscard(target.id)
                     discardingSession = null
                 }) {
-                    Text("Discard Visit")
+                    Text(tr("Discard Visit", "Descartar visita"))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { discardingSession = null }) { Text("Cancel") }
+                TextButton(onClick = { discardingSession = null }) { Text(tr("Cancel", "Cancelar")) }
             }
         )
     }

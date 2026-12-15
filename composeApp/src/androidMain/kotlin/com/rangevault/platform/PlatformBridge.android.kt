@@ -463,6 +463,15 @@ actual object PlatformBridge {
     actual fun setLocalBoolPref(key: String, value: Boolean) =
         AndroidHostBridge.setLocalBoolPref(key, value)
 
+    actual fun getLocalStringPref(key: String, defaultValue: String): String =
+        AndroidHostBridge.getLocalStringPref(key, defaultValue)
+
+    actual fun setLocalStringPref(key: String, value: String) =
+        AndroidHostBridge.setLocalStringPref(key, value)
+
+    actual fun getDeviceLanguageCode(): String =
+        java.util.Locale.getDefault().language.lowercase()
+
     actual fun openExternalUrl(url: String) = AndroidHostBridge.openExternalUrl(url)
 
     actual fun getCurrentLocation(

@@ -29,6 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.rangevault.i18n.AppLanguage
+import com.rangevault.i18n.LanguageSelectorRow
+import com.rangevault.i18n.tr
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -37,7 +40,8 @@ import com.rangevault.ui.theme.RangeColors
 fun AuthScreen(
     state: RangeVaultUiState,
     onGoogleSignIn: () -> Unit,
-    onEnterDemoMode: () -> Unit
+    onEnterDemoMode: () -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit = {}
 ) {
     Box(
         modifier = Modifier
@@ -78,9 +82,17 @@ fun AuthScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Offline-first live-fire, dry-fire, maintenance & CSV vault",
+                    text = tr(
+                        "Offline-first live-fire, dry-fire, maintenance & CSV vault",
+                        "Registro sin conexión de fuego real, tiro en seco, mantenimiento y CSV"
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                LanguageSelectorRow(
+                    selected = state.appLanguage,
+                    onSelect = onSelectLanguage
                 )
 
                 if (!state.isFirebaseConfigured) {
@@ -92,12 +104,15 @@ fun AuthScreen(
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "Firebase config not detected",
+                                text = tr("Firebase config not detected", "Configuración de Firebase no detectada"),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = RangeColors.TacticalAmber
                             )
                             Text(
-                                text = "Copy firebase-config.example.js to firebase-config.js with your Firebase Web App keys to sign in with Google, or launch Offline Demo Mode right now.",
+                                text = tr(
+                                    "Copy firebase-config.example.js to firebase-config.js with your Firebase Web App keys to sign in with Google, or launch Offline Demo Mode right now.",
+                                    "Copia firebase-config.example.js a firebase-config.js con tus claves de Firebase para iniciar sesión con Google, o inicia el Modo Demo sin conexión ahora."
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -109,7 +124,10 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Launch Offline Demo Mode", fontWeight = FontWeight.Bold)
+                        Text(
+                            tr("Launch Offline Demo Mode", "Iniciar modo demo sin conexión"),
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 } else {
                     Button(
@@ -121,7 +139,10 @@ fun AuthScreen(
                         if (state.authBusy) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         } else {
-                            Text("Continue with Google", fontWeight = FontWeight.Bold)
+                            Text(
+                                tr("Continue with Google", "Continuar con Google"),
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
 
@@ -132,7 +153,7 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Try Offline Demo Mode")
+                        Text(tr("Try Offline Demo Mode", "Probar modo demo sin conexión"))
                     }
                 }
 
@@ -168,7 +189,10 @@ fun AuthScreen(
 
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Google Sign-In + Firestore persistent cache • Works offline inside concrete indoor ranges",
+                    text = tr(
+                        "Google Sign-In + Firestore persistent cache • Works offline inside concrete indoor ranges",
+                        "Inicio de sesión con Google + caché local • Funciona sin señal dentro de campos cerrados"
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
