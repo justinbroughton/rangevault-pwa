@@ -1,5 +1,7 @@
 package com.rangevault.domain
 
+import com.rangevault.model.CaliberSpec
+import com.rangevault.model.TargetCalibration
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.test.Test
@@ -61,5 +63,67 @@ class SplatterburstCvTest {
         val shot = res.candidateShots.first()
         assertTrue(abs(shot.x - 0.60) < 0.03, "Shot X should be ~0.60, got ${shot.x}")
         assertTrue(abs(shot.y - 0.44) < 0.03, "Shot Y should be ~0.44, got ${shot.y}")
+    }
+
+    @Test
+    fun roiRedetectFindsShotsOnlyInsideAlignedSmall3InchBullseyeOnMultiTargetSheet() {
+        val fullW = 400
+        val fullH = 400
+        val argb = IntArray(fullW * fullH) { 0xFFD8D4CC.toInt() }
+
+        fun drawDisc(cx: Int, cy: Int, r: Int, color: Int) {
+            for (y in (cy - r).coerceAtLeast(0)..(cy + r).coerceAtMost(fullH - 1)) {
+                for (x in (cx - r).coerceAtLeast(0)..(cx + r).coerceAtMost(fullW - 1)) {
+                    if (hypot((x - cx).toDouble(), (y - cy).toDouble()) <= r) {
+                        argb[y * fullW + x] = color
+                    }
+                }
+            }
+        }
+
+        // Top-left 3" bullseye at (100, 100), radius 48 px -> 2 chartreuse hits inside
+        drawDisc(100, 100, 48, 0xFF18181A.toInt())
+        drawDisc(100, 100, 8, 0xFFD22A2A.toInt())
+        drawDisc(88, 92, 6, 0xFFD2EB37.toInt())
+        drawDisc(114, 110, 6, 0xFFD2EB37.toInt())
+
+        // Bottom-right 3" bullseye at (300, 300), radius 48 px -> 1 hit that MUST be ignored
+        drawDisc(300, 300, 48, 0xFF18181A.toInt())
+        drawDisc(295, 305, 7, 0xFFD2EB37.toInt())
+
+        val cal = TargetCalibration(
+            centerX = 100.0 / fullW,
+            centerY = 100.0 / fullH,
+            radiusNorm = 48.0 / fullW,
+            aspectRatio = 1.0
+        )
+
+        val x0 = 50
+        val y0 = 50
+        val cropW = 100
+        val cropH = 100
+        val crop = IntArray(cropW * cropH)
+        for (cy in 0 until cropH) {
+            for (cx in 0 until cropW) {
+                crop[cy * cropW + cx] = argb[(y0 + cy) * fullW + (x0 + cx)]
+            }
+        }
+
+        val res = SplatterburstCv.detectSplatterInRoiArgb(
+            cropPixels = crop,
+            cropWidth = cropW,
+            cropHeight = cropH,
+            cropOriginX = x0,
+            cropOriginY = y0,
+            fullWidth = fullW,
+            fullHeight = fullH,
+            calibration = cal,
+            targetDiameterIn = 3.0,
+            caliberDiameterIn = CaliberSpec.CAL_9MM.diameterIn,
+            sensitivity = 0.5f
+        )
+
+        assertEquals(2, res.candidateShots.size, "Expected exactly 2 shots inside top-left 3\" bullseye")
+        assertTrue(res.candidateShots.all { it.x < 0.45 && it.y < 0.45 }, "Shots should map back to top-left normalized quadrant")
     }
 }

@@ -1,7 +1,9 @@
 package com.rangevault.domain
 
+import androidx.compose.ui.graphics.ImageBitmap
 import com.rangevault.model.ShotMarker
 import com.rangevault.model.TargetCalibration
+import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -300,6 +302,249 @@ object SplatterburstCv {
             candidateShots = emptyList(),
             autoCalibrated = false,
             hasRaggedCluster = false
+        )
+    }
+
+    /**
+     * On-demand Splatterburst shot detection strictly inside the user-aligned target circle.
+     * Reads pixels directly from the decoded [ImageBitmap] in commonMain (Android, iOS, and Web)
+     * at full preview resolution so small 2"-6" targets and multi-bullseye sheets keep crisp detail.
+     */
+    fun detectSplatterInRoi(
+        bitmap: ImageBitmap,
+        calibration: TargetCalibration,
+        targetDiameterIn: Double,
+        caliberDiameterIn: Double = 0.355,
+        sensitivity: Float = 0.5f
+    ): CvResult {
+        val fullW = bitmap.width
+        val fullH = bitmap.height
+        if (fullW <= 4 || fullH <= 4) {
+            return CvResult(
+                calibration = calibration,
+                candidateShots = emptyList(),
+                autoCalibrated = false,
+                hasRaggedCluster = false
+            )
+        }
+
+        val cxPx = calibration.centerX * fullW
+        val cyPx = calibration.centerY * fullH
+        val radiusPx = (calibration.radiusNorm * fullW).coerceAtLeast(10.0)
+
+        val x0 = floor(cxPx - radiusPx - 2.0).toInt().coerceIn(0, fullW - 1)
+        val y0 = floor(cyPx - radiusPx - 2.0).toInt().coerceIn(0, fullH - 1)
+        val x1 = ceil(cxPx + radiusPx + 2.0).toInt().coerceIn(x0 + 1, fullW)
+        val y1 = ceil(cyPx + radiusPx + 2.0).toInt().coerceIn(y0 + 1, fullH)
+
+        val cropW = (x1 - x0).coerceAtLeast(1)
+        val cropH = (y1 - y0).coerceAtLeast(1)
+        val cropPixels = IntArray(cropW * cropH)
+        bitmap.readPixels(
+            buffer = cropPixels,
+            startX = x0,
+            startY = y0,
+            width = cropW,
+            height = cropH
+        )
+
+        return detectSplatterInRoiArgb(
+            cropPixels = cropPixels,
+            cropWidth = cropW,
+            cropHeight = cropH,
+            cropOriginX = x0,
+            cropOriginY = y0,
+            fullWidth = fullW,
+            fullHeight = fullH,
+            calibration = calibration,
+            targetDiameterIn = targetDiameterIn,
+            caliberDiameterIn = caliberDiameterIn,
+            sensitivity = sensitivity
+        )
+    }
+
+    /**
+     * Pure-Kotlin ARGB ROI Splatterburst detector (directly unit-testable in commonTest).
+     * Scales area and morphological thinning thresholds to [caliberDiameterIn] / [targetDiameterIn].
+     */
+    fun detectSplatterInRoiArgb(
+        cropPixels: IntArray,
+        cropWidth: Int,
+        cropHeight: Int,
+        cropOriginX: Int,
+        cropOriginY: Int,
+        fullWidth: Int,
+        fullHeight: Int,
+        calibration: TargetCalibration,
+        targetDiameterIn: Double,
+        caliberDiameterIn: Double = 0.355,
+        sensitivity: Float = 0.5f
+    ): CvResult {
+        if (cropWidth <= 2 || cropHeight <= 2 || cropPixels.size < cropWidth * cropHeight ||
+            fullWidth <= 2 || fullHeight <= 2
+        ) {
+            return CvResult(
+                calibration = calibration,
+                candidateShots = emptyList(),
+                autoCalibrated = false,
+                hasRaggedCluster = false
+            )
+        }
+
+        val sens = sensitivity.coerceIn(0f, 1f)
+        val cxLocal = calibration.centerX * fullWidth - cropOriginX
+        val cyLocal = calibration.centerY * fullHeight - cropOriginY
+        val radiusPx = (calibration.radiusNorm * fullWidth).coerceAtLeast(10.0)
+        // Scan up to 94% of outer rim so shots near the edge of 2"-3" targets are caught while ignoring outer yellow border
+        val innerLimitSq = (radiusPx * 0.94).pow(2)
+
+        // Sensitivity-tuned chartreuse splatter thresholds (sens = 0.5 matches baseline 12" thresholds)
+        val delta = (0.5f - sens) // positive when strict (0), negative when sensitive (1)
+        val minR = (145 + (delta * 44f)).roundToInt().coerceIn(110, 175)
+        val minG = (148 + (delta * 44f)).roundToInt().coerceIn(115, 178)
+        val maxB = (145 - (delta * 36f)).roundToInt().coerceIn(115, 170)
+        val minGb = (42 + (delta * 28f)).roundToInt().coerceIn(22, 65)
+        val minRb = (35 + (delta * 26f)).roundToInt().coerceIn(18, 55)
+
+        val w = cropWidth
+        val h = cropHeight
+        val rawMask = ByteArray(w * h)
+
+        for (y in 1 until h - 1) {
+            val dy = y - cyLocal
+            val rowOff = y * w
+            for (x in 1 until w - 1) {
+                val dx = x - cxLocal
+                if (dx * dx + dy * dy > innerLimitSq) continue
+                val px = cropPixels[rowOff + x]
+                val r = (px ushr 16) and 0xFF
+                val g = (px ushr 8) and 0xFF
+                val b = px and 0xFF
+                if (r >= minR && g >= minG && b <= maxB && (g - b) >= minGb && (r - b) >= minRb) {
+                    rawMask[rowOff + x] = 1
+                }
+            }
+        }
+
+        // Adaptive morphological thinning: preserve small 2"-3" splatter dots while rejecting thin printed ring lines
+        val minNeighbors = when {
+            radiusPx < 55.0 -> if (sens >= 0.7f) 4 else 5
+            sens >= 0.75f -> 6
+            else -> 7
+        }
+        val cleanMask = ByteArray(w * h)
+        for (y in 1 until h - 1) {
+            val rowOff = y * w
+            for (x in 1 until w - 1) {
+                if (rawMask[rowOff + x].toInt() == 0) continue
+                var count = 0
+                for (ky in -1..1) {
+                    val kOff = (y + ky) * w + x
+                    count += rawMask[kOff - 1].toInt() + rawMask[kOff].toInt() + rawMask[kOff + 1].toInt()
+                }
+                if (count >= minNeighbors) {
+                    cleanMask[rowOff + x] = 1
+                }
+            }
+        }
+
+        // Caliber- & target-size-aware area thresholds
+        val safeTargetDiam = targetDiameterIn.coerceIn(1.0, 48.0)
+        val safeCaliber = caliberDiameterIn.coerceIn(0.17, 0.75)
+        val bulletRadiusPx = radiusPx * (safeCaliber / safeTargetDiam)
+        val expectedBulletArea = PI * bulletRadiusPx * bulletRadiusPx
+        val areaScale = (1.15 - sens * 0.45) // 1.15 (strict) .. 0.70 (sensitive)
+        val caliberMinArea = expectedBulletArea * 0.14 * areaScale
+        val rimCappedMinArea = radiusPx * radiusPx * 0.0045 * areaScale
+        val minBlobArea = max(5, min(caliberMinArea, rimCappedMinArea).roundToInt())
+        val singleShotRefArea = max(24, (expectedBulletArea * 1.15).roundToInt())
+
+        val visited = BooleanArray(w * h)
+        val queue = IntArray(w * h)
+
+        data class RoiBlob(val x: Double, val y: Double, val area: Int, val isLargeCluster: Boolean)
+        val blobs = mutableListOf<RoiBlob>()
+
+        for (y in 1 until h - 1) {
+            for (x in 1 until w - 1) {
+                val start = y * w + x
+                if (cleanMask[start].toInt() == 0 || visited[start]) continue
+
+                var head = 0
+                var tail = 0
+                queue[tail++] = start
+                visited[start] = true
+
+                var sumX = 0.0
+                var sumY = 0.0
+                var minX = x
+                var maxX = x
+                var minY = y
+                var maxY = y
+
+                while (head < tail) {
+                    val curr = queue[head++]
+                    val py = curr / w
+                    val px = curr - py * w
+                    sumX += px
+                    sumY += py
+                    if (px < minX) minX = px
+                    if (px > maxX) maxX = px
+                    if (py < minY) minY = py
+                    if (py > maxY) maxY = py
+
+                    val n1 = curr - 1
+                    val n2 = curr + 1
+                    val n3 = curr - w
+                    val n4 = curr + w
+                    if (px > 0 && cleanMask[n1].toInt() != 0 && !visited[n1]) {
+                        visited[n1] = true
+                        queue[tail++] = n1
+                    }
+                    if (px < w - 1 && cleanMask[n2].toInt() != 0 && !visited[n2]) {
+                        visited[n2] = true
+                        queue[tail++] = n2
+                    }
+                    if (py > 0 && cleanMask[n3].toInt() != 0 && !visited[n3]) {
+                        visited[n3] = true
+                        queue[tail++] = n3
+                    }
+                    if (py < h - 1 && cleanMask[n4].toInt() != 0 && !visited[n4]) {
+                        visited[n4] = true
+                        queue[tail++] = n4
+                    }
+                }
+
+                val area = tail
+                if (area < minBlobArea) continue
+
+                val bw = maxX - minX + 1
+                val bh = maxY - minY + 1
+                val elongation = max(bw, bh).toDouble() / max(1, min(bw, bh)).toDouble()
+                val fillRatio = area.toDouble() / max(1, bw * bh).toDouble()
+
+                if (elongation > 3.2 && fillRatio < 0.45) continue
+                if (area < minBlobArea * 2 && elongation > 2.6) continue
+
+                val normX = ((cropOriginX + (sumX / area)) / fullWidth.toDouble()).coerceIn(0.0, 1.0)
+                val normY = ((cropOriginY + (sumY / area)) / fullHeight.toDouble()).coerceIn(0.0, 1.0)
+                blobs.add(
+                    RoiBlob(
+                        x = normX,
+                        y = normY,
+                        area = area,
+                        isLargeCluster = area > singleShotRefArea * 2.2
+                    )
+                )
+            }
+        }
+
+        val topBlobs = blobs.sortedByDescending { it.area }.take(40)
+        return CvResult(
+            calibration = calibration,
+            candidateShots = topBlobs.map { ShotMarker(x = it.x, y = it.y) },
+            autoCalibrated = false,
+            hasRaggedCluster = topBlobs.any { it.isLargeCluster }
         )
     }
 

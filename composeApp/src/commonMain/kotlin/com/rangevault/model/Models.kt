@@ -103,16 +103,57 @@ data class FirearmEntry(
 )
 
 @Serializable
+enum class CaliberSpec(
+    val label: String,
+    val shortLabel: String,
+    val diameterIn: Double
+) {
+    CAL_22_LR(".22 LR (.223\")", ".22 LR", 0.223),
+    CAL_223_556(".223 / 5.56 (.224\")", ".223/5.56", 0.224),
+    CAL_65("6.5mm (.264\")", "6.5mm", 0.264),
+    CAL_308_762(".308 / 7.62 (.308\")", ".308", 0.308),
+    CAL_9MM("9mm / .380 (.355\")", "9mm", 0.355),
+    CAL_38_357(".38 / .357 (.357\")", ".38/.357", 0.357),
+    CAL_40_10MM(".40 S&W / 10mm (.400\")", ".40/10mm", 0.400),
+    CAL_45_ACP(".45 ACP (.452\")", ".45 ACP", 0.452);
+
+    companion object {
+        fun fromCaliberString(raw: String?): CaliberSpec {
+            val s = raw?.trim()?.lowercase().orEmpty()
+            return when {
+                s.contains("223") || s.contains("5.56") || s.contains("556") -> CAL_223_556
+                s.contains("22") -> CAL_22_LR
+                s.contains("6.5") -> CAL_65
+                s.contains("308") || s.contains("7.62") || s.contains("30-06") || s.contains("300") -> CAL_308_762
+                s.contains("45") -> CAL_45_ACP
+                s.contains("40") || s.contains("10mm") || s.contains("10 mm") -> CAL_40_10MM
+                s.contains("357") || s.contains("38 sp") || s == ".38" || s == "38" -> CAL_38_357
+                else -> CAL_9MM
+            }
+        }
+
+        fun nearestToDiameter(diameterIn: Double): CaliberSpec {
+            return entries.minByOrNull { kotlin.math.abs(it.diameterIn - diameterIn) } ?: CAL_9MM
+        }
+    }
+}
+
+@Serializable
 enum class TargetPreset(
     val label: String,
     val defaultDiameterIn: Double,
     val bullseyeRadiusIn: Double,
     val ring9RadiusIn: Double,
     val ring8RadiusIn: Double,
-    val ring7RadiusIn: Double
+    val ring7RadiusIn: Double,
+    val isSplatterburst: Boolean = false
 ) {
-    SPLATTERBURST_12("12\" Splatterburst", 12.0, 1.0, 2.0, 4.0, 6.0),
-    SPLATTERBURST_8("8\" Splatterburst", 8.0, 0.75, 1.5, 2.75, 4.0),
+    SPLATTERBURST_12("12\" Splatterburst", 12.0, 1.0, 2.0, 4.0, 6.0, isSplatterburst = true),
+    SPLATTERBURST_8("8\" Splatterburst", 8.0, 0.75, 1.5, 2.75, 4.0, isSplatterburst = true),
+    SPLATTERBURST_6("6\" Splatterburst", 6.0, 0.50, 1.00, 2.00, 3.00, isSplatterburst = true),
+    SPLATTERBURST_4("4\" Splatterburst", 4.0, 0.35, 0.70, 1.35, 2.00, isSplatterburst = true),
+    SPLATTERBURST_3("3\" Splatterburst", 3.0, 0.25, 0.55, 1.00, 1.50, isSplatterburst = true),
+    SPLATTERBURST_2("2\" Splatterburst", 2.0, 0.20, 0.40, 0.70, 1.00, isSplatterburst = true),
     B8_BULLSEYE("5.5\" B-8 Bullseye", 5.5, 0.85, 1.68, 2.75, 4.0),
     USPSA_A_ZONE("6\" USPSA A-Zone", 6.0, 1.5, 3.0, 4.5, 6.0),
     CUSTOM("Custom Target", 12.0, 1.0, 2.0, 4.0, 6.0)
@@ -138,6 +179,7 @@ data class TargetMetrics(
     val shotCount: Int = 0,
     val extremeSpreadIn: Double = 0.0,
     val extremeSpreadMoa: Double = 0.0,
+    val edgeToEdgeSpreadIn: Double = 0.0,
     val meanRadiusIn: Double = 0.0,
     val meanRadiusMoa: Double = 0.0,
     val horizontalSpreadIn: Double = 0.0,
@@ -161,6 +203,7 @@ data class TargetMetrics(
 data class TargetAnalysis(
     val preset: TargetPreset = TargetPreset.SPLATTERBURST_12,
     val targetDiameterIn: Double = 12.0,
+    val caliberDiameterIn: Double = CaliberSpec.CAL_9MM.diameterIn,
     val distanceYds: Int = 15,
     val calibration: TargetCalibration = TargetCalibration(),
     val shots: List<ShotMarker> = emptyList(),

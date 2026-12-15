@@ -21,7 +21,7 @@ object AndroidTargetAnalyzer {
 
     private const val MAX_DECODE_EDGE = 1600
     private const val CV_MAX_DIM = SplatterburstCv.CV_MAX_DIM
-    private const val PREVIEW_MAX_EDGE = 960
+    private const val PREVIEW_MAX_EDGE = 1280
     private const val MAX_THUMBNAIL_DATA_URL_CHARS = 42_000
 
     fun processImageUri(context: Context, uri: Uri): CapturedPhotoResult {

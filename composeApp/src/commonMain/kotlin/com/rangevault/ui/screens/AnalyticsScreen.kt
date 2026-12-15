@@ -139,7 +139,7 @@ fun AnalyticsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Accuracy & Target Analytics", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    text = "Track MOA, Mean Radius, Extreme Spread, 12\" Splatterburst ring scores, and POI drift over time.",
+                    text = "Track MOA, Mean Radius, Extreme Spread, Splatterburst & bullseye ring scores, and POI drift over time.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

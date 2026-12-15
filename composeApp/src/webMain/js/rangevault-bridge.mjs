@@ -263,7 +263,7 @@ function createSyncedThumbnailDataUrl(sourceCanvas, width, height) {
 }
 
 function createEditorPreviewDataUrl(sourceCanvas, width, height) {
-  const scale = Math.min(1, 960 / Math.max(width, height));
+  const scale = Math.min(1, 1280 / Math.max(width, height));
   const ec = document.createElement("canvas");
   ec.width = Math.max(1, Math.round(width * scale));
   ec.height = Math.max(1, Math.round(height * scale));

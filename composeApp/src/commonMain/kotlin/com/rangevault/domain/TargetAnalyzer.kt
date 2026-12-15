@@ -92,6 +92,8 @@ object TargetAnalyzer {
 
     /**
      * Scores a single shot against standard concentric target rings scaled to targetDiameterIn.
+     * Applies standard line-breaker (gauge) scoring: if the outer edge of the bullet hole
+     * (radiusFromCenterIn - caliberDiameterIn / 2) touches a higher ring, it earns the higher score.
      * - 10 pts: Bullseye center
      * -  9 pts: Inner 9-ring
      * -  8 pts: Middle 8-ring
@@ -101,26 +103,29 @@ object TargetAnalyzer {
     fun scoreShotRing(
         radiusFromCenterIn: Double,
         preset: TargetPreset,
-        targetDiameterIn: Double
+        targetDiameterIn: Double,
+        caliberDiameterIn: Double = 0.355
     ): Int {
         val scale = if (preset.defaultDiameterIn > 0.0) {
             targetDiameterIn.coerceAtLeast(0.5) / preset.defaultDiameterIn
         } else 1.0
+        val bulletRadiusIn = caliberDiameterIn.coerceIn(0.0, 1.0) / 2.0
+        val effectiveRadius = (radiusFromCenterIn - bulletRadiusIn).coerceAtLeast(0.0)
         val rBull = preset.bullseyeRadiusIn * scale
         val r9 = preset.ring9RadiusIn * scale
         val r8 = preset.ring8RadiusIn * scale
         val r7 = preset.ring7RadiusIn * scale
         return when {
-            radiusFromCenterIn <= rBull -> 10
-            radiusFromCenterIn <= r9 -> 9
-            radiusFromCenterIn <= r8 -> 8
-            radiusFromCenterIn <= r7 -> 7
+            effectiveRadius <= rBull -> 10
+            effectiveRadius <= r9 -> 9
+            effectiveRadius <= r8 -> 8
+            effectiveRadius <= r7 -> 7
             else -> 0
         }
     }
 
     /**
-     * Computes complete TargetAnalysis metrics from calibration, distance, preset, optic click value, and shots.
+     * Computes complete TargetAnalysis metrics from calibration, distance, preset, caliber, and shots.
      */
     fun analyze(
         preset: TargetPreset,
@@ -128,16 +133,19 @@ object TargetAnalyzer {
         distanceYds: Int,
         calibration: TargetCalibration,
         rawShots: List<ShotMarker>,
-        opticClickMoa: Double = 1.0
+        opticClickMoa: Double = 1.0,
+        caliberDiameterIn: Double = 0.355
     ): TargetAnalysis {
         val safeDiameter = targetDiameterIn.coerceIn(1.0, 48.0)
         val safeDistance = distanceYds.coerceIn(1, 1000)
         val safeClickMoa = opticClickMoa.coerceIn(0.05, 4.0)
+        val safeCaliber = caliberDiameterIn.coerceIn(0.17, 0.75)
 
         if (rawShots.isEmpty()) {
             return TargetAnalysis(
                 preset = preset,
                 targetDiameterIn = safeDiameter,
+                caliberDiameterIn = safeCaliber,
                 distanceYds = safeDistance,
                 calibration = calibration,
                 shots = emptyList(),
@@ -156,7 +164,7 @@ object TargetAnalyzer {
         val scoredShots = rawShots.mapIndexed { idx, shot ->
             val (dx, dy) = inchPoints[idx]
             val dist = hypot(dx, dy)
-            shot.copy(ringScore = scoreShotRing(dist, preset, safeDiameter))
+            shot.copy(ringScore = scoreShotRing(dist, preset, safeDiameter, safeCaliber))
         }
 
         val n = inchPoints.size
@@ -173,6 +181,7 @@ object TargetAnalyzer {
                 if (d > maxSpread) maxSpread = d
             }
         }
+        val edgeToEdgeSpread = if (n >= 1) maxSpread + safeCaliber else 0.0
 
         val radiiFromMpi = inchPoints.map { (x, y) -> hypot(x - meanX, y - meanY) }
         val meanRadius = radiiFromMpi.sum() / n
@@ -204,6 +213,7 @@ object TargetAnalyzer {
             shotCount = n,
             extremeSpreadIn = round2(maxSpread),
             extremeSpreadMoa = round2(inchesToMoa(maxSpread, safeDistance)),
+            edgeToEdgeSpreadIn = round2(edgeToEdgeSpread),
             meanRadiusIn = round2(meanRadius),
             meanRadiusMoa = round2(inchesToMoa(meanRadius, safeDistance)),
             horizontalSpreadIn = round2(horizontalSpread),
@@ -226,6 +236,7 @@ object TargetAnalyzer {
         return TargetAnalysis(
             preset = preset,
             targetDiameterIn = safeDiameter,
+            caliberDiameterIn = safeCaliber,
             distanceYds = safeDistance,
             calibration = calibration,
             shots = scoredShots,

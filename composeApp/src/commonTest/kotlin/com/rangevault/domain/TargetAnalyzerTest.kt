@@ -1,5 +1,6 @@
 package com.rangevault.domain
 
+import com.rangevault.model.CaliberSpec
 import com.rangevault.model.ShotMarker
 import com.rangevault.model.TargetCalibration
 import com.rangevault.model.TargetPreset
@@ -86,5 +87,31 @@ class TargetAnalyzerTest {
         assertEquals(8, TargetAnalyzer.scoreShotRing(3.5, TargetPreset.SPLATTERBURST_12, 12.0))
         assertEquals(7, TargetAnalyzer.scoreShotRing(5.5, TargetPreset.SPLATTERBURST_12, 12.0))
         assertEquals(0, TargetAnalyzer.scoreShotRing(6.5, TargetPreset.SPLATTERBURST_12, 12.0))
+    }
+
+    @Test
+    fun lineBreakerGaugeScoringAndEdgeToEdgeSpreadRespectCaliber() {
+        // 12" Splatterburst bullseye radius = 1.00".
+        // 9mm bullet radius = 0.1775" -> shot center at 1.12" breaks the 1.00" line (1.12 - 0.1775 = 0.9425 <= 1.00) -> 10 pts
+        assertEquals(10, TargetAnalyzer.scoreShotRing(1.12, TargetPreset.SPLATTERBURST_12, 12.0, CaliberSpec.CAL_9MM.diameterIn))
+        // .22 LR bullet radius = 0.1115" -> shot center at 1.15" does NOT break 1.00" line (1.15 - 0.1115 = 1.0385 > 1.00) -> 9 pts
+        assertEquals(9, TargetAnalyzer.scoreShotRing(1.15, TargetPreset.SPLATTERBURST_12, 12.0, CaliberSpec.CAL_22_LR.diameterIn))
+
+        // Two .45 ACP shots (0.452" diam) 1.00" apart center-to-center on a 3" Splatterburst
+        val cal = TargetCalibration(centerX = 0.5, centerY = 0.5, radiusNorm = 0.20, aspectRatio = 1.0)
+        val (x1, y1) = TargetAnalyzer.toNormalized(-0.5, 0.0, cal, 3.0)
+        val (x2, y2) = TargetAnalyzer.toNormalized(0.5, 0.0, cal, 3.0)
+        val result = TargetAnalyzer.analyze(
+            preset = TargetPreset.SPLATTERBURST_3,
+            targetDiameterIn = 3.0,
+            distanceYds = 10,
+            calibration = cal,
+            rawShots = listOf(ShotMarker(x1, y1), ShotMarker(x2, y2)),
+            caliberDiameterIn = CaliberSpec.CAL_45_ACP.diameterIn
+        )
+        assertEquals(1.0, result.metrics.extremeSpreadIn)
+        assertEquals(1.45, result.metrics.edgeToEdgeSpreadIn)
+        assertEquals(CaliberSpec.CAL_45_ACP, CaliberSpec.fromCaliberString(".45 ACP"))
+        assertEquals(CaliberSpec.CAL_9MM, CaliberSpec.fromCaliberString("9mm Luger"))
     }
 }
