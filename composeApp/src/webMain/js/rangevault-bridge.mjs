@@ -1478,8 +1478,8 @@ export function findNearbyRanges(latitude, longitude, radiusMiles, onResults, on
     const seenNames = new Set();
     let hadSuccess = false;
 
-    const excludedOsmKeys = new Set(["highway", "waterway", "natural", "place", "boundary", "railway", "landuse"]);
-    const excludedOsmValues = new Set(["pier", "ruins", "footway", "residential", "unclassified", "road", "path", "track"]);
+    const excludedOsmKeys = new Set(["highway", "waterway", "natural", "place", "boundary", "railway"]);
+    const excludedOsmValues = new Set(["pier", "ruins", "footway", "residential", "unclassified", "road", "path", "track", "street"]);
 
     const isExcluded = (name, osmKey = "", osmValue = "") => {
       if (excludedOsmKeys.has(String(osmKey).toLowerCase())) return true;
@@ -1497,7 +1497,8 @@ export function findNearbyRanges(latitude, longitude, radiusMiles, onResults, on
         lower.includes("bb  gun") ||
         lower.includes("pier") ||
         lower.includes("ruins") ||
-        lower.includes("bocce")
+        lower.includes("bocce") ||
+        /\broad\b|\bstreet\b|\bavenue\b|\bdrive\b|\blane\b|\btrail\b/i.test(name)
       );
     };
 
@@ -1533,53 +1534,94 @@ export function findNearbyRanges(latitude, longitude, radiusMiles, onResults, on
       }
     };
 
-    // 1. Parallel bbox-bounded Photon POI queries (fast & catches rifle/pistol, indoor, rod & gun, gun clubs, trap/skeet)
-    const terms = ["shooting range", "rifle pistol range", "gun range", "rod and gun", "gun club", "trap skeet"];
-    const photonTasks = terms.map(async (term) => {
-      const pRes = await fetchWithTimeout(
-        `https://photon.komoot.io/api/?limit=20&lang=en&bbox=${encodeURIComponent(photonBbox)}&lat=${latitude}&lon=${longitude}&q=${encodeURIComponent(term)}`,
-        7000
-      );
-      if (!pRes.ok) return;
-      hadSuccess = true;
-      const pData = await pRes.json();
-      for (const f of pData.features || []) {
-        const coords = f?.geometry?.coordinates;
-        const props = f?.properties || {};
-        if (!coords || coords.length < 2 || !props.name) continue;
-        const streetLine = [props.housenumber, props.street].filter(Boolean).join(" ");
-        const city = props.city || props.town || props.village || "";
-        const addr = [streetLine, city, props.state, props.postcode].filter(Boolean).join(", ");
-        pushUnique(props.name, addr, Number(coords[1]), Number(coords[0]), props.osm_key || "", props.osm_value || "");
-      }
-    });
+    const formatNominatimAddr = (row) => {
+      const a = row?.address || {};
+      const streetLine = [a.house_number, a.road].filter(Boolean).join(" ");
+      const city = a.city || a.town || a.village || a.hamlet || a.municipality || "";
+      const built = [streetLine, city, a.state, a.postcode].filter(Boolean).join(", ");
+      return built || String(row?.display_name || "").split(",").slice(1, 5).map((s) => s.trim()).filter(Boolean).join(", ");
+    };
 
-    // 2. Opportunistic fast bbox Overpass query in parallel (capped at 6s so server congestion never stalls UI)
-    const overpassTask = (async () => {
-      const q = `[out:json][timeout:6][bbox:${overpassBbox}];(nwr["sport"="shooting"];nwr["club"="shooting"];nwr["amenity"="shooting_range"];nwr["leisure"="shooting_ground"];);out center tags 60;`;
-      const oRes = await fetchWithTimeout(
-        `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`,
-        6000
-      );
-      if (!oRes.ok) return;
-      hadSuccess = true;
-      const oData = await oRes.json();
-      for (const el of oData.elements || []) {
-        const lat = el.lat ?? el.center?.lat;
-        const lon = el.lon ?? el.center?.lon;
-        const t = el.tags || {};
-        if (!t.name) continue;
-        const streetLine = [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" ");
-        const addr = [streetLine, t["addr:city"], t["addr:state"], t["addr:postcode"]].filter(Boolean).join(", ");
-        pushUnique(t.name, addr, Number(lat), Number(lon), "", t.sport || "");
-      }
-    })();
+    // 1. Primary: Nominatim bounded viewbox search (fast CDN, CORS *, reliable when Photon/Overpass rate-limit)
+    const nominatimViewbox = `${minLon.toFixed(4)},${maxLat.toFixed(4)},${maxLon.toFixed(4)},${minLat.toFixed(4)}`;
+    const nominatimTerms = [
+      "rifle and pistol range",
+      "indoor shooting range",
+      "rod & gun club",
+      "shooting range",
+      "gun club"
+    ];
+    for (const term of nominatimTerms) {
+      try {
+        const nRes = await fetchWithTimeout(
+          `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&bounded=1&viewbox=${encodeURIComponent(nominatimViewbox)}&limit=15&q=${encodeURIComponent(term)}`,
+          7000
+        );
+        if (nRes.ok) {
+          hadSuccess = true;
+          const rows = await nRes.json();
+          for (const r of Array.isArray(rows) ? rows : []) {
+            const name = String(r?.name || "").trim();
+            if (!name) continue;
+            pushUnique(
+              name,
+              formatNominatimAddr(r),
+              parseFloat(r.lat),
+              parseFloat(r.lon),
+              r.class || r.category || "",
+              r.type || ""
+            );
+          }
+        }
+      } catch (_) {}
+    }
 
-    await Promise.allSettled([...photonTasks, overpassTask]);
+    // 2. Secondary enrichment: opportunistic Photon + Overpass in parallel (short 4.5s timeout so outages never stall)
+    const extraTasks = [
+      ...["shooting range", "rifle pistol range"].map(async (term) => {
+        const pRes = await fetchWithTimeout(
+          `https://photon.komoot.io/api/?limit=15&lang=en&bbox=${encodeURIComponent(photonBbox)}&lat=${latitude}&lon=${longitude}&q=${encodeURIComponent(term)}`,
+          4500
+        );
+        if (!pRes.ok) return;
+        hadSuccess = true;
+        const pData = await pRes.json();
+        for (const f of pData.features || []) {
+          const coords = f?.geometry?.coordinates;
+          const props = f?.properties || {};
+          if (!coords || coords.length < 2 || !props.name) continue;
+          const streetLine = [props.housenumber, props.street].filter(Boolean).join(" ");
+          const city = props.city || props.town || props.village || "";
+          const addr = [streetLine, city, props.state, props.postcode].filter(Boolean).join(", ");
+          pushUnique(props.name, addr, Number(coords[1]), Number(coords[0]), props.osm_key || "", props.osm_value || "");
+        }
+      }),
+      (async () => {
+        const q = `[out:json][timeout:4][bbox:${overpassBbox}];(nwr["sport"="shooting"];nwr["club"="shooting"];nwr["amenity"="shooting_range"];nwr["leisure"="shooting_ground"];);out center tags 60;`;
+        const oRes = await fetchWithTimeout(
+          `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`,
+          4500
+        );
+        if (!oRes.ok) return;
+        hadSuccess = true;
+        const oData = await oRes.json();
+        for (const el of oData.elements || []) {
+          const lat = el.lat ?? el.center?.lat;
+          const lon = el.lon ?? el.center?.lon;
+          const t = el.tags || {};
+          if (!t.name) continue;
+          const streetLine = [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" ");
+          const addr = [streetLine, t["addr:city"], t["addr:state"], t["addr:postcode"]].filter(Boolean).join(", ");
+          pushUnique(t.name, addr, Number(lat), Number(lon), "", t.sport || "");
+        }
+      })()
+    ];
+
+    await Promise.allSettled(extraTasks);
 
     combined.sort((a, b) => (a.distanceMiles ?? 999) - (b.distanceMiles ?? 999));
     if (!hadSuccess && combined.length === 0) {
-      onError("Could not search nearby ranges offline.");
+      onError("Could not search nearby ranges right now. Check your connection or add a range manually.");
     } else {
       onResults(JSON.stringify(combined.slice(0, 30)));
     }

@@ -459,12 +459,14 @@ object AndroidHostBridge {
             val seenNames = mutableSetOf<String>()
             var hadSuccess = false
 
-            val excludedOsmKeys = setOf("highway", "waterway", "natural", "place", "boundary", "railway", "landuse")
-            val excludedOsmValues = setOf("pier", "ruins", "footway", "residential", "unclassified", "road", "path", "track")
+            val excludedOsmKeys = setOf("highway", "waterway", "natural", "place", "boundary", "railway")
+            val excludedOsmValues = setOf("pier", "ruins", "footway", "residential", "unclassified", "road", "path", "track", "street")
+            val roadNameRegex = Regex("""\b(road|street|avenue|drive|lane|trail)\b""", RegexOption.IGNORE_CASE)
 
             fun isExcludedNonFirearmVenue(name: String, osmKey: String = "", osmValue: String = ""): Boolean {
                 if (osmKey.lowercase() in excludedOsmKeys) return true
                 if (osmValue.lowercase() in excludedOsmValues) return true
+                if (roadNameRegex.containsMatchIn(name)) return true
                 val lower = "$name $osmKey $osmValue".lowercase()
                 return lower.contains("golf") ||
                     lower.contains("driving range") ||
@@ -502,20 +504,65 @@ object AndroidHostBridge {
                 )
             }
 
-            // 1. Fast bbox-bounded Photon POI search across shooting, rifle/pistol, indoor, rod & gun, and trap/skeet ranges
+            // 1. Primary: Nominatim bounded viewbox search (fast, reliable even when Photon/Overpass rate-limit)
+            val nominatimViewbox = "${String.format(java.util.Locale.US, "%.4f", minLon)}," +
+                "${String.format(java.util.Locale.US, "%.4f", maxLat)}," +
+                "${String.format(java.util.Locale.US, "%.4f", maxLon)}," +
+                "${String.format(java.util.Locale.US, "%.4f", minLat)}"
             listOf(
+                "rifle and pistol range",
+                "indoor shooting range",
+                "rod & gun club",
                 "shooting range",
-                "rifle pistol range",
-                "gun range",
-                "rod and gun",
-                "gun club",
-                "trap skeet"
+                "gun club"
             ).forEach { term ->
                 runCatching {
                     val enc = RangeLocationUtils.encodeQueryParam(term)
                     val body = httpGetJson(
-                        "https://photon.komoot.io/api/?limit=20&lang=en&bbox=$photonBbox&lat=$latitude&lon=$longitude&q=$enc",
+                        "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&bounded=1&viewbox=$nominatimViewbox&limit=15&q=$enc",
                         timeoutMs = 7_000
+                    )
+                    hadSuccess = true
+                    val arr = json.parseToJsonElement(body).jsonArray
+                    for (el in arr) {
+                        val obj = el as? JsonObject ?: continue
+                        val lat = (obj["lat"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: continue
+                        val lon = (obj["lon"] as? JsonPrimitive)?.content?.toDoubleOrNull() ?: continue
+                        val name = (obj["name"] as? JsonPrimitive)?.content?.trim().orEmpty()
+                        if (name.isBlank()) continue
+                        val addrObj = obj["address"] as? JsonObject
+                        val house = (addrObj?.get("house_number") as? JsonPrimitive)?.content?.trim().orEmpty()
+                        val road = (addrObj?.get("road") as? JsonPrimitive)?.content?.trim().orEmpty()
+                        val city = (addrObj?.get("city") as? JsonPrimitive)?.content?.trim()
+                            ?: (addrObj?.get("town") as? JsonPrimitive)?.content?.trim()
+                            ?: (addrObj?.get("village") as? JsonPrimitive)?.content?.trim()
+                            ?: (addrObj?.get("municipality") as? JsonPrimitive)?.content?.trim()
+                            ?: ""
+                        val state = (addrObj?.get("state") as? JsonPrimitive)?.content?.trim().orEmpty()
+                        val postcode = (addrObj?.get("postcode") as? JsonPrimitive)?.content?.trim().orEmpty()
+                        val streetLine = listOf(house, road).filter { it.isNotEmpty() }.joinToString(" ")
+                        val formattedAddr = listOf(streetLine, city, state, postcode)
+                            .filter { it.isNotEmpty() }
+                            .joinToString(", ")
+                            .ifBlank {
+                                (obj["display_name"] as? JsonPrimitive)?.content
+                                    ?.split(",")?.drop(1)?.take(4)?.joinToString(", ") { it.trim() }.orEmpty()
+                            }
+                        val osmClass = (obj["class"] as? JsonPrimitive)?.content
+                            ?: (obj["category"] as? JsonPrimitive)?.content.orEmpty()
+                        val osmType = (obj["type"] as? JsonPrimitive)?.content.orEmpty()
+                        pushUnique(name, formattedAddr, lat, lon, osmClass, osmType)
+                    }
+                }
+            }
+
+            // 2. Secondary enrichment: short-timeout Photon + Overpass queries
+            listOf("shooting range", "rifle pistol range").forEach { term ->
+                runCatching {
+                    val enc = RangeLocationUtils.encodeQueryParam(term)
+                    val body = httpGetJson(
+                        "https://photon.komoot.io/api/?limit=15&lang=en&bbox=$photonBbox&lat=$latitude&lon=$longitude&q=$enc",
+                        timeoutMs = 4_500
                     )
                     hadSuccess = true
                     val root = json.parseToJsonElement(body) as? JsonObject
@@ -547,15 +594,14 @@ object AndroidHostBridge {
                 }
             }
 
-            // 2. Opportunistic fast bbox Overpass query (short timeout so server congestion never stalls discovery)
             runCatching {
-                val overpassQuery = "[out:json][timeout:6][bbox:$overpassBbox];(" +
+                val overpassQuery = "[out:json][timeout:4][bbox:$overpassBbox];(" +
                     """nwr["sport"="shooting"];nwr["club"="shooting"];nwr["amenity"="shooting_range"];nwr["leisure"="shooting_ground"];""" +
                     ");out center tags 60;"
                 val encodedQ = RangeLocationUtils.encodeQueryParam(overpassQuery)
                 val body = httpGetJson(
                     "https://overpass-api.de/api/interpreter?data=$encodedQ",
-                    timeoutMs = 6_000
+                    timeoutMs = 4_500
                 )
                 hadSuccess = true
                 val root = json.parseToJsonElement(body) as? JsonObject
@@ -586,7 +632,7 @@ object AndroidHostBridge {
 
             val sorted = combined.sortedBy { it.distanceMiles ?: Double.MAX_VALUE }.take(30)
             if (!hadSuccess && sorted.isEmpty()) {
-                runOnMain { onError("Could not search nearby ranges offline. Check your connection or add a range manually.") }
+                runOnMain { onError("Could not search nearby ranges right now. Check your connection or add a range manually.") }
             } else {
                 runOnMain { onResults(sorted) }
             }
