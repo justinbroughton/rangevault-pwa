@@ -25,6 +25,7 @@ import com.rangevault.model.UserProfile
 import com.rangevault.platform.GeofenceStatus
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.platform.RangeSearchResult
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,6 +71,15 @@ data class RangeVaultUiState(
     val maintenanceLogs: List<MaintenanceLog> = emptyList(),
     val syncStatus: SyncStatus = SyncStatus(),
     val geofenceStatus: GeofenceStatus = PlatformBridge.getGeofenceStatus(),
+    val hasLoadedInitialData: Boolean = false,
+    val dontAskLocationPrompt: Boolean = PlatformBridge.getLocalBoolPref(PREF_DONT_ASK_LOCATION, false),
+    val dismissedLocationPromptThisSession: Boolean = false,
+    val dismissedRangesTabPrompt: Boolean = PlatformBridge.getLocalBoolPref(PREF_DISMISSED_RANGES_TAB, false),
+    val nearbyRanges: List<RangeSearchResult> = emptyList(),
+    val nearbyRangesLoading: Boolean = false,
+    val nearbyRangesError: String? = null,
+    val nearbyRangesVisible: Boolean = false,
+    val nearbyRangesDismissed: Boolean = false,
     val rollups: ActivityRollup = RoundCountCalculator.calculateRollups(emptyList(), PlatformBridge.todayIsoDate()),
     val autocomplete: AutocompleteMemory = RoundCountCalculator.buildAutocompleteMemory(emptyList()),
     val selectedFirearmFilterId: String? = null,
@@ -89,6 +99,9 @@ data class RangeVaultUiState(
     val activeVisitSession: Session?
         get() = sessions.firstOrNull { it.isActiveVisit }
 
+    val shootingRanges: List<RangeLocation>
+        get() = ranges.filterNot { it.isHome || it.id == RangeLocation.HOME_RANGE_ID }
+
     /**
      * Completed auto-logged range visits that have not yet been reviewed/filled in by the user,
      * ordered oldest first so the user catches up chronologically before using the app.
@@ -98,6 +111,9 @@ data class RangeVaultUiState(
             .filter { it.needsReview && !it.isActiveVisit }
             .sortedBy { it.startedAt ?: it.sessionDate }
 }
+
+private const val PREF_DONT_ASK_LOCATION = "onboarding_dont_ask_location"
+private const val PREF_DISMISSED_RANGES_TAB = "onboarding_dismissed_ranges_tab"
 
 class RangeVaultViewModel(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -194,10 +210,12 @@ class RangeVaultViewModel(
         collectorJob = scope.launch {
             combine(
                 combine(repo.user, repo.firearms, repo.ranges) { u, f, r -> Triple(u, f, r) },
-                combine(repo.sessions, repo.maintenanceLogs, repo.syncStatus) { s, m, sync -> Triple(s, m, sync) }
-            ) { (user, firearms, ranges), (sessions, logs, sync) ->
-                Tuple6(user, firearms, ranges, sessions, logs, sync)
-            }.collect { (user, firearms, ranges, sessions, logs, sync) ->
+                combine(repo.sessions, repo.maintenanceLogs, repo.syncStatus, repo.hasLoadedInitialData) { s, m, sync, loaded ->
+                    Tuple4(s, m, sync, loaded)
+                }
+            ) { (user, firearms, ranges), (sessions, logs, sync, loaded) ->
+                Tuple7(user, firearms, ranges, sessions, logs, sync, loaded)
+            }.collect { (user, firearms, ranges, sessions, logs, sync, loaded) ->
                 val today = PlatformBridge.todayIsoDate()
                 val rollups = RoundCountCalculator.calculateRollups(sessions, today)
                 val memory = RoundCountCalculator.buildAutocompleteMemory(sessions)
@@ -265,6 +283,7 @@ class RangeVaultViewModel(
                         maintenanceLogs = logs,
                         syncStatus = sync,
                         geofenceStatus = PlatformBridge.getGeofenceStatus(),
+                        hasLoadedInitialData = loaded,
                         rollups = rollups,
                         autocomplete = memory,
                         csvImport = refreshedImport,
@@ -668,6 +687,128 @@ class RangeVaultViewModel(
         }
     }
 
+    fun saveMultipleRanges(rangesToAdd: List<RangeLocation>) {
+        val repo = repository ?: return
+        if (rangesToAdd.isEmpty()) return
+        scope.launch {
+            var addedCount = 0
+            var lastError: String? = null
+            rangesToAdd.forEach { range ->
+                repo.saveRange(range)
+                    .onSuccess { addedCount++ }
+                    .onFailure { err -> lastError = err.message }
+            }
+            val addedSlugs = rangesToAdd.map { RoundCountCalculator.slugify(it.name) }.toSet()
+            _uiState.update { current ->
+                current.copy(
+                    nearbyRanges = current.nearbyRanges.filterNot {
+                        RoundCountCalculator.slugify(it.displayName) in addedSlugs
+                    },
+                    nearbyRangesVisible = false,
+                    nearbyRangesDismissed = true,
+                    bannerMessage = when {
+                        addedCount > 0 ->
+                            "Added $addedCount shooting ${if (addedCount == 1) "range" else "ranges"} with 500-ft auto-tracking."
+                        lastError != null -> "Could not add ranges: $lastError"
+                        else -> current.bannerMessage
+                    }
+                )
+            }
+        }
+    }
+
+    // --- Onboarding & Nearby Range Discovery Actions ---
+
+    fun dismissLocationPrompt(dontAskAgain: Boolean) {
+        if (dontAskAgain) {
+            PlatformBridge.setLocalBoolPref(PREF_DONT_ASK_LOCATION, true)
+        }
+        _uiState.update {
+            it.copy(
+                dontAskLocationPrompt = it.dontAskLocationPrompt || dontAskAgain,
+                dismissedLocationPromptThisSession = true
+            )
+        }
+    }
+
+    fun dismissRangesTabPrompt() {
+        PlatformBridge.setLocalBoolPref(PREF_DISMISSED_RANGES_TAB, true)
+        _uiState.update { it.copy(dismissedRangesTabPrompt = true) }
+    }
+
+    fun discoverNearbyRanges(radiusMiles: Int = 50) {
+        _uiState.update {
+            it.copy(
+                nearbyRangesVisible = true,
+                nearbyRangesLoading = true,
+                nearbyRangesError = null,
+                nearbyRangesDismissed = false
+            )
+        }
+        PlatformBridge.getCurrentLocation(
+            onLocation = { lat, lng ->
+                PlatformBridge.findNearbyRanges(
+                    latitude = lat,
+                    longitude = lng,
+                    radiusMiles = radiusMiles,
+                    onResults = { results ->
+                        val savedRanges = _uiState.value.shootingRanges
+                        val savedSlugs = savedRanges.map { RoundCountCalculator.slugify(it.name) }.toSet()
+                        val filtered = results.filter { candidate ->
+                            val slug = RoundCountCalculator.slugify(candidate.displayName)
+                            if (slug in savedSlugs) return@filter false
+                            val dupCoords = savedRanges.any { existing ->
+                                val eLat = existing.latitude
+                                val eLng = existing.longitude
+                                eLat != null && eLng != null &&
+                                    abs(eLat - candidate.latitude) < 0.002 &&
+                                    abs(eLng - candidate.longitude) < 0.002
+                            }
+                            !dupCoords
+                        }
+                        _uiState.update {
+                            it.copy(
+                                nearbyRanges = filtered,
+                                nearbyRangesLoading = false,
+                                nearbyRangesError = null,
+                                nearbyRangesVisible = true
+                            )
+                        }
+                    },
+                    onError = { err ->
+                        _uiState.update {
+                            it.copy(
+                                nearbyRangesLoading = false,
+                                nearbyRangesError = err,
+                                nearbyRangesVisible = true
+                            )
+                        }
+                    }
+                )
+            },
+            onError = { locErr ->
+                _uiState.update {
+                    it.copy(
+                        nearbyRangesLoading = false,
+                        nearbyRangesError = locErr,
+                        nearbyRangesVisible = true
+                    )
+                }
+            }
+        )
+    }
+
+    fun dismissNearbyRanges() {
+        _uiState.update {
+            it.copy(
+                nearbyRangesVisible = false,
+                nearbyRangesLoading = false,
+                nearbyRangesError = null,
+                nearbyRangesDismissed = true
+            )
+        }
+    }
+
     fun deleteRange(rangeId: String) {
         val repo = repository ?: return
         scope.launch {
@@ -914,5 +1055,6 @@ class RangeVaultViewModel(
         _uiState.update { it.copy(bannerMessage = "Exported full JSON backup archive.") }
     }
 
-    private data class Tuple6<A, B, C, D, E, F>(val a: A, val b: B, val c: C, val d: D, val e: E, val f: F)
+    private data class Tuple4<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+    private data class Tuple7<A, B, C, D, E, F, G>(val a: A, val b: B, val c: C, val d: D, val e: E, val f: F, val g: G)
 }

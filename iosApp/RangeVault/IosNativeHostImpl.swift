@@ -1,6 +1,8 @@
 import Foundation
 import UIKit
 import Network
+import MapKit
+import CoreLocation
 import PhotosUI
 import UniformTypeIdentifiers
 import FirebaseCore
@@ -562,6 +564,108 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
             } else {
                 let json = Self.encodeJson(Array(combined.prefix(6)))
                 DispatchQueue.main.async { onResultsJson(json) }
+            }
+        }
+    }
+
+    func readLocalFlag(prefKey: String, defaultFlag: Bool) -> Bool {
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: "rv_flag_\(prefKey)") == nil {
+            return defaultFlag
+        }
+        return defaults.bool(forKey: "rv_flag_\(prefKey)")
+    }
+
+    func writeLocalFlag(prefKey: String, flagValue: Bool) {
+        UserDefaults.standard.set(flagValue, forKey: "rv_flag_\(prefKey)")
+    }
+
+    func findNearbyRanges(
+        latitude: Double,
+        longitude: Double,
+        radiusMiles: Int32,
+        onResultsJson: @escaping (String) -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        let safeMiles = max(5, min(100, Int(radiusMiles)))
+        let radiusMeters = Double(safeMiles) * 1609.344
+        let origin = CLLocation(latitude: latitude, longitude: longitude)
+        let region = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+            latitudinalMeters: radiusMeters * 2.0,
+            longitudinalMeters: radiusMeters * 2.0
+        )
+
+        let queries = ["shooting range", "gun range", "rod and gun club"]
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var candidates: [(dict: [String: Any], dist: Double)] = []
+        var seenCoords = Set<String>()
+        var seenNames = Set<String>()
+        var hadSuccess = false
+
+        func isExcluded(_ text: String) -> Bool {
+            let l = text.lowercased()
+            return l.contains("golf") || l.contains("driving range") || l.contains("archery") ||
+                l.contains("paintball") || l.contains("airsoft") || l.contains("laser tag")
+        }
+
+        for q in queries {
+            group.enter()
+            let req = MKLocalSearch.Request()
+            req.naturalLanguageQuery = q
+            req.region = region
+            req.resultTypes = .pointOfInterest
+            let search = MKLocalSearch(request: req)
+            search.start { response, _ in
+                defer { group.leave() }
+                guard let items = response?.mapItems else { return }
+                lock.lock()
+                hadSuccess = true
+                for item in items {
+                    let name = (item.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    if name.isEmpty || isExcluded(name) { continue }
+                    let coord = item.placemark.coordinate
+                    let distMi = origin.distance(from: CLLocation(latitude: coord.latitude, longitude: coord.longitude)) / 1609.344
+                    if distMi > Double(safeMiles) { continue }
+
+                    let coordKey = "\(Int(coord.latitude * 800)),\(Int(coord.longitude * 800))"
+                    let nameKey = name.lowercased().filter { $0.isLetter || $0.isNumber }
+                    if seenCoords.contains(coordKey) || (nameKey.count >= 5 && seenNames.contains(nameKey)) { continue }
+                    seenCoords.insert(coordKey)
+                    if nameKey.count >= 5 { seenNames.insert(nameKey) }
+
+                    let pm = item.placemark
+                    let street = [pm.subThoroughfare, pm.thoroughfare].compactMap { $0 }.joined(separator: " ")
+                    let addrParts = [street, pm.locality ?? "", pm.administrativeArea ?? "", pm.postalCode ?? ""]
+                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .filter { !$0.isEmpty }
+                    let address = addrParts.isEmpty
+                        ? String(format: "%.4f, %.4f", coord.latitude, coord.longitude)
+                        : addrParts.joined(separator: ", ")
+
+                    let roundedDist = (distMi * 10.0).rounded() / 10.0
+                    candidates.append((
+                        dict: [
+                            "displayName": name,
+                            "address": address,
+                            "latitude": coord.latitude,
+                            "longitude": coord.longitude,
+                            "distanceMiles": roundedDist
+                        ],
+                        dist: distMi
+                    ))
+                }
+                lock.unlock()
+            }
+        }
+
+        group.notify(queue: .main) {
+            let sorted = candidates.sorted { $0.dist < $1.dist }.prefix(25).map { $0.dict }
+            if !hadSuccess && sorted.isEmpty {
+                onError("Could not search nearby ranges offline. Check your connection or add a range manually.")
+            } else {
+                onResultsJson(Self.encodeJson(Array(sorted)))
             }
         }
     }

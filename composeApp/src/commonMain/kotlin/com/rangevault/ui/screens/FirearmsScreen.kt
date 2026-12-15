@@ -57,6 +57,8 @@ import com.rangevault.model.MaintenanceLog
 import com.rangevault.model.ServiceType
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.components.CoachArrowDirection
+import com.rangevault.ui.components.CoachmarkBubble
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
 
@@ -99,6 +101,21 @@ fun FirearmsScreen(
                     Spacer(Modifier.width(6.dp))
                     Text("Add Firearm")
                 }
+            }
+        }
+
+        if (state.hasLoadedInitialData && state.firearms.isEmpty()) {
+            item {
+                CoachmarkBubble(
+                    title = "Add Your First Firearm",
+                    body = "Tap Add Firearm above to choose from common manufacturers & models, enter a custom one, or mark a rented/borrowed firearm.",
+                    arrowDirection = CoachArrowDirection.UP,
+                    arrowBias = 0.82f,
+                    primaryActionLabel = "Add Firearm",
+                    onPrimaryAction = { showAddDialog = true },
+                    dismissLabel = null,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 

@@ -47,6 +47,15 @@ interface IosNativeHost {
     )
 
     fun searchAddress(query: String, onResultsJson: (String) -> Unit, onError: (String) -> Unit)
+    fun findNearbyRanges(
+        latitude: Double,
+        longitude: Double,
+        radiusMiles: Int,
+        onResultsJson: (String) -> Unit,
+        onError: (String) -> Unit
+    )
+    fun readLocalFlag(prefKey: String, defaultFlag: Boolean): Boolean
+    fun writeLocalFlag(prefKey: String, flagValue: Boolean)
     fun openBrowserLink(targetUrl: String)
     fun fetchCurrentLocation(onLocationJson: (String) -> Unit, onError: (String) -> Unit)
 

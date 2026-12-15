@@ -1434,6 +1434,123 @@ export function openExternalUrl(url) {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
+export function getLocalBoolPref(key, defaultValue) {
+  try {
+    const raw = window.localStorage.getItem(`rv_flag_${key}`);
+    if (raw === null) return Boolean(defaultValue);
+    return raw === "true";
+  } catch (_) {
+    return Boolean(defaultValue);
+  }
+}
+
+export function setLocalBoolPref(key, value) {
+  try {
+    window.localStorage.setItem(`rv_flag_${key}`, value ? "true" : "false");
+  } catch (_) {}
+}
+
+function haversineMiles(lat1, lon1, lat2, lon2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 3958.7613 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function findNearbyRanges(latitude, longitude, radiusMiles, onResults, onError) {
+  (async () => {
+    const safeMiles = Math.max(5, Math.min(100, Number(radiusMiles) || 50));
+    const radiusMeters = Math.round(safeMiles * 1609.344);
+    const combined = [];
+    const seenCoords = new Set();
+    const seenNames = new Set();
+    let hadSuccess = false;
+
+    const isExcluded = (name, tags = "") => {
+      const lower = `${name} ${tags}`.toLowerCase();
+      return (
+        lower.includes("golf") ||
+        lower.includes("driving range") ||
+        lower.includes("archery") ||
+        lower.includes("paintball") ||
+        lower.includes("airsoft") ||
+        lower.includes("laser tag")
+      );
+    };
+
+    const pushUnique = (name, address, lat, lon, tags = "") => {
+      const cleanName = (name || "").trim();
+      if (!cleanName || !Number.isFinite(lat) || !Number.isFinite(lon) || isExcluded(cleanName, tags)) return;
+      const distMi = haversineMiles(latitude, longitude, lat, lon);
+      if (distMi > safeMiles) return;
+      const coordKey = `${Math.trunc(lat * 800)},${Math.trunc(lon * 800)}`;
+      const nameKey = cleanName.toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (seenCoords.has(coordKey) || (nameKey.length >= 5 && seenNames.has(nameKey))) return;
+      seenCoords.add(coordKey);
+      if (nameKey.length >= 5) seenNames.add(nameKey);
+      combined.push({
+        displayName: cleanName,
+        address: (address || "").trim() || `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+        latitude: lat,
+        longitude: lon,
+        distanceMiles: Math.round(distMi * 10) / 10
+      });
+    };
+
+    try {
+      const q = `[out:json][timeout:15];(nwr["sport"="shooting"](around:${radiusMeters},${latitude},${longitude});nwr["club"="shooting"](around:${radiusMeters},${latitude},${longitude});nwr["amenity"="shooting_range"](around:${radiusMeters},${latitude},${longitude});nwr["leisure"="shooting_ground"](around:${radiusMeters},${latitude},${longitude}););out center tags 40;`;
+      const oRes = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`, {
+        headers: { Accept: "application/json" }
+      });
+      if (oRes.ok) {
+        hadSuccess = true;
+        const oData = await oRes.json();
+        for (const el of oData.elements || []) {
+          const lat = el.lat ?? el.center?.lat;
+          const lon = el.lon ?? el.center?.lon;
+          const t = el.tags || {};
+          if (!t.name) continue;
+          const streetLine = [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" ");
+          const addr = [streetLine, t["addr:city"], t["addr:state"], t["addr:postcode"]].filter(Boolean).join(", ");
+          pushUnique(t.name, addr, Number(lat), Number(lon), t.sport || "");
+        }
+      }
+    } catch (_) {}
+
+    for (const term of ["shooting range", "gun range", "rod and gun club"]) {
+      try {
+        const pRes = await fetch(
+          `https://photon.komoot.io/api/?limit=15&lang=en&lat=${latitude}&lon=${longitude}&q=${encodeURIComponent(term)}`,
+          { headers: { Accept: "application/json" } }
+        );
+        if (pRes.ok) {
+          hadSuccess = true;
+          const pData = await pRes.json();
+          for (const f of pData.features || []) {
+            const coords = f?.geometry?.coordinates;
+            const props = f?.properties || {};
+            if (!coords || coords.length < 2 || !props.name) continue;
+            const streetLine = [props.housenumber, props.street].filter(Boolean).join(" ");
+            const city = props.city || props.town || props.village || "";
+            const addr = [streetLine, city, props.state, props.postcode].filter(Boolean).join(", ");
+            pushUnique(props.name, addr, Number(coords[1]), Number(coords[0]), props.osm_value || "");
+          }
+        }
+      } catch (_) {}
+    }
+
+    combined.sort((a, b) => (a.distanceMiles ?? 999) - (b.distanceMiles ?? 999));
+    if (!hadSuccess && combined.length === 0) {
+      onError("Could not search nearby ranges offline.");
+    } else {
+      onResults(JSON.stringify(combined.slice(0, 25)));
+    }
+  })();
+}
+
 export function getCurrentLocation(onLocation, onError) {
   if (typeof navigator === "undefined" || !navigator.geolocation) {
     onError("Geolocation is not supported by this browser.");

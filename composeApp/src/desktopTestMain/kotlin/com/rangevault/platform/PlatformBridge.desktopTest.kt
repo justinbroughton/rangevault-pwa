@@ -86,11 +86,28 @@ actual object PlatformBridge {
         onError: (String) -> Unit
     ) = onSuccess()
 
+    private val localBoolPrefs = mutableMapOf<String, Boolean>()
+
     actual fun searchAddress(
         query: String,
         onResults: (List<RangeSearchResult>) -> Unit,
         onError: (String) -> Unit
     ) = onResults(emptyList())
+
+    actual fun findNearbyRanges(
+        latitude: Double,
+        longitude: Double,
+        radiusMiles: Int,
+        onResults: (List<RangeSearchResult>) -> Unit,
+        onError: (String) -> Unit
+    ) = onResults(emptyList())
+
+    actual fun getLocalBoolPref(key: String, defaultValue: Boolean): Boolean =
+        localBoolPrefs[key] ?: defaultValue
+
+    actual fun setLocalBoolPref(key: String, value: Boolean) {
+        localBoolPrefs[key] = value
+    }
 
     actual fun openExternalUrl(url: String) {}
 

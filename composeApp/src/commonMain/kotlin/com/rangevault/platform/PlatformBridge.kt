@@ -44,7 +44,8 @@ data class RangeSearchResult(
     val displayName: String,
     val address: String,
     val latitude: Double,
-    val longitude: Double
+    val longitude: Double,
+    val distanceMiles: Double? = null
 )
 
 @Serializable
@@ -153,6 +154,17 @@ expect object PlatformBridge {
         onResults: (List<RangeSearchResult>) -> Unit,
         onError: (String) -> Unit
     )
+
+    fun findNearbyRanges(
+        latitude: Double,
+        longitude: Double,
+        radiusMiles: Int,
+        onResults: (List<RangeSearchResult>) -> Unit,
+        onError: (String) -> Unit
+    )
+
+    fun getLocalBoolPref(key: String, defaultValue: Boolean): Boolean
+    fun setLocalBoolPref(key: String, value: Boolean)
 
     fun openExternalUrl(url: String)
 

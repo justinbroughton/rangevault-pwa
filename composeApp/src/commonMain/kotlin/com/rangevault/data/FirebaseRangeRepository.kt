@@ -49,11 +49,15 @@ class FirebaseRangeRepository : RangeRepository {
     private val _syncStatus = MutableStateFlow(SyncStatus(isOnline = PlatformBridge.isOnline(), isDemoMode = false))
     override val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
 
+    private val _hasLoadedInitialData = MutableStateFlow(false)
+    override val hasLoadedInitialData: StateFlow<Boolean> = _hasLoadedInitialData.asStateFlow()
+
     private var unsubFirearms: (() -> Unit)? = null
     private var unsubRanges: (() -> Unit)? = null
     private var unsubSessions: (() -> Unit)? = null
     private var unsubMaintenance: (() -> Unit)? = null
 
+    private var hasReceivedFirearmsSnapshot = false
     private var hasReceivedRangesSnapshot = false
     private var hasReceivedSessionsSnapshot = false
     private var rawRangesFromFirestore: List<RangeLocation> = emptyList()
@@ -76,11 +80,17 @@ class FirebaseRangeRepository : RangeRepository {
                     _ranges.value = emptyList()
                     _sessions.value = emptyList()
                     _maintenanceLogs.value = emptyList()
+                    hasReceivedFirearmsSnapshot = false
                     hasReceivedRangesSnapshot = false
                     hasReceivedSessionsSnapshot = false
+                    _hasLoadedInitialData.value = false
                     rawRangesFromFirestore = emptyList()
                     seededRangesForUid = null
                 } else {
+                    hasReceivedFirearmsSnapshot = false
+                    hasReceivedRangesSnapshot = false
+                    hasReceivedSessionsSnapshot = false
+                    _hasLoadedInitialData.value = false
                     _user.value = UserProfile(
                         uid = auth.uid,
                         displayName = auth.displayName,
@@ -108,7 +118,11 @@ class FirebaseRangeRepository : RangeRepository {
             userId = uid,
             onUpdate = { rawJson ->
                 runCatching { json.decodeFromString<List<Firearm>>(rawJson) }
-                    .onSuccess { list -> _firearms.value = list.sortedBy { it.name.lowercase() } }
+                    .onSuccess { list ->
+                        hasReceivedFirearmsSnapshot = true
+                        _firearms.value = list.sortedBy { it.name.lowercase() }
+                        updateInitialLoadFlag()
+                    }
             },
             onError = { /* handled gracefully without leaking sensitive stack traces */ }
         )
@@ -127,6 +141,7 @@ class FirebaseRangeRepository : RangeRepository {
                                 .thenBy { it.name.lowercase() }
                         )
                         maybeSeedRangesFromHistory(uid)
+                        updateInitialLoadFlag()
                     }
             },
             onError = {}
@@ -140,6 +155,7 @@ class FirebaseRangeRepository : RangeRepository {
                         hasReceivedSessionsSnapshot = true
                         _sessions.value = list.sortedByDescending { it.sessionDate }
                         maybeSeedRangesFromHistory(uid)
+                        updateInitialLoadFlag()
                     }
             },
             onError = {}
@@ -156,6 +172,12 @@ class FirebaseRangeRepository : RangeRepository {
 
         PlatformBridge.getPendingPhotoCount { count ->
             _syncStatus.update { it.copy(pendingPhotoCount = count) }
+        }
+    }
+
+    private fun updateInitialLoadFlag() {
+        if (hasReceivedFirearmsSnapshot && hasReceivedRangesSnapshot && hasReceivedSessionsSnapshot) {
+            _hasLoadedInitialData.value = true
         }
     }
 

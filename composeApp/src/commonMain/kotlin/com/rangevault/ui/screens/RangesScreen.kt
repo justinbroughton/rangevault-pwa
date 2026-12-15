@@ -23,6 +23,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,16 +50,23 @@ import com.rangevault.model.RangeLocation
 import com.rangevault.model.SessionType
 import com.rangevault.platform.RangeSearchResult
 import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.components.CoachArrowDirection
+import com.rangevault.ui.components.CoachmarkBubble
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RangesScreen(
     state: RangeVaultUiState,
     onSaveRange: (RangeLocation) -> Unit,
+    onSaveMultipleRanges: (List<RangeLocation>) -> Unit,
     onDeleteRange: (String) -> Unit,
     onRequestGeofencePermissions: () -> Unit,
+    onDismissLocationPrompt: (dontAskAgain: Boolean) -> Unit,
+    onDiscoverNearbyRanges: () -> Unit,
+    onDismissNearbyRanges: () -> Unit,
     onSearchAddress: (query: String, onResults: (List<RangeSearchResult>) -> Unit, onError: (String) -> Unit) -> Unit,
     onGetCurrentGps: (onLocation: (Double, Double) -> Unit, onError: (String) -> Unit) -> Unit,
     onOpenMaps: (String) -> Unit
@@ -64,13 +74,33 @@ fun RangesScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var editingRange by remember { mutableStateOf<RangeLocation?>(null) }
     var deletingRange by remember { mutableStateOf<RangeLocation?>(null) }
+    var dontAskLocationChecked by remember { mutableStateOf(false) }
 
     val homeRange = state.ranges.firstOrNull { it.isHome || it.id == RangeLocation.HOME_RANGE_ID }
         ?: RangeLocation.defaultHome()
-    val shootingRanges = state.ranges.filterNot { it.isHome || it.id == RangeLocation.HOME_RANGE_ID }
+    val shootingRanges = state.shootingRanges
 
     val dryFireSessions = state.sessions.filter { it.sessionType == SessionType.DRY_FIRE }
     val dryFireMinutes = dryFireSessions.sumOf { it.durationMinutes ?: 0 }
+
+    // Auto-discover shooting ranges within 50 miles once full background ("Always") location is granted
+    // and the user has no shooting ranges saved yet.
+    LaunchedEffect(
+        state.hasLoadedInitialData,
+        state.geofenceStatus.isFullyReady,
+        shootingRanges.isEmpty()
+    ) {
+        if (
+            state.hasLoadedInitialData &&
+            state.geofenceStatus.isFullyReady &&
+            shootingRanges.isEmpty() &&
+            !state.nearbyRangesDismissed &&
+            !state.nearbyRangesVisible &&
+            !state.nearbyRangesLoading
+        ) {
+            onDiscoverNearbyRanges()
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -79,12 +109,8 @@ fun RangesScreen(
     ) {
         // Header
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Text("Ranges & Locations", style = MaterialTheme.typography.titleLarge)
                     Text(
                         text = "${shootingRanges.size} shooting ${if (shootingRanges.size == 1) "range" else "ranges"} • Home dry-fire location",
@@ -92,10 +118,24 @@ fun RangesScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Button(onClick = { showAddDialog = true }, shape = RoundedCornerShape(10.dp)) {
-                    Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Add Range")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(onClick = { showAddDialog = true }, shape = RoundedCornerShape(10.dp)) {
+                        Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Add Range")
+                    }
+                    OutlinedButton(
+                        onClick = onDiscoverNearbyRanges,
+                        enabled = !state.nearbyRangesLoading,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(RangeIcons.MapPin, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (state.nearbyRangesLoading) "Searching..." else "Nearby (50 mi)")
+                    }
                 }
             }
         }
@@ -168,6 +208,52 @@ fun RangesScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Onboarding Coachmark pointing at the Enable Location button
+        if (
+            state.geofenceStatus.supported &&
+            !state.geofenceStatus.isFullyReady &&
+            !state.dontAskLocationPrompt &&
+            !state.dismissedLocationPromptThisSession
+        ) {
+            item {
+                val hasFg = state.geofenceStatus.hasForegroundPermission
+                CoachmarkBubble(
+                    title = if (hasFg) "Allow Background Location" else "Enable Location Services",
+                    body = if (hasFg) {
+                        "Tap Allow Background Location above and choose Always / Allow all the time so RangeVault can find ranges within 50 miles and auto-time visits when the app is closed."
+                    } else {
+                        "Tap Enable Auto-Tracking above to turn on Location Services. Once enabled, we'll find shooting ranges within 50 miles for you to add."
+                    },
+                    arrowDirection = CoachArrowDirection.UP,
+                    arrowBias = 0.22f,
+                    accentColor = RangeColors.TacticalAmber,
+                    primaryActionLabel = if (hasFg) "Allow Background" else "Enable",
+                    onPrimaryAction = onRequestGeofencePermissions,
+                    dismissLabel = "Dismiss",
+                    onDismiss = { onDismissLocationPrompt(dontAskLocationChecked) },
+                    showDontAskAgain = true,
+                    dontAskAgainChecked = dontAskLocationChecked,
+                    onDontAskAgainChanged = { dontAskLocationChecked = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        // Nearby Shooting Ranges (50-mile discovery card with multi-select checkboxes)
+        if (state.nearbyRangesVisible || state.nearbyRangesLoading || state.nearbyRangesError != null) {
+            item {
+                NearbyRangesDiscoveryCard(
+                    results = state.nearbyRanges,
+                    isLoading = state.nearbyRangesLoading,
+                    error = state.nearbyRangesError,
+                    onAddSelected = onSaveMultipleRanges,
+                    onRetry = onDiscoverNearbyRanges,
+                    onAddManually = { showAddDialog = true },
+                    onDismiss = onDismissNearbyRanges
+                )
             }
         }
 
@@ -788,4 +874,248 @@ private fun RangeEditorDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NearbyRangesDiscoveryCard(
+    results: List<RangeSearchResult>,
+    isLoading: Boolean,
+    error: String?,
+    onAddSelected: (List<RangeLocation>) -> Unit,
+    onRetry: () -> Unit,
+    onAddManually: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedKeys by remember(results) { mutableStateOf(setOf<String>()) }
+
+    fun keyFor(r: RangeSearchResult): String = "${r.displayName}|${r.latitude}|${r.longitude}"
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = RangeIcons.MapPin,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Shooting Ranges Within 50 Miles",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Close")
+                }
+            }
+
+            when {
+                isLoading -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.5.dp
+                        )
+                        Text(
+                            text = "Finding shooting ranges near your current location...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                error != null -> {
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = RangeColors.AlertCrimson
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(onClick = onRetry, shape = RoundedCornerShape(10.dp)) {
+                            Text("Retry")
+                        }
+                        OutlinedButton(onClick = onAddManually, shape = RoundedCornerShape(10.dp)) {
+                            Text("Add Manually")
+                        }
+                    }
+                }
+
+                results.isEmpty() -> {
+                    Text(
+                        text = "No new shooting ranges were found within 50 miles of your current location. You can still add your local range manually by name or Google Maps link.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(onClick = onAddManually, shape = RoundedCornerShape(10.dp)) {
+                            Text("Add Manually")
+                        }
+                        OutlinedButton(onClick = onRetry, shape = RoundedCornerShape(10.dp)) {
+                            Text("Search Again")
+                        }
+                    }
+                }
+
+                else -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Check the ranges you shoot at (${results.size} found):",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (results.size > 1) {
+                            val allSelected = selectedKeys.size == results.size
+                            TextButton(
+                                onClick = {
+                                    selectedKeys = if (allSelected) emptySet() else results.map(::keyFor).toSet()
+                                }
+                            ) {
+                                Text(if (allSelected) "Clear All" else "Select All")
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        results.forEachIndexed { idx, result ->
+                            val key = keyFor(result)
+                            val checked = key in selectedKeys
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        selectedKeys = if (checked) selectedKeys - key else selectedKeys + key
+                                    }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { isChecked ->
+                                        selectedKeys = if (isChecked) selectedKeys + key else selectedKeys - key
+                                    }
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = result.displayName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (result.address.isNotBlank()) {
+                                        Text(
+                                            text = result.address,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                result.distanceMiles?.let { dist ->
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant
+                                    ) {
+                                        Text(
+                                            text = formatDistanceMiles(dist),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            if (idx < results.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f))
+                            }
+                        }
+                    }
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            enabled = selectedKeys.isNotEmpty(),
+                            onClick = {
+                                val chosen = results
+                                    .filter { keyFor(it) in selectedKeys }
+                                    .map { r ->
+                                        RangeLocation(
+                                            name = r.displayName.trim(),
+                                            address = r.address.trim().ifBlank { null },
+                                            latitude = r.latitude,
+                                            longitude = r.longitude,
+                                            mapsUrl = RangeLocationUtils.buildGoogleMapsUrl(
+                                                r.displayName,
+                                                r.address,
+                                                r.latitude,
+                                                r.longitude
+                                            ),
+                                            radiusFeet = RangeLocation.DEFAULT_RADIUS_FEET,
+                                            autoTrackEnabled = true,
+                                            isHome = false
+                                        )
+                                    }
+                                onAddSelected(chosen)
+                            },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            val count = selectedKeys.size
+                            Text(
+                                text = if (count > 0) "Add Selected ($count)" else "Add Selected Ranges",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        OutlinedButton(onClick = onAddManually, shape = RoundedCornerShape(10.dp)) {
+                            Text("Add Manually")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatDistanceMiles(miles: Double): String {
+    val tenths = (miles * 10.0).roundToInt().coerceAtLeast(1)
+    val whole = tenths / 10
+    val frac = tenths % 10
+    return "$whole.$frac mi"
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -46,6 +47,8 @@ import com.rangevault.model.ServiceType
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.AppTab
 import com.rangevault.state.RangeVaultViewModel
+import com.rangevault.ui.components.CoachArrowDirection
+import com.rangevault.ui.components.CoachmarkBubble
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.screens.AnalyticsScreen
 import com.rangevault.ui.screens.AuthScreen
@@ -128,6 +131,15 @@ fun RangeVaultApp(
 
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val isDesktop = maxWidth >= 840.dp
+                val showFirearmsTabCoach = state.hasLoadedInitialData &&
+                    state.firearms.isEmpty() &&
+                    state.activeTab != AppTab.FIREARMS
+                val showRangesTabCoach = state.hasLoadedInitialData &&
+                    state.firearms.isNotEmpty() &&
+                    state.shootingRanges.isEmpty() &&
+                    !state.dismissedRangesTabPrompt &&
+                    state.activeTab != AppTab.RANGES
+                val hasBottomTabCoachOnMobile = !isDesktop && (showFirearmsTabCoach || showRangesTabCoach)
 
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -234,7 +246,7 @@ fun RangeVaultApp(
                         }
                     },
                     floatingActionButton = {
-                        if (state.activeTab != AppTab.DATA) {
+                        if (state.activeTab != AppTab.DATA && !hasBottomTabCoachOnMobile) {
                             ExtendedFloatingActionButton(
                                 onClick = viewModel::openNewSessionLogger,
                                 containerColor = MaterialTheme.colorScheme.primary,
@@ -310,8 +322,12 @@ fun RangeVaultApp(
                                 AppTab.RANGES -> RangesScreen(
                                     state = state,
                                     onSaveRange = viewModel::saveRange,
+                                    onSaveMultipleRanges = viewModel::saveMultipleRanges,
                                     onDeleteRange = viewModel::deleteRange,
                                     onRequestGeofencePermissions = viewModel::requestGeofencePermissions,
+                                    onDismissLocationPrompt = viewModel::dismissLocationPrompt,
+                                    onDiscoverNearbyRanges = { viewModel.discoverNearbyRanges(50) },
+                                    onDismissNearbyRanges = viewModel::dismissNearbyRanges,
                                     onSearchAddress = viewModel::searchRangeAddress,
                                     onGetCurrentGps = viewModel::getCurrentGpsLocation,
                                     onOpenMaps = viewModel::openExternalUrl
@@ -334,6 +350,49 @@ fun RangeVaultApp(
                                     onCommitImport = viewModel::commitCsvImport,
                                     onExportSessionsCsv = viewModel::exportAllSessionsCsv,
                                     onExportJsonBackup = viewModel::exportFullJsonBackup
+                                )
+                            }
+
+                            if (showFirearmsTabCoach) {
+                                CoachmarkBubble(
+                                    title = "Step 1: Add Your First Firearm",
+                                    body = "Open the Firearms tab to add a firearm (or a rented/borrowed one) so you can start logging range sessions and round counts.",
+                                    arrowDirection = if (isDesktop) CoachArrowDirection.LEFT else CoachArrowDirection.DOWN,
+                                    arrowBias = if (isDesktop) 0.5f else 0.70f,
+                                    primaryActionLabel = "Open Firearms",
+                                    onPrimaryAction = { viewModel.selectTab(AppTab.FIREARMS) },
+                                    dismissLabel = null,
+                                    modifier = if (isDesktop) {
+                                        Modifier
+                                            .align(Alignment.TopStart)
+                                            .padding(start = 6.dp, top = 168.dp)
+                                            .widthIn(max = 340.dp)
+                                    } else {
+                                        Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                                    }
+                                )
+                            } else if (showRangesTabCoach) {
+                                CoachmarkBubble(
+                                    title = "Step 2: Add Your Shooting Ranges",
+                                    body = "Open the Ranges tab to discover nearby shooting ranges within 50 miles and enable automatic 500-ft visit timing.",
+                                    arrowDirection = if (isDesktop) CoachArrowDirection.LEFT else CoachArrowDirection.DOWN,
+                                    arrowBias = if (isDesktop) 0.5f else 0.50f,
+                                    primaryActionLabel = "Open Ranges",
+                                    onPrimaryAction = { viewModel.selectTab(AppTab.RANGES) },
+                                    dismissLabel = "Later",
+                                    onDismiss = viewModel::dismissRangesTabPrompt,
+                                    modifier = if (isDesktop) {
+                                        Modifier
+                                            .align(Alignment.TopStart)
+                                            .padding(start = 6.dp, top = 112.dp)
+                                            .widthIn(max = 340.dp)
+                                    } else {
+                                        Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                                    }
                                 )
                             }
                         }

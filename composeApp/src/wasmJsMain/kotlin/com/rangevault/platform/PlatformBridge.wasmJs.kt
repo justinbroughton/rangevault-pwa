@@ -45,6 +45,9 @@ private external object NativeRangeBridge {
     fun deleteRange(userId: String, rangeId: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun renameRangeSessionsBatch(userId: String, rangeId: String, newRangeName: String, sessionIdsJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun searchAddress(query: String, onResults: (String) -> Unit, onError: (String) -> Unit)
+    fun findNearbyRanges(latitude: Double, longitude: Double, radiusMiles: Int, onResults: (String) -> Unit, onError: (String) -> Unit)
+    fun getLocalBoolPref(key: String, defaultValue: Boolean): Boolean
+    fun setLocalBoolPref(key: String, value: Boolean)
     fun openExternalUrl(url: String)
     fun getCurrentLocation(onLocation: (Double, Double) -> Unit, onError: (String) -> Unit)
     fun saveFirearm(userId: String, firearmJson: String, baselineDelta: Int, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
@@ -231,6 +234,32 @@ actual object PlatformBridge {
             onError
         )
     }
+
+    actual fun findNearbyRanges(
+        latitude: Double,
+        longitude: Double,
+        radiusMiles: Int,
+        onResults: (List<RangeSearchResult>) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        NativeRangeBridge.findNearbyRanges(
+            latitude,
+            longitude,
+            radiusMiles,
+            { raw ->
+                runCatching { json.decodeFromString<List<RangeSearchResult>>(raw) }
+                    .onSuccess(onResults)
+                    .onFailure { onError("Failed to parse nearby shooting ranges.") }
+            },
+            onError
+        )
+    }
+
+    actual fun getLocalBoolPref(key: String, defaultValue: Boolean): Boolean =
+        NativeRangeBridge.getLocalBoolPref(key, defaultValue)
+
+    actual fun setLocalBoolPref(key: String, value: Boolean) =
+        NativeRangeBridge.setLocalBoolPref(key, value)
 
     actual fun openExternalUrl(url: String) = NativeRangeBridge.openExternalUrl(url)
 

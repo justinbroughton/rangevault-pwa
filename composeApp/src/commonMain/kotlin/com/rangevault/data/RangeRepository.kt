@@ -36,6 +36,7 @@ interface RangeRepository {
     val sessions: StateFlow<List<Session>>
     val maintenanceLogs: StateFlow<List<MaintenanceLog>>
     val syncStatus: StateFlow<SyncStatus>
+    val hasLoadedInitialData: StateFlow<Boolean>
 
     fun start()
     fun stop()
@@ -88,6 +89,9 @@ class DemoRangeRepository(
 
     private val _syncStatus = MutableStateFlow(SyncStatus(isOnline = true, isDemoMode = true))
     override val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
+
+    private val _hasLoadedInitialData = MutableStateFlow(true)
+    override val hasLoadedInitialData: StateFlow<Boolean> = _hasLoadedInitialData.asStateFlow()
 
     private var simulatedOffline = false
     private var queuedWrites = 0

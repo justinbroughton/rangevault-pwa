@@ -449,6 +449,20 @@ actual object PlatformBridge {
         onError: (String) -> Unit
     ) = AndroidHostBridge.searchAddress(query, onResults, onError)
 
+    actual fun findNearbyRanges(
+        latitude: Double,
+        longitude: Double,
+        radiusMiles: Int,
+        onResults: (List<RangeSearchResult>) -> Unit,
+        onError: (String) -> Unit
+    ) = AndroidHostBridge.findNearbyRanges(latitude, longitude, radiusMiles, onResults, onError)
+
+    actual fun getLocalBoolPref(key: String, defaultValue: Boolean): Boolean =
+        AndroidHostBridge.getLocalBoolPref(key, defaultValue)
+
+    actual fun setLocalBoolPref(key: String, value: Boolean) =
+        AndroidHostBridge.setLocalBoolPref(key, value)
+
     actual fun openExternalUrl(url: String) = AndroidHostBridge.openExternalUrl(url)
 
     actual fun getCurrentLocation(

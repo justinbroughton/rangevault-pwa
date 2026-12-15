@@ -286,6 +286,34 @@ actual object PlatformBridge {
         )
     }
 
+    actual fun findNearbyRanges(
+        latitude: Double,
+        longitude: Double,
+        radiusMiles: Int,
+        onResults: (List<RangeSearchResult>) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val h = host() ?: run { onError("Nearby range search unavailable."); return }
+        h.findNearbyRanges(
+            latitude = latitude,
+            longitude = longitude,
+            radiusMiles = radiusMiles,
+            onResultsJson = { raw ->
+                val list = runCatching { json.decodeFromString<List<RangeSearchResult>>(raw) }
+                    .getOrDefault(emptyList())
+                onResults(list)
+            },
+            onError = onError
+        )
+    }
+
+    actual fun getLocalBoolPref(key: String, defaultValue: Boolean): Boolean =
+        host()?.readLocalFlag(key, defaultValue) ?: defaultValue
+
+    actual fun setLocalBoolPref(key: String, value: Boolean) {
+        host()?.writeLocalFlag(key, value)
+    }
+
     actual fun openExternalUrl(url: String) {
         host()?.openBrowserLink(url)
     }
