@@ -330,7 +330,8 @@ object SplatterburstCv {
 
         val cxPx = calibration.centerX * fullW
         val cyPx = calibration.centerY * fullH
-        val radiusPx = (calibration.radiusNorm * fullW).coerceAtLeast(10.0)
+        val radiusPx = (TargetAnalyzer.normUnitsPerInchX(calibration, targetDiameterIn) * (targetDiameterIn.coerceAtLeast(0.5) / 2.0) * fullW)
+            .coerceAtLeast(10.0)
 
         val x0 = floor(cxPx - radiusPx - 2.0).toInt().coerceIn(0, fullW - 1)
         val y0 = floor(cyPx - radiusPx - 2.0).toInt().coerceIn(0, fullH - 1)
@@ -394,7 +395,8 @@ object SplatterburstCv {
         val sens = sensitivity.coerceIn(0f, 1f)
         val cxLocal = calibration.centerX * fullWidth - cropOriginX
         val cyLocal = calibration.centerY * fullHeight - cropOriginY
-        val radiusPx = (calibration.radiusNorm * fullWidth).coerceAtLeast(10.0)
+        val radiusPx = (TargetAnalyzer.normUnitsPerInchX(calibration, targetDiameterIn) * (targetDiameterIn.coerceAtLeast(0.5) / 2.0) * fullWidth)
+            .coerceAtLeast(10.0)
         // Scan up to 94% of outer rim so shots near the edge of 2"-3" targets are caught while ignoring outer yellow border
         val innerLimitSq = (radiusPx * 0.94).pow(2)
 

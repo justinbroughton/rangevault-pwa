@@ -1,17 +1,18 @@
 package com.rangevault.domain
 
+import com.rangevault.model.CalibrationMode
 import com.rangevault.model.Firearm
 import com.rangevault.model.Session
 import com.rangevault.model.SessionPhoto
 import com.rangevault.model.ShotMarker
 import com.rangevault.model.TargetAnalysis
 import com.rangevault.model.TargetCalibration
+import com.rangevault.model.TargetGeometryType
 import com.rangevault.model.TargetMetrics
 import com.rangevault.model.TargetPreset
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 data class AnalyzedTargetPoint(
     val sessionId: String,
@@ -46,6 +47,43 @@ object TargetAnalyzer {
 
     const val INCHES_PER_MOA_PER_YARD = 0.0104719755
 
+    data class ShotScoreResult(
+        val points: Int,
+        val maxPoints: Int,
+        val zoneLabel: String?,
+        val isX: Boolean = false,
+        val pointsDown: Int = 0
+    )
+
+    /**
+     * Unified scale factor: normalized horizontal image units (0..1) per physical inch.
+     * Supports both Circle Ring calibration and 2-Point Reference Ruler calibration seamlessly.
+     */
+    fun normUnitsPerInchX(
+        calibration: TargetCalibration,
+        targetDiameterIn: Double
+    ): Double {
+        val safeAspect = calibration.aspectRatio.coerceIn(0.2, 5.0)
+        if (calibration.calibrationMode == CalibrationMode.TWO_POINT_RULER) {
+            val x1 = calibration.rulerX1
+            val y1 = calibration.rulerY1
+            val x2 = calibration.rulerX2
+            val y2 = calibration.rulerY2
+            if (x1 != null && y1 != null && x2 != null && y2 != null) {
+                val dxNorm = x2 - x1
+                val dyNormInX = (y2 - y1) / safeAspect
+                val spanNormX = hypot(dxNorm, dyNormInX)
+                if (spanNormX >= 0.005) {
+                    val safeLen = calibration.rulerLengthIn.coerceIn(0.25, 48.0)
+                    return spanNormX / safeLen
+                }
+            }
+        }
+        val safeRadiusX = calibration.radiusNorm.coerceAtLeast(0.01)
+        val halfDiameter = targetDiameterIn.coerceAtLeast(0.5) / 2.0
+        return safeRadiusX / halfDiameter
+    }
+
     /**
      * Converts a normalized image point (0..1, 0..1) into inches relative to the target center (POA).
      * Positive X = Right, Positive Y = Up.
@@ -56,13 +94,12 @@ object TargetAnalyzer {
         calibration: TargetCalibration,
         targetDiameterIn: Double
     ): Pair<Double, Double> {
-        val safeRadiusX = calibration.radiusNorm.coerceAtLeast(0.01)
+        val unitsPerInX = normUnitsPerInchX(calibration, targetDiameterIn).coerceAtLeast(1e-5)
         val safeAspect = calibration.aspectRatio.coerceIn(0.2, 5.0)
-        val safeRadiusY = safeRadiusX * safeAspect
-        val halfDiameter = targetDiameterIn.coerceAtLeast(0.5) / 2.0
+        val unitsPerInY = unitsPerInX * safeAspect
 
-        val dxIn = ((normX - calibration.centerX) / safeRadiusX) * halfDiameter
-        val dyIn = -(((normY - calibration.centerY) / safeRadiusY) * halfDiameter)
+        val dxIn = (normX - calibration.centerX) / unitsPerInX
+        val dyIn = -((normY - calibration.centerY) / unitsPerInY)
         return dxIn to dyIn
     }
 
@@ -75,13 +112,12 @@ object TargetAnalyzer {
         calibration: TargetCalibration,
         targetDiameterIn: Double
     ): Pair<Double, Double> {
-        val safeRadiusX = calibration.radiusNorm.coerceAtLeast(0.01)
+        val unitsPerInX = normUnitsPerInchX(calibration, targetDiameterIn).coerceAtLeast(1e-5)
         val safeAspect = calibration.aspectRatio.coerceIn(0.2, 5.0)
-        val safeRadiusY = safeRadiusX * safeAspect
-        val halfDiameter = targetDiameterIn.coerceAtLeast(0.5) / 2.0
+        val unitsPerInY = unitsPerInX * safeAspect
 
-        val normX = calibration.centerX + (dxIn / halfDiameter) * safeRadiusX
-        val normY = calibration.centerY - (dyIn / halfDiameter) * safeRadiusY
+        val normX = calibration.centerX + dxIn * unitsPerInX
+        val normY = calibration.centerY - dyIn * unitsPerInY
         return normX to normY
     }
 
@@ -91,14 +127,26 @@ object TargetAnalyzer {
     }
 
     /**
+     * Exact signed-distance check for an axis-aligned scoring rectangle with line-breaker (gauge) credit.
+     */
+    fun isInsideRectWithGauge(
+        dxIn: Double,
+        dyIn: Double,
+        rectCenterX: Double,
+        rectCenterY: Double,
+        halfWidthIn: Double,
+        halfHeightIn: Double,
+        bulletRadiusIn: Double
+    ): Boolean {
+        val ox = (abs(dxIn - rectCenterX) - halfWidthIn).coerceAtLeast(0.0)
+        val oy = (abs(dyIn - rectCenterY) - halfHeightIn).coerceAtLeast(0.0)
+        return hypot(ox, oy) <= bulletRadiusIn
+    }
+
+    /**
      * Scores a single shot against standard concentric target rings scaled to targetDiameterIn.
      * Applies standard line-breaker (gauge) scoring: if the outer edge of the bullet hole
      * (radiusFromCenterIn - caliberDiameterIn / 2) touches a higher ring, it earns the higher score.
-     * - 10 pts: Bullseye center
-     * -  9 pts: Inner 9-ring
-     * -  8 pts: Middle 8-ring
-     * -  7 pts: Outer 7-ring
-     * -  0 pts: Outside target ring
      */
     fun scoreShotRing(
         radiusFromCenterIn: Double,
@@ -121,6 +169,73 @@ object TargetAnalyzer {
             effectiveRadius <= r8 -> 8
             effectiveRadius <= r7 -> 7
             else -> 0
+        }
+    }
+
+    /**
+     * Regulation preset-aware line-breaker (gauge) scoring for Splatterburst, NRA B-8, USPSA Metric,
+     * IDPA Silhouette, and 1" Sight-In Grid targets.
+     */
+    fun scoreShot(
+        dxIn: Double,
+        dyIn: Double,
+        preset: TargetPreset,
+        targetDiameterIn: Double,
+        caliberDiameterIn: Double = 0.355
+    ): ShotScoreResult {
+        val bulletR = caliberDiameterIn.coerceIn(0.0, 1.0) / 2.0
+        val dist = hypot(dxIn, dyIn)
+        val effR = (dist - bulletR).coerceAtLeast(0.0)
+
+        return when (preset.geometry) {
+            TargetGeometryType.NRA_B8 -> {
+                // Official NRA B-8 25-yd timed/rapid fire radii (inches)
+                when {
+                    effR <= 0.8475 -> ShotScoreResult(10, 10, "X", isX = true)
+                    effR <= 1.68 -> ShotScoreResult(10, 10, "10")
+                    effR <= 2.77 -> ShotScoreResult(9, 10, "9")
+                    effR <= 4.00 -> ShotScoreResult(8, 10, "8")
+                    effR <= 5.50 -> ShotScoreResult(7, 10, "7")
+                    effR <= 7.00 -> ShotScoreResult(6, 10, "6")
+                    else -> ShotScoreResult(0, 10, "M")
+                }
+            }
+            TargetGeometryType.USPSA_METRIC -> {
+                // Official USPSA Metric silhouette (POA centered in 6"x11" torso A-zone; head A-box at +10.5" Y)
+                val inTorsoA = isInsideRectWithGauge(dxIn, dyIn, 0.0, 0.0, 3.0, 5.5, bulletR)
+                val inHeadA = isInsideRectWithGauge(dxIn, dyIn, 0.0, 10.5, 2.0, 1.0, bulletR)
+                if (inTorsoA || inHeadA) return ShotScoreResult(5, 5, "A")
+
+                val inTorsoC = isInsideRectWithGauge(dxIn, dyIn, 0.0, 0.0, 6.0, 9.0, bulletR)
+                val inHeadC = isInsideRectWithGauge(dxIn, dyIn, 0.0, 10.5, 3.0, 3.0, bulletR)
+                if (inTorsoC || inHeadC) return ShotScoreResult(3, 5, "C")
+
+                val inTorsoD = isInsideRectWithGauge(dxIn, dyIn, 0.0, 0.0, 9.0, 12.0, bulletR)
+                if (inTorsoD) return ShotScoreResult(1, 5, "D")
+
+                ShotScoreResult(0, 5, "M")
+            }
+            TargetGeometryType.IDPA_SILHOUETTE -> {
+                // Official IDPA silhouette (8" chest -0 circle centered at POA, 6"x6" head -0 at +10.5" Y)
+                val inChestZero = effR <= 4.0
+                val inHeadZero = isInsideRectWithGauge(dxIn, dyIn, 0.0, 10.5, 3.0, 3.0, bulletR)
+                if (inChestZero || inHeadZero) return ShotScoreResult(5, 5, "-0", pointsDown = 0)
+
+                val inBodyMinus1 = isInsideRectWithGauge(dxIn, dyIn, 0.0, 0.0, 6.0, 9.0, bulletR)
+                if (inBodyMinus1) return ShotScoreResult(4, 5, "-1", pointsDown = 1)
+
+                val inOuterMinus3 = isInsideRectWithGauge(dxIn, dyIn, 0.0, 0.0, 9.0, 12.0, bulletR)
+                if (inOuterMinus3) return ShotScoreResult(2, 5, "-3", pointsDown = 3)
+
+                ShotScoreResult(0, 5, "M", pointsDown = 5)
+            }
+            TargetGeometryType.SIGHT_IN_GRID -> {
+                ShotScoreResult(0, 0, null)
+            }
+            TargetGeometryType.CONCENTRIC_CIRCLE -> {
+                val pts = scoreShotRing(dist, preset, targetDiameterIn, caliberDiameterIn)
+                ShotScoreResult(pts, 10, if (pts > 0) "$pts" else "M")
+            }
         }
     }
 
@@ -152,7 +267,8 @@ object TargetAnalyzer {
                 metrics = TargetMetrics(
                     mpiNormX = calibration.centerX,
                     mpiNormY = calibration.centerY,
-                    opticClickMoa = safeClickMoa
+                    opticClickMoa = safeClickMoa,
+                    scoreSummaryLabel = if (preset.geometry == TargetGeometryType.SIGHT_IN_GRID) "Sight-In Grid" else null
                 )
             )
         }
@@ -161,10 +277,13 @@ object TargetAnalyzer {
             toInchesFromCenter(shot.x, shot.y, calibration, safeDiameter)
         }
 
+        val scoreResults = inchPoints.map { (dx, dy) ->
+            scoreShot(dx, dy, preset, safeDiameter, safeCaliber)
+        }
+
         val scoredShots = rawShots.mapIndexed { idx, shot ->
-            val (dx, dy) = inchPoints[idx]
-            val dist = hypot(dx, dy)
-            shot.copy(ringScore = scoreShotRing(dist, preset, safeDiameter, safeCaliber))
+            val sr = scoreResults[idx]
+            shot.copy(ringScore = sr.points, zoneLabel = sr.zoneLabel)
         }
 
         val n = inchPoints.size
@@ -197,15 +316,46 @@ object TargetAnalyzer {
         val poiXMoa = inchesToMoa(meanX, safeDistance)
         val poiYMoa = inchesToMoa(meanY, safeDistance)
 
-        // To move POI back to POA:
-        // If POI is HIGH (+poiYMoa), dial DOWN (-elevationClicks).
-        // If POI is RIGHT (+poiXMoa), dial LEFT (-windageClicks).
         val elevationClicks = (-poiYMoa / safeClickMoa).roundToInt()
         val windageClicks = (-poiXMoa / safeClickMoa).roundToInt()
 
-        val scoreTotal = scoredShots.sumOf { it.ringScore }
-        val scoreMax = n * 10
+        val scoreTotal = scoreResults.sumOf { it.points }
+        val scoreMax = scoreResults.sumOf { it.maxPoints }
         val scorePct = if (scoreMax > 0) (scoreTotal * 100.0) / scoreMax else 0.0
+        val xCount = scoreResults.count { it.isX }
+
+        val scoreSummaryLabel = when (preset.geometry) {
+            TargetGeometryType.NRA_B8 -> "${scoreTotal}-${xCount}X / $scoreMax"
+            TargetGeometryType.USPSA_METRIC -> {
+                val aCount = scoreResults.count { it.zoneLabel == "A" }
+                val cCount = scoreResults.count { it.zoneLabel == "C" }
+                val dCount = scoreResults.count { it.zoneLabel == "D" }
+                val mCount = scoreResults.count { it.zoneLabel == "M" }
+                val parts = buildList {
+                    if (aCount > 0) add("${aCount}A")
+                    if (cCount > 0) add("${cCount}C")
+                    if (dCount > 0) add("${dCount}D")
+                    if (mCount > 0) add("${mCount}M")
+                }.joinToString(" ")
+                "$parts • $scoreTotal/$scoreMax"
+            }
+            TargetGeometryType.IDPA_SILHOUETTE -> {
+                val totalDown = scoreResults.sumOf { it.pointsDown }
+                val z0 = scoreResults.count { it.zoneLabel == "-0" }
+                val z1 = scoreResults.count { it.zoneLabel == "-1" }
+                val z3 = scoreResults.count { it.zoneLabel == "-3" }
+                val zm = scoreResults.count { it.zoneLabel == "M" }
+                val detail = buildList {
+                    if (z0 > 0) add("${z0}×-0")
+                    if (z1 > 0) add("${z1}×-1")
+                    if (z3 > 0) add("${z3}×-3")
+                    if (zm > 0) add("${zm}M")
+                }.joinToString(", ")
+                if (totalDown == 0) "Clean · 0 Down ($detail)" else "Down $totalDown ($detail)"
+            }
+            TargetGeometryType.SIGHT_IN_GRID -> "Sight-In Grid"
+            TargetGeometryType.CONCENTRIC_CIRCLE -> "$scoreTotal / $scoreMax pts"
+        }
 
         val (mpiNormX, mpiNormY) = toNormalized(meanX, meanY, calibration, safeDiameter)
 
@@ -228,6 +378,8 @@ object TargetAnalyzer {
             ringScoreTotal = scoreTotal,
             ringScoreMax = scoreMax,
             ringScorePercent = round1(scorePct),
+            xCount = xCount,
+            scoreSummaryLabel = scoreSummaryLabel,
             opticClickMoa = safeClickMoa,
             elevationClicks = elevationClicks,
             windageClicks = windageClicks
@@ -316,6 +468,11 @@ object TargetAnalyzer {
             .minByOrNull { it.analysis.metrics.meanRadiusMoa }
             ?: points.minByOrNull { it.analysis.metrics.meanRadiusMoa }
 
+        val scoredPoints = points.filter { it.analysis.metrics.ringScoreMax > 0 }
+        val avgScorePct = if (scoredPoints.isNotEmpty()) {
+            round1(scoredPoints.sumOf { it.analysis.metrics.ringScorePercent } / scoredPoints.size)
+        } else 0.0
+
         return AccuracySummary(
             targetCount = n,
             totalShots = points.sumOf { it.analysis.metrics.shotCount },
@@ -323,7 +480,7 @@ object TargetAnalyzer {
             avgExtremeSpreadMoa = round2(points.sumOf { it.analysis.metrics.extremeSpreadMoa } / n),
             avgMeanRadiusIn = round2(points.sumOf { it.analysis.metrics.meanRadiusIn } / n),
             avgExtremeSpreadIn = round2(points.sumOf { it.analysis.metrics.extremeSpreadIn } / n),
-            avgScorePercent = round1(points.sumOf { it.analysis.metrics.ringScorePercent } / n),
+            avgScorePercent = avgScorePct,
             bestGroupPoint = best,
             avgPoiXIn = round2(points.sumOf { it.analysis.metrics.poiOffsetXIn } / n),
             avgPoiYIn = round2(points.sumOf { it.analysis.metrics.poiOffsetYIn } / n),

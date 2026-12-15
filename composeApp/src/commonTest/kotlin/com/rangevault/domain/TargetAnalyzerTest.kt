@@ -1,5 +1,6 @@
 package com.rangevault.domain
 
+import com.rangevault.model.CalibrationMode
 import com.rangevault.model.CaliberSpec
 import com.rangevault.model.ShotMarker
 import com.rangevault.model.TargetCalibration
@@ -113,5 +114,80 @@ class TargetAnalyzerTest {
         assertEquals(1.45, result.metrics.edgeToEdgeSpreadIn)
         assertEquals(CaliberSpec.CAL_45_ACP, CaliberSpec.fromCaliberString(".45 ACP"))
         assertEquals(CaliberSpec.CAL_9MM, CaliberSpec.fromCaliberString("9mm Luger"))
+    }
+
+    @Test
+    fun twoPointRulerCalibrationComputesExactInchesAcrossAspectRatios() {
+        // Portrait 3:4 photo (aspectRatio = 0.75) where a 6.0" horizontal ruler spans 0.30 normX (0.05 normX/in)
+        val cal = TargetCalibration(
+            centerX = 0.50,
+            centerY = 0.50,
+            aspectRatio = 0.75,
+            calibrationMode = CalibrationMode.TWO_POINT_RULER,
+            rulerX1 = 0.35,
+            rulerY1 = 0.70,
+            rulerX2 = 0.65,
+            rulerY2 = 0.70,
+            rulerLengthIn = 6.0
+        )
+        assertTrue(abs(TargetAnalyzer.normUnitsPerInchX(cal, 12.0) - 0.05) < 1e-6)
+
+        // Two shots 2.0" apart vertically: normUnitsPerInchY = 0.05 * 0.75 = 0.0375 -> 2.0" = 0.075 normY
+        val s1 = ShotMarker(0.50, 0.50 - 0.0375) // +1.0" up
+        val s2 = ShotMarker(0.50, 0.50 + 0.0375) // -1.0" down
+        val res = TargetAnalyzer.analyze(
+            preset = TargetPreset.SIGHT_IN_GRID_1,
+            targetDiameterIn = 6.0,
+            distanceYds = 25,
+            calibration = cal,
+            rawShots = listOf(s1, s2),
+            caliberDiameterIn = CaliberSpec.CAL_9MM.diameterIn
+        )
+        assertEquals(2.0, res.metrics.extremeSpreadIn)
+        assertEquals(2.0, res.metrics.verticalSpreadIn)
+        assertEquals(0.0, res.metrics.horizontalSpreadIn)
+        assertEquals(0, res.metrics.ringScoreMax)
+        assertEquals("Sight-In Grid", res.metrics.scoreSummaryLabel)
+    }
+
+    @Test
+    fun nraB8UspsaAndIdpaRegulationGaugeScoring() {
+        val cal = TargetCalibration(centerX = 0.5, centerY = 0.5, radiusNorm = 0.277, aspectRatio = 1.0)
+        // NRA B-8: X (0.5"), 10 (1.5"), 9 (2.5"), 8 (3.8") -> 37-1X / 40
+        val b8Shots = listOf(0.5 to 0.0, 1.5 to 0.0, 2.5 to 0.0, 3.8 to 0.0).map { (dx, dy) ->
+            val (nx, ny) = TargetAnalyzer.toNormalized(dx, dy, cal, TargetPreset.B8_BULLSEYE.defaultDiameterIn)
+            ShotMarker(nx, ny)
+        }
+        val b8 = TargetAnalyzer.analyze(TargetPreset.B8_BULLSEYE, 5.54, 25, cal, b8Shots, caliberDiameterIn = 0.355)
+        assertEquals(37, b8.metrics.ringScoreTotal)
+        assertEquals(40, b8.metrics.ringScoreMax)
+        assertEquals(1, b8.metrics.xCount)
+        assertEquals("37-1X / 40", b8.metrics.scoreSummaryLabel)
+
+        // USPSA Metric (Minor): Torso A (0,0), line-breaking Torso A edge (3.10", 0 with 9mm r=0.1775" -> breaks 3.0"!),
+        // Head A (0, +10.5"), Torso C (4.5", 0), Torso D (7.5", 0) -> 3A 1C 1D = 19/25
+        val uspsaCal = TargetCalibration(
+            centerX = 0.5, centerY = 0.5, aspectRatio = 1.0,
+            calibrationMode = CalibrationMode.TWO_POINT_RULER,
+            rulerX1 = 0.2, rulerY1 = 0.5, rulerX2 = 0.8, rulerY2 = 0.5, rulerLengthIn = 18.0
+        )
+        val uspsaShots = listOf(0.0 to 0.0, 3.10 to 0.0, 0.0 to 10.5, 4.5 to 0.0, 7.5 to 0.0).map { (dx, dy) ->
+            val (nx, ny) = TargetAnalyzer.toNormalized(dx, dy, uspsaCal, 6.0)
+            ShotMarker(nx, ny)
+        }
+        val uspsa = TargetAnalyzer.analyze(TargetPreset.USPSA_A_ZONE, 6.0, 15, uspsaCal, uspsaShots, caliberDiameterIn = 0.355)
+        assertEquals(19, uspsa.metrics.ringScoreTotal)
+        assertEquals(25, uspsa.metrics.ringScoreMax)
+        assertEquals("3A 1C 1D • 19/25", uspsa.metrics.scoreSummaryLabel)
+
+        // IDPA Silhouette: Chest -0 (0,0), Head -0 (0, +10.5"), Body -1 (5.0", 0), Outer -3 (7.5", 0) -> Down 4
+        val idpaShots = listOf(0.0 to 0.0, 0.0 to 10.5, 5.0 to 0.0, 7.5 to 0.0).map { (dx, dy) ->
+            val (nx, ny) = TargetAnalyzer.toNormalized(dx, dy, uspsaCal, 8.0)
+            ShotMarker(nx, ny)
+        }
+        val idpa = TargetAnalyzer.analyze(TargetPreset.IDPA_SILHOUETTE, 8.0, 10, uspsaCal, idpaShots, caliberDiameterIn = 0.355)
+        assertEquals(16, idpa.metrics.ringScoreTotal)
+        assertEquals(20, idpa.metrics.ringScoreMax)
+        assertTrue(idpa.metrics.scoreSummaryLabel?.startsWith("Down 4") == true, "Got ${idpa.metrics.scoreSummaryLabel}")
     }
 }

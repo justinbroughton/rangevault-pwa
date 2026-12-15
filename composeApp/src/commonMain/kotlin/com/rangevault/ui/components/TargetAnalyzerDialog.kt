@@ -74,12 +74,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rangevault.domain.SplatterburstCv
 import com.rangevault.domain.TargetAnalyzer
+import com.rangevault.model.CalibrationMode
 import com.rangevault.model.CaliberSpec
 import com.rangevault.model.Firearm
 import com.rangevault.model.SessionPhoto
 import com.rangevault.model.ShotMarker
 import com.rangevault.model.TargetAnalysis
 import com.rangevault.model.TargetCalibration
+import com.rangevault.model.TargetGeometryType
 import com.rangevault.model.TargetPreset
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.ui.icons.RangeIcons
@@ -92,15 +94,24 @@ import kotlin.math.roundToInt
 
 enum class AnalyzerToolMode {
     MARK_SHOTS,
-    ALIGN_RING
+    ALIGN_RING,
+    RULER_CALIBRATE
+}
+
+private enum class RulerDragTarget {
+    NONE,
+    POINT_A,
+    POINT_B,
+    POA_CENTER
 }
 
 private data class CornerScopeState(
     val normX: Double,
     val normY: Double,
     val fingerPx: Offset,
-    val draggingShotIndex: Int?, // null when aligning ring center
-    val isAlignMode: Boolean
+    val draggingShotIndex: Int?,
+    val accentColor: Color,
+    val showBulletRing: Boolean
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -138,6 +149,11 @@ fun TargetAnalyzerDialog(
     var calibration by remember {
         mutableStateOf(existing?.calibration ?: TargetCalibration(0.5, 0.5, 0.38, 0.75))
     }
+    var rulerLengthText by remember {
+        mutableStateOf(
+            (existing?.calibration?.rulerLengthIn ?: preset.defaultRulerLengthIn).toString()
+        )
+    }
     val shots = remember {
         mutableStateListOf<ShotMarker>().apply {
             if (existing != null) addAll(existing.shots)
@@ -163,7 +179,6 @@ fun TargetAnalyzerDialog(
     }
 
     // Keep calibration aspect ratio strictly synced with actual decoded bitmap dimensions
-    // so normalized coordinates map 1:1 to pixels with zero vertical/horizontal stretch.
     LaunchedEffect(decodedBitmap) {
         val bmp = decodedBitmap ?: return@LaunchedEffect
         if (bmp.width > 0 && bmp.height > 0) {
@@ -176,23 +191,54 @@ fun TargetAnalyzerDialog(
 
     val effectiveDiameter = (diameterText.toDoubleOrNull() ?: preset.defaultDiameterIn).coerceIn(1.0, 48.0)
     val effectiveDistance = (distanceText.toIntOrNull() ?: 25).coerceIn(1, 1000)
+    val effectiveRulerLength = (rulerLengthText.toDoubleOrNull() ?: preset.defaultRulerLengthIn).coerceIn(0.25, 48.0)
+
+    val effectiveCalibration = remember(calibration, effectiveRulerLength) {
+        if (calibration.calibrationMode == CalibrationMode.TWO_POINT_RULER) {
+            calibration.copy(rulerLengthIn = effectiveRulerLength)
+        } else {
+            calibration
+        }
+    }
 
     val liveAnalysis = remember(
         preset,
         effectiveDiameter,
         effectiveDistance,
         selectedCaliber,
-        calibration,
+        effectiveCalibration,
         shots.toList()
     ) {
         TargetAnalyzer.analyze(
             preset = preset,
             targetDiameterIn = effectiveDiameter,
             distanceYds = effectiveDistance,
-            calibration = calibration,
+            calibration = effectiveCalibration,
             rawShots = shots.toList(),
             caliberDiameterIn = selectedCaliber.diameterIn
         )
+    }
+
+    fun activateRulerMode(defaultLengthIn: Double? = null) {
+        selectedShotIndex = null
+        val len = defaultLengthIn ?: effectiveRulerLength
+        if (defaultLengthIn != null) {
+            rulerLengthText = TargetAnalyzer.formatDecimal(len, if (len % 1.0 == 0.0) 0 else 2)
+        }
+        val hasExisting = calibration.rulerX1 != null && calibration.rulerY1 != null &&
+            calibration.rulerX2 != null && calibration.rulerY2 != null
+        val spanHalf = (calibration.radiusNorm * 0.65).coerceIn(0.10, 0.28)
+        val cx = calibration.centerX.coerceIn(0.25, 0.75)
+        val cy = calibration.centerY.coerceIn(0.25, 0.75)
+        calibration = calibration.copy(
+            calibrationMode = CalibrationMode.TWO_POINT_RULER,
+            rulerX1 = if (hasExisting) calibration.rulerX1 else (cx - spanHalf).coerceIn(0.08, 0.92),
+            rulerY1 = if (hasExisting) calibration.rulerY1 else (cy + 0.14).coerceIn(0.12, 0.90),
+            rulerX2 = if (hasExisting) calibration.rulerX2 else (cx + spanHalf).coerceIn(0.08, 0.92),
+            rulerY2 = if (hasExisting) calibration.rulerY2 else (cy + 0.14).coerceIn(0.12, 0.90),
+            rulerLengthIn = len
+        )
+        toolMode = AnalyzerToolMode.RULER_CALIBRATE
     }
 
     fun runRoiRedetect() {
@@ -202,7 +248,7 @@ fun TargetAnalyzerDialog(
         }
         val res = SplatterburstCv.detectSplatterInRoi(
             bitmap = bmp,
-            calibration = calibration,
+            calibration = effectiveCalibration,
             targetDiameterIn = effectiveDiameter,
             caliberDiameterIn = selectedCaliber.diameterIn,
             sensitivity = cvSensitivity
@@ -254,8 +300,9 @@ fun TargetAnalyzerDialog(
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
+                                val calModeTag = if (effectiveCalibration.calibrationMode == CalibrationMode.TWO_POINT_RULER) "Ruler" else "Ring"
                                 Text(
-                                    text = "${preset.label} • ${selectedCaliber.shortLabel} • ${effectiveDistance} yds • ${liveAnalysis.metrics.shotCount} shots",
+                                    text = "${preset.label} • ${selectedCaliber.shortLabel} • ${effectiveDistance} yds • $calModeTag",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -328,7 +375,7 @@ fun TargetAnalyzerDialog(
                         val canvasAspect = if (decodedBitmap != null && decodedBitmap.height > 0) {
                             (decodedBitmap.width.toFloat() / decodedBitmap.height.toFloat()).coerceIn(0.45f, 1.8f)
                         } else {
-                            calibration.aspectRatio.toFloat().coerceIn(0.5f, 1.8f)
+                            effectiveCalibration.aspectRatio.toFloat().coerceIn(0.5f, 1.8f)
                         }
                         TargetOverlayCanvas(
                             bitmap = decodedBitmap,
@@ -372,6 +419,24 @@ fun TargetAnalyzerDialog(
                                     )
                                 }
                             },
+                            onRulerPointAMoved = { nx, ny ->
+                                if (!readOnly) {
+                                    calibration = calibration.copy(
+                                        calibrationMode = CalibrationMode.TWO_POINT_RULER,
+                                        rulerX1 = nx.coerceIn(0.02, 0.98),
+                                        rulerY1 = ny.coerceIn(0.02, 0.98)
+                                    )
+                                }
+                            },
+                            onRulerPointBMoved = { nx, ny ->
+                                if (!readOnly) {
+                                    calibration = calibration.copy(
+                                        calibrationMode = CalibrationMode.TWO_POINT_RULER,
+                                        rulerX2 = nx.coerceIn(0.02, 0.98),
+                                        rulerY2 = ny.coerceIn(0.02, 0.98)
+                                    )
+                                }
+                            },
                             onZoomPanChanged = { newZoom, newPanX, newPanY ->
                                 zoomLevel = newZoom
                                 panNormX = newPanX
@@ -386,9 +451,20 @@ fun TargetAnalyzerDialog(
                         )
                     }
 
-                    // Selected-shot action bar (zero accidental duplicates or accidental deletes)
+                    // Selected-shot action bar (with scored zone readout)
                     val selIdx = selectedShotIndex
-                    if (!readOnly && toolMode == AnalyzerToolMode.MARK_SHOTS && selIdx != null && selIdx in shots.indices) {
+                    if (!readOnly && toolMode == AnalyzerToolMode.MARK_SHOTS && selIdx != null && selIdx in liveAnalysis.shots.indices) {
+                        val selShot = liveAnalysis.shots[selIdx]
+                        val zoneInfo = selShot.zoneLabel?.let { z ->
+                            when (preset.geometry) {
+                                TargetGeometryType.IDPA_SILHOUETTE -> " • Zone $z"
+                                TargetGeometryType.USPSA_METRIC -> " • Zone $z (${selShot.ringScore} pts)"
+                                TargetGeometryType.NRA_B8 -> " • ${if (z == "X") "X-Ring" else "Ring $z"} (${selShot.ringScore} pts)"
+                                TargetGeometryType.CONCENTRIC_CIRCLE -> " • ${if (z == "M") "Miss" else "Ring $z"} (${selShot.ringScore} pts)"
+                                TargetGeometryType.SIGHT_IN_GRID -> ""
+                            }
+                        }.orEmpty()
+
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = RangeColors.SkyInfo.copy(alpha = 0.14f),
@@ -402,7 +478,7 @@ fun TargetAnalyzerDialog(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Shot #${selIdx + 1} selected",
+                                        text = "Shot #${selIdx + 1}$zoneInfo",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = RangeColors.SkyInfo
@@ -432,7 +508,7 @@ fun TargetAnalyzerDialog(
                         }
                     }
 
-                    // Mode + Re-Detect + Zoom + Undo toolbar
+                    // Mode + Ruler + Re-Detect + Zoom + Undo toolbar
                     if (!readOnly) {
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -448,11 +524,17 @@ fun TargetAnalyzerDialog(
                                 selected = toolMode == AnalyzerToolMode.ALIGN_RING,
                                 onClick = {
                                     selectedShotIndex = null
+                                    calibration = calibration.copy(calibrationMode = CalibrationMode.CIRCLE_RING)
                                     toolMode = AnalyzerToolMode.ALIGN_RING
                                 },
                                 label = { Text("Align Ring") }
                             )
-                            if (decodedBitmap != null) {
+                            FilterChip(
+                                selected = toolMode == AnalyzerToolMode.RULER_CALIBRATE,
+                                onClick = { activateRulerMode() },
+                                label = { Text("2-Pt Ruler") }
+                            )
+                            if (decodedBitmap != null && preset.isSplatterburst) {
                                 AssistChip(
                                     onClick = { runRoiRedetect() },
                                     label = { Text("Re-Detect", fontWeight = FontWeight.SemiBold) }
@@ -512,19 +594,27 @@ fun TargetAnalyzerDialog(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    val alignLabel = when (preset.geometry) {
+                                        TargetGeometryType.NRA_B8 -> "5.54\" black 9-ring bullseye"
+                                        TargetGeometryType.IDPA_SILHOUETTE -> "8\" chest -0 circle"
+                                        else -> "${TargetAnalyzer.formatDecimal(effectiveDiameter, 1)}\" outer rim"
+                                    }
                                     Text(
-                                        text = "Drag to center the red crosshair on the bullseye (corner zoom shows exact center). Pinch or slide to match the ${TargetAnalyzer.formatDecimal(effectiveDiameter, 1)}\" outer rim:",
+                                        text = "Drag to center the red + on your Point of Aim (corner zoom shows exact center). Pinch or slide to match the $alignLabel:",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Slider(
                                         value = calibration.radiusNorm.toFloat().coerceIn(0.04f, 0.48f),
                                         onValueChange = { r ->
-                                            calibration = calibration.copy(radiusNorm = r.toDouble().coerceIn(0.04, 0.48))
+                                            calibration = calibration.copy(
+                                                calibrationMode = CalibrationMode.CIRCLE_RING,
+                                                radiusNorm = r.toDouble().coerceIn(0.04, 0.48)
+                                            )
                                         },
                                         valueRange = 0.04f..0.48f
                                     )
-                                    if (decodedBitmap != null) {
+                                    if (decodedBitmap != null && preset.isSplatterburst) {
                                         HorizontalDivider()
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -548,6 +638,71 @@ fun TargetAnalyzerDialog(
                                             onValueChange = { cvSensitivity = it },
                                             valueRange = 0f..1f
                                         )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (toolMode == AnalyzerToolMode.RULER_CALIBRATE) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.4f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "2-Point Reference Ruler Calibration",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = RangeColors.SkyInfo
+                                    )
+                                    Text(
+                                        text = "1. Drag cyan handles A & B across any known distance (corner zoom opens while dragging).\n2. Select or type that length in inches.\n3. Tap or drag the red + onto your Point of Aim (POA).",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedTextField(
+                                            value = rulerLengthText,
+                                            onValueChange = { raw ->
+                                                rulerLengthText = raw.filter { c -> c.isDigit() || c == '.' }
+                                            },
+                                            label = { Text("Ruler (in)") },
+                                            singleLine = true,
+                                            modifier = Modifier.width(116.dp)
+                                        )
+                                        Row(
+                                            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            listOf(
+                                                "1\" Grid" to 1.0,
+                                                "2\"" to 2.0,
+                                                "5.54\" B-8" to 5.54,
+                                                "6\" USPSA A" to 6.0,
+                                                "8\" IDPA -0" to 8.0,
+                                                "8.5\" Letter" to 8.5,
+                                                "11\"" to 11.0
+                                            ).forEach { (chipLabel, inches) ->
+                                                AssistChip(
+                                                    onClick = {
+                                                        rulerLengthText = if (inches % 1.0 == 0.0) inches.toInt().toString() else inches.toString()
+                                                    },
+                                                    label = { Text(chipLabel) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { toolMode = AnalyzerToolMode.MARK_SHOTS },
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.align(Alignment.End)
+                                    ) {
+                                        Text("Done Calibrating → Mark Shots", fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -600,14 +755,29 @@ fun TargetAnalyzerDialog(
                                         DropdownMenu(expanded = presetMenuOpen, onDismissRequest = { presetMenuOpen = false }) {
                                             TargetPreset.entries.forEach { p ->
                                                 DropdownMenuItem(
-                                                    text = { Text("${p.label} (${TargetAnalyzer.formatDecimal(p.defaultDiameterIn, if (p.defaultDiameterIn % 1.0 == 0.0) 0 else 1)}\")") },
+                                                    text = { Text(p.label) },
                                                     onClick = {
                                                         preset = p
                                                         diameterText = p.defaultDiameterIn.toString()
                                                         presetMenuOpen = false
-                                                        if (p.defaultDiameterIn <= 6.0) {
-                                                            selectedShotIndex = null
-                                                            toolMode = AnalyzerToolMode.ALIGN_RING
+                                                        when (p.geometry) {
+                                                            TargetGeometryType.USPSA_METRIC,
+                                                            TargetGeometryType.SIGHT_IN_GRID -> {
+                                                                activateRulerMode(defaultLengthIn = p.defaultRulerLengthIn)
+                                                            }
+                                                            TargetGeometryType.NRA_B8,
+                                                            TargetGeometryType.IDPA_SILHOUETTE -> {
+                                                                selectedShotIndex = null
+                                                                calibration = calibration.copy(calibrationMode = CalibrationMode.CIRCLE_RING)
+                                                                toolMode = AnalyzerToolMode.ALIGN_RING
+                                                            }
+                                                            TargetGeometryType.CONCENTRIC_CIRCLE -> {
+                                                                calibration = calibration.copy(calibrationMode = CalibrationMode.CIRCLE_RING)
+                                                                if (p.defaultDiameterIn <= 6.0) {
+                                                                    selectedShotIndex = null
+                                                                    toolMode = AnalyzerToolMode.ALIGN_RING
+                                                                }
+                                                            }
                                                         }
                                                     }
                                                 )
@@ -661,7 +831,7 @@ fun TargetAnalyzerDialog(
                                     }
                                 }
 
-                                if (preset == TargetPreset.CUSTOM) {
+                                if (preset == TargetPreset.CUSTOM && effectiveCalibration.calibrationMode == CalibrationMode.CIRCLE_RING) {
                                     OutlinedTextField(
                                         value = diameterText,
                                         onValueChange = { diameterText = it.filter { c -> c.isDigit() || c == '.' } },
@@ -716,7 +886,7 @@ fun MetricsSummaryPanel(analysis: TargetAnalysis) {
 
             if (m.shotCount == 0) {
                 Text(
-                    text = "Tap bullet impacts on the target to compute group size, MOA, ring score, and POI offset.",
+                    text = "Tap bullet impacts on the target to compute group size, MOA, zone score, and POI offset.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -737,12 +907,48 @@ fun MetricsSummaryPanel(analysis: TargetAnalysis) {
                         secondary = "${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" C-C • ${TargetAnalyzer.formatDecimal(edgeToEdge)}\" E-E",
                         accent = RangeColors.SkyInfo
                     )
-                    StatTile(
-                        label = "Ring Score (Gauge)",
-                        primary = "${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
-                        secondary = "${m.ringScoreTotal} / ${m.ringScoreMax} pts",
-                        accent = RangeColors.SyncEmerald
-                    )
+                    when (analysis.preset.geometry) {
+                        TargetGeometryType.NRA_B8 -> {
+                            StatTile(
+                                label = "NRA B-8 Score",
+                                primary = "${m.ringScoreTotal}-${m.xCount}X / ${m.ringScoreMax}",
+                                secondary = "${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}% (gauge)",
+                                accent = RangeColors.SyncEmerald
+                            )
+                        }
+                        TargetGeometryType.USPSA_METRIC -> {
+                            StatTile(
+                                label = "USPSA Score",
+                                primary = m.scoreSummaryLabel ?: "${m.ringScoreTotal} / ${m.ringScoreMax}",
+                                secondary = "${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}% (Minor gauge)",
+                                accent = RangeColors.SyncEmerald
+                            )
+                        }
+                        TargetGeometryType.IDPA_SILHOUETTE -> {
+                            StatTile(
+                                label = "IDPA Score",
+                                primary = m.scoreSummaryLabel ?: "${m.ringScoreTotal} / ${m.ringScoreMax}",
+                                secondary = "${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}% (gauge)",
+                                accent = RangeColors.SyncEmerald
+                            )
+                        }
+                        TargetGeometryType.SIGHT_IN_GRID -> {
+                            StatTile(
+                                label = "POI Shift (MOA)",
+                                primary = "${TargetAnalyzer.formatDecimal(abs(m.poiOffsetYMoa), 1)}V / ${TargetAnalyzer.formatDecimal(abs(m.poiOffsetXMoa), 1)}H",
+                                secondary = "Sight-In Grid",
+                                accent = RangeColors.SyncEmerald
+                            )
+                        }
+                        TargetGeometryType.CONCENTRIC_CIRCLE -> {
+                            StatTile(
+                                label = "Ring Score (Gauge)",
+                                primary = "${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
+                                secondary = "${m.ringScoreTotal} / ${m.ringScoreMax} pts",
+                                accent = RangeColors.SyncEmerald
+                            )
+                        }
+                    }
                     StatTile(
                         label = "H × V Spread",
                         primary = "${TargetAnalyzer.formatDecimal(m.horizontalSpreadIn)}\" × ${TargetAnalyzer.formatDecimal(m.verticalSpreadIn)}\"",
@@ -801,6 +1007,8 @@ fun TargetOverlayCanvas(
     onMoveShot: (Int, Double, Double) -> Unit = { _, _, _ -> },
     onAlignRingCenter: (Double, Double) -> Unit = { _, _ -> },
     onAlignRingRadiusScale: (Double) -> Unit = {},
+    onRulerPointAMoved: (Double, Double) -> Unit = { _, _ -> },
+    onRulerPointBMoved: (Double, Double) -> Unit = { _, _ -> },
     onZoomPanChanged: (Float, Float, Float) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
@@ -809,6 +1017,7 @@ fun TargetOverlayCanvas(
 
     val density = LocalDensity.current
     val minGrabPx = with(density) { 26.dp.toPx() }
+    val rulerGrabPx = with(density) { 30.dp.toPx() }
     val grabPaddingPx = with(density) { 10.dp.toPx() }
 
     val latestAnalysis by rememberUpdatedState(analysis)
@@ -820,6 +1029,8 @@ fun TargetOverlayCanvas(
     val latestMoveShot by rememberUpdatedState(onMoveShot)
     val latestAlignCenter by rememberUpdatedState(onAlignRingCenter)
     val latestAlignRadiusScale by rememberUpdatedState(onAlignRingRadiusScale)
+    val latestRulerA by rememberUpdatedState(onRulerPointAMoved)
+    val latestRulerB by rememberUpdatedState(onRulerPointBMoved)
     val latestZoomPanChanged by rememberUpdatedState(onZoomPanChanged)
 
     fun viewToNorm(offset: Offset): Pair<Double, Double> {
@@ -843,9 +1054,8 @@ fun TargetOverlayCanvas(
         val w = canvasSize.width.coerceAtLeast(1).toFloat()
         val h = canvasSize.height.coerceAtLeast(1).toFloat()
         val a = latestAnalysis
-        val outerR = (a.calibration.radiusNorm * w * latestZoom).toFloat()
-        val halfDiam = a.targetDiameterIn.coerceAtLeast(0.5) / 2.0
-        val bulletR = ((a.caliberDiameterIn.coerceIn(0.17, 0.75) / 2.0 / halfDiam) * outerR).toFloat()
+        val unitsPerInX = TargetAnalyzer.normUnitsPerInchX(a.calibration, a.targetDiameterIn)
+        val bulletR = (unitsPerInX * (a.caliberDiameterIn.coerceIn(0.17, 0.75) / 2.0) * w * latestZoom).toFloat()
         val grabR = max(minGrabPx, bulletR + grabPaddingPx)
 
         var bestIdx = -1
@@ -859,6 +1069,30 @@ fun TargetOverlayCanvas(
             }
         }
         return bestIdx
+    }
+
+    fun findRulerDragTarget(touchPx: Offset): Pair<RulerDragTarget, Offset> {
+        val w = canvasSize.width.coerceAtLeast(1).toFloat()
+        val h = canvasSize.height.coerceAtLeast(1).toFloat()
+        val cal = latestAnalysis.calibration
+        val pA = if (cal.rulerX1 != null && cal.rulerY1 != null) {
+            normToView(cal.rulerX1, cal.rulerY1, w, h, latestZoom, latestPanX, latestPanY)
+        } else null
+        val pB = if (cal.rulerX2 != null && cal.rulerY2 != null) {
+            normToView(cal.rulerX2, cal.rulerY2, w, h, latestZoom, latestPanX, latestPanY)
+        } else null
+        val pCenter = normToView(cal.centerX, cal.centerY, w, h, latestZoom, latestPanX, latestPanY)
+
+        val dA = pA?.let { hypot(it.x - touchPx.x, it.y - touchPx.y) } ?: Float.MAX_VALUE
+        val dB = pB?.let { hypot(it.x - touchPx.x, it.y - touchPx.y) } ?: Float.MAX_VALUE
+        val dC = hypot(pCenter.x - touchPx.x, pCenter.y - touchPx.y)
+
+        return when {
+            dA <= rulerGrabPx && dA <= dB && dA <= dC -> RulerDragTarget.POINT_A to (pA!! - touchPx)
+            dB <= rulerGrabPx && dB <= dC -> RulerDragTarget.POINT_B to (pB!! - touchPx)
+            dC <= rulerGrabPx -> RulerDragTarget.POA_CENTER to (pCenter - touchPx)
+            else -> RulerDragTarget.NONE to Offset.Zero
+        }
     }
 
     fun applyPinchAndPan(scaleChange: Float, panDxPx: Float, panDyPx: Float) {
@@ -880,7 +1114,6 @@ fun TargetOverlayCanvas(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val downPos = down.position
                     val hitIdx = if (toolMode == AnalyzerToolMode.MARK_SHOTS) findHitShotIndexByPx(downPos) else -1
-                    // Offset from finger to grabbed shot center so dragging doesn't jump the shot under the finger
                     val grabOffsetPx = if (hitIdx >= 0) {
                         val s = latestAnalysis.shots[hitIdx]
                         val sp = normToView(
@@ -892,6 +1125,11 @@ fun TargetOverlayCanvas(
                         sp - downPos
                     } else {
                         Offset.Zero
+                    }
+                    val (rulerTarget, rulerOffsetPx) = if (toolMode == AnalyzerToolMode.RULER_CALIBRATE) {
+                        findRulerDragTarget(downPos)
+                    } else {
+                        RulerDragTarget.NONE to Offset.Zero
                     }
 
                     var multiTouch = false
@@ -920,6 +1158,11 @@ fun TargetOverlayCanvas(
                                         }
                                         AnalyzerToolMode.ALIGN_RING -> {
                                             latestAlignCenter(downNx, downNy)
+                                        }
+                                        AnalyzerToolMode.RULER_CALIBRATE -> {
+                                            if (rulerTarget == RulerDragTarget.NONE) {
+                                                latestAlignCenter(downNx, downNy)
+                                            }
                                         }
                                     }
                                 }
@@ -970,7 +1213,6 @@ fun TargetOverlayCanvas(
                         when (toolMode) {
                             AnalyzerToolMode.MARK_SHOTS -> {
                                 if (hitIdx >= 0) {
-                                    // Dragging an existing shot marker -> move smoothly + show exact Corner Scope Zoom!
                                     p.consume()
                                     val targetPos = lastPos + grabOffsetPx
                                     val (nx, ny) = viewToNorm(targetPos)
@@ -982,14 +1224,13 @@ fun TargetOverlayCanvas(
                                         normY = clampedY,
                                         fingerPx = lastPos,
                                         draggingShotIndex = hitIdx,
-                                        isAlignMode = false
+                                        accentColor = RangeColors.SkyInfo,
+                                        showBulletRing = true
                                     )
                                 } else if (latestZoom > 1.01f) {
-                                    // Dragging empty background when zoomed in -> PAN (never drops stray dots!)
                                     p.consume()
                                     applyPinchAndPan(1f, deltaPx.x, deltaPx.y)
                                 }
-                                // Dragging empty background at 1x -> let user scroll dialog cleanly without dropping stray dots!
                             }
                             AnalyzerToolMode.ALIGN_RING -> {
                                 p.consume()
@@ -1004,8 +1245,43 @@ fun TargetOverlayCanvas(
                                     normY = nextY,
                                     fingerPx = lastPos,
                                     draggingShotIndex = null,
-                                    isAlignMode = true
+                                    accentColor = Color(0xFFFF5252),
+                                    showBulletRing = false
                                 )
+                            }
+                            AnalyzerToolMode.RULER_CALIBRATE -> {
+                                when (rulerTarget) {
+                                    RulerDragTarget.POINT_A -> {
+                                        p.consume()
+                                        val (nx, ny) = viewToNorm(lastPos + rulerOffsetPx)
+                                        val cx = nx.coerceIn(0.02, 0.98)
+                                        val cy = ny.coerceIn(0.02, 0.98)
+                                        latestRulerA(cx, cy)
+                                        activeScope = CornerScopeState(cx, cy, lastPos, null, RangeColors.SkyInfo, false)
+                                    }
+                                    RulerDragTarget.POINT_B -> {
+                                        p.consume()
+                                        val (nx, ny) = viewToNorm(lastPos + rulerOffsetPx)
+                                        val cx = nx.coerceIn(0.02, 0.98)
+                                        val cy = ny.coerceIn(0.02, 0.98)
+                                        latestRulerB(cx, cy)
+                                        activeScope = CornerScopeState(cx, cy, lastPos, null, RangeColors.TacticalAmber, false)
+                                    }
+                                    RulerDragTarget.POA_CENTER -> {
+                                        p.consume()
+                                        val (nx, ny) = viewToNorm(lastPos + rulerOffsetPx)
+                                        val cx = nx.coerceIn(0.03, 0.97)
+                                        val cy = ny.coerceIn(0.03, 0.97)
+                                        latestAlignCenter(cx, cy)
+                                        activeScope = CornerScopeState(cx, cy, lastPos, null, Color(0xFFFF5252), false)
+                                    }
+                                    RulerDragTarget.NONE -> {
+                                        if (latestZoom > 1.01f) {
+                                            p.consume()
+                                            applyPinchAndPan(1f, deltaPx.x, deltaPx.y)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -1031,38 +1307,55 @@ fun TargetOverlayCanvas(
             drawVectorSplatterburstBackground(analysis, w, h) { nx, ny, cw, ch -> normToView(nx, ny, cw, ch) }
         }
 
-        // 2. Calibrated concentric target rings & red bullseye crosshair
+        // 2. Regulation Target Zone Overlay & Red POA Crosshair
         val cal = analysis.calibration
+        val unitsPerInX = TargetAnalyzer.normUnitsPerInchX(cal, analysis.targetDiameterIn)
+        val pxPerInch = (unitsPerInX * w * zoom).toFloat()
         val centerPx = normToView(cal.centerX, cal.centerY, w, h)
-        val outerRadiusPx = (cal.radiusNorm * w * zoom).toFloat()
-        val halfDiam = analysis.targetDiameterIn.coerceAtLeast(0.5) / 2.0
-        val preset = analysis.preset
-        val scaleRatio = if (preset.defaultDiameterIn > 0.0) analysis.targetDiameterIn / preset.defaultDiameterIn else 1.0
 
-        val ringColor = if (toolMode == AnalyzerToolMode.ALIGN_RING) Color(0xFFFFEB3B) else Color(0xAAFFEB3B)
-        drawCircle(
-            color = ringColor,
-            radius = outerRadiusPx,
-            center = centerPx,
-            style = Stroke(width = if (toolMode == AnalyzerToolMode.ALIGN_RING) 3.5f else 2f)
+        drawTargetZoneOverlay(
+            analysis = analysis,
+            toolMode = toolMode,
+            pxPerInch = pxPerInch,
+            centerPx = centerPx,
+            normToView = { nx, ny -> normToView(nx, ny, w, h) }
         )
-        listOf(preset.ring8RadiusIn, preset.ring9RadiusIn, preset.bullseyeRadiusIn).forEach { rIn ->
-            val frac = ((rIn * scaleRatio) / halfDiam).toFloat().coerceIn(0.02f, 0.99f)
-            drawCircle(
-                color = Color(0x66FFEB3B),
-                radius = outerRadiusPx * frac,
-                center = centerPx,
-                style = Stroke(width = 1.4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
+
+        // 2b. 2-Point Reference Ruler Overlay (when in Ruler mode or Ruler calibration is active)
+        if (cal.calibrationMode == CalibrationMode.TWO_POINT_RULER &&
+            cal.rulerX1 != null && cal.rulerY1 != null &&
+            cal.rulerX2 != null && cal.rulerY2 != null
+        ) {
+            val pA = normToView(cal.rulerX1, cal.rulerY1, w, h)
+            val pB = normToView(cal.rulerX2, cal.rulerY2, w, h)
+            val isEditingRuler = toolMode == AnalyzerToolMode.RULER_CALIBRATE
+            val lineAlpha = if (isEditingRuler) 0.95f else 0.45f
+
+            drawLine(
+                color = RangeColors.SkyInfo.copy(alpha = lineAlpha),
+                start = pA,
+                end = pB,
+                strokeWidth = if (isEditingRuler) 3f else 1.8f,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f))
             )
+
+            val handleR = if (isEditingRuler) 11.dp.toPx() else 5.dp.toPx()
+            // Handle A (cyan)
+            drawCircle(color = RangeColors.SkyInfo.copy(alpha = if (isEditingRuler) 0.35f else 0.25f), radius = handleR, center = pA)
+            drawCircle(color = RangeColors.SkyInfo.copy(alpha = lineAlpha), radius = handleR, center = pA, style = Stroke(width = 2.4f))
+            drawCircle(color = Color.White, radius = 2.6f, center = pA)
+
+            // Handle B (amber)
+            drawCircle(color = RangeColors.TacticalAmber.copy(alpha = if (isEditingRuler) 0.35f else 0.25f), radius = handleR, center = pB)
+            drawCircle(color = RangeColors.TacticalAmber.copy(alpha = lineAlpha), radius = handleR, center = pB, style = Stroke(width = 2.4f))
+            drawCircle(color = Color.White, radius = 2.6f, center = pB)
         }
-        drawLine(Color(0xBBFF5252), Offset(centerPx.x - 14f, centerPx.y), Offset(centerPx.x + 14f, centerPx.y), strokeWidth = 2f)
-        drawLine(Color(0xBBFF5252), Offset(centerPx.x, centerPx.y - 14f), Offset(centerPx.x, centerPx.y + 14f), strokeWidth = 2f)
 
         // 3. MPI Crosshair, Group Circle & POI Offset Vector
         val m = analysis.metrics
         if (m.shotCount > 0) {
             val mpiPx = normToView(m.mpiNormX, m.mpiNormY, w, h)
-            val groupCirclePx = ((m.groupRadiusIn / halfDiam) * outerRadiusPx).toFloat()
+            val groupCirclePx = (m.groupRadiusIn * pxPerInch).toFloat()
 
             if (m.shotCount >= 2 && groupCirclePx > 2f) {
                 drawCircle(
@@ -1084,7 +1377,7 @@ fun TargetOverlayCanvas(
 
         // 4. Caliber-Scaled Shot Markers
         val bulletRadiusIn = analysis.caliberDiameterIn.coerceIn(0.17, 0.75) / 2.0
-        val trueBulletRadiusPx = ((bulletRadiusIn / halfDiam) * outerRadiusPx).toFloat()
+        val trueBulletRadiusPx = (bulletRadiusIn * pxPerInch).toFloat()
         val displayBulletR = max(6.5f, trueBulletRadiusPx)
 
         analysis.shots.forEachIndexed { idx, shot ->
@@ -1098,7 +1391,7 @@ fun TargetOverlayCanvas(
             drawCircle(color = dotColor, radius = 2.5f, center = p)
         }
 
-        // 5. Docked Pixel-Exact Corner Scope Zoom PiP while dragging a shot or bullseye center
+        // 5. Docked Pixel-Exact Corner Scope Zoom PiP while dragging a shot, ruler handle, or POA center
         val scope = activeScope
         if (scope != null && bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
             drawCornerScopePip(
@@ -1113,11 +1406,104 @@ fun TargetOverlayCanvas(
     }
 }
 
-/**
- * Renders a docked square Picture-in-Picture 2.5x close-up in the top-left corner of the canvas
- * (automatically shifting to top-right if the user's finger is in the top-left quadrant).
- * Maps bitmap pixels 1:1 into a square crop so the crosshair aligns with exact sub-pixel accuracy.
- */
+private fun DrawScope.drawTargetZoneOverlay(
+    analysis: TargetAnalysis,
+    toolMode: AnalyzerToolMode,
+    pxPerInch: Float,
+    centerPx: Offset,
+    normToView: (Double, Double) -> Offset
+) {
+    val cal = analysis.calibration
+    val diam = analysis.targetDiameterIn.coerceAtLeast(0.5)
+    val preset = analysis.preset
+    val isAlign = toolMode == AnalyzerToolMode.ALIGN_RING || toolMode == AnalyzerToolMode.RULER_CALIBRATE
+    val primaryColor = if (isAlign) Color(0xFFFFEB3B) else Color(0xAAFFEB3B)
+    val secondaryColor = Color(0x66FFEB3B)
+    val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
+
+    fun drawInchRect(cxIn: Double, cyIn: Double, widthIn: Double, heightIn: Double, color: Color, strokeWidth: Float, dashed: Boolean) {
+        val (leftNorm, topNorm) = TargetAnalyzer.toNormalized(cxIn - widthIn / 2.0, cyIn + heightIn / 2.0, cal, diam)
+        val (rightNorm, bottomNorm) = TargetAnalyzer.toNormalized(cxIn + widthIn / 2.0, cyIn - heightIn / 2.0, cal, diam)
+        val tl = normToView(leftNorm, topNorm)
+        val br = normToView(rightNorm, bottomNorm)
+        drawRect(
+            color = color,
+            topLeft = tl,
+            size = Size((br.x - tl.x).coerceAtLeast(1f), (br.y - tl.y).coerceAtLeast(1f)),
+            style = Stroke(width = strokeWidth, pathEffect = if (dashed) dash else null)
+        )
+    }
+
+    when (preset.geometry) {
+        TargetGeometryType.NRA_B8 -> {
+            // 9-ring (5.54" black edge) solid bold; X, 10, 8, 7 dashed
+            drawCircle(primaryColor, radius = 2.77f * pxPerInch, center = centerPx, style = Stroke(width = if (isAlign) 3f else 2f))
+            listOf(0.8475f, 1.68f, 4.00f, 5.50f).forEach { rIn ->
+                drawCircle(secondaryColor, radius = rIn * pxPerInch, center = centerPx, style = Stroke(width = 1.5f, pathEffect = dash))
+            }
+        }
+        TargetGeometryType.USPSA_METRIC -> {
+            // D-zone (18"x24"), C-zone (12"x18" + head 6"x6"), A-zone (6"x11" + head 4"x2")
+            drawInchRect(0.0, 0.0, 18.0, 24.0, secondaryColor, 1.4f, dashed = true)
+            drawInchRect(0.0, 0.0, 12.0, 18.0, secondaryColor, 1.6f, dashed = true)
+            drawInchRect(0.0, 10.5, 6.0, 6.0, secondaryColor, 1.5f, dashed = true)
+            drawInchRect(0.0, 0.0, 6.0, 11.0, primaryColor, if (isAlign) 3f else 2.2f, dashed = false)
+            drawInchRect(0.0, 10.5, 4.0, 2.0, primaryColor, 2f, dashed = false)
+        }
+        TargetGeometryType.IDPA_SILHOUETTE -> {
+            // Outer -3 (18"x24"), Body -1 (12"x18"), Chest -0 (8" circle), Head -0 (6"x6")
+            drawInchRect(0.0, 0.0, 18.0, 24.0, secondaryColor, 1.4f, dashed = true)
+            drawInchRect(0.0, 0.0, 12.0, 18.0, secondaryColor, 1.6f, dashed = true)
+            drawInchRect(0.0, 10.5, 6.0, 6.0, primaryColor, 2f, dashed = false)
+            drawCircle(primaryColor, radius = 4.0f * pxPerInch, center = centerPx, style = Stroke(width = if (isAlign) 3f else 2.2f))
+        }
+        TargetGeometryType.SIGHT_IN_GRID -> {
+            val gridSpan = 6
+            for (i in -gridSpan..gridSpan) {
+                val color = if (i == 0) primaryColor else Color(0x55FFEB3B)
+                val sw = if (i == 0) 1.8f else 1.1f
+                // Vertical line at x = i"
+                val (vx1, vy1) = TargetAnalyzer.toNormalized(i.toDouble(), gridSpan.toDouble(), cal, diam)
+                val (vx2, vy2) = TargetAnalyzer.toNormalized(i.toDouble(), -gridSpan.toDouble(), cal, diam)
+                drawLine(color, normToView(vx1, vy1), normToView(vx2, vy2), strokeWidth = sw)
+                // Horizontal line at y = i"
+                val (hx1, hy1) = TargetAnalyzer.toNormalized(-gridSpan.toDouble(), i.toDouble(), cal, diam)
+                val (hx2, hy2) = TargetAnalyzer.toNormalized(gridSpan.toDouble(), i.toDouble(), cal, diam)
+                drawLine(color, normToView(hx1, hy1), normToView(hx2, hy2), strokeWidth = sw)
+            }
+        }
+        TargetGeometryType.CONCENTRIC_CIRCLE -> {
+            val halfDiam = diam / 2.0
+            val outerRadiusPx = (halfDiam * pxPerInch).toFloat()
+            val scaleRatio = if (preset.defaultDiameterIn > 0.0) diam / preset.defaultDiameterIn else 1.0
+            drawCircle(
+                color = primaryColor,
+                radius = outerRadiusPx,
+                center = centerPx,
+                style = Stroke(width = if (isAlign) 3.5f else 2f)
+            )
+            listOf(preset.ring8RadiusIn, preset.ring9RadiusIn, preset.bullseyeRadiusIn).forEach { rIn ->
+                val frac = ((rIn * scaleRatio) / halfDiam).toFloat().coerceIn(0.02f, 0.99f)
+                drawCircle(
+                    color = secondaryColor,
+                    radius = outerRadiusPx * frac,
+                    center = centerPx,
+                    style = Stroke(width = 1.4f, pathEffect = dash)
+                )
+            }
+        }
+    }
+
+    // Center POA red crosshair (always visible; slightly larger in Ruler/Align mode so it's easy to grab)
+    val crossArm = if (isAlign) 18f else 14f
+    val crossStroke = if (isAlign) 2.8f else 2f
+    drawLine(Color(0xDDFF5252), Offset(centerPx.x - crossArm, centerPx.y), Offset(centerPx.x + crossArm, centerPx.y), strokeWidth = crossStroke)
+    drawLine(Color(0xDDFF5252), Offset(centerPx.x, centerPx.y - crossArm), Offset(centerPx.x, centerPx.y + crossArm), strokeWidth = crossStroke)
+    if (toolMode == AnalyzerToolMode.RULER_CALIBRATE) {
+        drawCircle(Color(0x88FF5252), radius = 10f, center = centerPx, style = Stroke(width = 1.8f))
+    }
+}
+
 private fun DrawScope.drawCornerScopePip(
     bitmap: ImageBitmap,
     analysis: TargetAnalysis,
@@ -1139,7 +1525,6 @@ private fun DrawScope.drawCornerScopePip(
     val imgCx = (scope.normX * bmpW).toFloat()
     val imgCy = (scope.normY * bmpH).toFloat()
 
-    // Compute a square source crop in bitmap pixels giving ~2.5x magnification over current view
     val screenPxPerBmpPx = (canvasW * viewZoom) / bmpW.toFloat()
     val bmpPxAcrossBoxAt1x = boxSize / screenPxPerBmpPx.coerceAtLeast(0.01f)
     val minCrop = min(48, min(bmpW, bmpH)).coerceAtLeast(8)
@@ -1160,10 +1545,9 @@ private fun DrawScope.drawCornerScopePip(
         addRoundRect(RoundRect(boxRect, CornerRadius(cornerRadius, cornerRadius)))
     }
 
-    val cal = analysis.calibration
-    val halfDiam = analysis.targetDiameterIn.coerceAtLeast(0.5) / 2.0
+    val unitsPerInX = TargetAnalyzer.normUnitsPerInchX(analysis.calibration, analysis.targetDiameterIn)
     val bulletRadiusIn = analysis.caliberDiameterIn.coerceIn(0.17, 0.75) / 2.0
-    val bulletRadiusBmpPx = (cal.radiusNorm * bmpW * (bulletRadiusIn / halfDiam)).toFloat()
+    val bulletRadiusBmpPx = (unitsPerInX * bulletRadiusIn * bmpW).toFloat()
     val bulletRadiusPipPx = ((bulletRadiusBmpPx / srcSide.toFloat()) * boxSize).coerceIn(5f, boxSize * 0.42f)
 
     clipPath(clipRoundRect) {
@@ -1176,8 +1560,7 @@ private fun DrawScope.drawCornerScopePip(
             dstSize = IntSize(boxSize.roundToInt(), boxSize.roundToInt())
         )
 
-        // Neighboring shots inside the crop so overlapping holes in a ragged cluster align cleanly
-        if (!scope.isAlignMode) {
+        if (scope.showBulletRing) {
             analysis.shots.forEachIndexed { idx, s ->
                 if (idx == scope.draggingShotIndex) return@forEachIndexed
                 val p = bmpToPip((s.x * bmpW).toFloat(), (s.y * bmpH).toFloat())
@@ -1191,23 +1574,20 @@ private fun DrawScope.drawCornerScopePip(
             }
         }
 
-        // Exact crosshair & reticle centered on the dragged point
         val aimPx = bmpToPip(imgCx, imgCy)
-        val accent = if (scope.isAlignMode) Color(0xFFFF5252) else RangeColors.SkyInfo
-        val gap = if (scope.isAlignMode) 6f else (bulletRadiusPipPx + 3f)
+        val gap = if (scope.showBulletRing) (bulletRadiusPipPx + 3f) else 6f
         drawLine(Color.White.copy(alpha = 0.65f), Offset(boxLeft, aimPx.y), Offset((aimPx.x - gap).coerceAtLeast(boxLeft), aimPx.y), strokeWidth = 1.1f)
         drawLine(Color.White.copy(alpha = 0.65f), Offset((aimPx.x + gap).coerceAtMost(boxLeft + boxSize), aimPx.y), Offset(boxLeft + boxSize, aimPx.y), strokeWidth = 1.1f)
         drawLine(Color.White.copy(alpha = 0.65f), Offset(aimPx.x, boxTop), Offset(aimPx.x, (aimPx.y - gap).coerceAtLeast(boxTop)), strokeWidth = 1.1f)
         drawLine(Color.White.copy(alpha = 0.65f), Offset(aimPx.x, (aimPx.y + gap).coerceAtMost(boxTop + boxSize)), Offset(aimPx.x, boxTop + boxSize), strokeWidth = 1.1f)
 
-        if (!scope.isAlignMode) {
-            drawCircle(color = accent.copy(alpha = 0.18f), radius = bulletRadiusPipPx, center = aimPx)
-            drawCircle(color = accent, radius = bulletRadiusPipPx, center = aimPx, style = Stroke(width = 2.2f))
+        if (scope.showBulletRing) {
+            drawCircle(color = scope.accentColor.copy(alpha = 0.18f), radius = bulletRadiusPipPx, center = aimPx)
+            drawCircle(color = scope.accentColor, radius = bulletRadiusPipPx, center = aimPx, style = Stroke(width = 2.2f))
         }
-        drawCircle(color = accent, radius = 2.6f, center = aimPx)
+        drawCircle(color = scope.accentColor, radius = 2.6f, center = aimPx)
     }
 
-    // Crisp dark + accent scope frame
     drawRoundRect(
         color = Color.Black.copy(alpha = 0.75f),
         topLeft = Offset(boxLeft - 2f, boxTop - 2f),
@@ -1216,7 +1596,7 @@ private fun DrawScope.drawCornerScopePip(
         style = Stroke(width = 4f)
     )
     drawRoundRect(
-        color = if (scope.isAlignMode) Color(0xFFFFEB3B) else RangeColors.SkyInfo,
+        color = scope.accentColor,
         topLeft = Offset(boxLeft, boxTop),
         size = Size(boxSize, boxSize),
         cornerRadius = CornerRadius(cornerRadius, cornerRadius),

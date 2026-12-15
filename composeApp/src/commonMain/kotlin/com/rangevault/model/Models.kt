@@ -139,6 +139,21 @@ enum class CaliberSpec(
 }
 
 @Serializable
+enum class TargetGeometryType {
+    CONCENTRIC_CIRCLE,
+    NRA_B8,
+    USPSA_METRIC,
+    IDPA_SILHOUETTE,
+    SIGHT_IN_GRID
+}
+
+@Serializable
+enum class CalibrationMode {
+    CIRCLE_RING,
+    TWO_POINT_RULER
+}
+
+@Serializable
 enum class TargetPreset(
     val label: String,
     val defaultDiameterIn: Double,
@@ -146,17 +161,21 @@ enum class TargetPreset(
     val ring9RadiusIn: Double,
     val ring8RadiusIn: Double,
     val ring7RadiusIn: Double,
-    val isSplatterburst: Boolean = false
+    val isSplatterburst: Boolean = false,
+    val geometry: TargetGeometryType = TargetGeometryType.CONCENTRIC_CIRCLE,
+    val defaultRulerLengthIn: Double = 6.0
 ) {
-    SPLATTERBURST_12("12\" Splatterburst", 12.0, 1.0, 2.0, 4.0, 6.0, isSplatterburst = true),
-    SPLATTERBURST_8("8\" Splatterburst", 8.0, 0.75, 1.5, 2.75, 4.0, isSplatterburst = true),
-    SPLATTERBURST_6("6\" Splatterburst", 6.0, 0.50, 1.00, 2.00, 3.00, isSplatterburst = true),
-    SPLATTERBURST_4("4\" Splatterburst", 4.0, 0.35, 0.70, 1.35, 2.00, isSplatterburst = true),
-    SPLATTERBURST_3("3\" Splatterburst", 3.0, 0.25, 0.55, 1.00, 1.50, isSplatterburst = true),
-    SPLATTERBURST_2("2\" Splatterburst", 2.0, 0.20, 0.40, 0.70, 1.00, isSplatterburst = true),
-    B8_BULLSEYE("5.5\" B-8 Bullseye", 5.5, 0.85, 1.68, 2.75, 4.0),
-    USPSA_A_ZONE("6\" USPSA A-Zone", 6.0, 1.5, 3.0, 4.5, 6.0),
-    CUSTOM("Custom Target", 12.0, 1.0, 2.0, 4.0, 6.0)
+    SPLATTERBURST_12("12\" Splatterburst", 12.0, 1.0, 2.0, 4.0, 6.0, isSplatterburst = true, defaultRulerLengthIn = 12.0),
+    SPLATTERBURST_8("8\" Splatterburst", 8.0, 0.75, 1.5, 2.75, 4.0, isSplatterburst = true, defaultRulerLengthIn = 8.0),
+    SPLATTERBURST_6("6\" Splatterburst", 6.0, 0.50, 1.00, 2.00, 3.00, isSplatterburst = true, defaultRulerLengthIn = 6.0),
+    SPLATTERBURST_4("4\" Splatterburst", 4.0, 0.35, 0.70, 1.35, 2.00, isSplatterburst = true, defaultRulerLengthIn = 4.0),
+    SPLATTERBURST_3("3\" Splatterburst", 3.0, 0.25, 0.55, 1.00, 1.50, isSplatterburst = true, defaultRulerLengthIn = 3.0),
+    SPLATTERBURST_2("2\" Splatterburst", 2.0, 0.20, 0.40, 0.70, 1.00, isSplatterburst = true, defaultRulerLengthIn = 2.0),
+    B8_BULLSEYE("NRA B-8 Bullseye (5.5\" Black)", 5.54, 0.8475, 1.68, 2.77, 4.00, geometry = TargetGeometryType.NRA_B8, defaultRulerLengthIn = 5.54),
+    USPSA_A_ZONE("USPSA Metric (A/C/D)", 6.0, 1.5, 3.0, 4.5, 6.0, geometry = TargetGeometryType.USPSA_METRIC, defaultRulerLengthIn = 6.0),
+    IDPA_SILHOUETTE("IDPA Silhouette (8\" -0)", 8.0, 4.0, 6.0, 9.0, 12.0, geometry = TargetGeometryType.IDPA_SILHOUETTE, defaultRulerLengthIn = 8.0),
+    SIGHT_IN_GRID_1("1\" Sight-In Grid", 6.0, 1.0, 2.0, 3.0, 4.0, geometry = TargetGeometryType.SIGHT_IN_GRID, defaultRulerLengthIn = 1.0),
+    CUSTOM("Custom Target", 12.0, 1.0, 2.0, 4.0, 6.0, defaultRulerLengthIn = 6.0)
 }
 
 @Serializable
@@ -164,14 +183,21 @@ data class TargetCalibration(
     val centerX: Double = 0.5,
     val centerY: Double = 0.5,
     val radiusNorm: Double = 0.38,
-    val aspectRatio: Double = 0.75
+    val aspectRatio: Double = 0.75,
+    val calibrationMode: CalibrationMode = CalibrationMode.CIRCLE_RING,
+    val rulerX1: Double? = null,
+    val rulerY1: Double? = null,
+    val rulerX2: Double? = null,
+    val rulerY2: Double? = null,
+    val rulerLengthIn: Double = 1.0
 )
 
 @Serializable
 data class ShotMarker(
     val x: Double,
     val y: Double,
-    val ringScore: Int = 0
+    val ringScore: Int = 0,
+    val zoneLabel: String? = null
 )
 
 @Serializable
@@ -194,6 +220,8 @@ data class TargetMetrics(
     val ringScoreTotal: Int = 0,
     val ringScoreMax: Int = 0,
     val ringScorePercent: Double = 0.0,
+    val xCount: Int = 0,
+    val scoreSummaryLabel: String? = null,
     val opticClickMoa: Double = 1.0,
     val elevationClicks: Int = 0, // positive = UP, negative = DOWN
     val windageClicks: Int = 0    // positive = RIGHT, negative = LEFT
