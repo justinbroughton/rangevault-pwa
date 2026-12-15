@@ -47,6 +47,18 @@ enum class AppTab(val title: String) {
     DATA("Import / Export")
 }
 
+enum class SandboxLocationMode(val label: String) {
+    OFF("Loc: Off"),
+    FOREGROUND("Loc: Foreground"),
+    REAL("Loc: Real");
+
+    fun next(): SandboxLocationMode = when (this) {
+        OFF -> FOREGROUND
+        FOREGROUND -> REAL
+        REAL -> OFF
+    }
+}
+
 data class CsvImportUiState(
     val filename: String? = null,
     val rawText: String = "",
@@ -80,6 +92,8 @@ data class RangeVaultUiState(
     val nearbyRangesError: String? = null,
     val nearbyRangesVisible: Boolean = false,
     val nearbyRangesDismissed: Boolean = false,
+    val isSandboxMode: Boolean = false,
+    val sandboxLocationMode: SandboxLocationMode = SandboxLocationMode.OFF,
     val rollups: ActivityRollup = RoundCountCalculator.calculateRollups(emptyList(), PlatformBridge.todayIsoDate()),
     val autocomplete: AutocompleteMemory = RoundCountCalculator.buildAutocompleteMemory(emptyList()),
     val selectedFirearmFilterId: String? = null,
@@ -126,6 +140,7 @@ class RangeVaultViewModel(
     val uiState: StateFlow<RangeVaultUiState> = _uiState.asStateFlow()
 
     private var repository: RangeRepository? = null
+    private var suspendedLiveRepository: RangeRepository? = null
     private var collectorJob: Job? = null
     private var lastSyncedGeofenceKey: String? = null
     private var pendingDeepLinkSessionId: String? = null
@@ -191,9 +206,12 @@ class RangeVaultViewModel(
     }
 
     fun enterDemoMode() {
+        suspendedLiveRepository?.stop()
+        suspendedLiveRepository = null
         attachRepository(DemoRangeRepository())
         _uiState.update {
             it.copy(
+                isSandboxMode = false,
                 authError = null,
                 authInfo = null,
                 bannerMessage = "Offline Demo Mode active — explore all features or toggle offline simulation in the top bar."
@@ -201,11 +219,167 @@ class RangeVaultViewModel(
         }
     }
 
-    private fun attachRepository(repo: RangeRepository) {
+    // --- Developer-Only Sandbox & Onboarding Testing Actions ---
+
+    fun enterDeveloperSandbox(startEmpty: Boolean = true) {
+        val current = _uiState.value
+        if (current.user?.isDeveloper != true && !current.isSandboxMode) return
+
+        // Keep the live Firebase repository warm so exiting Sandbox returns without re-authenticating
+        if (!current.isSandboxMode && repository != null) {
+            suspendedLiveRepository = repository
+        }
+
+        val initialLocMode = if (startEmpty) SandboxLocationMode.OFF else SandboxLocationMode.REAL
+        val sandboxRepo = DemoRangeRepository(startEmpty = startEmpty, isDeveloper = true)
+        attachRepository(sandboxRepo, stopPrevious = false, startRepo = true)
+        _uiState.update {
+            it.copy(
+                isSandboxMode = true,
+                sandboxLocationMode = initialLocMode,
+                geofenceStatus = effectiveGeofenceStatus(isSandbox = true, mode = initialLocMode),
+                activeTab = AppTab.DASHBOARD,
+                dontAskLocationPrompt = false,
+                dismissedLocationPromptThisSession = false,
+                dismissedRangesTabPrompt = false,
+                nearbyRanges = emptyList(),
+                nearbyRangesLoading = false,
+                nearbyRangesError = null,
+                nearbyRangesVisible = false,
+                nearbyRangesDismissed = false,
+                selectedFirearmFilterId = null,
+                selectedSessionTypeFilter = null,
+                editingSession = null,
+                isSessionLoggerOpen = false,
+                viewingSession = null,
+                bannerMessage = if (startEmpty) {
+                    "New-User Sandbox active (local only — everything is deleted when you tap Exit)."
+                } else {
+                    "Sample-Data Sandbox active (local only — everything is deleted when you tap Exit)."
+                }
+            )
+        }
+    }
+
+    fun resetDeveloperSandbox() {
+        if (!_uiState.value.isSandboxMode) return
+        enterDeveloperSandbox(startEmpty = true)
+    }
+
+    fun exitDeveloperSandbox() {
+        val liveRepo = suspendedLiveRepository
+        suspendedLiveRepository = null
+        if (liveRepo != null) {
+            attachRepository(liveRepo, stopPrevious = true, startRepo = false)
+            _uiState.update {
+                it.copy(
+                    isSandboxMode = false,
+                    sandboxLocationMode = SandboxLocationMode.OFF,
+                    geofenceStatus = PlatformBridge.getGeofenceStatus(),
+                    dontAskLocationPrompt = PlatformBridge.getLocalBoolPref(PREF_DONT_ASK_LOCATION, false),
+                    dismissedLocationPromptThisSession = false,
+                    dismissedRangesTabPrompt = PlatformBridge.getLocalBoolPref(PREF_DISMISSED_RANGES_TAB, false),
+                    nearbyRanges = emptyList(),
+                    nearbyRangesLoading = false,
+                    nearbyRangesError = null,
+                    nearbyRangesVisible = false,
+                    nearbyRangesDismissed = false,
+                    selectedFirearmFilterId = null,
+                    selectedSessionTypeFilter = null,
+                    editingSession = null,
+                    isSessionLoggerOpen = false,
+                    viewingSession = null,
+                    bannerMessage = "Exited Sandbox — all temporary test data discarded."
+                )
+            }
+        } else {
+            signOut()
+        }
+    }
+
+    fun cycleSandboxLocationMode() {
+        if (!_uiState.value.isSandboxMode) return
+        val nextMode = _uiState.value.sandboxLocationMode.next()
+        setSandboxLocationMode(nextMode)
+    }
+
+    fun setSandboxLocationMode(mode: SandboxLocationMode) {
+        if (!_uiState.value.isSandboxMode) return
+        val effective = effectiveGeofenceStatus(isSandbox = true, mode = mode)
+        _uiState.update {
+            it.copy(
+                sandboxLocationMode = mode,
+                geofenceStatus = effective,
+                nearbyRangesDismissed = if (mode == SandboxLocationMode.REAL) false else it.nearbyRangesDismissed,
+                bannerMessage = when (mode) {
+                    SandboxLocationMode.OFF -> "Sandbox location simulated: Off (no permission)."
+                    SandboxLocationMode.FOREGROUND -> "Sandbox location simulated: Foreground ('While Using') only."
+                    SandboxLocationMode.REAL -> "Sandbox location: Full Background ('Always') ready."
+                }
+            )
+        }
+    }
+
+    fun resetOnboardingTips() {
+        if (!_uiState.value.isSandboxMode) {
+            PlatformBridge.setLocalBoolPref(PREF_DONT_ASK_LOCATION, false)
+            PlatformBridge.setLocalBoolPref(PREF_DISMISSED_RANGES_TAB, false)
+        }
+        _uiState.update {
+            it.copy(
+                dontAskLocationPrompt = false,
+                dismissedLocationPromptThisSession = false,
+                dismissedRangesTabPrompt = false,
+                nearbyRangesDismissed = false,
+                bannerMessage = "Onboarding tips & 'Don't ask me again' flags reset."
+            )
+        }
+    }
+
+    private fun effectiveGeofenceStatus(isSandbox: Boolean, mode: SandboxLocationMode): GeofenceStatus {
+        val real = PlatformBridge.getGeofenceStatus()
+        if (!isSandbox) return real
+        return when (mode) {
+            SandboxLocationMode.OFF -> GeofenceStatus(
+                supported = true,
+                hasForegroundPermission = false,
+                hasBackgroundPermission = false,
+                hasNotificationPermission = false,
+                activeGeofenceCount = 0
+            )
+            SandboxLocationMode.FOREGROUND -> GeofenceStatus(
+                supported = true,
+                hasForegroundPermission = true,
+                hasBackgroundPermission = false,
+                hasNotificationPermission = true,
+                activeGeofenceCount = 0
+            )
+            SandboxLocationMode.REAL -> {
+                if (real.supported) real
+                else GeofenceStatus(
+                    supported = true,
+                    hasForegroundPermission = true,
+                    hasBackgroundPermission = true,
+                    hasNotificationPermission = true,
+                    activeGeofenceCount = 0
+                )
+            }
+        }
+    }
+
+    private fun attachRepository(
+        repo: RangeRepository,
+        stopPrevious: Boolean = true,
+        startRepo: Boolean = true
+    ) {
         collectorJob?.cancel()
-        repository?.stop()
+        if (stopPrevious) {
+            repository?.stop()
+        }
         repository = repo
-        repo.start()
+        if (startRepo) {
+            repo.start()
+        }
 
         collectorJob = scope.launch {
             combine(
@@ -282,7 +456,7 @@ class RangeVaultViewModel(
                         sessions = sessions,
                         maintenanceLogs = logs,
                         syncStatus = sync,
-                        geofenceStatus = PlatformBridge.getGeofenceStatus(),
+                        geofenceStatus = effectiveGeofenceStatus(current.isSandboxMode, current.sandboxLocationMode),
                         hasLoadedInitialData = loaded,
                         rollups = rollups,
                         autocomplete = memory,
@@ -355,10 +529,16 @@ class RangeVaultViewModel(
     }
 
     fun signOut() {
+        if (_uiState.value.isSandboxMode && suspendedLiveRepository != null) {
+            exitDeveloperSandbox()
+            return
+        }
         val currentDemo = _uiState.value.user?.isDemoMode == true
         collectorJob?.cancel()
         repository?.stop()
         repository = null
+        suspendedLiveRepository?.stop()
+        suspendedLiveRepository = null
         _uiState.update {
             RangeVaultUiState(
                 isFirebaseConfigured = PlatformBridge.isFirebaseConfigured(),
@@ -720,7 +900,7 @@ class RangeVaultViewModel(
     // --- Onboarding & Nearby Range Discovery Actions ---
 
     fun dismissLocationPrompt(dontAskAgain: Boolean) {
-        if (dontAskAgain) {
+        if (dontAskAgain && !_uiState.value.isSandboxMode) {
             PlatformBridge.setLocalBoolPref(PREF_DONT_ASK_LOCATION, true)
         }
         _uiState.update {
@@ -732,7 +912,9 @@ class RangeVaultViewModel(
     }
 
     fun dismissRangesTabPrompt() {
-        PlatformBridge.setLocalBoolPref(PREF_DISMISSED_RANGES_TAB, true)
+        if (!_uiState.value.isSandboxMode) {
+            PlatformBridge.setLocalBoolPref(PREF_DISMISSED_RANGES_TAB, true)
+        }
         _uiState.update { it.copy(dismissedRangesTabPrompt = true) }
     }
 
@@ -840,6 +1022,15 @@ class RangeVaultViewModel(
     }
 
     fun requestGeofencePermissions() {
+        val current = _uiState.value
+        if (current.isSandboxMode && current.sandboxLocationMode != SandboxLocationMode.REAL) {
+            when (current.sandboxLocationMode) {
+                SandboxLocationMode.OFF -> setSandboxLocationMode(SandboxLocationMode.FOREGROUND)
+                SandboxLocationMode.FOREGROUND -> setSandboxLocationMode(SandboxLocationMode.REAL)
+                SandboxLocationMode.REAL -> Unit
+            }
+            return
+        }
         PlatformBridge.requestGeofencePermissions { status ->
             _uiState.update {
                 it.copy(

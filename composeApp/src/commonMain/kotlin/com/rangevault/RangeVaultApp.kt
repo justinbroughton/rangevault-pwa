@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,7 +63,7 @@ import com.rangevault.ui.screens.SessionLoggerScreen
 import com.rangevault.ui.theme.RangeColors
 import com.rangevault.ui.theme.RangeVaultTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RangeVaultApp(
     viewModel: RangeVaultViewModel = remember { RangeVaultViewModel() }
@@ -221,6 +223,56 @@ fun RangeVaultApp(
                                 }
                             )
 
+                            // Developer Sandbox Banner (only shown while testing inside temporary local sandbox)
+                            if (state.isSandboxMode) {
+                                Surface(
+                                    color = RangeColors.TacticalAmber.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.55f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    FlowRow(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        itemVerticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "SANDBOX (not saved)",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = RangeColors.TacticalAmber
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.65f)),
+                                            modifier = Modifier.clickable(onClick = viewModel::cycleSandboxLocationMode)
+                                        ) {
+                                            Text(
+                                                text = state.sandboxLocationMode.label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                        TextButton(onClick = viewModel::resetDeveloperSandbox) {
+                                            Text("Reset", style = MaterialTheme.typography.labelMedium)
+                                        }
+                                        TextButton(onClick = viewModel::exitDeveloperSandbox) {
+                                            Text(
+                                                "Exit",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = RangeColors.TacticalAmber
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
                             // Non-intrusive Service Worker Update Banner (only shown when idle & update ready)
                             if (state.swUpdateAvailable) {
                                 Surface(
@@ -349,7 +401,12 @@ fun RangeVaultApp(
                                     onToggleCreateMissingFirearms = viewModel::toggleCreateMissingFirearms,
                                     onCommitImport = viewModel::commitCsvImport,
                                     onExportSessionsCsv = viewModel::exportAllSessionsCsv,
-                                    onExportJsonBackup = viewModel::exportFullJsonBackup
+                                    onExportJsonBackup = viewModel::exportFullJsonBackup,
+                                    onLaunchEmptySandbox = { viewModel.enterDeveloperSandbox(startEmpty = true) },
+                                    onLaunchSampleSandbox = { viewModel.enterDeveloperSandbox(startEmpty = false) },
+                                    onResetSandbox = viewModel::resetDeveloperSandbox,
+                                    onExitSandbox = viewModel::exitDeveloperSandbox,
+                                    onResetOnboardingTips = viewModel::resetOnboardingTips
                                 )
                             }
 

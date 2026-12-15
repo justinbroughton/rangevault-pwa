@@ -62,16 +62,29 @@ interface RangeRepository {
  * drills, and maintenance history so RangeVault is immediately testable without Firebase keys.
  */
 class DemoRangeRepository(
-    private val todayProvider: () -> String = { PlatformBridge.todayIsoDate() }
+    private val todayProvider: () -> String = { PlatformBridge.todayIsoDate() },
+    private val startEmpty: Boolean = false,
+    private val isDeveloper: Boolean = false
 ) : RangeRepository {
 
     private val _user = MutableStateFlow<UserProfile?>(
-        UserProfile(
-            uid = "demo-shooter",
-            displayName = "RangeVault Demo",
-            maskedEmail = "de***@rangevault.app",
-            isDemoMode = true
-        )
+        if (startEmpty) {
+            UserProfile(
+                uid = "sandbox-new-user",
+                displayName = "New-User Sandbox",
+                maskedEmail = "sandbox (not saved)",
+                isDemoMode = true,
+                isDeveloper = isDeveloper
+            )
+        } else {
+            UserProfile(
+                uid = "demo-shooter",
+                displayName = "RangeVault Demo",
+                maskedEmail = "de***@rangevault.app",
+                isDemoMode = true,
+                isDeveloper = isDeveloper
+            )
+        }
     )
     override val user: StateFlow<UserProfile?> = _user.asStateFlow()
 
@@ -97,7 +110,11 @@ class DemoRangeRepository(
     private var queuedWrites = 0
 
     init {
-        seedInitialData()
+        if (startEmpty) {
+            _ranges.value = listOf(RangeLocation.defaultHome())
+        } else {
+            seedInitialData()
+        }
     }
 
     private fun seedInitialData() {

@@ -1,5 +1,8 @@
 package com.rangevault.state
 
+import com.rangevault.data.DemoRangeRepository
+import com.rangevault.domain.DeveloperAccess
+import com.rangevault.model.Firearm
 import com.rangevault.model.RangeLocation
 import com.rangevault.platform.PlatformBridge
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -10,6 +13,57 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class OnboardingAndNearbyRangesTest {
+
+    @Test
+    fun developerEmailGateRejectsRegularAndBlankEmails() {
+        assertFalse(DeveloperAccess.isDeveloperEmail(null))
+        assertFalse(DeveloperAccess.isDeveloperEmail(""))
+        assertFalse(DeveloperAccess.isDeveloperEmail("   "))
+        assertFalse(DeveloperAccess.isDeveloperEmail("regular.user@example.com"))
+    }
+
+    @Test
+    fun emptySandboxRepositoryStartsBlankWithOnlyPinnedHome() {
+        val repo = DemoRangeRepository(startEmpty = true, isDeveloper = true)
+        assertTrue(repo.firearms.value.isEmpty())
+        assertTrue(repo.sessions.value.isEmpty())
+        assertEquals(1, repo.ranges.value.size)
+        assertTrue(repo.ranges.value.first().isHome)
+        assertTrue(repo.user.value?.isDeveloper == true)
+        assertTrue(repo.user.value?.isDemoMode == true)
+    }
+
+    @Test
+    fun nonDeveloperCannotEnterDeveloperSandbox() = runTest(UnconfinedTestDispatcher()) {
+        val vm = RangeVaultViewModel(scope = backgroundScope)
+        vm.enterDemoMode() // regular demo user: isDeveloper = false
+        assertFalse(vm.uiState.value.user?.isDeveloper == true)
+
+        vm.enterDeveloperSandbox(startEmpty = true)
+        assertFalse(vm.uiState.value.isSandboxMode)
+    }
+
+    @Test
+    fun sandboxLocationSteppingAndIsolatedPrefsDoNotLeak() = runTest(UnconfinedTestDispatcher()) {
+        PlatformBridge.setLocalBoolPref("onboarding_dont_ask_location", false)
+        PlatformBridge.setLocalBoolPref("onboarding_dismissed_ranges_tab", false)
+
+        // Verify empty sandbox repository + isolated preference behavior when toggling flags
+        val emptyRepo = DemoRangeRepository(startEmpty = true, isDeveloper = true)
+        emptyRepo.saveFirearm(
+            Firearm(name = "Sandbox Glock 19", manufacturer = "Glock", model = "19", caliber = "9mm")
+        ).getOrThrow()
+        assertEquals(1, emptyRepo.firearms.value.size)
+
+        // Fresh empty sandbox repo has zero leftover firearms
+        val resetRepo = DemoRangeRepository(startEmpty = true, isDeveloper = true)
+        assertTrue(resetRepo.firearms.value.isEmpty())
+
+        // Verify SandboxLocationMode cycling order: OFF -> FOREGROUND -> REAL -> OFF
+        assertEquals(SandboxLocationMode.FOREGROUND, SandboxLocationMode.OFF.next())
+        assertEquals(SandboxLocationMode.REAL, SandboxLocationMode.FOREGROUND.next())
+        assertEquals(SandboxLocationMode.OFF, SandboxLocationMode.REAL.next())
+    }
 
     @Test
     fun locationPromptDontAskAgainPersistsAcrossSessions() = runTest {

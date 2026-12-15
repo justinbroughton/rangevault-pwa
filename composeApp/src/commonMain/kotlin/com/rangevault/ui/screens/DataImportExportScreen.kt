@@ -59,7 +59,12 @@ fun DataImportExportScreen(
     onToggleCreateMissingFirearms: (Boolean) -> Unit,
     onCommitImport: () -> Unit,
     onExportSessionsCsv: () -> Unit,
-    onExportJsonBackup: () -> Unit
+    onExportJsonBackup: () -> Unit,
+    onLaunchEmptySandbox: () -> Unit = {},
+    onLaunchSampleSandbox: () -> Unit = {},
+    onResetSandbox: () -> Unit = {},
+    onExitSandbox: () -> Unit = {},
+    onResetOnboardingTips: () -> Unit = {}
 ) {
     val importState = state.csvImport
     var pasteText by remember(importState.rawText) { mutableStateOf(importState.rawText) }
@@ -334,6 +339,82 @@ fun DataImportExportScreen(
                         )
                         item.warnings.forEach { w ->
                             Text(w, style = MaterialTheme.typography.labelSmall, color = RangeColors.TacticalAmber)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Developer-Only Testing & Sandbox Tools (never shown to regular users)
+        if (state.user?.isDeveloper == true) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = RangeColors.TacticalAmber.copy(alpha = 0.08f)),
+                    border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.45f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Developer Tools",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = RangeColors.TacticalAmber
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = RangeColors.TacticalAmber.copy(alpha = 0.2f),
+                                border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.55f))
+                            ) {
+                                Text(
+                                    text = "DEV ONLY",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = RangeColors.TacticalAmber,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = if (state.isSandboxMode) {
+                                "You are currently in a temporary local Sandbox. All firearms, ranges, and sessions added here live only in memory and are permanently discarded when you exit."
+                            } else {
+                                "Test the full new-user onboarding experience (empty firearms/ranges, location permission stepping, and 50-mile nearby range discovery) in an isolated local Sandbox without touching your live Firestore data."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (state.isSandboxMode) {
+                                Button(onClick = onExitSandbox, shape = RoundedCornerShape(10.dp)) {
+                                    Text("Exit Sandbox (Discard & Return)", fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(onClick = onResetSandbox, shape = RoundedCornerShape(10.dp)) {
+                                    Text("Reset Sandbox to Empty")
+                                }
+                            } else {
+                                Button(onClick = onLaunchEmptySandbox, shape = RoundedCornerShape(10.dp)) {
+                                    Text("Launch New-User Sandbox (Empty)", fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(onClick = onLaunchSampleSandbox, shape = RoundedCornerShape(10.dp)) {
+                                    Text("Launch Sample-Data Sandbox")
+                                }
+                            }
+                            OutlinedButton(onClick = onResetOnboardingTips, shape = RoundedCornerShape(10.dp)) {
+                                Text("Reset Onboarding Prompts")
+                            }
                         }
                     }
                 }

@@ -1,6 +1,7 @@
 package com.rangevault.data
 
 import com.rangevault.csv.WriteBatchChunk
+import com.rangevault.domain.DeveloperAccess
 import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.RoundCountCalculator
 import com.rangevault.model.Firearm
@@ -95,7 +96,8 @@ class FirebaseRangeRepository : RangeRepository {
                         uid = auth.uid,
                         displayName = auth.displayName,
                         maskedEmail = RoundCountCalculator.maskEmail(auth.email),
-                        isDemoMode = false
+                        isDemoMode = false,
+                        isDeveloper = DeveloperAccess.isDeveloperEmail(auth.email)
                     )
                     subscribeUserCollections(auth.uid)
                     flushOfflineQueue()
