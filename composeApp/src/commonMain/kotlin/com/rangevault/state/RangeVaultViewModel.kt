@@ -39,12 +39,12 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-enum class AppTab(val title: String) {
+enum class AppTab(val title: String, val shortTitle: String = title) {
     DASHBOARD("Dashboard"),
     ANALYTICS("Analytics"),
     RANGES("Ranges"),
     FIREARMS("Firearms"),
-    DATA("Import / Export")
+    DATA("Import / Export", "Data")
 }
 
 enum class SandboxLocationMode(val label: String) {

@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.model.RangeLocation
@@ -122,19 +123,28 @@ fun RangesScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(onClick = { showAddDialog = true }, shape = RoundedCornerShape(10.dp)) {
+                    Button(
+                        onClick = { showAddDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
                         Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Add Range")
+                        Spacer(Modifier.width(5.dp))
+                        Text("Add Range", maxLines = 1, softWrap = false)
                     }
                     OutlinedButton(
                         onClick = onDiscoverNearbyRanges,
                         enabled = !state.nearbyRangesLoading,
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Icon(RangeIcons.MapPin, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (state.nearbyRangesLoading) "Searching..." else "Nearby (50 mi)")
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = if (state.nearbyRangesLoading) "Searching..." else "Nearby (50 mi)",
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
@@ -467,19 +477,21 @@ fun RangesScreen(
                                     onOpenMaps(url)
                                 },
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                             ) {
-                                Icon(RangeIcons.MapPin, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Google Maps")
+                                Icon(RangeIcons.MapPin, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Google Maps", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             }
                             OutlinedButton(
                                 onClick = { editingRange = range },
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
-                                Icon(RangeIcons.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(RangeIcons.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Edit")
+                                Text("Edit", maxLines = 1, softWrap = false)
                             }
                             IconButton(onClick = { deletingRange = range }) {
                                 Icon(RangeIcons.Delete, contentDescription = "Delete range", tint = MaterialTheme.colorScheme.error)

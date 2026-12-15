@@ -5,9 +5,12 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 
 object RangeColors {
@@ -91,9 +94,18 @@ fun RangeVaultTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) OledDarkColorScheme else DaylightColorScheme,
-        typography = RangeTypography,
-        content = content
+    // Clamp OS Dynamic Type / Font Scale so large system accessibility settings never shatter
+    // compact mobile navigation bars, top bars, or side-by-side action buttons.
+    val currentDensity = LocalDensity.current
+    val clampedDensity = Density(
+        density = currentDensity.density,
+        fontScale = currentDensity.fontScale.coerceIn(0.85f, 1.05f)
     )
+    CompositionLocalProvider(LocalDensity provides clampedDensity) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) OledDarkColorScheme else DaylightColorScheme,
+            typography = RangeTypography,
+            content = content
+        )
+    }
 }

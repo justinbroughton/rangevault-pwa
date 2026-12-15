@@ -350,7 +350,7 @@ data class SyncStatus(
             return if (!isOnline || pendingSessionCount > 0 || pendingPhotoCount > 0) {
                 buildQueuedLabel("Demo Offline")
             } else {
-                "Demo Mode (Local)"
+                "Local Demo"
             }
         }
         return if (isSynced) {

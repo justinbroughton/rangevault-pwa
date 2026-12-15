@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,7 +44,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rangevault.model.MaintenanceLog
 import com.rangevault.model.ServiceType
 import com.rangevault.platform.PlatformBridge
@@ -163,13 +166,23 @@ fun RangeVaultApp(
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(22.dp)
                                         )
-                                        Column {
-                                            Text("RangeVault", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        Column(modifier = Modifier.padding(end = 4.dp)) {
+                                            Text(
+                                                text = "RangeVault",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
                                             state.user?.maskedEmail?.let { masked ->
                                                 Text(
                                                     text = masked,
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                         }
@@ -188,21 +201,24 @@ fun RangeVaultApp(
                                             .clickable(enabled = sync.isDemoMode) { viewModel.toggleDemoOfflineMode() }
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Icon(
                                                 imageVector = if (sync.isSynced) RangeIcons.CloudDone else RangeIcons.CloudOff,
                                                 contentDescription = "Sync status",
                                                 tint = pillColor,
-                                                modifier = Modifier.size(15.dp)
+                                                modifier = Modifier.size(14.dp)
                                             )
                                             Text(
                                                 text = sync.displayText(),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = pillColor,
-                                                fontWeight = FontWeight.SemiBold
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -230,44 +246,70 @@ fun RangeVaultApp(
                                     border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.55f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    FlowRow(
+                                    Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        itemVerticalAlignment = Alignment.CenterVertically
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = "SANDBOX (not saved)",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = RangeColors.TacticalAmber
-                                        )
-                                        Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = MaterialTheme.colorScheme.surface,
-                                            border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.65f)),
-                                            modifier = Modifier.clickable(onClick = viewModel::cycleSandboxLocationMode)
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = state.sandboxLocationMode.label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                            )
-                                        }
-                                        TextButton(onClick = viewModel::resetDeveloperSandbox) {
-                                            Text("Reset", style = MaterialTheme.typography.labelMedium)
-                                        }
-                                        TextButton(onClick = viewModel::exitDeveloperSandbox) {
-                                            Text(
-                                                "Exit",
+                                                text = "SANDBOX",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
-                                                color = RangeColors.TacticalAmber
+                                                color = RangeColors.TacticalAmber,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
+                                            Surface(
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = MaterialTheme.colorScheme.surface,
+                                                border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.65f)),
+                                                modifier = Modifier.clickable(onClick = viewModel::cycleSandboxLocationMode)
+                                            ) {
+                                                Text(
+                                                    text = state.sandboxLocationMode.label,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                )
+                                            }
+                                        }
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            TextButton(
+                                                onClick = viewModel::resetDeveloperSandbox,
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    "Reset",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                            TextButton(
+                                                onClick = viewModel::exitDeveloperSandbox,
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    "Exit",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = RangeColors.TacticalAmber,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -306,7 +348,7 @@ fun RangeVaultApp(
                             ) {
                                 Icon(RangeIcons.Add, contentDescription = null)
                                 Spacer(Modifier.width(6.dp))
-                                Text("Log Session", fontWeight = FontWeight.Bold)
+                                Text("Log Session", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             }
                         }
                     },
@@ -318,7 +360,16 @@ fun RangeVaultApp(
                                         selected = state.activeTab == tab,
                                         onClick = { viewModel.selectTab(tab) },
                                         icon = { Icon(tabIcon(tab), contentDescription = tab.title) },
-                                        label = { Text(tab.title) }
+                                        label = {
+                                            Text(
+                                                text = tab.shortTitle,
+                                                fontSize = 10.sp,
+                                                letterSpacing = (-0.2).sp,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     )
                                 }
                             }
