@@ -782,6 +782,11 @@ fun TargetAnalyzerDialog(
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Box {
                                         OutlinedButton(onClick = { presetMenuOpen = true }, shape = RoundedCornerShape(10.dp)) {
+                                            TargetPresetIcon(
+                                                preset = preset,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                            Spacer(Modifier.width(8.dp))
                                             Text("Target: ${preset.label}")
                                             Spacer(Modifier.width(4.dp))
                                             Icon(RangeIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -789,7 +794,22 @@ fun TargetAnalyzerDialog(
                                         DropdownMenu(expanded = presetMenuOpen, onDismissRequest = { presetMenuOpen = false }) {
                                             TargetPreset.entries.forEach { p ->
                                                 DropdownMenuItem(
-                                                    text = { Text(p.label) },
+                                                    leadingIcon = {
+                                                        TargetPresetIcon(
+                                                            preset = p,
+                                                            modifier = Modifier.size(30.dp)
+                                                        )
+                                                    },
+                                                    text = {
+                                                        Column {
+                                                            Text(p.label, fontWeight = FontWeight.Medium)
+                                                            Text(
+                                                                text = presetVisualSubtitle(p),
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                        }
+                                                    },
                                                     onClick = {
                                                         preset = p
                                                         diameterText = p.defaultDiameterIn.toString()
@@ -885,6 +905,149 @@ fun TargetAnalyzerDialog(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+private fun presetVisualSubtitle(preset: TargetPreset): String = when (preset.geometry) {
+    TargetGeometryType.USPSA_METRIC -> "Tan silhouette • 6\"×11\" rectangular A-box"
+    TargetGeometryType.IDPA_SILHOUETTE -> "Tan silhouette • 8\" round -0 chest zone"
+    TargetGeometryType.NRA_B8 -> "Cream paper • 5.5\" black bullseye (X/10/9/8/7)"
+    TargetGeometryType.SIGHT_IN_GRID -> "1\" square sight-in graph grid"
+    TargetGeometryType.CONCENTRIC_CIRCLE -> if (preset.isSplatterburst) {
+        "Black round target • neon yellow splatter"
+    } else {
+        "Custom round or ruler-calibrated target"
+    }
+}
+
+/**
+ * Miniature recognizable vector thumbnail for each TargetPreset so users can identify
+ * USPSA, IDPA, NRA B-8, 1" Sight-In Grid, and Splatterburst targets at a glance.
+ */
+@Composable
+private fun TargetPresetIcon(
+    preset: TargetPreset,
+    modifier: Modifier = Modifier
+) {
+    Canvas(
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0xFF1A1C20))
+    ) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+        val cy = h / 2f
+        val tan = Color(0xFFCBA678)
+        val tanDark = Color(0xFF6B5335)
+        val cream = Color(0xFFF0ECE1)
+        val charcoal = Color(0xFF141518)
+        val neonYellow = Color(0xFFD9EE3A)
+
+        when (preset.geometry) {
+            TargetGeometryType.USPSA_METRIC,
+            TargetGeometryType.IDPA_SILHOUETTE -> {
+                // Classic octagonal cardboard torso + square head silhouette
+                val silhouette = Path().apply {
+                    moveTo(w * 0.36f, h * 0.08f)
+                    lineTo(w * 0.64f, h * 0.08f)
+                    lineTo(w * 0.64f, h * 0.28f)
+                    lineTo(w * 0.78f, h * 0.28f)
+                    lineTo(w * 0.88f, h * 0.40f)
+                    lineTo(w * 0.88f, h * 0.80f)
+                    lineTo(w * 0.76f, h * 0.93f)
+                    lineTo(w * 0.24f, h * 0.93f)
+                    lineTo(w * 0.12f, h * 0.80f)
+                    lineTo(w * 0.12f, h * 0.40f)
+                    lineTo(w * 0.22f, h * 0.28f)
+                    lineTo(w * 0.36f, h * 0.28f)
+                    close()
+                }
+                drawPath(silhouette, color = tan)
+                drawPath(silhouette, color = tanDark, style = Stroke(width = 1.2f))
+
+                if (preset.geometry == TargetGeometryType.USPSA_METRIC) {
+                    // Rectangular torso A-box + small head A-box
+                    drawRect(
+                        color = tanDark,
+                        topLeft = Offset(w * 0.36f, h * 0.38f),
+                        size = Size(w * 0.28f, h * 0.34f),
+                        style = Stroke(width = 1.4f)
+                    )
+                    drawRect(
+                        color = tanDark,
+                        topLeft = Offset(w * 0.40f, h * 0.13f),
+                        size = Size(w * 0.20f, h * 0.09f),
+                        style = Stroke(width = 1.1f)
+                    )
+                } else {
+                    // Circular 8" chest -0 ring + square head -0 box
+                    drawCircle(
+                        color = tanDark,
+                        radius = w * 0.19f,
+                        center = Offset(cx, h * 0.55f),
+                        style = Stroke(width = 1.5f)
+                    )
+                    drawRect(
+                        color = tanDark,
+                        topLeft = Offset(w * 0.39f, h * 0.11f),
+                        size = Size(w * 0.22f, h * 0.14f),
+                        style = Stroke(width = 1.1f)
+                    )
+                }
+            }
+            TargetGeometryType.NRA_B8 -> {
+                // Cream B-8 paper card with outer rings & solid black 5.5" center bullseye
+                drawRect(color = cream, topLeft = Offset(w * 0.06f, h * 0.06f), size = Size(w * 0.88f, h * 0.88f))
+                drawCircle(color = Color(0xFF8C867B), radius = w * 0.40f, center = Offset(cx, cy), style = Stroke(width = 1f))
+                drawCircle(color = charcoal, radius = w * 0.25f, center = Offset(cx, cy))
+                drawCircle(color = Color.White.copy(alpha = 0.65f), radius = w * 0.14f, center = Offset(cx, cy), style = Stroke(width = 0.9f))
+                drawCircle(color = Color.White.copy(alpha = 0.75f), radius = w * 0.06f, center = Offset(cx, cy), style = Stroke(width = 0.9f))
+            }
+            TargetGeometryType.SIGHT_IN_GRID -> {
+                // White paper with red-orange 1" grid & orange center diamond
+                drawRect(color = cream, topLeft = Offset(w * 0.06f, h * 0.06f), size = Size(w * 0.88f, h * 0.88f))
+                val gridColor = Color(0xFFD84E2A)
+                for (i in 1..4) {
+                    val pos = w * (0.06f + i * 0.176f)
+                    drawLine(gridColor.copy(alpha = 0.65f), Offset(pos, h * 0.06f), Offset(pos, h * 0.94f), strokeWidth = 1f)
+                    drawLine(gridColor.copy(alpha = 0.65f), Offset(w * 0.06f, pos), Offset(w * 0.94f, pos), strokeWidth = 1f)
+                }
+                val diamond = Path().apply {
+                    moveTo(cx, cy - h * 0.15f)
+                    lineTo(cx + w * 0.15f, cy)
+                    lineTo(cx, cy + h * 0.15f)
+                    lineTo(cx - w * 0.15f, cy)
+                    close()
+                }
+                drawPath(diamond, color = Color(0xFFEB5F23))
+            }
+            TargetGeometryType.CONCENTRIC_CIRCLE -> {
+                if (preset.isSplatterburst) {
+                    // Subtle relative sizing so 12" vs 6" vs 2" are distinguishable at a glance
+                    val relScale = when {
+                        preset.defaultDiameterIn >= 10.0 -> 0.43f
+                        preset.defaultDiameterIn >= 7.0 -> 0.39f
+                        preset.defaultDiameterIn >= 5.0 -> 0.35f
+                        preset.defaultDiameterIn >= 3.5 -> 0.31f
+                        else -> 0.27f
+                    }
+                    val r = min(w, h) * relScale
+                    drawCircle(color = charcoal, radius = r, center = Offset(cx, cy))
+                    drawCircle(color = Color(0xFFEBD93B), radius = r, center = Offset(cx, cy), style = Stroke(width = 1.4f))
+                    drawCircle(color = Color(0xFFD93829), radius = r * 0.26f, center = Offset(cx, cy))
+                    // Two tiny chartreuse splatter hits
+                    drawCircle(color = neonYellow, radius = max(1.6f, r * 0.11f), center = Offset(cx + r * 0.38f, cy - r * 0.25f))
+                    drawCircle(color = neonYellow, radius = max(1.6f, r * 0.10f), center = Offset(cx - r * 0.30f, cy + r * 0.32f))
+                } else {
+                    // Custom target reticle
+                    val r = min(w, h) * 0.36f
+                    drawCircle(color = RangeColors.SkyInfo, radius = r, center = Offset(cx, cy), style = Stroke(width = 1.6f))
+                    drawLine(RangeColors.SkyInfo, Offset(cx - r * 1.2f, cy), Offset(cx + r * 1.2f, cy), strokeWidth = 1.2f)
+                    drawLine(RangeColors.SkyInfo, Offset(cx, cy - r * 1.2f), Offset(cx, cy + r * 1.2f), strokeWidth = 1.2f)
                 }
             }
         }
