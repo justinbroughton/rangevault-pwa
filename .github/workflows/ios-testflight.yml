@@ -6,7 +6,7 @@ on:
       mode:
         description: "Run mode: verify-build (compile check, no Apple creds) or testflight (signed upload)"
         required: true
-        default: "verify-build"
+        default: "testflight"
         type: choice
         options:
           - verify-build
