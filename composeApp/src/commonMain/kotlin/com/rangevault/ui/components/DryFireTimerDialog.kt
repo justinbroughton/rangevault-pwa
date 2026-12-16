@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -130,6 +131,9 @@ fun DryFireTimerDialog(
     var micError by remember { mutableStateOf<String?>(null) }
     var lastTestClickFlash by remember { mutableStateOf(false) }
     var testClickCount by remember { mutableIntStateOf(0) }
+    var safetyConfirmed by remember { mutableStateOf(false) }
+    var showSafetyDialog by remember { mutableStateOf(false) }
+    var pendingAfterSafety by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     var phase by remember { mutableStateOf(DryFirePhase.IDLE) }
     var currentRep by remember { mutableIntStateOf(1) }
@@ -299,15 +303,26 @@ fun DryFireTimerDialog(
         }
     }
 
+    fun runAfterSafetyCheck(action: () -> Unit) {
+        if (safetyConfirmed) {
+            action()
+        } else {
+            pendingAfterSafety = action
+            showSafetyDialog = true
+        }
+    }
+
     fun startNewRun() {
-        micTestActive = false
-        micError = null
-        completedReps.clear()
-        currentRep = 1
-        liveElapsedSec = 0.0
-        runStartedMark = TimeSource.Monotonic.markNow()
-        runToken += 1
-        phase = DryFirePhase.STANDBY
+        runAfterSafetyCheck {
+            micTestActive = false
+            micError = null
+            completedReps.clear()
+            currentRep = 1
+            liveElapsedSec = 0.0
+            runStartedMark = TimeSource.Monotonic.markNow()
+            runToken += 1
+            phase = DryFirePhase.STANDBY
+        }
     }
 
     fun stopRun() {
@@ -371,6 +386,43 @@ fun DryFireTimerDialog(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // Persistent Dry-Fire Safety Banner
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = RangeColors.AlertCrimson.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, RangeColors.AlertCrimson.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = RangeIcons.Warning,
+                                contentDescription = null,
+                                tint = RangeColors.AlertCrimson,
+                                modifier = Modifier.size(20.dp).padding(top = 1.dp)
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = tr("DRY-FIRE SAFETY CHECK", "SEGURIDAD EN TIRO EN SECO"),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = RangeColors.AlertCrimson
+                                )
+                                Text(
+                                    text = tr(
+                                        "Verify firearm is completely unloaded (magazine removed, chamber visually & physically empty), remove ALL live ammunition from the room, and aim only at a safe backstop.",
+                                        "Verifica que el arma esté totalmente descargada (cargador fuera, recámara visual y físicamente vacía), retira TODA munición real de la habitación y apunta solo a un respaldo seguro."
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
                     // Big Live Timer Display Card
                     val stageColor = when (phase) {
                         DryFirePhase.STANDBY -> RangeColors.TacticalAmber
@@ -659,8 +711,14 @@ fun DryFireTimerDialog(
                                     if (phase == DryFirePhase.IDLE) {
                                         OutlinedButton(
                                             onClick = {
-                                                micTestActive = !micTestActive
-                                                if (micTestActive) testClickCount = 0
+                                                if (micTestActive) {
+                                                    micTestActive = false
+                                                } else {
+                                                    runAfterSafetyCheck {
+                                                        testClickCount = 0
+                                                        micTestActive = true
+                                                    }
+                                                }
                                             },
                                             shape = RoundedCornerShape(8.dp)
                                         ) {
@@ -900,5 +958,95 @@ fun DryFireTimerDialog(
                 }
             }
         }
+    }
+
+    if (showSafetyDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showSafetyDialog = false
+                pendingAfterSafety = null
+            },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = RangeIcons.Warning,
+                        contentDescription = null,
+                        tint = RangeColors.AlertCrimson,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = tr("Dry-Fire Safety Confirmation", "Confirmación de seguridad"),
+                        color = RangeColors.AlertCrimson,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = tr(
+                            "Before starting dry-fire practice, confirm all three rules:",
+                            "Antes de iniciar el tiro en seco, confirma las tres reglas:"
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = tr(
+                            "1. Magazine is removed and the chamber is visually & physically verified EMPTY.",
+                            "1. Cargador retirado y recámara verificada visual y físicamente VACÍA."
+                        ),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = tr(
+                            "2. ALL live ammunition and loaded magazines are completely out of the room.",
+                            "2. TODA munición real y cargadores abastecidos están fuera de la habitación."
+                        ),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = tr(
+                            "3. Muzzle will remain pointed strictly at a safe backstop at all times.",
+                            "3. El cañón apuntará siempre únicamente hacia un respaldo seguro."
+                        ),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        safetyConfirmed = true
+                        showSafetyDialog = false
+                        val next = pendingAfterSafety
+                        pendingAfterSafety = null
+                        next?.invoke()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RangeColors.SyncEmerald,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text(
+                        text = tr("I Confirm — Firearm & Room Clear", "Confirmo — Arma y sala seguras"),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showSafetyDialog = false
+                        pendingAfterSafety = null
+                    }
+                ) {
+                    Text(tr("Cancel", "Cancelar"))
+                }
+            }
+        )
     }
 }
