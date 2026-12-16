@@ -157,6 +157,7 @@ jobs:
           KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
           printf '%s' "$ASC_PRIVATE_KEY_BASE64" | base64 --decode > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
+          ASC_KEY_PATH="$KEY_PATH" python3 "$GITHUB_WORKSPACE/scripts/asc_dev_cert_cleanup.py" snapshot "$RUNNER_TEMP/pre_dev_certs.json"
 
           ARCHIVE_PATH="$RUNNER_TEMP/RangeVault.xcarchive"
           EXPORT_PATH="$RUNNER_TEMP/RangeVaultExport"
@@ -211,8 +212,15 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 
-      - name: Clean up sensitive temporary files
+      - name: Clean up sensitive temporary files & ephemeral CI cert
         if: always()
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          if [ -f "$KEY_PATH" ] && [ -f "$RUNNER_TEMP/pre_dev_certs.json" ]; then
+            ASC_KEY_PATH="$KEY_PATH" python3 "$GITHUB_WORKSPACE/scripts/asc_dev_cert_cleanup.py" cleanup "$RUNNER_TEMP/pre_dev_certs.json" || true
+          fi
           rm -f iosApp/RangeVault/GoogleService-Info.plist
-          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP"/ExportOptions.plist
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP"/ExportOptions.plist "$RUNNER_TEMP/pre_dev_certs.json"
