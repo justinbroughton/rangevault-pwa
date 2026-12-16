@@ -125,7 +125,10 @@ data class RangeVaultUiState(
     val photoPickerBusy: Boolean = false,
     val photoStatusMessage: String? = null,
     val photoStatusIsError: Boolean = false,
-    val bannerMessage: String? = null
+    val bannerMessage: String? = null,
+    val bannerActionLabel: String? = null,
+    val bannerDurationMs: Long? = null,
+    val bannerSeq: Long = 0L
 ) {
     val isSpanish: Boolean
         get() = appLanguage.resolvesToSpanish(deviceLanguageCode)
@@ -165,6 +168,7 @@ class RangeVaultViewModel(
     private var lastSyncedGeofenceKey: String? = null
     private var pendingDeepLinkSessionId: String? = null
     private var lastSyncedUnfilledNotifJson: String? = null
+    private var pendingBannerAction: (() -> Unit)? = null
 
     init {
         PlatformBridge.requestPersistentStorage { granted ->
@@ -679,9 +683,100 @@ class RangeVaultViewModel(
         _uiState.update { it.copy(isDryFireTimerOpen = true) }
     }
 
-    fun closeDryFireTimer() {
+    fun closeDryFireTimer(elapsedMinutes: Int = 0, firearm: Firearm? = null) {
         PlatformBridge.stopDryFireMicListener()
+        PlatformBridge.stopTimerAudio()
         _uiState.update { it.copy(isDryFireTimerOpen = false) }
+        if (elapsedMinutes > 0) {
+            addDryFireDurationToTodaySession(elapsedMinutes, firearm)
+        }
+    }
+
+    private fun addDryFireDurationToTodaySession(addedMinutes: Int, firearm: Firearm?) {
+        val repo = repository ?: return
+        val safeMinutes = addedMinutes.coerceIn(1, com.rangevault.domain.DryFireTimerEngine.MAX_SESSION_DURATION_MINUTES)
+        val today = PlatformBridge.todayIsoDate()
+        val existingToday = _uiState.value.sessions
+            .filter { it.sessionDate == today && it.sessionType == SessionType.DRY_FIRE }
+            .maxByOrNull { it.updatedAt ?: it.createdAt ?: it.id }
+
+        val activeGun = firearm
+            ?: _uiState.value.firearms.firstOrNull { it.isActive && it.isDefault }
+            ?: _uiState.value.firearms.firstOrNull { it.isActive }
+
+        val targetSession: Session
+        val undoSessionToRestore: Session?
+        val createdSessionIdToDelete: String?
+
+        if (existingToday != null) {
+            targetSession = existingToday.copy(
+                durationMinutes = (existingToday.durationMinutes ?: 0) + safeMinutes
+            )
+            undoSessionToRestore = existingToday
+            createdSessionIdToDelete = null
+        } else {
+            val newId = "sess-${PlatformBridge.generateUuid().take(12)}"
+            val entries = if (activeGun != null) {
+                listOf(
+                    FirearmEntry(
+                        firearmId = activeGun.id,
+                        firearmNameSnapshot = activeGun.name,
+                        roundsFired = 0
+                    )
+                )
+            } else {
+                emptyList()
+            }
+            targetSession = Session(
+                id = newId,
+                sessionDate = today,
+                sessionType = SessionType.DRY_FIRE,
+                rangeId = RangeLocation.HOME_RANGE_ID,
+                location = RangeLocation.HOME_RANGE_NAME,
+                durationMinutes = safeMinutes,
+                totalRounds = 0,
+                firearmIds = activeGun?.let { listOf(it.id) } ?: emptyList(),
+                firearmEntries = entries
+            )
+            undoSessionToRestore = null
+            createdSessionIdToDelete = newId
+        }
+
+        scope.launch {
+            repo.saveSession(targetSession)
+                .onSuccess {
+                    val isEs = _uiState.value.isSpanish
+                    val msg = tr(
+                        isEs,
+                        "Added dry fire time $safeMinutes ${if (safeMinutes == 1) "minute" else "minutes"} to session",
+                        "Se agregó tiempo de tiro en seco: $safeMinutes ${if (safeMinutes == 1) "minuto" else "minutos"} a la sesión"
+                    )
+                    showBanner(
+                        message = msg,
+                        actionLabel = tr(isEs, "Undo", "Deshacer"),
+                        durationMs = 4_000L,
+                        onAction = {
+                            scope.launch {
+                                if (undoSessionToRestore != null) {
+                                    repo.saveSession(undoSessionToRestore)
+                                } else if (createdSessionIdToDelete != null) {
+                                    repo.deleteSession(createdSessionIdToDelete)
+                                }
+                                showBanner(
+                                    message = tr(
+                                        _uiState.value.isSpanish,
+                                        "Undid dry fire time addition.",
+                                        "Se deshizo el tiempo de tiro en seco."
+                                    )
+                                )
+                            }
+                        }
+                    )
+                }
+                .onFailure { err ->
+                    showBanner(err.message ?: "Could not add dry fire time to session.")
+                }
+        }
     }
 
     fun saveDryFireTimerSession(
@@ -693,6 +788,12 @@ class RangeVaultViewModel(
         notes: String?
     ) {
         val repo = repository ?: return
+        val safeMinutes = durationMinutes.coerceIn(0, com.rangevault.domain.DryFireTimerEngine.MAX_SESSION_DURATION_MINUTES)
+        val today = PlatformBridge.todayIsoDate()
+        val existingToday = _uiState.value.sessions
+            .filter { it.sessionDate == today && it.sessionType == SessionType.DRY_FIRE }
+            .maxByOrNull { it.updatedAt ?: it.createdAt ?: it.id }
+
         val activeGun = firearm
             ?: _uiState.value.firearms.firstOrNull { it.isActive && it.isDefault }
             ?: _uiState.value.firearms.firstOrNull { it.isActive }
@@ -722,69 +823,158 @@ class RangeVaultViewModel(
             scoreOrNotes = drillSummaryParts.joinToString(" • ").ifBlank { null }
         )
 
-        val entries = if (activeGun != null) {
-            listOf(
-                FirearmEntry(
-                    firearmId = activeGun.id,
-                    firearmNameSnapshot = activeGun.name,
-                    roundsFired = 0,
-                    drills = listOf(drillEntry)
-                )
-            )
-        } else {
-            emptyList()
-        }
-
-        val sessionNotes = buildString {
+        val sessionNotesLine = buildString {
             append(drillName.ifBlank { "Dry-Fire Par Timer" })
             if (repTimesSec.isNotEmpty()) {
                 append(": ")
                 append(repTimesSec.joinToString(", ") { "${TargetAnalyzer.formatDecimal(it, 2)}s" })
             }
             if (!notes.isNullOrBlank()) {
-                append("\n")
+                append(" (")
                 append(notes.trim())
+                append(")")
             }
         }
 
-        val session = Session(
-            id = "sess-${PlatformBridge.generateUuid().take(12)}",
-            sessionDate = PlatformBridge.todayIsoDate(),
-            sessionType = SessionType.DRY_FIRE,
-            rangeId = RangeLocation.HOME_RANGE_ID,
-            location = RangeLocation.HOME_RANGE_NAME,
-            durationMinutes = durationMinutes.coerceAtLeast(1),
-            totalRounds = 0,
-            firearmIds = activeGun?.let { listOf(it.id) } ?: emptyList(),
-            firearmEntries = entries,
-            notes = sessionNotes
-        )
+        val session: Session
+        val undoRestore: Session?
+        val undoDeleteId: String?
+
+        if (existingToday != null) {
+            val updatedEntries = existingToday.firearmEntries.toMutableList()
+            if (activeGun != null) {
+                val idx = updatedEntries.indexOfFirst { it.firearmId == activeGun.id }
+                if (idx >= 0) {
+                    updatedEntries[idx] = updatedEntries[idx].copy(drills = updatedEntries[idx].drills + drillEntry)
+                } else {
+                    updatedEntries.add(
+                        FirearmEntry(
+                            firearmId = activeGun.id,
+                            firearmNameSnapshot = activeGun.name,
+                            roundsFired = 0,
+                            drills = listOf(drillEntry)
+                        )
+                    )
+                }
+            }
+            val mergedNotes = listOfNotNull(existingToday.notes?.takeIf { it.isNotBlank() }, sessionNotesLine)
+                .joinToString("\n")
+            session = existingToday.copy(
+                durationMinutes = (existingToday.durationMinutes ?: 0) + safeMinutes,
+                firearmIds = updatedEntries.map { it.firearmId }.distinct(),
+                firearmEntries = updatedEntries,
+                notes = mergedNotes
+            )
+            undoRestore = existingToday
+            undoDeleteId = null
+        } else {
+            val newId = "sess-${PlatformBridge.generateUuid().take(12)}"
+            val entries = if (activeGun != null) {
+                listOf(
+                    FirearmEntry(
+                        firearmId = activeGun.id,
+                        firearmNameSnapshot = activeGun.name,
+                        roundsFired = 0,
+                        drills = listOf(drillEntry)
+                    )
+                )
+            } else {
+                emptyList()
+            }
+            session = Session(
+                id = newId,
+                sessionDate = today,
+                sessionType = SessionType.DRY_FIRE,
+                rangeId = RangeLocation.HOME_RANGE_ID,
+                location = RangeLocation.HOME_RANGE_NAME,
+                durationMinutes = safeMinutes.coerceAtLeast(1),
+                totalRounds = 0,
+                firearmIds = activeGun?.let { listOf(it.id) } ?: emptyList(),
+                firearmEntries = entries,
+                notes = sessionNotesLine
+            )
+            undoRestore = null
+            undoDeleteId = newId
+        }
+
+        val addedForToast = if (existingToday != null) safeMinutes else safeMinutes.coerceAtLeast(1)
 
         PlatformBridge.stopDryFireMicListener()
+        PlatformBridge.stopTimerAudio()
         _uiState.update { it.copy(isDryFireTimerOpen = false) }
         scope.launch {
             repo.saveSession(session)
                 .onSuccess {
-                    _uiState.update {
-                        it.copy(
-                            bannerMessage = tr(
-                                it.isSpanish,
-                                "Logged Dry-Fire Timer session at Home.",
-                                "Sesión de tiro en seco guardada en Casa."
-                            )
+                    val isEs = _uiState.value.isSpanish
+                    val msg = if (addedForToast > 0) {
+                        tr(
+                            isEs,
+                            "Added dry fire time $addedForToast ${if (addedForToast == 1) "minute" else "minutes"} to session",
+                            "Se agregó tiempo de tiro en seco: $addedForToast ${if (addedForToast == 1) "minuto" else "minutos"} a la sesión"
                         )
+                    } else {
+                        tr(isEs, "Logged dry-fire drill to Home session.", "Ejercicio de tiro en seco guardado en Casa.")
                     }
+                    showBanner(
+                        message = msg,
+                        actionLabel = tr(isEs, "Undo", "Deshacer"),
+                        durationMs = 4_000L,
+                        onAction = {
+                            scope.launch {
+                                if (undoRestore != null) {
+                                    repo.saveSession(undoRestore)
+                                } else if (undoDeleteId != null) {
+                                    repo.deleteSession(undoDeleteId)
+                                }
+                                showBanner(
+                                    message = tr(
+                                        _uiState.value.isSpanish,
+                                        "Undid dry fire session update.",
+                                        "Se deshizo la actualización de tiro en seco."
+                                    )
+                                )
+                            }
+                        }
+                    )
                 }
                 .onFailure { err ->
-                    _uiState.update {
-                        it.copy(bannerMessage = err.message ?: "Could not save Dry-Fire session.")
-                    }
+                    showBanner(err.message ?: "Could not save Dry-Fire session.")
                 }
         }
     }
 
+    fun showBanner(
+        message: String,
+        actionLabel: String? = null,
+        durationMs: Long? = null,
+        onAction: (() -> Unit)? = null
+    ) {
+        pendingBannerAction = onAction
+        _uiState.update {
+            it.copy(
+                bannerMessage = message,
+                bannerActionLabel = actionLabel,
+                bannerDurationMs = durationMs,
+                bannerSeq = it.bannerSeq + 1L
+            )
+        }
+    }
+
+    fun triggerBannerAction() {
+        val action = pendingBannerAction
+        pendingBannerAction = null
+        action?.invoke()
+    }
+
     fun dismissBanner() {
-        _uiState.update { it.copy(bannerMessage = null) }
+        pendingBannerAction = null
+        _uiState.update {
+            it.copy(
+                bannerMessage = null,
+                bannerActionLabel = null,
+                bannerDurationMs = null
+            )
+        }
     }
 
     fun dismissPhotoStatus() {

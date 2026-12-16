@@ -53,6 +53,30 @@ object DryFireTimerEngine {
         )
     }
 
+    const val MIN_SESSION_DURATION_SECONDS = 30L
+    const val MAX_SESSION_DURATION_MINUTES = 60
+
+    /**
+     * Converts elapsed time inside the Dry-Fire page into billable session minutes:
+     * - Under 30 seconds -> 0 (ignores accidental brief opens)
+     * - 30 seconds or more -> rounded to nearest minute (minimum 1, capped at 60 minutes / 1 hour)
+     */
+    fun computeSessionDurationMinutes(elapsedSeconds: Long): Int {
+        if (elapsedSeconds < MIN_SESSION_DURATION_SECONDS) return 0
+        val rounded = ((elapsedSeconds + 30L) / 60L).toInt()
+        return rounded.coerceIn(1, MAX_SESSION_DURATION_MINUTES)
+    }
+
+    /** Formats elapsed seconds as MM:SS, capped at 60:00 (1 hour). */
+    fun formatElapsedClock(elapsedSeconds: Long): String {
+        val capped = elapsedSeconds.coerceIn(0L, MAX_SESSION_DURATION_MINUTES * 60L)
+        val mins = capped / 60L
+        val secs = capped % 60L
+        val mStr = if (mins < 10L) "0$mins" else "$mins"
+        val sStr = if (secs < 10L) "0$secs" else "$secs"
+        return "$mStr:$sStr"
+    }
+
     fun formatSeconds(sec: Double): String {
         val clamped = sec.coerceAtLeast(0.0)
         val hundredths = (clamped * 100.0).roundToInt()

@@ -36,6 +36,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -96,25 +97,34 @@ fun RangeVaultApp(
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(state.bannerMessage) {
+    LaunchedEffect(state.bannerMessage, state.bannerSeq) {
         val msg = state.bannerMessage ?: return@LaunchedEffect
+        val actionLabel = state.bannerActionLabel
+        val customDurationMs = state.bannerDurationMs
         snackbarHostState.currentSnackbarData?.dismiss()
         val isErrorLike = msg.contains("failed", ignoreCase = true) ||
             msg.contains("could not", ignoreCase = true) ||
             msg.contains("error", ignoreCase = true)
-        val autoDismissMs = if (isErrorLike) 4_000L else 2_500L
+        val autoDismissMs = customDurationMs ?: if (isErrorLike) 4_000L else 2_500L
         val timerJob = launch {
             delay(autoDismissMs)
             snackbarHostState.currentSnackbarData?.dismiss()
         }
         try {
-            snackbarHostState.showSnackbar(
+            val result = snackbarHostState.showSnackbar(
                 message = msg,
+                actionLabel = actionLabel,
                 duration = SnackbarDuration.Indefinite
             )
+            if (result == SnackbarResult.ActionPerformed) {
+                viewModel.triggerBannerAction()
+            }
         } finally {
             timerJob.cancel()
-            viewModel.dismissBanner()
+            // Only clear if another banner wasn't already queued (e.g., by triggerBannerAction)
+            if (viewModel.uiState.value.bannerSeq == state.bannerSeq) {
+                viewModel.dismissBanner()
+            }
         }
     }
 
@@ -151,7 +161,15 @@ fun RangeVaultApp(
                         onCancelGooglePhotos = viewModel::cancelGooglePhotosPicker,
                         onSetDefaultFirearm = viewModel::setDefaultFirearm,
                         onFinishActiveVisit = viewModel::finishActiveVisit,
-                        onSelectHandedness = viewModel::setShooterHandedness
+                        onSelectHandedness = viewModel::setShooterHandedness,
+                        onShowUndoToast = { msg, undoLabel, onUndo ->
+                            viewModel.showBanner(
+                                message = msg,
+                                actionLabel = undoLabel,
+                                durationMs = 4_000L,
+                                onAction = onUndo
+                            )
+                        }
                     )
                     SwipeableSnackbarHost(
                         hostState = snackbarHostState,
@@ -566,7 +584,12 @@ fun RangeVaultApp(
                 if (state.isDryFireTimerOpen) {
                     DryFireTimerDialog(
                         firearms = state.firearms,
-                        onDismiss = viewModel::closeDryFireTimer,
+                        onDismiss = { elapsedMinutes, selectedGun ->
+                            viewModel.closeDryFireTimer(
+                                elapsedMinutes = elapsedMinutes,
+                                firearm = selectedGun
+                            )
+                        },
                         onSaveResult = { res ->
                             viewModel.saveDryFireTimerSession(
                                 firearm = res.firearm,
@@ -620,7 +643,10 @@ private fun SwipeableSnackbarHost(
                 )
                 .clickable { data.dismiss() }
         ) {
-            Snackbar(snackbarData = data)
+            Snackbar(
+                snackbarData = data,
+                actionColor = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }

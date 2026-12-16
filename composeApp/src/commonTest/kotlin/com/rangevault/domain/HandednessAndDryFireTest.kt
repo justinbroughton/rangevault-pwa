@@ -60,4 +60,20 @@ class HandednessAndDryFireTest {
         assertEquals("1.05", DryFireTimerEngine.formatSeconds(1.05))
         assertEquals("0.00", DryFireTimerEngine.formatSeconds(-0.2))
     }
+
+    @Test
+    fun dryFireSessionDurationIgnoresBriefVisitsRoundsAndCapsAtOneHour() {
+        assertEquals(0, DryFireTimerEngine.computeSessionDurationMinutes(0))
+        assertEquals(0, DryFireTimerEngine.computeSessionDurationMinutes(29))
+        assertEquals(1, DryFireTimerEngine.computeSessionDurationMinutes(30))
+        assertEquals(1, DryFireTimerEngine.computeSessionDurationMinutes(89))
+        assertEquals(2, DryFireTimerEngine.computeSessionDurationMinutes(90))
+        assertEquals(15, DryFireTimerEngine.computeSessionDurationMinutes(15 * 60 + 10))
+        assertEquals(60, DryFireTimerEngine.computeSessionDurationMinutes(60 * 60))
+        assertEquals(60, DryFireTimerEngine.computeSessionDurationMinutes(5 * 60 * 60))
+
+        assertEquals("00:00", DryFireTimerEngine.formatElapsedClock(0))
+        assertEquals("04:09", DryFireTimerEngine.formatElapsedClock(249))
+        assertEquals("60:00", DryFireTimerEngine.formatElapsedClock(7200))
+    }
 }

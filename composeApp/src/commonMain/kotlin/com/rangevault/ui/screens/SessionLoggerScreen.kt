@@ -86,7 +86,8 @@ fun SessionLoggerScreen(
     onCancelGooglePhotos: () -> Unit = {},
     onSetDefaultFirearm: (String) -> Unit = {},
     onFinishActiveVisit: (String) -> Unit = {},
-    onSelectHandedness: (ShooterHandedness) -> Unit = {}
+    onSelectHandedness: (ShooterHandedness) -> Unit = {},
+    onShowUndoToast: (message: String, undoLabel: String, onUndo: () -> Unit) -> Unit = { _, _, _ -> }
 ) {
     val isEs = LocalIsSpanish.current
     val activeFirearms = remember(state.firearms) { state.firearms.filter { it.isActive } }
@@ -843,11 +844,29 @@ fun SessionLoggerScreen(
     }
 
     if (showDryFireTimer) {
+        fun applyDryFireElapsedMinutes(addedMinutes: Int) {
+            if (addedMinutes <= 0) return
+            val prevDuration = durationText
+            val currentMin = prevDuration.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
+            durationText = (currentMin + addedMinutes).toString()
+            val toastMsg = tr(
+                isEs,
+                "Added dry fire time $addedMinutes ${if (addedMinutes == 1) "minute" else "minutes"} to session",
+                "Se agregó tiempo de tiro en seco: $addedMinutes ${if (addedMinutes == 1) "minuto" else "minutos"} a la sesión"
+            )
+            onShowUndoToast(toastMsg, tr(isEs, "Undo", "Deshacer")) {
+                durationText = prevDuration
+            }
+        }
+
         DryFireTimerDialog(
             firearms = state.firearms,
             initialFirearmId = entries.firstOrNull()?.firearmId,
             saveButtonLabel = tr("Add Drill to This Session", "Agregar ejercicio a esta sesión"),
-            onDismiss = { showDryFireTimer = false },
+            onDismiss = { elapsedMinutes, _ ->
+                showDryFireTimer = false
+                applyDryFireElapsedMinutes(elapsedMinutes)
+            },
             onSaveResult = { res ->
                 val bestSec = res.repTimesSec.minOrNull()
                 val avgSec = if (res.repTimesSec.isNotEmpty()) res.repTimesSec.average() else null
@@ -887,10 +906,8 @@ fun SessionLoggerScreen(
                         )
                     )
                 }
-                if (durationText.isBlank()) {
-                    durationText = res.durationMinutes.coerceAtLeast(1).toString()
-                }
                 showDryFireTimer = false
+                applyDryFireElapsedMinutes(res.durationMinutes)
             }
         )
     }

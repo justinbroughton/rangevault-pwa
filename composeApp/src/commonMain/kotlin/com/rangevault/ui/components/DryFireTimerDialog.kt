@@ -100,7 +100,7 @@ fun DryFireTimerDialog(
     firearms: List<Firearm>,
     initialFirearmId: String? = null,
     saveButtonLabel: String? = null,
-    onDismiss: () -> Unit,
+    onDismiss: (elapsedMinutes: Int, firearm: Firearm?) -> Unit,
     onSaveResult: (DryFireTimerCompletedResult) -> Unit
 ) {
     val isEs = LocalIsSpanish.current
@@ -147,6 +147,30 @@ fun DryFireTimerDialog(
     var echoIgnoreUntilSec by remember { mutableStateOf(0.22) }
     val completedReps = remember { mutableStateListOf<DryFireRepResult>() }
     var runToken by remember { mutableIntStateOf(0) }
+
+    // Entry-to-exit session duration clock (keeps running on screen dim/lock, capped at 1 hour)
+    val sessionEnteredMark = remember { TimeSource.Monotonic.markNow() }
+    var sessionElapsedSec by remember { mutableStateOf(0L) }
+    var exitCommitted by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            sessionElapsedSec = sessionEnteredMark.elapsedNow().inWholeSeconds
+            delay(1000L)
+        }
+    }
+
+    fun currentBillableMinutes(): Int =
+        DryFireTimerEngine.computeSessionDurationMinutes(sessionEnteredMark.elapsedNow().inWholeSeconds)
+
+    fun dismissWithElapsed() {
+        if (exitCommitted) return
+        exitCommitted = true
+        PlatformBridge.stopDryFireMicListener()
+        PlatformBridge.stopTimerAudio()
+        val gun = activeFirearms.firstOrNull { it.id == selectedFirearmId }
+        onDismiss(currentBillableMinutes(), gun)
+    }
 
     val parsedParSec = if (parTimeEnabled) parTimeText.toDoubleOrNull()?.coerceIn(0.2, 30.0) else null
     val summary = remember(completedReps.toList(), parsedParSec) {
@@ -360,11 +384,7 @@ fun DryFireTimerDialog(
     }
 
     Dialog(
-        onDismissRequest = {
-            PlatformBridge.stopDryFireMicListener()
-            PlatformBridge.stopTimerAudio()
-            onDismiss()
-        },
+        onDismissRequest = { dismissWithElapsed() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
@@ -381,31 +401,55 @@ fun DryFireTimerDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(RangeIcons.Timer, contentDescription = null, tint = RangeColors.SkyInfo, modifier = Modifier.size(22.dp))
                             Column {
                                 Text(
                                     text = tr("Dry-Fire Par Timer", "Temporizador de tiro en seco"),
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
                                 )
                                 Text(
                                     text = if (micEnabled) {
-                                        tr("Mic trigger-click detection • Home", "Detección de clic por micrófono • Casa")
+                                        tr("Mic click stop • Home", "Detección de clic • Casa")
                                     } else {
-                                        tr("Par-Time-Only mode (no mic) • Home", "Modo solo tiempo Par (sin mic) • Casa")
+                                        tr("Par-Time-Only • Home", "Solo tiempo Par • Casa")
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
                                 )
                             }
                         }
-                        IconButton(onClick = {
-                            PlatformBridge.stopDryFireMicListener()
-                            PlatformBridge.stopTimerAudio()
-                            onDismiss()
-                        }) {
-                            Icon(RangeIcons.Close, contentDescription = tr("Close", "Cerrar"))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            val isCapped = sessionElapsedSec >= DryFireTimerEngine.MAX_SESSION_DURATION_MINUTES * 60L
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = RangeColors.SkyInfo.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = DryFireTimerEngine.formatElapsedClock(sessionElapsedSec) +
+                                        if (isCapped) " max" else "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = RangeColors.SkyInfo,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            IconButton(onClick = { dismissWithElapsed() }) {
+                                Icon(RangeIcons.Close, contentDescription = tr("Close", "Cerrar"))
+                            }
                         }
                     }
                 }
@@ -661,11 +705,11 @@ fun DryFireTimerDialog(
                                 if (phase == DryFirePhase.DONE || phase == DryFirePhase.IDLE) {
                                     Button(
                                         onClick = {
+                                            if (exitCommitted) return@Button
+                                            exitCommitted = true
                                             PlatformBridge.stopDryFireMicListener()
                                             PlatformBridge.stopTimerAudio()
-                                            val elapsedMins = runStartedMark?.let {
-                                                ceil(it.elapsedNow().inWholeSeconds / 60.0).toInt().coerceAtLeast(1)
-                                            } ?: 1
+                                            val elapsedMins = currentBillableMinutes()
                                             val gun = activeFirearms.firstOrNull { it.id == selectedFirearmId }
                                             onSaveResult(
                                                 DryFireTimerCompletedResult(
