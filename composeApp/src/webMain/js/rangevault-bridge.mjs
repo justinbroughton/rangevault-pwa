@@ -1745,7 +1745,7 @@ export function playTimerTone(frequencyHz, durationMs) {
     const safeFreq = Math.max(300, Math.min(6000, Number(frequencyHz) || 2400));
     const safeMs = Math.max(40, Math.min(1200, Number(durationMs) || 200));
     const safeSec = safeMs / 1000;
-    dryFireToneBlankingUntilMs = Math.max(dryFireToneBlankingUntilMs, Date.now() + safeMs + 300);
+    dryFireToneBlankingUntilMs = Math.max(dryFireToneBlankingUntilMs, Date.now() + safeMs + 450);
     const now = dryFireToneCtx.currentTime;
     const osc = dryFireToneCtx.createOscillator();
     const gain = dryFireToneCtx.createGain();
@@ -1802,24 +1802,30 @@ export function startDryFireMicListener(sensitivity, onLevel, onClickDetected, o
         analyser.getFloatTimeDomainData(buf);
         let peak = 0;
         let hfPeak = 0;
+        let sumSq = 0;
         let prev = buf[0] || 0;
         for (let i = 0; i < buf.length; i++) {
           const s = buf[i];
           const a = Math.abs(s);
           if (a > peak) peak = a;
+          sumSq += s * s;
           const d = Math.abs(s - prev);
           if (d > hfPeak) hfPeak = d;
           prev = s;
         }
+        const rms = Math.max(1e-5, Math.sqrt(sumSq / buf.length));
+        const crestFactor = peak / rms;
         const signal = Math.max(peak * 0.65, hfPeak * 0.85);
         const now = Date.now();
         if (now < dryFireToneBlankingUntilMs) return;
         const sens = dryFireMicSensitivity;
-        const minAbs = 0.020 + (1 - sens) * 0.22;
-        const minRatio = 2.0 + (1 - sens) * 4.5;
+        const minAbs = 0.025 + (1 - sens) * 0.22;
+        const minRatio = 2.2 + (1 - sens) * 4.5;
 
-        if (now - startedAt > 200 &&
-            now - lastTriggerAt > 220 &&
+        // Impulsive click check rejects pure speaker tones & room reverb (crest ~1.4-1.9)
+        if (now - startedAt > 250 &&
+            now - lastTriggerAt > 250 &&
+            crestFactor >= 2.35 &&
             signal >= minAbs &&
             signal >= noiseFloor * minRatio) {
           lastTriggerAt = now;

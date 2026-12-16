@@ -511,7 +511,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
     func playTimerTone(frequencyHz: Int32, durationMs: Int32) {
         let safeFreq = Double(max(300, min(6000, Int(frequencyHz))))
         let safeDurSec = Double(max(40, min(1200, Int(durationMs)))) / 1000.0
-        toneBlankingUntil = max(toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.30)
+        toneBlankingUntil = max(toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.45)
         ioQueue.async {
             self.ensureDryFireAudioSession()
             let sampleRate: Double = 44100.0
@@ -549,7 +549,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
             }
             player.stop()
             player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
-            self.toneBlankingUntil = max(self.toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.30)
+            self.toneBlankingUntil = max(self.toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.45)
             player.play()
         }
     }
@@ -592,33 +592,39 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
                 self.micLastTriggerAt = 0
                 self.micLastLevelAt = 0
 
-                input.installTap(onBus: 0, bufferSize: 512, format: format) { [weak self] buffer, _ in
+                input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
                     guard let self, self.micRunning, let ch = buffer.floatChannelData?[0] else { return }
                     let n = Int(buffer.frameLength)
                     if n <= 0 { return }
 
                     var peak: Float = 0
                     var hfPeak: Float = 0
+                    var sumSq: Float = 0
                     var prev = self.micPrevSample
                     for i in 0..<n {
                         let s = ch[i]
                         let a = abs(s)
                         if a > peak { peak = a }
+                        sumSq += s * s
                         let d = abs(s - prev)
                         if d > hfPeak { hfPeak = d }
                         prev = s
                     }
                     self.micPrevSample = prev
 
+                    let rms = max(1e-5, sqrt(sumSq / Float(n)))
+                    let crestFactor = peak / rms
                     let signal = max(peak * 0.65, hfPeak * 0.85)
                     let now = ProcessInfo.processInfo.systemUptime
                     if now < self.toneBlankingUntil { return }
                     let sens = max(0.0, min(1.0, self.micSensitivity))
-                    let minAbs: Float = 0.020 + (1.0 - sens) * 0.22
-                    let minRatio: Float = 2.0 + (1.0 - sens) * 4.5
+                    let minAbs: Float = 0.025 + (1.0 - sens) * 0.22
+                    let minRatio: Float = 2.2 + (1.0 - sens) * 4.5
 
-                    if (now - self.micStartedAt) > 0.20 &&
-                        (now - self.micLastTriggerAt) > 0.22 &&
+                    // Impulsive click check rejects pure speaker tones & reverb (crest ~1.4-1.9)
+                    if (now - self.micStartedAt) > 0.25 &&
+                        (now - self.micLastTriggerAt) > 0.25 &&
+                        crestFactor >= 2.35 &&
                         signal >= minAbs &&
                         signal >= self.micNoiseFloor * minRatio {
                         self.micLastTriggerAt = now

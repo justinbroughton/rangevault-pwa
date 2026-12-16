@@ -170,9 +170,7 @@ fun DryFireTimerDialog(
             )
         )
         liveElapsedSec = safeElapsed
-        if (byMic) {
-            PlatformBridge.playTimerTone(1650, 70)
-        }
+        // Silent instant stop on click (just like real shot timers — avoids any confusing extra beep)
         if (currentRep >= targetReps) {
             phase = DryFirePhase.DONE
             PlatformBridge.stopDryFireMicListener()
@@ -251,9 +249,9 @@ fun DryFireTimerDialog(
                 }
                 delay(waitMs)
                 if (phase == DryFirePhase.STANDBY) {
-                    // Start tone (2400 Hz crisp shot-timer beep) + blanking window so speaker echo cannot trigger
-                    echoIgnoreUntilSec = 0.36
-                    PlatformBridge.playTimerTone(2400, 140)
+                    // Start tone (2400 Hz crisp high shot-timer beep) + generous blanking window
+                    echoIgnoreUntilSec = 0.45
+                    PlatformBridge.playTimerTone(2400, 120)
                     repStartedMark = TimeSource.Monotonic.markNow()
                     phase = DryFirePhase.RUNNING
                 }
@@ -272,8 +270,8 @@ fun DryFireTimerDialog(
                     liveElapsedSec = elapsed
                     if (par != null && !parBeepedThisRep && elapsed >= par) {
                         parBeepedThisRep = true
-                        echoIgnoreUntilSec = elapsed + 0.50
-                        PlatformBridge.playTimerTone(1800, 200)
+                        echoIgnoreUntilSec = elapsed + 0.55
+                        PlatformBridge.playTimerTone(1350, 220)
                         if (!micEnabled) {
                             recordCurrentRep(par, byMic = false)
                             break
@@ -499,10 +497,19 @@ fun DryFireTimerDialog(
                             } else if (parsedParSec != null) {
                                 Text(
                                     text = tr(
-                                        "Par target: ${DryFireTimerEngine.formatSeconds(parsedParSec)}s",
-                                        "Tiempo Par: ${DryFireTimerEngine.formatSeconds(parsedParSec)}s"
+                                        "Par target: ${DryFireTimerEngine.formatSeconds(parsedParSec)}s  •  High beep = GO • Low beep = Par up",
+                                        "Objetivo Par: ${DryFireTimerEngine.formatSeconds(parsedParSec)}s  •  Tono alto = YA • Tono bajo = Fin Par"
                                     ),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Text(
+                                    text = tr(
+                                        "High beep = GO (draw & dry-fire)",
+                                        "Tono alto = YA (desenfunda y acciona el gatillo)"
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }

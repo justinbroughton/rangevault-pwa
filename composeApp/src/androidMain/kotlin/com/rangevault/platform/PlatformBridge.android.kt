@@ -55,6 +55,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 actual object PlatformBridge {
     private const val FIRESTORE_CACHE_BYTES = 100L * 1024L * 1024L
@@ -415,8 +416,8 @@ actual object PlatformBridge {
     actual fun playTimerTone(frequencyHz: Int, durationMs: Int) {
         val safeFreq = frequencyHz.coerceIn(300, 6000)
         val safeDurMs = durationMs.coerceIn(40, 1200)
-        // Blank mic click detection while our own speaker tone + room reverb rings out
-        toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 300L)
+        // Blank mic click detection while our own speaker tone + OS output latency + room reverb rings out
+        toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 450L)
         Thread {
             runCatching {
                 val sampleRate = 44100
@@ -451,9 +452,9 @@ actual object PlatformBridge {
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .build()
                 track.write(pcm, 0, pcm.size)
-                toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 300L)
+                toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 450L)
                 track.play()
-                Thread.sleep(safeDurMs.toLong() + 60L)
+                Thread.sleep(safeDurMs.toLong() + 120L)
                 runCatching { track.stop() }
                 runCatching { track.release() }
             }
@@ -502,7 +503,7 @@ actual object PlatformBridge {
                         return@Thread
                     }
 
-                    val chunk = ShortArray(512) // ~11.6 ms chunks at 44.1 kHz
+                    val chunk = ShortArray(1024) // ~23.2 ms chunks at 44.1 kHz
                     var noiseFloor = 0.025f
                     var prevSample = 0f
                     val startedAt = System.currentTimeMillis()
@@ -517,25 +518,32 @@ actual object PlatformBridge {
 
                             var peak = 0f
                             var hfPeak = 0f
+                            var sumSq = 0.0
                             for (i in 0 until read) {
                                 val s = chunk[i] / 32768f
                                 val a = abs(s)
                                 if (a > peak) peak = a
+                                sumSq += (s * s).toDouble()
                                 val d = abs(s - prevSample)
                                 if (d > hfPeak) hfPeak = d
                                 prevSample = s
                             }
+                            val rms = sqrt(sumSq / read).toFloat().coerceAtLeast(1e-5f)
+                            val crestFactor = peak / rms
                             val signal = max(peak * 0.65f, hfPeak * 0.85f)
                             val now = System.currentTimeMillis()
                             if (now < toneBlankingUntilMs) {
                                 continue
                             }
                             val sens = activeMicSensitivity.coerceIn(0f, 1f)
-                            val minAbs = 0.020f + (1f - sens) * 0.22f
-                            val minRatio = 2.0f + (1f - sens) * 4.5f
+                            val minAbs = 0.025f + (1f - sens) * 0.22f
+                            val minRatio = 2.2f + (1f - sens) * 4.5f
 
-                            if (now - startedAt > 200L &&
-                                now - lastTriggerAt > 220L &&
+                            // Impulsive click check: pure speaker tones & room reverb have crestFactor ~1.4-1.9,
+                            // whereas a dry-fire striker/hammer click has a sharp spike (crestFactor >= 2.35).
+                            if (now - startedAt > 250L &&
+                                now - lastTriggerAt > 250L &&
+                                crestFactor >= 2.35f &&
                                 signal >= minAbs &&
                                 signal >= noiseFloor * minRatio
                             ) {
