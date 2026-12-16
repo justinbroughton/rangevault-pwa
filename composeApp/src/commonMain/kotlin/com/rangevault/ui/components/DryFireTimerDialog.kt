@@ -177,9 +177,11 @@ fun DryFireTimerDialog(
         DryFireTimerEngine.summarizeReps(completedReps.toList(), parsedParSec)
     }
 
-    // Always clean up microphone & tone audio hardware when dialog closes
+    // Keep the screen awake while Dry-Fire Timer is open; always clean up audio & wake lock on close
     DisposableEffect(Unit) {
+        PlatformBridge.setKeepScreenOn(true)
         onDispose {
+            PlatformBridge.setKeepScreenOn(false)
             PlatformBridge.stopDryFireMicListener()
             PlatformBridge.stopTimerAudio()
         }

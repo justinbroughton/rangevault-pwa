@@ -826,6 +826,12 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
         }
     }
 
+    func updateKeepScreenOn(enabled: Bool) {
+        DispatchQueue.main.async {
+            UIApplication.shared.isIdleTimerDisabled = enabled
+        }
+    }
+
     // MARK: - Firestore Real-Time Subscriptions
 
     func subscribeFirearms(userId: String, onUpdateJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) -> () -> Void {

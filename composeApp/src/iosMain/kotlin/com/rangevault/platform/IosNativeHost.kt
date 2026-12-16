@@ -41,6 +41,7 @@ interface IosNativeHost {
         onError: (String) -> Unit
     )
     fun stopDryFireMicListener()
+    fun updateKeepScreenOn(enabled: Boolean)
 
     fun subscribeFirearms(userId: String, onUpdateJson: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeRanges(userId: String, onUpdateJson: (String) -> Unit, onError: (String) -> Unit): () -> Unit

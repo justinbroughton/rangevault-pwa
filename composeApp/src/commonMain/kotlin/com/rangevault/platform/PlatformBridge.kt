@@ -132,6 +132,7 @@ expect object PlatformBridge {
         onError: (String) -> Unit
     )
     fun stopDryFireMicListener()
+    fun setKeepScreenOn(enabled: Boolean)
 
     // Firebase Firestore real-time listeners & WriteBatch operations
     fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit

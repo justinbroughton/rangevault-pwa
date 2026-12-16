@@ -279,6 +279,10 @@ actual object PlatformBridge {
         host()?.stopDryFireMicListener()
     }
 
+    actual fun setKeepScreenOn(enabled: Boolean) {
+        host()?.updateKeepScreenOn(enabled)
+    }
+
     actual fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
         return host()?.subscribeFirearms(userId, onUpdate, onError) ?: {}
     }

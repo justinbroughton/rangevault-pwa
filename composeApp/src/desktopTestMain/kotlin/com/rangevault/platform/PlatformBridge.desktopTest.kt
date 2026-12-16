@@ -69,6 +69,7 @@ actual object PlatformBridge {
         onError: (String) -> Unit
     ) {}
     actual fun stopDryFireMicListener() {}
+    actual fun setKeepScreenOn(enabled: Boolean) {}
 
     actual fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
     actual fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}

@@ -1900,3 +1900,24 @@ export function stopDryFireMicListener() {
     dryFireMicCtx = null;
   }
 }
+
+let screenWakeLock = null;
+
+export function setKeepScreenOn(enabled) {
+  if (typeof navigator === "undefined" || !navigator.wakeLock) return;
+  if (enabled) {
+    if (screenWakeLock) return;
+    navigator.wakeLock.request("screen")
+      .then((sentinel) => {
+        screenWakeLock = sentinel;
+        sentinel.addEventListener("release", () => {
+          if (screenWakeLock === sentinel) screenWakeLock = null;
+        });
+      })
+      .catch(() => {});
+  } else if (screenWakeLock) {
+    const sentinel = screenWakeLock;
+    screenWakeLock = null;
+    try { sentinel.release().catch(() => {}); } catch (_) {}
+  }
+}

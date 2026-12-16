@@ -40,6 +40,7 @@ private external object NativeRangeBridge {
     fun playTimerTone(frequencyHz: Int, durationMs: Int, onStarted: () -> Unit)
     fun startDryFireMicListener(sensitivity: Double, onLevel: (Double) -> Unit, onClickDetected: () -> Unit, onError: (String) -> Unit)
     fun stopDryFireMicListener()
+    fun setKeepScreenOn(enabled: Boolean)
     fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
@@ -214,6 +215,7 @@ actual object PlatformBridge {
         onError
     )
     actual fun stopDryFireMicListener() = NativeRangeBridge.stopDryFireMicListener()
+    actual fun setKeepScreenOn(enabled: Boolean) = NativeRangeBridge.setKeepScreenOn(enabled)
 
     actual fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
         NativeRangeBridge.subscribeFirearms(userId, onUpdate, onError)

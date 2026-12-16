@@ -10,6 +10,7 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.Process
 import android.util.Base64
+import android.view.WindowManager
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.credentials.ClearCredentialStateRequest
@@ -740,6 +741,17 @@ actual object PlatformBridge {
     actual fun stopDryFireMicListener() {
         micRunning.set(false)
         micThread = null
+    }
+
+    actual fun setKeepScreenOn(enabled: Boolean) {
+        AndroidHostBridge.runOnMain {
+            val window = AndroidHostBridge.currentActivity()?.window ?: return@runOnMain
+            if (enabled) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
     }
 
     // --- Real-time Firestore Listeners ---
