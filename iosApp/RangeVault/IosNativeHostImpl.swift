@@ -270,6 +270,29 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
     }
 
     func signInWithGoogle(onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
+        performGoogleSignIn(hintEmail: nil, onCredential: { [weak self] credential in
+            Auth.auth().signIn(with: credential) { _, authError in
+                DispatchQueue.main.async {
+                    if let nsErr = authError as NSError?,
+                       nsErr.code == AuthErrorCode.accountExistsWithDifferentCredential.rawValue,
+                       let self {
+                        let pending = (nsErr.userInfo[AuthErrorUserInfoUpdatedCredentialKey] as? AuthCredential) ?? credential
+                        self.linkPendingCredentialViaApple(pending, onSuccess: onSuccess, onError: onError)
+                    } else if let authError {
+                        onError(authError.localizedDescription)
+                    } else {
+                        onSuccess()
+                    }
+                }
+            }
+        }, onError: onError)
+    }
+
+    private func performGoogleSignIn(
+        hintEmail: String?,
+        onCredential: @escaping (AuthCredential) -> Void,
+        onError: @escaping (String) -> Void
+    ) {
         DispatchQueue.main.async {
             guard self.isFirebaseConfigured(), let clientID = FirebaseApp.app()?.options.clientID else {
                 onError("Firebase is not configured. Drop GoogleService-Info.plist into iosApp/RangeVault/ and rebuild.")
@@ -281,7 +304,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
             }
 
             GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
-            GIDSignIn.sharedInstance.signIn(withPresenting: presenter) { result, error in
+            GIDSignIn.sharedInstance.signIn(withPresenting: presenter, hint: hintEmail) { result, error in
                 if let error = error as NSError? {
                     if error.code == GIDSignInError.canceled.rawValue {
                         DispatchQueue.main.async { onError("Google Sign-In was cancelled.") }
@@ -296,17 +319,62 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
                 }
                 let accessToken = result?.user.accessToken.tokenString ?? ""
                 let credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: accessToken)
-                Auth.auth().signIn(with: credential) { _, authError in
+                onCredential(credential)
+            }
+        }
+    }
+
+    private func linkPendingAppleCredentialViaGoogle(
+        _ appleCredential: AuthCredential,
+        hintEmail: String?,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        performGoogleSignIn(hintEmail: hintEmail, onCredential: { googleCred in
+            Auth.auth().signIn(with: googleCred) { authResult, signInErr in
+                if let signInErr {
+                    DispatchQueue.main.async { onError(signInErr.localizedDescription) }
+                    return
+                }
+                guard let user = authResult?.user else {
+                    DispatchQueue.main.async { onError("Could not verify existing Google account for linking.") }
+                    return
+                }
+                user.link(with: appleCredential) { _, linkErr in
                     DispatchQueue.main.async {
-                        if let authError {
-                            onError(authError.localizedDescription)
+                        if let nsLinkErr = linkErr as NSError?,
+                           nsLinkErr.code != AuthErrorCode.providerAlreadyLinked.rawValue {
+                            onError("Signed into Google, but could not link Apple Sign-In: \(nsLinkErr.localizedDescription)")
                         } else {
                             onSuccess()
                         }
                     }
                 }
             }
-        }
+        }, onError: onError)
+    }
+
+    private func linkPendingCredentialViaApple(
+        _ googleCredential: AuthCredential,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        signInWithApple(onSuccess: {
+            guard let user = Auth.auth().currentUser else {
+                onError("Could not verify existing Apple account for linking.")
+                return
+            }
+            user.link(with: googleCredential) { _, linkErr in
+                DispatchQueue.main.async {
+                    if let nsLinkErr = linkErr as NSError?,
+                       nsLinkErr.code != AuthErrorCode.providerAlreadyLinked.rawValue {
+                        onError("Signed into Apple, but could not link Google Sign-In: \(nsLinkErr.localizedDescription)")
+                    } else {
+                        onSuccess()
+                    }
+                }
+            }
+        }, onError: onError)
     }
 
     func signInWithApple(onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
@@ -359,9 +427,21 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
             rawNonce: nonce,
             fullName: appleCred.fullName
         )
-        Auth.auth().signIn(with: firebaseCred) { _, err in
+        Auth.auth().signIn(with: firebaseCred) { [weak self] _, err in
             DispatchQueue.main.async {
-                if let err {
+                if let nsErr = err as NSError?,
+                   nsErr.code == AuthErrorCode.accountExistsWithDifferentCredential.rawValue,
+                   let self {
+                    // Existing Google account uses this email — verify Google once and link Apple to the same UID
+                    let pendingCred = (nsErr.userInfo[AuthErrorUserInfoUpdatedCredentialKey] as? AuthCredential) ?? firebaseCred
+                    let hintEmail = (nsErr.userInfo[AuthErrorUserInfoEmailKey] as? String) ?? appleCred.email
+                    self.linkPendingAppleCredentialViaGoogle(
+                        pendingCred,
+                        hintEmail: hintEmail,
+                        onSuccess: cb.onSuccess,
+                        onError: cb.onError
+                    )
+                } else if let err {
                     cb.onError(err.localizedDescription)
                 } else {
                     cb.onSuccess()
