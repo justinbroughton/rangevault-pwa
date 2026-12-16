@@ -40,3 +40,7 @@ iosApp/RangeVault.xcodeproj/xcuserdata/
 iosApp/RangeVault.xcodeproj/project.xcworkspace/xcuserdata/
 *.mobileprovision
 *.p12
+
+# Local Appium E2E test configuration & credentials (never commit)
+e2eAppium/local-test.properties
+e2eAppium/screenshots/

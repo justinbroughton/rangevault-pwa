@@ -1,0 +1,68 @@
+package com.rangevault.e2e.config
+
+import io.appium.java_client.AppiumDriver
+import io.appium.java_client.android.AndroidDriver
+import io.appium.java_client.android.options.UiAutomator2Options
+import io.appium.java_client.ios.IOSDriver
+import io.appium.java_client.ios.options.XCUITestOptions
+import java.net.URI
+import java.time.Duration
+
+object DriverFactory {
+
+    fun createDriver(config: TestConfig): AppiumDriver {
+        val serverUrl = URI.create(config.appiumUrl).toURL()
+        return when (config.platform) {
+            TargetPlatform.ANDROID -> createAndroidDriver(serverUrl, config)
+            TargetPlatform.IOS -> createIosDriver(serverUrl, config)
+        }
+    }
+
+    private fun createAndroidDriver(serverUrl: java.net.URL, config: TestConfig): AndroidDriver {
+        val options = UiAutomator2Options()
+            .setPlatformName("Android")
+            .setAutomationName("UiAutomator2")
+            .setDeviceName(config.androidDeviceName)
+            .setAppPackage(config.androidAppPackage)
+            .setAppActivity(config.androidAppActivity)
+            .setAutoGrantPermissions(true)
+            .setNoReset(config.noReset)
+            .setNewCommandTimeout(Duration.ofSeconds(120))
+            .amend("appium:disableIdLocatorAutocompletion", true)
+
+        if (config.androidUdid.isNotBlank()) {
+            options.setUdid(config.androidUdid)
+        }
+        val apk = config.resolvedAndroidApk
+        if (apk != null) {
+            options.setApp(apk.absolutePath)
+        }
+        return AndroidDriver(serverUrl, options)
+    }
+
+    private fun createIosDriver(serverUrl: java.net.URL, config: TestConfig): IOSDriver {
+        val options = XCUITestOptions()
+            .setPlatformName("iOS")
+            .setAutomationName("XCUITest")
+            .setDeviceName(config.iosDeviceName)
+            .setBundleId(config.iosBundleId)
+            .setNoReset(config.noReset)
+            .setNewCommandTimeout(Duration.ofSeconds(120))
+            .amend("appium:autoAcceptAlerts", false)
+
+        if (config.iosUdid.isNotBlank()) {
+            options.setUdid(config.iosUdid)
+        }
+        if (config.iosPlatformVersion.isNotBlank()) {
+            options.setPlatformVersion(config.iosPlatformVersion)
+        }
+        if (config.iosAppPath.isNotBlank()) {
+            options.setApp(config.iosAppPath)
+        }
+        if (config.iosXcodeOrgId.isNotBlank()) {
+            options.amend("appium:xcodeOrgId", config.iosXcodeOrgId)
+            options.amend("appium:xcodeSigningId", config.iosXcodeSigningId)
+        }
+        return IOSDriver(serverUrl, options)
+    }
+}

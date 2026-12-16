@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,6 +68,8 @@ import com.rangevault.i18n.LocalIsSpanish
 import com.rangevault.i18n.tr
 import com.rangevault.model.Firearm
 import com.rangevault.platform.PlatformBridge
+import com.rangevault.ui.TestTags
+import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
 import kotlinx.coroutines.CompletableDeferred
@@ -390,7 +393,7 @@ fun DryFireTimerDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
+            modifier = Modifier.fillMaxSize().padding(12.dp).enableTestTagsAsResourceId(),
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.background,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
@@ -449,7 +452,10 @@ fun DryFireTimerDialog(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
-                            IconButton(onClick = { dismissWithElapsed() }) {
+                            IconButton(
+                                onClick = { dismissWithElapsed() },
+                                modifier = Modifier.testTag(TestTags.DRY_FIRE_CLOSE_BTN)
+                            ) {
                                 Icon(RangeIcons.Close, contentDescription = tr("Close", "Cerrar"))
                             }
                         }
@@ -602,7 +608,7 @@ fun DryFireTimerDialog(
                                     DryFirePhase.IDLE, DryFirePhase.DONE -> {
                                         Button(
                                             onClick = { startNewRun() },
-                                            modifier = Modifier.weight(1f).height(48.dp),
+                                            modifier = Modifier.weight(1f).height(48.dp).testTag(TestTags.DRY_FIRE_START_BTN),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
                                             Text(
@@ -621,7 +627,7 @@ fun DryFireTimerDialog(
                                                 val elapsed = repStartedMark?.elapsedNow()?.inWholeMilliseconds?.div(1000.0) ?: liveElapsedSec
                                                 recordCurrentRep(elapsed, byMic = false)
                                             },
-                                            modifier = Modifier.weight(1f).height(48.dp),
+                                            modifier = Modifier.weight(1f).height(48.dp).testTag(TestTags.DRY_FIRE_STOP_REP_BTN),
                                             shape = RoundedCornerShape(12.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = RangeColors.SyncEmerald)
                                         ) {
@@ -629,7 +635,7 @@ fun DryFireTimerDialog(
                                         }
                                         OutlinedButton(
                                             onClick = { stopRun() },
-                                            modifier = Modifier.height(48.dp),
+                                            modifier = Modifier.height(48.dp).testTag(TestTags.DRY_FIRE_END_BTN),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
                                             Text(tr("End", "Fin"))
@@ -724,7 +730,7 @@ fun DryFireTimerDialog(
                                                 )
                                             )
                                         },
-                                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                                        modifier = Modifier.fillMaxWidth().height(46.dp).testTag(TestTags.DRY_FIRE_SAVE_SESSION_BTN),
                                         shape = RoundedCornerShape(10.dp)
                                     ) {
                                         Icon(RangeIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -771,6 +777,7 @@ fun DryFireTimerDialog(
                                 }
                                 Switch(
                                     checked = micEnabled,
+                                    modifier = Modifier.testTag(TestTags.DRY_FIRE_MIC_SWITCH),
                                     onCheckedChange = { enabled ->
                                         micEnabled = enabled
                                         if (!enabled) {
@@ -1049,6 +1056,7 @@ fun DryFireTimerDialog(
 
     if (showSafetyDialog) {
         AlertDialog(
+            modifier = Modifier.enableTestTagsAsResourceId(),
             onDismissRequest = {
                 showSafetyDialog = false
                 pendingAfterSafety = null
@@ -1106,6 +1114,7 @@ fun DryFireTimerDialog(
             },
             confirmButton = {
                 Button(
+                    modifier = Modifier.testTag(TestTags.DRY_FIRE_SAFETY_CONFIRM_BTN),
                     onClick = {
                         safetyConfirmed = true
                         showSafetyDialog = false
@@ -1126,6 +1135,7 @@ fun DryFireTimerDialog(
             },
             dismissButton = {
                 TextButton(
+                    modifier = Modifier.testTag(TestTags.DRY_FIRE_SAFETY_CANCEL_BTN),
                     onClick = {
                         showSafetyDialog = false
                         pendingAfterSafety = null

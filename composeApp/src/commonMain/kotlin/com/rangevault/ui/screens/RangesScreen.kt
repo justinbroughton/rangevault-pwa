@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,8 @@ import com.rangevault.model.RangeLocation
 import com.rangevault.model.SessionType
 import com.rangevault.platform.RangeSearchResult
 import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.TestTags
+import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.CoachArrowDirection
 import com.rangevault.ui.components.CoachmarkBubble
 import com.rangevault.ui.icons.RangeIcons
@@ -131,7 +134,8 @@ fun RangesScreen(
                     Button(
                         onClick = { showAddDialog = true },
                         shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.testTag(TestTags.RANGE_ADD_BTN)
                     ) {
                         Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(5.dp))
@@ -653,6 +657,7 @@ private fun RangeEditorDialog(
     }
 
     AlertDialog(
+        modifier = Modifier.enableTestTagsAsResourceId(),
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -686,7 +691,7 @@ private fun RangeEditorDialog(
                         },
                         label = { Text(tr("Range Name *", "Nombre del campo *")) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.RANGE_NAME_INPUT)
                     )
 
                     HorizontalDivider()
@@ -910,13 +915,14 @@ private fun RangeEditorDialog(
                     onValueChange = { notes = it },
                     label = { Text(tr("Notes (bay distances, hours, membership)", "Notas (distancias, horarios, membresía)")) },
                     minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag(TestTags.RANGE_NOTES_INPUT)
                 )
             }
         },
         confirmButton = {
             Button(
                 enabled = !savingWithGeocode,
+                modifier = Modifier.testTag(TestTags.RANGE_SAVE_BTN),
                 onClick = {
                     if (!isHome && name.isBlank()) {
                         errorMessage = tr(isEs, "Range name is required.", "El nombre del campo es obligatorio.")
@@ -957,7 +963,10 @@ private fun RangeEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("Cancel", "Cancelar")) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag(TestTags.RANGE_CANCEL_BTN)
+            ) { Text(tr("Cancel", "Cancelar")) }
         }
     )
 }

@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rangevault.csv.CsvEngine
@@ -56,6 +57,8 @@ import com.rangevault.i18n.localizedLabel
 import com.rangevault.i18n.tr
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.TestTags
+import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
 
@@ -459,13 +462,15 @@ fun DataImportExportScreen(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = { onOpenUrl("https://range-vault.web.app/privacy") },
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag(TestTags.DATA_PRIVACY_BTN)
                         ) {
                             Text(tr("Privacy Policy", "Política de privacidad"))
                         }
                         OutlinedButton(
                             onClick = { onOpenUrl("https://range-vault.web.app/support") },
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag(TestTags.DATA_SUPPORT_BTN)
                         ) {
                             Text(tr("Support & FAQ", "Soporte y ayuda"))
                         }
@@ -481,6 +486,7 @@ fun DataImportExportScreen(
                         },
                         enabled = canDeleteAccount && !state.isDeletingAccount,
                         shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.testTag(TestTags.DATA_DELETE_ACCOUNT_BTN),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
                         ),
@@ -593,6 +599,7 @@ fun DataImportExportScreen(
         val wordMatches = deleteConfirmText.trim().equals(requiredWord, ignoreCase = true) ||
             deleteConfirmText.trim().equals("DELETE", ignoreCase = true)
         AlertDialog(
+            modifier = Modifier.enableTestTagsAsResourceId(),
             onDismissRequest = { if (!state.isDeletingAccount) showDeleteAccountDialog = false },
             title = {
                 Text(
@@ -613,7 +620,8 @@ fun DataImportExportScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             checked = deleteConfirmChecked,
-                            onCheckedChange = { deleteConfirmChecked = it }
+                            onCheckedChange = { deleteConfirmChecked = it },
+                            modifier = Modifier.testTag(TestTags.DELETE_CONFIRM_CHECKBOX)
                         )
                         Text(
                             text = tr(
@@ -629,7 +637,7 @@ fun DataImportExportScreen(
                         onValueChange = { deleteConfirmText = it },
                         label = { Text(tr("Type $requiredWord to confirm", "Escribe $requiredWord para confirmar")) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.DELETE_CONFIRM_INPUT)
                     )
                 }
             },
@@ -640,6 +648,7 @@ fun DataImportExportScreen(
                         onDeleteAccount()
                     },
                     enabled = deleteConfirmChecked && wordMatches && !state.isDeletingAccount,
+                    modifier = Modifier.testTag(TestTags.DELETE_CONFIRM_BTN),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
@@ -649,7 +658,10 @@ fun DataImportExportScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteAccountDialog = false }) {
+                TextButton(
+                    onClick = { showDeleteAccountDialog = false },
+                    modifier = Modifier.testTag(TestTags.DELETE_CANCEL_BTN)
+                ) {
                     Text(tr("Cancel", "Cancelar"))
                 }
             }

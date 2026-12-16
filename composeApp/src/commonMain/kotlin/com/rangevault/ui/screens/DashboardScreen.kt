@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +67,7 @@ import com.rangevault.model.SessionPhoto
 import com.rangevault.model.SessionType
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.TestTags
 import com.rangevault.ui.components.TargetAnalyzerDialog
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -157,7 +159,8 @@ fun DashboardScreen(
                     OutlinedButton(
                         onClick = onOpenDryFireTimer,
                         shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag(TestTags.DASH_DRY_FIRE_TIMER_BTN)
                     ) {
                         Text(tr("Open", "Abrir"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }

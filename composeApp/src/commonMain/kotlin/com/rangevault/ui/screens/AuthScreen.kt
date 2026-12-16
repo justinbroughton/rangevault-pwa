@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rangevault.i18n.AppLanguage
@@ -38,6 +39,7 @@ import com.rangevault.i18n.LanguageSelectorRow
 import com.rangevault.i18n.tr
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.TestTags
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
 
@@ -128,7 +130,7 @@ fun AuthScreen(
 
                     Button(
                         onClick = onEnterDemoMode,
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        modifier = Modifier.fillMaxWidth().height(50.dp).testTag(TestTags.AUTH_DEMO_BTN),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
@@ -141,7 +143,7 @@ fun AuthScreen(
                         Button(
                             onClick = onAppleSignIn,
                             enabled = !state.authBusy,
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            modifier = Modifier.fillMaxWidth().height(50.dp).testTag(TestTags.AUTH_APPLE_BTN),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (state.isDarkMode) Color.White else Color.Black,
@@ -158,7 +160,7 @@ fun AuthScreen(
                     Button(
                         onClick = onGoogleSignIn,
                         enabled = !state.authBusy,
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        modifier = Modifier.fillMaxWidth().height(50.dp).testTag(TestTags.AUTH_GOOGLE_BTN),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         if (state.authBusy) {
@@ -175,7 +177,7 @@ fun AuthScreen(
 
                     OutlinedButton(
                         onClick = onEnterDemoMode,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.AUTH_DEMO_BTN),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(tr("Try Offline Demo Mode", "Probar modo demo sin conexión"))
@@ -226,11 +228,17 @@ fun AuthScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = { onOpenUrl("https://range-vault.web.app/privacy") }) {
+                    TextButton(
+                        onClick = { onOpenUrl("https://range-vault.web.app/privacy") },
+                        modifier = Modifier.testTag(TestTags.AUTH_PRIVACY_BTN)
+                    ) {
                         Text(tr("Privacy Policy", "Política de privacidad"), style = MaterialTheme.typography.labelSmall)
                     }
                     Text("•", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = { onOpenUrl("https://range-vault.web.app/support") }) {
+                    TextButton(
+                        onClick = { onOpenUrl("https://range-vault.web.app/support") },
+                        modifier = Modifier.testTag(TestTags.AUTH_SUPPORT_BTN)
+                    ) {
                         Text(tr("Support", "Soporte"), style = MaterialTheme.typography.labelSmall)
                     }
                 }

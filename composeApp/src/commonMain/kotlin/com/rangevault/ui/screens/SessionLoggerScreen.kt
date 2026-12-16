@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.RangeLocationUtils
@@ -64,6 +65,8 @@ import com.rangevault.model.SessionPhoto
 import com.rangevault.model.SessionType
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.TestTags
+import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.DryFireTimerDialog
 import com.rangevault.ui.components.TargetAnalyzerDialog
 import com.rangevault.ui.icons.RangeIcons
@@ -279,6 +282,7 @@ fun SessionLoggerScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(
+                        modifier = Modifier.testTag(TestTags.SESSION_CLOSE_BTN),
                         onClick = {
                             if (hasUnsavedChanges) {
                                 showUnsavedCloseConfirm = true
@@ -314,7 +318,8 @@ fun SessionLoggerScreen(
 
                 Button(
                     onClick = { attemptSave() },
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag(TestTags.SESSION_SAVE_BTN)
                 ) {
                     Icon(RangeIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -387,6 +392,12 @@ fun SessionLoggerScreen(
                     ) {
                         SessionType.entries.forEach { type ->
                             val selected = sessionType == type
+                            val typeTag = when (type) {
+                                SessionType.LIVE_FIRE -> TestTags.SESSION_TYPE_LIVE_FIRE
+                                SessionType.DRY_FIRE -> TestTags.SESSION_TYPE_DRY_FIRE
+                                SessionType.CLASS -> TestTags.SESSION_TYPE_CLASS
+                                SessionType.MATCH -> TestTags.SESSION_TYPE_MATCH
+                            }
                             FilterChip(
                                 selected = selected,
                                 onClick = {
@@ -406,7 +417,7 @@ fun SessionLoggerScreen(
                                     }
                                 },
                                 label = { Text(type.localizedLabel(isEs), maxLines = 1) },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).testTag(typeTag)
                             )
                         }
                     }
@@ -426,14 +437,14 @@ fun SessionLoggerScreen(
                                 onValueChange = { sessionDate = it },
                                 label = { Text(tr("Date (YYYY-MM-DD)", "Fecha (AAAA-MM-DD)")) },
                                 singleLine = true,
-                                modifier = Modifier.weight(1.3f)
+                                modifier = Modifier.weight(1.3f).testTag(TestTags.SESSION_DATE_INPUT)
                             )
                             OutlinedTextField(
                                 value = durationText,
                                 onValueChange = { durationText = it.filter(Char::isDigit) },
                                 label = { Text("Min") },
                                 singleLine = true,
-                                modifier = Modifier.weight(0.7f)
+                                modifier = Modifier.weight(0.7f).testTag(TestTags.SESSION_DURATION_INPUT)
                             )
                         }
 
@@ -474,7 +485,7 @@ fun SessionLoggerScreen(
                             OutlinedButton(
                                 onClick = { showDryFireTimer = true },
                                 shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().testTag(TestTags.SESSION_DRY_FIRE_TIMER_BTN)
                             ) {
                                 Icon(RangeIcons.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
@@ -817,7 +828,7 @@ fun SessionLoggerScreen(
                     onValueChange = { notes = it },
                     label = { Text(tr("Takeaways, Grip/Trigger Notes, Malfunctions", "Notas, agarre/gatillo, fallas o aprendizajes")) },
                     minLines = 3,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag(TestTags.SESSION_NOTES_INPUT)
                 )
             }
 
@@ -843,6 +854,7 @@ fun SessionLoggerScreen(
 
     if (showUnsavedCloseConfirm) {
         AlertDialog(
+            modifier = Modifier.enableTestTagsAsResourceId(),
             onDismissRequest = { showUnsavedCloseConfirm = false },
             title = { Text(tr("Save Session Before Closing?", "¿Guardar sesión antes de cerrar?")) },
             text = {
@@ -855,6 +867,7 @@ fun SessionLoggerScreen(
             },
             confirmButton = {
                 Button(
+                    modifier = Modifier.testTag(TestTags.SESSION_UNSAVED_SAVE_BTN),
                     onClick = {
                         showUnsavedCloseConfirm = false
                         attemptSave()
@@ -866,6 +879,7 @@ fun SessionLoggerScreen(
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(
+                        modifier = Modifier.testTag(TestTags.SESSION_UNSAVED_DISCARD_BTN),
                         onClick = {
                             showUnsavedCloseConfirm = false
                             onCancel()
@@ -874,7 +888,10 @@ fun SessionLoggerScreen(
                     ) {
                         Text(tr("Discard", "Descartar"))
                     }
-                    TextButton(onClick = { showUnsavedCloseConfirm = false }) {
+                    TextButton(
+                        modifier = Modifier.testTag(TestTags.SESSION_UNSAVED_KEEP_BTN),
+                        onClick = { showUnsavedCloseConfirm = false }
+                    ) {
                         Text(tr("Keep Editing", "Seguir"))
                     }
                 }

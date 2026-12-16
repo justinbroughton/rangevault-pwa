@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -74,6 +75,8 @@ import com.rangevault.model.ServiceType
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.AppTab
 import com.rangevault.state.RangeVaultViewModel
+import com.rangevault.ui.TestTags
+import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.CoachArrowDirection
 import com.rangevault.ui.components.CoachmarkBubble
 import com.rangevault.ui.components.DryFireTimerDialog
@@ -131,7 +134,7 @@ fun RangeVaultApp(
     RangeVaultTheme(darkTheme = state.isDarkMode) {
       CompositionLocalProvider(LocalIsSpanish provides state.isSpanish) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().enableTestTagsAsResourceId(),
             color = MaterialTheme.colorScheme.background
         ) {
             if (state.user == null) {
@@ -284,14 +287,20 @@ fun RangeVaultApp(
                                         }
                                     }
 
-                                    IconButton(onClick = viewModel::toggleDarkMode) {
+                                    IconButton(
+                                        onClick = viewModel::toggleDarkMode,
+                                        modifier = Modifier.testTag(TestTags.TOP_THEME_BTN)
+                                    ) {
                                         Icon(
                                             imageVector = if (state.isDarkMode) RangeIcons.Sun else RangeIcons.Moon,
                                             contentDescription = tr("Toggle theme", "Cambiar tema")
                                         )
                                     }
 
-                                    IconButton(onClick = viewModel::signOut) {
+                                    IconButton(
+                                        onClick = viewModel::signOut,
+                                        modifier = Modifier.testTag(TestTags.TOP_SIGN_OUT_BTN)
+                                    ) {
                                         Icon(
                                             imageVector = RangeIcons.SignOut,
                                             contentDescription = tr("Sign out", "Cerrar sesión")
@@ -405,7 +414,8 @@ fun RangeVaultApp(
                             ExtendedFloatingActionButton(
                                 onClick = viewModel::openNewSessionLogger,
                                 containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.testTag(TestTags.FAB_LOG_SESSION)
                             ) {
                                 Icon(RangeIcons.Add, contentDescription = null)
                                 Spacer(Modifier.width(6.dp))
@@ -420,6 +430,7 @@ fun RangeVaultApp(
                                     NavigationBarItem(
                                         selected = state.activeTab == tab,
                                         onClick = { viewModel.selectTab(tab) },
+                                        modifier = Modifier.testTag(tabTestTag(tab)),
                                         icon = { Icon(tabIcon(tab), contentDescription = tab.localizedTitle(state.isSpanish)) },
                                         label = {
                                             Text(
@@ -446,6 +457,7 @@ fun RangeVaultApp(
                                     NavigationRailItem(
                                         selected = state.activeTab == tab,
                                         onClick = { viewModel.selectTab(tab) },
+                                        modifier = Modifier.testTag(tabTestTag(tab)),
                                         icon = { Icon(tabIcon(tab), contentDescription = tab.localizedTitle(state.isSpanish)) },
                                         label = { Text(tab.localizedTitle(state.isSpanish)) }
                                     )
@@ -657,4 +669,12 @@ private fun tabIcon(tab: AppTab) = when (tab) {
     AppTab.RANGES -> RangeIcons.MapPin
     AppTab.FIREARMS -> RangeIcons.Shield
     AppTab.DATA -> RangeIcons.DataTransfer
+}
+
+private fun tabTestTag(tab: AppTab) = when (tab) {
+    AppTab.DASHBOARD -> TestTags.NAV_DASHBOARD
+    AppTab.ANALYTICS -> TestTags.NAV_ANALYTICS
+    AppTab.RANGES -> TestTags.NAV_RANGES
+    AppTab.FIREARMS -> TestTags.NAV_FIREARMS
+    AppTab.DATA -> TestTags.NAV_DATA
 }

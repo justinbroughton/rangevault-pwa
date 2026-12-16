@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.ShooterHandedness
@@ -22,6 +23,7 @@ import com.rangevault.model.SyncStatus
 import com.rangevault.model.TargetPreset
 import com.rangevault.state.AppTab
 import com.rangevault.state.SandboxLocationMode
+import com.rangevault.ui.TestTags
 
 const val PREF_APP_LANGUAGE = "app_language"
 
@@ -157,6 +159,7 @@ fun HandednessSelectorRow(
     ) {
         ShooterHandedness.entries.forEach { hand ->
             val isSelected = selected == hand
+            val tag = if (hand == ShooterHandedness.LEFT) TestTags.HAND_LEFT else TestTags.HAND_RIGHT
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
@@ -164,7 +167,7 @@ fun HandednessSelectorRow(
                     width = 1.dp,
                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
                 ),
-                modifier = Modifier.clickable { onSelect(hand) }
+                modifier = Modifier.testTag(tag).clickable { onSelect(hand) }
             ) {
                 Text(
                     text = if (compact) hand.localizedShortLabel(isEs) else hand.localizedLabel(isEs),
@@ -204,6 +207,11 @@ fun LanguageSelectorRow(
         )
         options.forEach { (lang, label) ->
             val isSelected = selected == lang
+            val tag = when (lang) {
+                AppLanguage.AUTO -> TestTags.LANG_AUTO
+                AppLanguage.ENGLISH -> TestTags.LANG_EN
+                AppLanguage.SPANISH -> TestTags.LANG_ES
+            }
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
@@ -211,7 +219,7 @@ fun LanguageSelectorRow(
                     width = 1.dp,
                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
                 ),
-                modifier = Modifier.clickable { onSelect(lang) }
+                modifier = Modifier.testTag(tag).clickable { onSelect(lang) }
             ) {
                 Text(
                     text = label,

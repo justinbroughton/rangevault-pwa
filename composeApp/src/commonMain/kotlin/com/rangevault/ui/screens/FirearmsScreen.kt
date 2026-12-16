@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +63,8 @@ import com.rangevault.model.MaintenanceLog
 import com.rangevault.model.ServiceType
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.TestTags
+import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.CoachArrowDirection
 import com.rangevault.ui.components.CoachmarkBubble
 import com.rangevault.ui.icons.RangeIcons
@@ -114,7 +117,8 @@ fun FirearmsScreen(
                 Button(
                     onClick = { showAddDialog = true },
                     shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.testTag(TestTags.FIREARM_ADD_BTN)
                 ) {
                     Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
@@ -455,6 +459,7 @@ private fun FirearmEditorDialog(
     val otherLabel = tr("Other / Custom...", "Otro / Personalizado...")
 
     AlertDialog(
+        modifier = Modifier.enableTestTagsAsResourceId(),
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -637,7 +642,7 @@ private fun FirearmEditorDialog(
                         { Text(tr("Defaults to \"$defaultNick\"", "Por defecto: \"$defaultNick\"")) }
                     } else null,
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag(TestTags.FIREARM_NICKNAME_INPUT)
                 )
 
                 // 4. Caliber (+ Clean Interval when owned)
@@ -650,7 +655,7 @@ private fun FirearmEditorDialog(
                         },
                         label = { Text(tr("Caliber", "Calibre")) },
                         singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).testTag(TestTags.FIREARM_CALIBER_INPUT)
                     )
                     if (!isBorrowedOrRented) {
                         OutlinedTextField(
@@ -680,7 +685,8 @@ private fun FirearmEditorDialog(
                     ) {
                         Switch(
                             checked = isBorrowedOrRented,
-                            onCheckedChange = { isBorrowedOrRented = it }
+                            onCheckedChange = { isBorrowedOrRented = it },
+                            modifier = Modifier.testTag(TestTags.FIREARM_BORROWED_SWITCH)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -750,7 +756,9 @@ private fun FirearmEditorDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
+            Button(
+                modifier = Modifier.testTag(TestTags.FIREARM_SAVE_BTN),
+                onClick = {
                 val finalNickname = nickname.trim().ifBlank { defaultNick }
                 if (finalNickname.isBlank()) {
                     error = tr(
@@ -787,7 +795,10 @@ private fun FirearmEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("Cancel", "Cancelar")) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag(TestTags.FIREARM_CANCEL_BTN)
+            ) { Text(tr("Cancel", "Cancelar")) }
         }
     )
 }
@@ -807,6 +818,7 @@ private fun MaintenanceDrawerDialog(
     var notes by remember { mutableStateOf("") }
 
     AlertDialog(
+        modifier = Modifier.enableTestTagsAsResourceId(),
         onDismissRequest = onDismiss,
         title = {
             Column {

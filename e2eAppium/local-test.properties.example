@@ -1,0 +1,32 @@
+# Copy to e2eAppium/local-test.properties (gitignored) and customize for your device.
+#
+# Target platform: android | ios
+platform=android
+
+# Appium 2 server URL (start locally via: appium)
+appiumUrl=http://127.0.0.1:4723
+
+# Auth mode: google (picks testEmail from Android/iOS Google Sign-In sheet) | demo (Offline Demo Mode)
+authMode=google
+
+# Dedicated Google test account already added in Android Settings -> Accounts on the test phone
+testEmail=your-test-account@gmail.com
+
+# Android settings (leave udid blank to auto-pick the single USB-connected device/emulator)
+android.udid=
+android.deviceName=Android
+android.appPackage=com.rangevault.app
+android.appActivity=com.rangevault.app.MainActivity
+# Path to APK (defaults to androidApp/build/outputs/apk/debug/androidApp-debug.apk if blank)
+android.appPath=
+# Set true to keep the app installed & signed in between test classes, false for clean app data reset
+noReset=false
+
+# iOS settings (for macOS + Xcode + WebDriverAgent)
+ios.udid=
+ios.deviceName=iPhone
+ios.platformVersion=
+ios.bundleId=com.justinbroughton.rangevault
+ios.appPath=
+ios.xcodeOrgId=T7664329JJ
+ios.xcodeSigningId=Apple Development
