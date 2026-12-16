@@ -72,6 +72,14 @@ object AndroidHostBridge {
         }
     }
 
+    fun runOnMainDelayed(delayMs: Long, block: () -> Unit) {
+        if (delayMs <= 0L) {
+            runOnMain(block)
+        } else {
+            mainHandler.postDelayed(block, delayMs)
+        }
+    }
+
     fun registerActivity(activity: ComponentActivity) {
         appContext = activity.applicationContext
         activityRef = WeakReference(activity)

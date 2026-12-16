@@ -25,6 +25,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
     private let networkMonitor = NWPathMonitor()
     private let networkQueue = DispatchQueue(label: "com.rangevault.network")
     private let ioQueue = DispatchQueue(label: "com.rangevault.io", qos: .userInitiated)
+    private let audioQueue = DispatchQueue(label: "com.rangevault.dryfire.audio", qos: .userInteractive)
 
     private var online: Bool = true
     private var onlineCallbacks: [(String) -> Void] = []
@@ -42,8 +43,13 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
 
     private var toneEngine: AVAudioEngine?
     private var tonePlayer: AVAudioPlayerNode?
+    private var toneFormat: AVAudioFormat?
+    private var toneBuffers: [String: AVAudioPCMBuffer] = [:]
+    private var dryFireSessionActive = false
+    private var dryFireSessionCategory: AVAudioSession.Category?
     private var micEngine: AVAudioEngine?
     private var micRunning = false
+    private var micDesired = false
     private var micSensitivity: Float = 0.65
     private var micNoiseFloor: Float = 0.025
     private var micPrevSample: Float = 0.0
@@ -502,55 +508,199 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
 
     // MARK: - Dry-Fire Par Timer Tone & Local-Only Mic Click Detection
 
-    private func ensureDryFireAudioSession() {
+    private func ensureDryFireAudioSession(needsMic: Bool) {
         let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .mixWithOthers])
+        let micAllowed = session.recordPermission != .denied
+        let wantPlayAndRecord = (needsMic && micAllowed) || micRunning
+        let desiredCategory: AVAudioSession.Category = wantPlayAndRecord ? .playAndRecord : .playback
+        let desiredMode: AVAudioSession.Mode = wantPlayAndRecord ? .measurement : .default
+        let desiredOptions: AVAudioSession.CategoryOptions = wantPlayAndRecord
+            ? [.defaultToSpeaker, .mixWithOthers]
+            : [.mixWithOthers]
+
+        // Avoid redundant setCategory/setActive calls while audio is already active —
+        // reconfiguring an active AVAudioSession stalls CoreAudio for 200-500ms on iOS.
+        if dryFireSessionActive && dryFireSessionCategory == desiredCategory && session.category == desiredCategory {
+            return
+        }
+        // Never downgrade from .playAndRecord to .playback while session is active
+        if dryFireSessionActive && dryFireSessionCategory == .playAndRecord && !wantPlayAndRecord && session.category == .playAndRecord {
+            return
+        }
+
+        try? session.setCategory(desiredCategory, mode: desiredMode, options: desiredOptions)
+        try? session.setPreferredIOBufferDuration(0.005)
         try? session.setActive(true)
+        dryFireSessionCategory = desiredCategory
+        dryFireSessionActive = true
     }
 
-    func playTimerTone(frequencyHz: Int32, durationMs: Int32) {
-        let safeFreq = Double(max(300, min(6000, Int(frequencyHz))))
-        let safeDurSec = Double(max(40, min(1200, Int(durationMs)))) / 1000.0
-        toneBlankingUntil = max(toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.45)
-        ioQueue.async {
-            self.ensureDryFireAudioSession()
-            let sampleRate: Double = 44100.0
-            let frameCount = AVAudioFrameCount(sampleRate * safeDurSec)
-            guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
-                  let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount),
-                  let samples = buffer.floatChannelData?[0] else { return }
+    private func ensureToneEngineReady(needsMic: Bool) -> (AVAudioEngine, AVAudioPlayerNode, AVAudioFormat)? {
+        ensureDryFireAudioSession(needsMic: needsMic)
+        let engine = self.toneEngine ?? AVAudioEngine()
+        let player = self.tonePlayer ?? AVAudioPlayerNode()
 
-            buffer.frameLength = frameCount
-            let fadeFrames = max(1, Int(sampleRate * 0.006))
-            let total = Int(frameCount)
-            let omega = 2.0 * Double.pi * safeFreq / sampleRate
-            for i in 0..<total {
-                let env: Double
-                if i < fadeFrames {
-                    env = Double(i) / Double(fadeFrames)
-                } else if i > total - fadeFrames {
-                    env = Double(total - i) / Double(fadeFrames)
-                } else {
-                    env = 1.0
+        if self.toneEngine == nil {
+            let outputRate = engine.outputNode.outputFormat(forBus: 0).sampleRate
+            let sessionRate = AVAudioSession.sharedInstance().sampleRate
+            let sampleRate = outputRate > 0 ? outputRate : (sessionRate > 0 ? sessionRate : 48000.0)
+            guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
+                return nil
+            }
+            engine.attach(player)
+            engine.connect(player, to: engine.mainMixerNode, format: format)
+            self.toneEngine = engine
+            self.tonePlayer = player
+            self.toneFormat = format
+            self.toneBuffers.removeAll()
+        }
+
+        if !engine.isRunning {
+            engine.prepare()
+            do {
+                try engine.start()
+            } catch {
+                // Hardware route/rate may have changed — rebuild output connection once
+                engine.stop()
+                engine.reset()
+                let outputRate = engine.outputNode.outputFormat(forBus: 0).sampleRate
+                let sessionRate = AVAudioSession.sharedInstance().sampleRate
+                let sampleRate = outputRate > 0 ? outputRate : (sessionRate > 0 ? sessionRate : 48000.0)
+                guard let newFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
+                    return nil
                 }
-                samples[i] = Float(sin(omega * Double(i)) * env * 0.72)
-            }
-
-            let engine = self.toneEngine ?? AVAudioEngine()
-            let player = self.tonePlayer ?? AVAudioPlayerNode()
-            if self.toneEngine == nil {
-                engine.attach(player)
-                engine.connect(player, to: engine.mainMixerNode, format: format)
-                self.toneEngine = engine
-                self.tonePlayer = player
-            }
-            if !engine.isRunning {
+                engine.connect(player, to: engine.mainMixerNode, format: newFormat)
+                self.toneFormat = newFormat
+                self.toneBuffers.removeAll()
+                engine.prepare()
                 try? engine.start()
             }
-            player.stop()
-            player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
-            self.toneBlankingUntil = max(self.toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.45)
+        }
+
+        if engine.isRunning && !player.isPlaying {
             player.play()
+        }
+
+        guard let activeFormat = self.toneFormat else { return nil }
+        return (engine, player, activeFormat)
+    }
+
+    private func cachedToneBuffer(frequencyHz: Int, durationMs: Int, format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        let key = "\(frequencyHz)_\(durationMs)_\(Int(format.sampleRate))"
+        if let existing = toneBuffers[key] {
+            return existing
+        }
+        let sampleRate = format.sampleRate
+        let safeDurSec = Double(durationMs) / 1000.0
+        let frameCount = AVAudioFrameCount(max(1, Int(sampleRate * safeDurSec)))
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount),
+              let samples = buffer.floatChannelData?[0] else { return nil }
+
+        buffer.frameLength = frameCount
+        let fadeFrames = max(1, Int(sampleRate * 0.006))
+        let total = Int(frameCount)
+        let omega = 2.0 * Double.pi * Double(frequencyHz) / sampleRate
+        for i in 0..<total {
+            let env: Double
+            if i < fadeFrames {
+                env = Double(i) / Double(fadeFrames)
+            } else if i > total - fadeFrames {
+                env = Double(total - i) / Double(fadeFrames)
+            } else {
+                env = 1.0
+            }
+            samples[i] = Float(sin(omega * Double(i)) * env * 0.72)
+        }
+        toneBuffers[key] = buffer
+        return buffer
+    }
+
+    private func primeToneOutput(player: AVAudioPlayerNode, format: AVAudioFormat) {
+        let frameCount = AVAudioFrameCount(max(1, Int(format.sampleRate * 0.015)))
+        guard let silence = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { return }
+        silence.frameLength = frameCount
+        if let samples = silence.floatChannelData?[0] {
+            memset(samples, 0, Int(frameCount) * MemoryLayout<Float>.size)
+        }
+        player.scheduleBuffer(silence, at: nil, options: [], completionHandler: nil)
+        if !player.isPlaying {
+            player.play()
+        }
+    }
+
+    func prepareTimerAudio(micEnabled: Bool) {
+        audioQueue.async {
+            let wasRunning = self.toneEngine?.isRunning ?? false
+            guard let (_, player, format) = self.ensureToneEngineReady(needsMic: micEnabled) else { return }
+            _ = self.cachedToneBuffer(frequencyHz: 2400, durationMs: 120, format: format)
+            _ = self.cachedToneBuffer(frequencyHz: 1350, durationMs: 220, format: format)
+            if !wasRunning {
+                self.primeToneOutput(player: player, format: format)
+            }
+        }
+    }
+
+    func stopTimerAudio() {
+        audioQueue.async {
+            if let player = self.tonePlayer {
+                player.stop()
+            }
+            if let engine = self.toneEngine {
+                engine.stop()
+            }
+            self.tonePlayer = nil
+            self.toneEngine = nil
+            self.toneFormat = nil
+            self.toneBuffers.removeAll()
+            if !self.micRunning && self.dryFireSessionActive {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                self.dryFireSessionActive = false
+                self.dryFireSessionCategory = nil
+            }
+        }
+    }
+
+    func playTimerTone(frequencyHz: Int32, durationMs: Int32, onStarted: @escaping () -> Void) {
+        let safeFreq = max(300, min(6000, Int(frequencyHz)))
+        let safeDurMs = max(40, min(1200, Int(durationMs)))
+        let safeDurSec = Double(safeDurMs) / 1000.0
+        toneBlankingUntil = max(toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.45)
+        audioQueue.async {
+            guard let (_, player, format) = self.ensureToneEngineReady(needsMic: self.micRunning),
+                  let buffer = self.cachedToneBuffer(frequencyHz: safeFreq, durationMs: safeDurMs, format: format) else {
+                DispatchQueue.main.async { onStarted() }
+                return
+            }
+
+            let session = AVAudioSession.sharedInstance()
+            let outLatency = max(0.0, min(0.35, session.outputLatency + session.ioBufferDuration))
+            self.toneBlankingUntil = max(
+                self.toneBlankingUntil,
+                ProcessInfo.processInfo.systemUptime + outLatency + safeDurSec + 0.45
+            )
+            player.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
+            if !player.isPlaying {
+                player.play()
+            }
+
+            if outLatency > 0.004 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + outLatency) {
+                    onStarted()
+                }
+            } else {
+                DispatchQueue.main.async {
+                    onStarted()
+                }
+            }
+        }
+    }
+
+    private func stopMicEngineLocked() {
+        micRunning = false
+        if let engine = micEngine {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+            micEngine = nil
         }
     }
 
@@ -561,6 +711,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
         onError: @escaping (String) -> Void
     ) {
         micSensitivity = Float(max(0.0, min(1.0, sensitivity)))
+        micDesired = true
         if micRunning {
             return
         }
@@ -568,14 +719,16 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
         session.requestRecordPermission { [weak self] granted in
             guard let self else { return }
             if !granted {
+                self.micDesired = false
                 DispatchQueue.main.async {
                     onError("Microphone permission was denied. You can still use Par-Time-Only mode.")
                 }
                 return
             }
-            self.ioQueue.async {
-                self.stopDryFireMicListener()
-                self.ensureDryFireAudioSession()
+            self.audioQueue.async {
+                if !self.micDesired { return }
+                self.stopMicEngineLocked()
+                self.ensureDryFireAudioSession(needsMic: true)
                 let engine = AVAudioEngine()
                 let input = engine.inputNode
                 let format = input.outputFormat(forBus: 0)
@@ -645,6 +798,10 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
                 do {
                     try engine.start()
                     self.micEngine = engine
+                    // If activating input caused a route/config change that stopped toneEngine, bring it right back up
+                    if let te = self.toneEngine, !te.isRunning {
+                        _ = self.ensureToneEngineReady(needsMic: true)
+                    }
                 } catch {
                     self.micRunning = false
                     input.removeTap(onBus: 0)
@@ -657,11 +814,15 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
     }
 
     func stopDryFireMicListener() {
+        micDesired = false
         micRunning = false
-        if let engine = micEngine {
-            engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
-            micEngine = nil
+        audioQueue.async {
+            self.stopMicEngineLocked()
+            if self.toneEngine == nil && self.dryFireSessionActive {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                self.dryFireSessionActive = false
+                self.dryFireSessionCategory = nil
+            }
         }
     }
 

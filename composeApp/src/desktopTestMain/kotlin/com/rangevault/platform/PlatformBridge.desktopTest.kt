@@ -59,7 +59,9 @@ actual object PlatformBridge {
     actual fun sendEmailMagicLink(email: String, onSuccess: () -> Unit, onError: (String) -> Unit) {}
     actual fun signOut(onComplete: () -> Unit) = onComplete()
     actual fun deleteUserAccount(userId: String, onSuccess: () -> Unit, onError: (String) -> Unit) = onSuccess()
-    actual fun playTimerTone(frequencyHz: Int, durationMs: Int) {}
+    actual fun prepareTimerAudio(micEnabled: Boolean) {}
+    actual fun stopTimerAudio() {}
+    actual fun playTimerTone(frequencyHz: Int, durationMs: Int, onStarted: () -> Unit) { onStarted() }
     actual fun startDryFireMicListener(
         sensitivity: Float,
         onLevel: (Float) -> Unit,

@@ -1734,32 +1734,70 @@ let dryFireMicInterval = null;
 let dryFireMicSensitivity = 0.65;
 let dryFireToneBlankingUntilMs = 0;
 
-export function playTimerTone(frequencyHz, durationMs) {
+export function prepareTimerAudio(_micEnabled) {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
-    if (!dryFireToneCtx) dryFireToneCtx = new AudioCtx();
+    if (!dryFireToneCtx) dryFireToneCtx = new AudioCtx({ latencyHint: "interactive" });
     if (dryFireToneCtx.state === "suspended") {
       dryFireToneCtx.resume().catch(() => {});
     }
-    const safeFreq = Math.max(300, Math.min(6000, Number(frequencyHz) || 2400));
-    const safeMs = Math.max(40, Math.min(1200, Number(durationMs) || 200));
-    const safeSec = safeMs / 1000;
-    dryFireToneBlankingUntilMs = Math.max(dryFireToneBlankingUntilMs, Date.now() + safeMs + 450);
-    const now = dryFireToneCtx.currentTime;
-    const osc = dryFireToneCtx.createOscillator();
-    const gain = dryFireToneCtx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(safeFreq, now);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.45, now + 0.008);
-    gain.gain.setValueAtTime(0.45, Math.max(now + 0.01, now + safeSec - 0.012));
-    gain.gain.linearRampToValueAtTime(0.0001, now + safeSec);
-    osc.connect(gain);
-    gain.connect(dryFireToneCtx.destination);
-    osc.start(now);
-    osc.stop(now + safeSec + 0.015);
   } catch (_) {}
+}
+
+export function stopTimerAudio() {
+  // Keep Web AudioContext alive so Safari doesn't require a fresh user gesture on next run
+}
+
+export function playTimerTone(frequencyHz, durationMs, onStarted) {
+  const notifyStarted = () => {
+    try {
+      if (typeof onStarted === "function") onStarted();
+    } catch (_) {}
+  };
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) {
+      notifyStarted();
+      return;
+    }
+    if (!dryFireToneCtx) dryFireToneCtx = new AudioCtx({ latencyHint: "interactive" });
+    const startOsc = () => {
+      const safeFreq = Math.max(300, Math.min(6000, Number(frequencyHz) || 2400));
+      const safeMs = Math.max(40, Math.min(1200, Number(durationMs) || 200));
+      const safeSec = safeMs / 1000;
+      const outLatencyMs = Math.min(
+        250,
+        Math.max(0, Math.round(((dryFireToneCtx.baseLatency || 0) + (dryFireToneCtx.outputLatency || 0)) * 1000))
+      );
+      dryFireToneBlankingUntilMs = Math.max(dryFireToneBlankingUntilMs, Date.now() + outLatencyMs + safeMs + 450);
+      const now = dryFireToneCtx.currentTime;
+      const osc = dryFireToneCtx.createOscillator();
+      const gain = dryFireToneCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(safeFreq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.45, now + 0.008);
+      gain.gain.setValueAtTime(0.45, Math.max(now + 0.01, now + safeSec - 0.012));
+      gain.gain.linearRampToValueAtTime(0.0001, now + safeSec);
+      osc.connect(gain);
+      gain.connect(dryFireToneCtx.destination);
+      osc.start(now);
+      osc.stop(now + safeSec + 0.015);
+      if (outLatencyMs > 5) {
+        setTimeout(notifyStarted, outLatencyMs);
+      } else {
+        notifyStarted();
+      }
+    };
+    if (dryFireToneCtx.state === "suspended") {
+      dryFireToneCtx.resume().then(startOsc).catch(notifyStarted);
+    } else {
+      startOsc();
+    }
+  } catch (_) {
+    notifyStarted();
+  }
 }
 
 export function startDryFireMicListener(sensitivity, onLevel, onClickDetected, onError) {

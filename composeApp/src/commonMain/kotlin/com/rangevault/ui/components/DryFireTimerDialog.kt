@@ -69,7 +69,9 @@ import com.rangevault.model.Firearm
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -151,10 +153,11 @@ fun DryFireTimerDialog(
         DryFireTimerEngine.summarizeReps(completedReps.toList(), parsedParSec)
     }
 
-    // Always clean up microphone hardware when dialog closes
+    // Always clean up microphone & tone audio hardware when dialog closes
     DisposableEffect(Unit) {
         onDispose {
             PlatformBridge.stopDryFireMicListener()
+            PlatformBridge.stopTimerAudio()
         }
     }
 
@@ -236,6 +239,23 @@ fun DryFireTimerDialog(
         }
     }
 
+    // Keep native tone engine warm across STANDBY/RUNNING/REST so GO and Par beeps fire with minimal latency
+    LaunchedEffect(phase, micEnabled) {
+        when (phase) {
+            DryFirePhase.STANDBY, DryFirePhase.RUNNING, DryFirePhase.REST -> {
+                PlatformBridge.prepareTimerAudio(micEnabled)
+            }
+            DryFirePhase.DONE -> {
+                // Allow any final Par-Up tone (220ms) to finish cleanly before releasing hardware
+                delay(450L)
+                PlatformBridge.stopTimerAudio()
+            }
+            DryFirePhase.IDLE -> {
+                PlatformBridge.stopTimerAudio()
+            }
+        }
+    }
+
     // Core timer phase coroutine loop
     LaunchedEffect(phase, currentRep, runToken) {
         when (phase) {
@@ -249,11 +269,21 @@ fun DryFireTimerDialog(
                 }
                 delay(waitMs)
                 if (phase == DryFirePhase.STANDBY) {
-                    // Start tone (2400 Hz crisp high shot-timer beep) + generous blanking window
+                    // Start tone (2400 Hz crisp high shot-timer beep) + generous blanking window.
+                    // Wait for the native audio engine to commit playback (+ output latency) before
+                    // starting the visible/measured clock so 0.00s aligns tightly with the speaker beep.
                     echoIgnoreUntilSec = 0.45
-                    PlatformBridge.playTimerTone(2400, 120)
-                    repStartedMark = TimeSource.Monotonic.markNow()
-                    phase = DryFirePhase.RUNNING
+                    val startedSignal = CompletableDeferred<Unit>()
+                    PlatformBridge.playTimerTone(2400, 120) {
+                        startedSignal.complete(Unit)
+                    }
+                    withTimeoutOrNull(750L) {
+                        startedSignal.await()
+                    }
+                    if (phase == DryFirePhase.STANDBY) {
+                        repStartedMark = TimeSource.Monotonic.markNow()
+                        phase = DryFirePhase.RUNNING
+                    }
                 }
             }
 
@@ -312,6 +342,7 @@ fun DryFireTimerDialog(
 
     fun startNewRun() {
         runAfterSafetyCheck {
+            PlatformBridge.prepareTimerAudio(micEnabled)
             micTestActive = false
             micError = null
             completedReps.clear()
@@ -331,6 +362,7 @@ fun DryFireTimerDialog(
     Dialog(
         onDismissRequest = {
             PlatformBridge.stopDryFireMicListener()
+            PlatformBridge.stopTimerAudio()
             onDismiss()
         },
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -370,6 +402,7 @@ fun DryFireTimerDialog(
                         }
                         IconButton(onClick = {
                             PlatformBridge.stopDryFireMicListener()
+                            PlatformBridge.stopTimerAudio()
                             onDismiss()
                         }) {
                             Icon(RangeIcons.Close, contentDescription = tr("Close", "Cerrar"))
@@ -629,6 +662,7 @@ fun DryFireTimerDialog(
                                     Button(
                                         onClick = {
                                             PlatformBridge.stopDryFireMicListener()
+                                            PlatformBridge.stopTimerAudio()
                                             val elapsedMins = runStartedMark?.let {
                                                 ceil(it.elapsedNow().inWholeSeconds / 60.0).toInt().coerceAtLeast(1)
                                             } ?: 1

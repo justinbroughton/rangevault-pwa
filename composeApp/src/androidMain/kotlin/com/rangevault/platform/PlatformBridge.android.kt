@@ -4,9 +4,11 @@ import android.annotation.SuppressLint
 import android.graphics.BitmapFactory
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.os.Process
 import android.util.Base64
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -51,6 +53,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
@@ -406,6 +409,19 @@ actual object PlatformBridge {
 
     // --- Dry-Fire Par Timer Audio Tone & Local-Only Mic Click Detection ---
 
+    private class TonePlaybackRequest(
+        val pcm: ShortArray,
+        val durationMs: Int,
+        val onStarted: () -> Unit
+    )
+
+    private val toneEngineLock = Any()
+    private var activeToneFlag: AtomicBoolean? = null
+    private val pendingToneRequest = AtomicReference<TonePlaybackRequest?>(null)
+    @Volatile
+    private var toneSampleRate: Int = 48000
+    private val tonePcmCache = HashMap<Long, ShortArray>()
+
     private val micRunning = AtomicBoolean(false)
     @Volatile
     private var activeMicSensitivity: Float = 0.65f
@@ -413,52 +429,191 @@ actual object PlatformBridge {
     private var toneBlankingUntilMs: Long = 0L
     private var micThread: Thread? = null
 
-    actual fun playTimerTone(frequencyHz: Int, durationMs: Int) {
+    private fun getOrBuildTonePcm(frequencyHz: Int, durationMs: Int, sampleRate: Int): ShortArray {
+        val key = (frequencyHz.toLong() shl 32) or (durationMs.toLong() shl 16) or (sampleRate.toLong() and 0xFFFFL)
+        synchronized(toneEngineLock) {
+            tonePcmCache[key]?.let { return it }
+        }
+        val sampleCount = ((sampleRate.toLong() * durationMs) / 1000L).toInt().coerceAtLeast(1)
+        val pcm = ShortArray(sampleCount)
+        val fadeSamples = (sampleRate * 0.006).toInt().coerceAtLeast(1)
+        val omega = 2.0 * PI * frequencyHz / sampleRate
+        for (i in 0 until sampleCount) {
+            val env = when {
+                i < fadeSamples -> i.toDouble() / fadeSamples
+                i > sampleCount - fadeSamples -> (sampleCount - i).toDouble() / fadeSamples
+                else -> 1.0
+            }.coerceIn(0.0, 1.0)
+            pcm[i] = (sin(omega * i) * env * 28000.0).toInt().toShort()
+        }
+        synchronized(toneEngineLock) {
+            if (tonePcmCache.size > 16) tonePcmCache.clear()
+            tonePcmCache[key] = pcm
+        }
+        return pcm
+    }
+
+    private fun buildLowLatencyToneTrack(sampleRate: Int, bufferSizeBytes: Int): AudioTrack? {
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val format = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setSampleRate(sampleRate)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+            .build()
+        val lowLatency = runCatching {
+            AudioTrack.Builder()
+                .setAudioAttributes(attrs)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(bufferSizeBytes)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+                .build()
+        }.getOrNull()
+        if (lowLatency != null && lowLatency.state == AudioTrack.STATE_INITIALIZED) {
+            return lowLatency
+        }
+        runCatching { lowLatency?.release() }
+        return runCatching {
+            AudioTrack.Builder()
+                .setAudioAttributes(attrs)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(bufferSizeBytes)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+        }.getOrNull()?.takeIf { it.state == AudioTrack.STATE_INITIALIZED }
+    }
+
+    actual fun prepareTimerAudio(micEnabled: Boolean) {
+        val runFlag: AtomicBoolean
+        val nativeRate: Int
+        synchronized(toneEngineLock) {
+            if (activeToneFlag?.get() == true) return
+            nativeRate = runCatching {
+                AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC)
+            }.getOrDefault(48000).let { if (it in 8000..96000) it else 48000 }
+            toneSampleRate = nativeRate
+            runFlag = AtomicBoolean(true)
+            activeToneFlag = runFlag
+        }
+
+        // Pre-render the standard GO and Par tones during STANDBY so zero synthesis runs on the beep
+        getOrBuildTonePcm(2400, 120, nativeRate)
+        getOrBuildTonePcm(1350, 220, nativeRate)
+
+        Thread({
+            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
+            val minBuf = AudioTrack.getMinBufferSize(
+                nativeRate,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            ).coerceAtLeast(1024)
+            val track = buildLowLatencyToneTrack(nativeRate, minBuf)
+            if (track == null) {
+                runFlag.set(false)
+                synchronized(toneEngineLock) {
+                    if (activeToneFlag === runFlag) activeToneFlag = null
+                }
+                pendingToneRequest.getAndSet(null)?.let { req ->
+                    AndroidHostBridge.runOnMain { req.onStarted() }
+                }
+                return@Thread
+            }
+
+            // Write 5ms chunks of digital silence while armed so AudioFlinger & speaker DAC stay awake
+            val silenceFrames = (nativeRate / 200).coerceIn(128, 512)
+            val silence = ShortArray(silenceFrames)
+            var hasPrimedSilence = false
+
+            try {
+                track.play()
+                val bufferLatencyMs = ((track.bufferSizeInFrames.toLong() * 1000L) / nativeRate).coerceIn(10L, 140L)
+                while (runFlag.get()) {
+                    val req = pendingToneRequest.getAndSet(null)
+                    if (req != null) {
+                        val outDelayMs = if (hasPrimedSilence) {
+                            (bufferLatencyMs + 15L).coerceIn(15L, 160L)
+                        } else {
+                            20L
+                        }
+                        toneBlankingUntilMs = max(
+                            toneBlankingUntilMs,
+                            System.currentTimeMillis() + outDelayMs + req.durationMs.toLong() + 450L
+                        )
+                        val pcm = req.pcm
+                        var offset = 0
+                        var notified = false
+                        while (offset < pcm.size && runFlag.get()) {
+                            if (pendingToneRequest.get() != null) break
+                            val toWrite = minOf(silenceFrames * 2, pcm.size - offset)
+                            val written = track.write(pcm, offset, toWrite)
+                            if (!notified) {
+                                notified = true
+                                val cb = req.onStarted
+                                AndroidHostBridge.runOnMainDelayed(outDelayMs) { cb() }
+                            }
+                            if (written <= 0) break
+                            offset += written
+                        }
+                        if (!notified) {
+                            val cb = req.onStarted
+                            AndroidHostBridge.runOnMain { cb() }
+                        }
+                        hasPrimedSilence = true
+                    } else {
+                        val written = track.write(silence, 0, silence.size)
+                        if (written < 0) break
+                        hasPrimedSilence = true
+                    }
+                }
+            } catch (_: Exception) {
+                pendingToneRequest.getAndSet(null)?.let { req ->
+                    AndroidHostBridge.runOnMain { req.onStarted() }
+                }
+            } finally {
+                runFlag.set(false)
+                synchronized(toneEngineLock) {
+                    if (activeToneFlag === runFlag) activeToneFlag = null
+                }
+                runCatching { track.pause() }
+                runCatching { track.flush() }
+                runCatching { track.stop() }
+                runCatching { track.release() }
+            }
+        }, "DryFireToneAudio").start()
+    }
+
+    actual fun stopTimerAudio() {
+        synchronized(toneEngineLock) {
+            activeToneFlag?.set(false)
+            activeToneFlag = null
+        }
+        pendingToneRequest.getAndSet(null)?.let { req ->
+            AndroidHostBridge.runOnMain { req.onStarted() }
+        }
+    }
+
+    actual fun playTimerTone(frequencyHz: Int, durationMs: Int, onStarted: () -> Unit) {
         val safeFreq = frequencyHz.coerceIn(300, 6000)
         val safeDurMs = durationMs.coerceIn(40, 1200)
         // Blank mic click detection while our own speaker tone + OS output latency + room reverb rings out
         toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 450L)
-        Thread {
-            runCatching {
-                val sampleRate = 44100
-                val sampleCount = (sampleRate * safeDurMs) / 1000
-                val pcm = ShortArray(sampleCount)
-                val fadeSamples = (sampleRate * 0.006).toInt().coerceAtLeast(1)
-                val omega = 2.0 * PI * safeFreq / sampleRate
-                for (i in 0 until sampleCount) {
-                    val env = when {
-                        i < fadeSamples -> i.toDouble() / fadeSamples
-                        i > sampleCount - fadeSamples -> (sampleCount - i).toDouble() / fadeSamples
-                        else -> 1.0
-                    }.coerceIn(0.0, 1.0)
-                    pcm[i] = (sin(omega * i) * env * 28000.0).toInt().toShort()
-                }
-                val bufBytes = sampleCount * 2
-                val track = AudioTrack.Builder()
-                    .setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    .setAudioFormat(
-                        AudioFormat.Builder()
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(sampleRate)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build()
-                    )
-                    .setBufferSizeInBytes(bufBytes)
-                    .setTransferMode(AudioTrack.MODE_STATIC)
-                    .build()
-                track.write(pcm, 0, pcm.size)
-                toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 450L)
-                track.play()
-                Thread.sleep(safeDurMs.toLong() + 120L)
-                runCatching { track.stop() }
-                runCatching { track.release() }
-            }
-        }.start()
+
+        // Ensure warm stream is running (idempotent fast-path if already prepared during STANDBY)
+        val needsStart = synchronized(toneEngineLock) { activeToneFlag?.get() != true }
+        val sampleRate = if (needsStart) {
+            prepareTimerAudio(micRunning.get())
+            toneSampleRate
+        } else {
+            toneSampleRate
+        }
+        val pcm = getOrBuildTonePcm(safeFreq, safeDurMs, sampleRate)
+        val previous = pendingToneRequest.getAndSet(TonePlaybackRequest(pcm, safeDurMs, onStarted))
+        if (previous != null) {
+            AndroidHostBridge.runOnMain { previous.onStarted() }
+        }
     }
 
     @SuppressLint("MissingPermission")

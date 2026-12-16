@@ -31,7 +31,9 @@ interface IosNativeHost {
     fun signUpEmailPassword(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun signOutSession(onComplete: () -> Unit)
     fun deleteUserAccount(userId: String, onSuccess: () -> Unit, onError: (String) -> Unit)
-    fun playTimerTone(frequencyHz: Int, durationMs: Int)
+    fun prepareTimerAudio(micEnabled: Boolean)
+    fun stopTimerAudio()
+    fun playTimerTone(frequencyHz: Int, durationMs: Int, onStarted: () -> Unit)
     fun startDryFireMicListener(
         sensitivity: Double,
         onLevelText: (String) -> Unit,

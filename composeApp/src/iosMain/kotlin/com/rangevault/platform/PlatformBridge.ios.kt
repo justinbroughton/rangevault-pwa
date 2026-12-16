@@ -238,8 +238,21 @@ actual object PlatformBridge {
         h.deleteUserAccount(userId, onSuccess, onError)
     }
 
-    actual fun playTimerTone(frequencyHz: Int, durationMs: Int) {
-        host()?.playTimerTone(frequencyHz, durationMs)
+    actual fun prepareTimerAudio(micEnabled: Boolean) {
+        host()?.prepareTimerAudio(micEnabled)
+    }
+
+    actual fun stopTimerAudio() {
+        host()?.stopTimerAudio()
+    }
+
+    actual fun playTimerTone(frequencyHz: Int, durationMs: Int, onStarted: () -> Unit) {
+        val h = host()
+        if (h != null) {
+            h.playTimerTone(frequencyHz, durationMs, onStarted)
+        } else {
+            onStarted()
+        }
     }
 
     actual fun startDryFireMicListener(

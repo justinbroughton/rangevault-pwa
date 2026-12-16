@@ -122,7 +122,9 @@ expect object PlatformBridge {
     fun deleteUserAccount(userId: String, onSuccess: () -> Unit, onError: (String) -> Unit)
 
     // Dry-Fire Par Timer audio tone & local-only microphone trigger-click detection
-    fun playTimerTone(frequencyHz: Int, durationMs: Int)
+    fun prepareTimerAudio(micEnabled: Boolean)
+    fun stopTimerAudio()
+    fun playTimerTone(frequencyHz: Int, durationMs: Int, onStarted: () -> Unit = {})
     fun startDryFireMicListener(
         sensitivity: Float,
         onLevel: (Float) -> Unit,

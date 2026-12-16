@@ -38,7 +38,9 @@ private external object NativeRangeBridge {
     fun sendEmailMagicLink(email: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun signOut(onComplete: () -> Unit)
     fun deleteUserAccount(userId: String, onSuccess: () -> Unit, onError: (String) -> Unit)
-    fun playTimerTone(frequencyHz: Int, durationMs: Int)
+    fun prepareTimerAudio(micEnabled: Boolean)
+    fun stopTimerAudio()
+    fun playTimerTone(frequencyHz: Int, durationMs: Int, onStarted: () -> Unit)
     fun startDryFireMicListener(sensitivity: Double, onLevel: (Double) -> Unit, onClickDetected: () -> Unit, onError: (String) -> Unit)
     fun stopDryFireMicListener()
     fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
@@ -197,8 +199,12 @@ actual object PlatformBridge {
     actual fun signOut(onComplete: () -> Unit) = NativeRangeBridge.signOut(onComplete)
     actual fun deleteUserAccount(userId: String, onSuccess: () -> Unit, onError: (String) -> Unit) =
         NativeRangeBridge.deleteUserAccount(userId, onSuccess, onError)
-    actual fun playTimerTone(frequencyHz: Int, durationMs: Int) =
-        NativeRangeBridge.playTimerTone(frequencyHz, durationMs)
+    actual fun prepareTimerAudio(micEnabled: Boolean) =
+        NativeRangeBridge.prepareTimerAudio(micEnabled)
+    actual fun stopTimerAudio() =
+        NativeRangeBridge.stopTimerAudio()
+    actual fun playTimerTone(frequencyHz: Int, durationMs: Int, onStarted: () -> Unit) =
+        NativeRangeBridge.playTimerTone(frequencyHz, durationMs, onStarted)
     actual fun startDryFireMicListener(
         sensitivity: Float,
         onLevel: (Float) -> Unit,

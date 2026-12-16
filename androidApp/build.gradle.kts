@@ -28,8 +28,8 @@ android {
         applicationId = "com.rangevault.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 25
-        versionName = "2.8.4"
+        versionCode = 26
+        versionName = "2.8.5"
     }
 
     signingConfigs {
