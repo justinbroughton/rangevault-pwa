@@ -71,6 +71,17 @@ import com.rangevault.ui.theme.RangeColors
 
 private val ROUND_QUICK_CHIPS = listOf(50, 100, 150, 200, 250)
 
+private data class DraftSessionSnapshot(
+    val sessionType: SessionType,
+    val sessionDate: String,
+    val location: String,
+    val instructorOrOrg: String,
+    val durationText: String,
+    val notes: String,
+    val entries: List<FirearmEntry>,
+    val photos: List<SessionPhoto>
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SessionLoggerScreen(
@@ -133,6 +144,7 @@ fun SessionLoggerScreen(
     var notes by remember(sessionKey) { mutableStateOf(editingSession?.notes.orEmpty()) }
     var validationError by remember { mutableStateOf<String?>(null) }
     var showZeroRoundsConfirm by remember { mutableStateOf(false) }
+    var showUnsavedCloseConfirm by remember { mutableStateOf(false) }
 
     // Safely sync auto-calculated duration when departure stops the clock while editor is open
     LaunchedEffect(sessionKey, editingSession?.durationMinutes) {
@@ -176,6 +188,28 @@ fun SessionLoggerScreen(
     var analyzingRaggedHint by remember { mutableStateOf(false) }
     var showDryFireTimer by remember { mutableStateOf(false) }
 
+    val initialSnapshot = remember(sessionKey) {
+        DraftSessionSnapshot(
+            sessionType = sessionType,
+            sessionDate = sessionDate,
+            location = location,
+            instructorOrOrg = instructorOrOrg,
+            durationText = durationText,
+            notes = notes,
+            entries = entries.toList(),
+            photos = photos.toList()
+        )
+    }
+
+    val hasUnsavedChanges = sessionType != initialSnapshot.sessionType ||
+        sessionDate != initialSnapshot.sessionDate ||
+        location != initialSnapshot.location ||
+        instructorOrOrg != initialSnapshot.instructorOrOrg ||
+        durationText != initialSnapshot.durationText ||
+        notes != initialSnapshot.notes ||
+        entries.toList() != initialSnapshot.entries ||
+        photos.toList() != initialSnapshot.photos
+
     val totalRounds = if (sessionType == SessionType.DRY_FIRE) 0 else entries.sumOf { it.roundsFired.coerceAtLeast(0) }
 
     fun buildAndCommitSession() {
@@ -211,6 +245,26 @@ fun SessionLoggerScreen(
         onSave(built)
     }
 
+    fun attemptSave() {
+        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(sessionDate.trim())) {
+            validationError = tr(isEs, "Date must be formatted as YYYY-MM-DD.", "La fecha debe tener formato AAAA-MM-DD.")
+            return
+        }
+        if (entries.isEmpty()) {
+            validationError = tr(isEs, "Add at least one firearm to this session.", "Agrega al menos un arma a esta sesión.")
+            return
+        }
+        validationError = null
+        val isAutoLiveWithZero = sessionType == SessionType.LIVE_FIRE &&
+            totalRounds == 0 &&
+            (editingSession?.autoLogged == true || editingSession?.needsReview == true)
+        if (isAutoLiveWithZero) {
+            showZeroRoundsConfirm = true
+            return
+        }
+        buildAndCommitSession()
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         // Header bar
         Surface(
@@ -224,7 +278,15 @@ fun SessionLoggerScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = onCancel) {
+                    IconButton(
+                        onClick = {
+                            if (hasUnsavedChanges) {
+                                showUnsavedCloseConfirm = true
+                            } else {
+                                onCancel()
+                            }
+                        }
+                    ) {
                         Icon(RangeIcons.Close, contentDescription = tr("Close", "Cerrar"))
                     }
                     Column {
@@ -251,25 +313,7 @@ fun SessionLoggerScreen(
                 }
 
                 Button(
-                    onClick = {
-                        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(sessionDate.trim())) {
-                            validationError = tr(isEs, "Date must be formatted as YYYY-MM-DD.", "La fecha debe tener formato AAAA-MM-DD.")
-                            return@Button
-                        }
-                        if (entries.isEmpty()) {
-                            validationError = tr(isEs, "Add at least one firearm to this session.", "Agrega al menos un arma a esta sesión.")
-                            return@Button
-                        }
-                        validationError = null
-                        val isAutoLiveWithZero = sessionType == SessionType.LIVE_FIRE &&
-                            totalRounds == 0 &&
-                            (editingSession?.autoLogged == true || editingSession?.needsReview == true)
-                        if (isAutoLiveWithZero) {
-                            showZeroRoundsConfirm = true
-                            return@Button
-                        }
-                        buildAndCommitSession()
-                    },
+                    onClick = { attemptSave() },
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Icon(RangeIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -795,6 +839,47 @@ fun SessionLoggerScreen(
 
             item { Spacer(Modifier.height(32.dp)) }
         }
+    }
+
+    if (showUnsavedCloseConfirm) {
+        AlertDialog(
+            onDismissRequest = { showUnsavedCloseConfirm = false },
+            title = { Text(tr("Save Session Before Closing?", "¿Guardar sesión antes de cerrar?")) },
+            text = {
+                Text(
+                    tr(
+                        "You have unsaved data in this session. Would you like to save it before closing?",
+                        "Tienes datos sin guardar en esta sesión. ¿Deseas guardarlos antes de cerrar?"
+                    )
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showUnsavedCloseConfirm = false
+                        attemptSave()
+                    }
+                ) {
+                    Text(tr("Save", "Guardar"), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(
+                        onClick = {
+                            showUnsavedCloseConfirm = false
+                            onCancel()
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text(tr("Discard", "Descartar"))
+                    }
+                    TextButton(onClick = { showUnsavedCloseConfirm = false }) {
+                        Text(tr("Keep Editing", "Seguir"))
+                    }
+                }
+            }
+        )
     }
 
     if (showZeroRoundsConfirm) {
