@@ -413,8 +413,8 @@ fun DryFireTimerDialog(
                                 )
                                 Text(
                                     text = tr(
-                                        "Verify firearm is completely unloaded (magazine removed, chamber visually & physically empty), remove ALL live ammunition from the room, and aim only at a safe backstop.",
-                                        "Verifica que el arma esté totalmente descargada (cargador fuera, recámara visual y físicamente vacía), retira TODA munición real de la habitación y apunta solo a un respaldo seguro."
+                                        "Verify firearm is completely unloaded (chamber visually & physically empty; any magazine inserted is verified completely empty), remove ALL live ammunition from the room, and aim only at a safe backstop.",
+                                        "Verifica que el arma esté totalmente descargada (recámara visual y físicamente vacía; cualquier cargador insertado esté completamente vacío), retira TODA munición real de la habitación y apunta solo a un respaldo seguro."
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -996,8 +996,8 @@ fun DryFireTimerDialog(
                     )
                     Text(
                         text = tr(
-                            "1. Magazine is removed and the chamber is visually & physically verified EMPTY.",
-                            "1. Cargador retirado y recámara verificada visual y físicamente VACÍA."
+                            "1. Chamber is visually & physically verified EMPTY, and any magazine inserted (e.g., for magazine-disconnect firearms) is verified completely EMPTY.",
+                            "1. La recámara está verificada visual y físicamente VACÍA, y cualquier cargador insertado está completamente VACÍO."
                         ),
                         style = MaterialTheme.typography.bodySmall
                     )
