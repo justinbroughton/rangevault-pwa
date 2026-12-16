@@ -129,6 +129,7 @@ fun DryFireTimerDialog(
     var micLevel by remember { mutableFloatStateOf(0f) }
     var micError by remember { mutableStateOf<String?>(null) }
     var lastTestClickFlash by remember { mutableStateOf(false) }
+    var testClickCount by remember { mutableIntStateOf(0) }
 
     var phase by remember { mutableStateOf(DryFirePhase.IDLE) }
     var currentRep by remember { mutableIntStateOf(1) }
@@ -189,8 +190,9 @@ fun DryFireTimerDialog(
             onLevel = { lvl -> micLevel = lvl },
             onClickDetected = {
                 if (latestMicTest && latestPhase == DryFirePhase.IDLE) {
+                    // Silent visual confirmation only so the speaker never loops back into the mic
+                    testClickCount += 1
                     lastTestClickFlash = true
-                    PlatformBridge.playTimerTone(1650, 60)
                 } else if (latestPhase == DryFirePhase.RUNNING) {
                     val mark = latestRepStart
                     if (mark != null) {
@@ -245,10 +247,10 @@ fun DryFireTimerDialog(
                 }
                 delay(waitMs)
                 if (phase == DryFirePhase.STANDBY) {
-                    // Start tone (2400 Hz crisp shot-timer beep)
-                    PlatformBridge.playTimerTone(2400, 180)
+                    // Start tone (2400 Hz crisp shot-timer beep) + blanking window so speaker echo cannot trigger
+                    echoIgnoreUntilSec = 0.36
+                    PlatformBridge.playTimerTone(2400, 140)
                     repStartedMark = TimeSource.Monotonic.markNow()
-                    echoIgnoreUntilSec = 0.23
                     phase = DryFirePhase.RUNNING
                 }
             }
@@ -266,7 +268,8 @@ fun DryFireTimerDialog(
                     liveElapsedSec = elapsed
                     if (par != null && !parBeepedThisRep && elapsed >= par) {
                         parBeepedThisRep = true
-                        PlatformBridge.playTimerTone(1800, 220)
+                        echoIgnoreUntilSec = elapsed + 0.50
+                        PlatformBridge.playTimerTone(1800, 200)
                         if (!micEnabled) {
                             recordCurrentRep(par, byMic = false)
                             break
@@ -655,7 +658,10 @@ fun DryFireTimerDialog(
                                     )
                                     if (phase == DryFirePhase.IDLE) {
                                         OutlinedButton(
-                                            onClick = { micTestActive = !micTestActive },
+                                            onClick = {
+                                                micTestActive = !micTestActive
+                                                if (micTestActive) testClickCount = 0
+                                            },
                                             shape = RoundedCornerShape(8.dp)
                                         ) {
                                             Text(
@@ -702,7 +708,7 @@ fun DryFireTimerDialog(
                                     }
                                     if (lastTestClickFlash) {
                                         Text(
-                                            text = tr("Click ✓", "Clic ✓"),
+                                            text = tr("Click #$testClickCount ✓", "Clic #$testClickCount ✓"),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = RangeColors.SyncEmerald

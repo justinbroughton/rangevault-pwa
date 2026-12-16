@@ -408,11 +408,15 @@ actual object PlatformBridge {
     private val micRunning = AtomicBoolean(false)
     @Volatile
     private var activeMicSensitivity: Float = 0.65f
+    @Volatile
+    private var toneBlankingUntilMs: Long = 0L
     private var micThread: Thread? = null
 
     actual fun playTimerTone(frequencyHz: Int, durationMs: Int) {
         val safeFreq = frequencyHz.coerceIn(300, 6000)
         val safeDurMs = durationMs.coerceIn(40, 1200)
+        // Blank mic click detection while our own speaker tone + room reverb rings out
+        toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 300L)
         Thread {
             runCatching {
                 val sampleRate = 44100
@@ -447,6 +451,7 @@ actual object PlatformBridge {
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .build()
                 track.write(pcm, 0, pcm.size)
+                toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 300L)
                 track.play()
                 Thread.sleep(safeDurMs.toLong() + 60L)
                 runCatching { track.stop() }
@@ -522,6 +527,9 @@ actual object PlatformBridge {
                             }
                             val signal = max(peak * 0.65f, hfPeak * 0.85f)
                             val now = System.currentTimeMillis()
+                            if (now < toneBlankingUntilMs) {
+                                continue
+                            }
                             val sens = activeMicSensitivity.coerceIn(0f, 1f)
                             val minAbs = 0.020f + (1f - sens) * 0.22f
                             val minRatio = 2.0f + (1f - sens) * 4.5f

@@ -1732,6 +1732,7 @@ let dryFireMicStream = null;
 let dryFireMicCtx = null;
 let dryFireMicInterval = null;
 let dryFireMicSensitivity = 0.65;
+let dryFireToneBlankingUntilMs = 0;
 
 export function playTimerTone(frequencyHz, durationMs) {
   try {
@@ -1742,7 +1743,9 @@ export function playTimerTone(frequencyHz, durationMs) {
       dryFireToneCtx.resume().catch(() => {});
     }
     const safeFreq = Math.max(300, Math.min(6000, Number(frequencyHz) || 2400));
-    const safeSec = Math.max(0.04, Math.min(1.2, (Number(durationMs) || 200) / 1000));
+    const safeMs = Math.max(40, Math.min(1200, Number(durationMs) || 200));
+    const safeSec = safeMs / 1000;
+    dryFireToneBlankingUntilMs = Math.max(dryFireToneBlankingUntilMs, Date.now() + safeMs + 300);
     const now = dryFireToneCtx.currentTime;
     const osc = dryFireToneCtx.createOscillator();
     const gain = dryFireToneCtx.createGain();
@@ -1810,6 +1813,7 @@ export function startDryFireMicListener(sensitivity, onLevel, onClickDetected, o
         }
         const signal = Math.max(peak * 0.65, hfPeak * 0.85);
         const now = Date.now();
+        if (now < dryFireToneBlankingUntilMs) return;
         const sens = dryFireMicSensitivity;
         const minAbs = 0.020 + (1 - sens) * 0.22;
         const minRatio = 2.0 + (1 - sens) * 4.5;

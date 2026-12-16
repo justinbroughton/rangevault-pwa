@@ -50,6 +50,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
     private var micStartedAt: TimeInterval = 0
     private var micLastTriggerAt: TimeInterval = 0
     private var micLastLevelAt: TimeInterval = 0
+    private var toneBlankingUntil: TimeInterval = 0
 
     private var pendingOpenSessionId: String?
     private var pendingOpenSessionListener: ((String) -> Void)?
@@ -510,6 +511,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
     func playTimerTone(frequencyHz: Int32, durationMs: Int32) {
         let safeFreq = Double(max(300, min(6000, Int(frequencyHz))))
         let safeDurSec = Double(max(40, min(1200, Int(durationMs)))) / 1000.0
+        toneBlankingUntil = max(toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.30)
         ioQueue.async {
             self.ensureDryFireAudioSession()
             let sampleRate: Double = 44100.0
@@ -547,6 +549,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
             }
             player.stop()
             player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
+            self.toneBlankingUntil = max(self.toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.30)
             player.play()
         }
     }
@@ -609,6 +612,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
 
                     let signal = max(peak * 0.65, hfPeak * 0.85)
                     let now = ProcessInfo.processInfo.systemUptime
+                    if now < self.toneBlankingUntil { return }
                     let sens = max(0.0, min(1.0, self.micSensitivity))
                     let minAbs: Float = 0.020 + (1.0 - sens) * 0.22
                     let minRatio: Float = 2.0 + (1.0 - sens) * 4.5
