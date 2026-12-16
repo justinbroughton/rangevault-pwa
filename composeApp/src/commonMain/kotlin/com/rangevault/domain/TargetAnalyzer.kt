@@ -14,6 +14,26 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
+const val PREF_SHOOTER_HANDEDNESS = "shooter_handedness"
+
+enum class ShooterHandedness(val storageKey: String) {
+    RIGHT("right"),
+    LEFT("left");
+
+    companion object {
+        fun fromStorageKey(raw: String?): ShooterHandedness = when (raw?.trim()?.lowercase()) {
+            "left", "lh", "l" -> LEFT
+            else -> RIGHT
+        }
+    }
+}
+
+data class PoiCoachingHint(
+    val title: String,
+    val detail: String,
+    val isOnCenter: Boolean
+)
+
 data class AnalyzedTargetPoint(
     val sessionId: String,
     val sessionDate: String,
@@ -396,18 +416,144 @@ object TargetAnalyzer {
         )
     }
 
-    fun formatPoiSummary(metrics: TargetMetrics): String {
+    fun formatPoiSummary(metrics: TargetMetrics, isSpanish: Boolean = false): String {
         val vDir = when {
-            metrics.poiOffsetYIn > 0.05 -> "${formatDecimal(metrics.poiOffsetYIn)}\" High"
-            metrics.poiOffsetYIn < -0.05 -> "${formatDecimal(abs(metrics.poiOffsetYIn))}\" Low"
-            else -> "Centered V"
+            metrics.poiOffsetYIn > 0.05 -> "${formatDecimal(metrics.poiOffsetYIn)}\" ${if (isSpanish) "Alto" else "High"}"
+            metrics.poiOffsetYIn < -0.05 -> "${formatDecimal(abs(metrics.poiOffsetYIn))}\" ${if (isSpanish) "Bajo" else "Low"}"
+            else -> if (isSpanish) "Centrado V" else "Centered V"
         }
         val hDir = when {
-            metrics.poiOffsetXIn > 0.05 -> "${formatDecimal(metrics.poiOffsetXIn)}\" Right"
-            metrics.poiOffsetXIn < -0.05 -> "${formatDecimal(abs(metrics.poiOffsetXIn))}\" Left"
-            else -> "Centered H"
+            metrics.poiOffsetXIn > 0.05 -> "${formatDecimal(metrics.poiOffsetXIn)}\" ${if (isSpanish) "Der." else "Right"}"
+            metrics.poiOffsetXIn < -0.05 -> "${formatDecimal(abs(metrics.poiOffsetXIn))}\" ${if (isSpanish) "Izq." else "Left"}"
+            else -> if (isSpanish) "Centrado H" else "Centered H"
         }
         return "$vDir, $hDir"
+    }
+
+    /**
+     * Handedness-aware pistol/handgun POI diagnostic coaching.
+     * Mirrors horizontal diagnostic cues automatically between Right-Handed and Left-Handed shooters.
+     */
+    fun diagnosePoiCoaching(
+        metrics: TargetMetrics,
+        handedness: ShooterHandedness,
+        isSpanish: Boolean = false
+    ): PoiCoachingHint {
+        val x = metrics.poiOffsetXIn
+        val y = metrics.poiOffsetYIn
+        val distIn = hypot(x, y)
+        val distMoa = hypot(metrics.poiOffsetXMoa, metrics.poiOffsetYMoa)
+
+        if (distIn < 0.35 && distMoa < 2.0) {
+            return PoiCoachingHint(
+                title = if (isSpanish) "Centrado — Sin desvío sistemático" else "Centered — On-Call POI",
+                detail = if (isSpanish) {
+                    "Tu punto de impacto promedio está prácticamente centrado. Mantén la misma presión de empuñe y jalón recto del gatillo."
+                } else {
+                    "Your average point of impact is right on point of aim. Keep your current grip pressure and straight-back trigger press."
+                },
+                isOnCenter = true
+            )
+        }
+
+        // Normalize horizontal axis so +supportAxis means pulling toward support/weak hand:
+        // Right-handed: Left (-X) is support side. Left-handed: Right (+X) is support side.
+        val supportSide = if (handedness == ShooterHandedness.RIGHT) -x else x
+        val absH = abs(supportSide)
+        val absV = abs(y)
+        val handTag = if (handedness == ShooterHandedness.LEFT) {
+            if (isSpanish) "zurdo" else "left-handed"
+        } else {
+            if (isSpanish) "diestro" else "right-handed"
+        }
+
+        val hasV = absV >= 0.30 && absV >= absH * 0.45
+        val hasH = absH >= 0.30 && absH >= absV * 0.45
+
+        return when {
+            // Low + Support-side (RH Low-Left / LH Low-Right)
+            hasV && y < 0 && hasH && supportSide > 0 -> PoiCoachingHint(
+                title = if (isSpanish) "Anticipación de retroceso / tirón ($handTag)" else "Recoil Anticipation / Trigger Jerk ($handTag)",
+                detail = if (isSpanish) {
+                    val dir = if (handedness == ShooterHandedness.LEFT) "abajo-derecha" else "abajo-izquierda"
+                    "Patrón clásico $dir en tirador $handTag: jalar el gatillo bruscamente o anticipar el disparo. Practica tiro en seco enfocándote en mantener la mira quieta al momento del clic."
+                } else {
+                    val dir = if (handedness == ShooterHandedness.LEFT) "low-right" else "low-left"
+                    "Classic $dir pattern for a $handTag shooter: jerking the trigger or anticipating recoil. Run dry-fire wall drills pressing straight back with zero front-sight dip."
+                },
+                isOnCenter = false
+            )
+            // Low + Strong-side (RH Low-Right / LH Low-Left)
+            hasV && y < 0 && hasH && supportSide < 0 -> PoiCoachingHint(
+                title = if (isSpanish) "Apretar dedos inferiores / golpear gatillo" else "Tightening Lower Fingers / Slapping Trigger",
+                detail = if (isSpanish) {
+                    "Apretar el meñique o golpear el gatillo jala los tiros hacia abajo del lado fuerte. Aísla el dedo índice y mantén constante la presión de la mano de apoyo."
+                } else {
+                    "Squeezing your lower firing-hand fingers or slapping the trigger pulls impacts low toward your strong side. Isolate your trigger finger and keep support-hand clamp steady."
+                },
+                isOnCenter = false
+            )
+            // High + Support-side (RH High-Left / LH High-Right)
+            hasV && y > 0 && hasH && supportSide > 0 -> PoiCoachingHint(
+                title = if (isSpanish) "Empujar con el talón de la mano" else "Heeling / Pushing Grip Upward",
+                detail = if (isSpanish) {
+                    "Empujar con la palma hacia adelante y arriba al anticipar el disparo desvía los impactos hacia arriba y hacia tu mano de apoyo. Bloquea las muñecas en posición neutra."
+                } else {
+                    "Pushing the heel of your palm upward against anticipated recoil shifts shots high toward your support side. Keep a neutral wrist lock and consistent support-hand pressure."
+                },
+                isOnCenter = false
+            )
+            // High + Strong-side (RH High-Right / LH High-Left)
+            hasV && y > 0 && hasH && supportSide < 0 -> PoiCoachingHint(
+                title = if (isSpanish) "Quebrar muñeca hacia arriba / pulgar" else "Breaking Wrist Up / Strong-Side Push",
+                detail = if (isSpanish) {
+                    "Elevar la boca del cañón o presionar con el pulgar fuerte desplaza el impacto alto hacia el lado fuerte. Verifica alineación de miras y bloqueo de muñecas."
+                } else {
+                    "Lifting the muzzle as the shot breaks or pushing with your strong-hand thumb drives shots high toward your strong side. Lock your wrists and confirm your sight hold."
+                },
+                isOnCenter = false
+            )
+            // Pure Low
+            hasV && y < 0 -> PoiCoachingHint(
+                title = if (isSpanish) "Empujar hacia abajo / anticipar el retroceso" else "Pushing Muzzle Down / Anticipating Recoil",
+                detail = if (isSpanish) {
+                    "Bajar ligeramente la muñeca justo antes del disparo (o altura de miras baja). Comprueba tu seguimiento de mira en tiro en seco."
+                } else {
+                    "Breaking the wrist downward right before ignition (or low elevation hold). Watch your front sight/dot through the break during dry-fire reps."
+                },
+                isOnCenter = false
+            )
+            // Pure High
+            hasV && y > 0 -> PoiCoachingHint(
+                title = if (isSpanish) "Muñeca hacia arriba / punto de mira alto" else "Breaking Wrist Up / High Hold",
+                detail = if (isSpanish) {
+                    "Anticipar levantando la mano, o bien tus miras impactan alto a esta distancia. Confirma primero en tiro en seco."
+                } else {
+                    "Heeling upward before the break, or your sight hold/elevation prints slightly high at this distance. Verify with calm dry-fire reps."
+                },
+                isOnCenter = false
+            )
+            // Pure Support-side (RH Left / LH Right)
+            supportSide > 0 -> PoiCoachingHint(
+                title = if (isSpanish) "Poco dedo en el gatillo ($handTag)" else "Too Little Trigger Finger ($handTag)",
+                detail = if (isSpanish) {
+                    "Colocar solo la punta del dedo empuja el arma hacia tu mano de apoyo. Usa el centro de la yema del índice y jala recto hacia atrás."
+                } else {
+                    "Too little finger on the trigger face pushes shots toward your support side. Center the pad of your index fingertip and press straight to the rear."
+                },
+                isOnCenter = false
+            )
+            // Pure Strong-side (RH Right / LH Left)
+            else -> PoiCoachingHint(
+                title = if (isSpanish) "Demasiado dedo en el gatillo / pulgar ($handTag)" else "Too Much Trigger Finger / Thumbing ($handTag)",
+                detail = if (isSpanish) {
+                    "Meter demasiado el dedo índice o presionar con el pulgar empuja los tiros hacia tu lado fuerte. Centra la yema del dedo en el gatillo."
+                } else {
+                    "Hooking too much finger into the trigger guard or pushing with your thumb drives shots toward your strong side. Center the pad of your finger on the trigger."
+                },
+                isOnCenter = false
+            )
+        }
     }
 
     fun formatOpticClicks(metrics: TargetMetrics): String {

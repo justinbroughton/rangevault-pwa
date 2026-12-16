@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RangeVault — Support &amp; Help</title>
+  <meta name="description" content="Support, FAQ, and Account Deletion help for RangeVault — Range & Target Log." />
+  <meta name="theme-color" content="#121212" />
+  <style>
+    :root {
+      --bg: #121212;
+      --surface: #1b1d22;
+      --border: #2c303a;
+      --text: #f3f4f6;
+      --muted: #a1a8b8;
+      --accent: #ff6b2c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 24px 16px 64px;
+    }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
+    .brand-dot {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: rgba(255, 107, 44, 0.16);
+      border: 1px solid rgba(255, 107, 44, 0.5);
+      display: grid; place-items: center; font-weight: 800; color: var(--accent);
+    }
+    .nav { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .nav a, .lang-btn {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+    }
+    .nav a:hover, .lang-btn:hover { color: var(--text); border-color: var(--accent); }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0 0 6px; font-size: 28px; }
+    h2 { margin: 22px 0 8px; font-size: 18px; color: var(--accent); }
+    p, li { color: var(--text); font-size: 15px; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .cta {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    a.inline { color: var(--accent); }
+    footer { text-align: center; margin-top: 32px; color: var(--muted); font-size: 13px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="/">
+        <span class="brand-dot">◎</span>
+        <strong>RangeVault</strong>
+      </a>
+      <div class="nav">
+        <a href="/">Open App</a>
+        <a href="/privacy">Privacy Policy</a>
+        <button class="lang-btn" id="langToggle" type="button">Español</button>
+      </div>
+    </header>
+
+    <main id="en-content">
+      <div class="card">
+        <h1>RangeVault Support</h1>
+        <p class="muted">Help, troubleshooting, and feedback for RangeVault on iOS, Android, and Web.</p>
+        <p>Need help with your account, target analyzer calibration, background range timing, or dry-fire timer?</p>
+        <a class="cta" href="mailto:justinbrought@gmail.com?subject=RangeVault%20Support">Email Support (justinbrought@gmail.com)</a>
+
+        <h2>Frequently Asked Questions</h2>
+
+        <p><strong>Does RangeVault work offline inside concrete indoor ranges?</strong><br />
+        Yes. Sessions, round counts, target analysis, and dry-fire timer runs all work 100% offline and sync automatically to your private cloud account once connectivity returns.</p>
+
+        <p><strong>How does automatic 500-ft range visit timing work?</strong><br />
+        Open the <strong>Ranges</strong> tab, grant Location ("Always Allow") permission, and save your local shooting ranges (or add them via Nearby Ranges). When you arrive within 500 ft, RangeVault starts a visit timer in the background and notifies you; when you leave, it stops the clock and prompts you to fill in your rounds, drills, and target photos next time you open the app.</p>
+
+        <p><strong>Tips for the Dry-Fire Par Timer microphone click detector</strong><br />
+        Set your phone 2–4 feet away in a reasonably quiet room, tap <strong>Test Click</strong>, and adjust the Sensitivity slider until dry-fire trigger clicks register cleanly without room noise false-triggering. In noisy spaces, switch off Mic Detection to use classic Start/End Par Timer mode.</p>
+
+        <p><strong>How do I set Right-Handed vs. Left-Handed POI coaching?</strong><br />
+        Open the <strong>Data</strong> tab (or tap the Right/Left toggle directly inside the Target Analyzer or Analytics POI card). Diagnostic coaching automatically mirrors for left-handed shooters.</p>
+
+        <p><strong>How do I export or permanently delete my account and data?</strong><br />
+        In RangeVault, open the <strong>Data</strong> tab to export CSV/JSON backups or tap <strong>Delete Account &amp; All Data</strong> under Account &amp; Privacy. You can also email <a class="inline" href="mailto:justinbrought@gmail.com?subject=RangeVault%20Account%20Deletion%20Request">justinbrought@gmail.com</a> to request deletion.</p>
+      </div>
+    </main>
+
+    <main id="es-content" class="hidden">
+      <div class="card">
+        <h1>Soporte de RangeVault</h1>
+        <p class="muted">Ayuda, solución de problemas y comentarios para RangeVault en iOS, Android y Web.</p>
+        <p>¿Necesitas ayuda con tu cuenta, el analizador de blancos, el registro automático de visitas o el temporizador de tiro en seco?</p>
+        <a class="cta" href="mailto:justinbrought@gmail.com?subject=Soporte%20RangeVault">Enviar correo a soporte (justinbrought@gmail.com)</a>
+
+        <h2>Preguntas frecuentes</h2>
+
+        <p><strong>¿RangeVault funciona sin señal dentro de campos de tiro cerrados?</strong><br />
+        Sí. Sesiones, conteo de disparos, análisis de blancos y el temporizador de tiro en seco funcionan 100% sin conexión y se sincronizan automáticamente al recuperar señal.</p>
+
+        <p><strong>¿Cómo funciona el registro automático a 500 pies?</strong><br />
+        Abre la pestaña <strong>Campos</strong>, concede permiso de ubicación ("Permitir siempre") y guarda tus campos de tiro. Al llegar dentro de 500 pies, RangeVault inicia el cronómetro automáticamente y al salir detiene el reloj para que completes tus detalles después.</p>
+
+        <p><strong>Consejos para la detección de clic en el temporizador de tiro en seco</strong><br />
+        Coloca el teléfono a 1–1.5 metros en una habitación tranquila, toca <strong>Probar clic</strong> y ajusta el deslizador de sensibilidad. En lugares ruidosos puedes desactivar el micrófono y usarlo como temporizador Par clásico.</p>
+
+        <p><strong>¿Cómo cambio entre tirador diestro y zurdo?</strong><br />
+        Abre la pestaña <strong>Datos</strong> o toca el selector Diestro/Zurdo directamente dentro del analizador de blancos o la tarjeta POI en Gráficas.</p>
+
+        <p><strong>¿Cómo exporto o elimino mi cuenta y datos?</strong><br />
+        En la pestaña <strong>Datos</strong> puedes exportar respaldos CSV/JSON o tocar <strong>Eliminar cuenta y datos</strong> en la sección Cuenta y privacidad, o escribir a <a class="inline" href="mailto:justinbrought@gmail.com?subject=Eliminacion%20de%20cuenta%20RangeVault">justinbrought@gmail.com</a>.</p>
+      </div>
+    </main>
+
+    <footer>
+      © 2026 RangeVault &nbsp;•&nbsp; <a class="inline" href="/privacy">Privacy</a> &nbsp;•&nbsp; <a class="inline" href="/support">Support</a>
+    </footer>
+  </div>
+
+  <script src="/legal-lang.js" defer></script>
+</body>
+</html>

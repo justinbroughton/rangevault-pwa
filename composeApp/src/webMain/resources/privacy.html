@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RangeVault — Privacy Policy</title>
+  <meta name="description" content="Privacy Policy for RangeVault — Range & Target Log (Android, iOS, and Web)." />
+  <meta name="theme-color" content="#121212" />
+  <style>
+    :root {
+      --bg: #121212;
+      --surface: #1b1d22;
+      --border: #2c303a;
+      --text: #f3f4f6;
+      --muted: #a1a8b8;
+      --accent: #ff6b2c;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 24px 16px 64px;
+    }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
+    .brand-dot {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: rgba(255, 107, 44, 0.16);
+      border: 1px solid rgba(255, 107, 44, 0.5);
+      display: grid; place-items: center; font-weight: 800; color: var(--accent);
+    }
+    .nav { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .nav a, .lang-btn {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+    }
+    .nav a:hover, .lang-btn:hover { color: var(--text); border-color: var(--accent); }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0 0 6px; font-size: 28px; }
+    h2 { margin: 22px 0 8px; font-size: 18px; color: var(--accent); }
+    p, li { color: var(--text); font-size: 15px; }
+    .muted { color: var(--muted); font-size: 14px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    .pill {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--green);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      margin-bottom: 12px;
+    }
+    a.inline { color: var(--accent); }
+    footer { text-align: center; margin-top: 32px; color: var(--muted); font-size: 13px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="/">
+        <span class="brand-dot">◎</span>
+        <strong>RangeVault</strong>
+      </a>
+      <div class="nav">
+        <a href="/">Open App</a>
+        <a href="/support">Support</a>
+        <button class="lang-btn" id="langToggle" type="button">Español</button>
+      </div>
+    </header>
+
+    <main id="en-content">
+      <div class="card">
+        <span class="pill">No Ads • No Data Selling • Offline-First</span>
+        <h1>Privacy Policy</h1>
+        <p class="muted">Effective Date: April 2026 &nbsp;•&nbsp; App: RangeVault — Range &amp; Target Log (Android, iOS, and Web)</p>
+        <p>
+          RangeVault is a personal firearm training, range visit, maintenance, and target accuracy logbook built by Justin Broughton.
+          Your training records belong solely to you. We do not sell, rent, or share your personal data with advertisers, data brokers, or third-party analytics trackers.
+        </p>
+
+        <h2>1. Information We Collect</h2>
+        <ul>
+          <li><strong>Account Information:</strong> When you sign in using Google Sign-In or Sign in with Apple, Firebase Authentication stores your unique user ID, display name (if provided), and email address (including Apple Hide My Email relay addresses) solely to authenticate you and isolate your private cloud database.</li>
+          <li><strong>Training &amp; Logbook Data You Enter:</strong> Firearm profiles, saved shooting range names/coordinates, live-fire &amp; dry-fire sessions, round counts, drill notes, maintenance logs, and optional target photos/analysis metrics you explicitly save.</li>
+          <li><strong>Offline Demo Mode:</strong> If you use Offline Demo Mode without signing in, no account is created and no data leaves your device.</li>
+        </ul>
+
+        <h2>2. Device Permissions &amp; How They Are Used</h2>
+        <ul>
+          <li><strong>Location &amp; Background Location (Optional):</strong> Only requested if you enable automatic 500-ft shooting range arrival/departure timing or tap "Nearby Ranges (50 mi)". Geofence monitoring runs locally on your device using Android Play Services / Apple CoreLocation to detect arrival and departure at ranges you explicitly save. We never track continuous GPS breadcrumbs or share your location with third parties.</li>
+          <li><strong>Camera &amp; Photo Library (Optional):</strong> Only accessed when you choose to attach or analyze a target photo. Target shot detection runs 100% locally on your device; compact analyzed thumbnails sync only to your private Firebase account.</li>
+          <li><strong>Microphone (Optional — Dry-Fire Par Timer):</strong> Only accessed while you actively run the Dry-Fire Par Timer with microphone click detection enabled. Audio levels are analyzed in real time on-device strictly to detect the sharp acoustic click of a dry-fire trigger press. <strong>Zero audio is ever recorded, saved to disk, or uploaded to any server.</strong></li>
+          <li><strong>Notifications (Optional):</strong> Used locally to display an ongoing range visit timer or remind you to fill in a completed auto-logged visit.</li>
+        </ul>
+
+        <h2>3. Storage, Security &amp; Third-Party Services</h2>
+        <ul>
+          <li><strong>Google Firebase (Authentication &amp; Cloud Firestore):</strong> Your signed-in logbook is stored under your private user path (<code>users/{uid}/...</code>) protected by strict Firestore security rules so only your authenticated account can read or write your records. Data is encrypted in transit (HTTPS/TLS) and at rest.</li>
+          <li><strong>Map &amp; Range Lookup:</strong> When you search for an address or nearby shooting ranges on Android/Web, only the search query or approximate search area is sent to OpenStreetMap / Nominatim / Photon (or Apple MapKit on iOS).</li>
+        </ul>
+
+        <h2>4. Data Export &amp; Account Deletion</h2>
+        <p>You retain full ownership and control of your data at all times:</p>
+        <ul>
+          <li><strong>Export Anytime:</strong> Open the <strong>Data</strong> tab in RangeVault to export your full logbook as CSV or JSON.</li>
+          <li><strong>Delete Account In-App:</strong> Open the <strong>Data</strong> tab → scroll to <strong>Account &amp; Privacy</strong> → tap <strong>Delete Account &amp; All Data</strong>. This permanently deletes all your Firestore firearms, ranges, sessions, maintenance logs, and your Firebase Authentication account.</li>
+          <li><strong>Delete via Email Request:</strong> You may also request complete account and data deletion at any time by emailing <a class="inline" href="mailto:justinbrought@gmail.com?subject=RangeVault%20Account%20Deletion%20Request">justinbrought@gmail.com</a> from your sign-in email address. Requests are completed within 7 days.</li>
+        </ul>
+
+        <h2>5. Children's Privacy</h2>
+        <p>RangeVault is intended for responsible adult sport shooters (17+/18+) and is not directed to children under 13. We do not knowingly collect personal information from children.</p>
+
+        <h2>6. Contact</h2>
+        <p>Questions about this policy or your data? Email <a class="inline" href="mailto:justinbrought@gmail.com">justinbrought@gmail.com</a>.</p>
+      </div>
+    </main>
+
+    <main id="es-content" class="hidden">
+      <div class="card">
+        <span class="pill">Sin anuncios • Sin venta de datos • Sin conexión</span>
+        <h1>Política de Privacidad</h1>
+        <p class="muted">Fecha de vigencia: Abril 2026 &nbsp;•&nbsp; App: RangeVault — Registro de tiro y blancos (Android, iOS y Web)</p>
+        <p>
+          RangeVault es una bitácora personal de entrenamiento de tiro, visitas a campos de tiro, mantenimiento y análisis de blancos creada por Justin Broughton.
+          Tus registros te pertenecen únicamente a ti. No vendemos, alquilamos ni compartimos tus datos personales con anunciantes ni terceros.
+        </p>
+
+        <h2>1. Información que recopilamos</h2>
+        <ul>
+          <li><strong>Información de cuenta:</strong> Al iniciar sesión con Google o con Apple, Firebase Authentication guarda tu identificador único, nombre visible (si lo proporcionas) y correo electrónico únicamente para autenticar y aislar tu base de datos privada.</li>
+          <li><strong>Datos de entrenamiento que registras:</strong> Perfiles de armas, campos de tiro guardados, sesiones de fuego real y tiro en seco, conteo de disparos, mantenimiento y fotos/métricas de blancos que guardes voluntariamente.</li>
+          <li><strong>Modo Demo sin conexión:</strong> Si usas el Modo Demo sin iniciar sesión, no se crea ninguna cuenta y ningún dato sale de tu dispositivo.</li>
+        </ul>
+
+        <h2>2. Permisos del dispositivo</h2>
+        <ul>
+          <li><strong>Ubicación y ubicación en segundo plano (Opcional):</strong> Solo se solicita si activas el cronómetro automático de visitas a 500 pies o buscas campos de tiro cercanos (50 millas). Las geocercas se procesan localmente en tu dispositivo (Google Play Services / Apple CoreLocation) únicamente para los campos que tú guardes.</li>
+          <li><strong>Cámara y galería de fotos (Opcional):</strong> Solo se usa cuando adjuntas o analizas la foto de un blanco. La detección de impactos se ejecuta 100% en tu dispositivo.</li>
+          <li><strong>Micrófono (Opcional — Temporizador de tiro en seco):</strong> Solo se activa mientras utilizas el temporizador de tiro en seco con detección de clic. El audio se analiza en tiempo real dentro del dispositivo únicamente para detectar el clic del gatillo. <strong>Nunca se graba, guarda ni sube ningún audio.</strong></li>
+          <li><strong>Notificaciones (Opcional):</strong> Se usan localmente para mostrar el tiempo activo en el campo de tiro o recordar completar una visita registrada.</li>
+        </ul>
+
+        <h2>3. Almacenamiento y seguridad</h2>
+        <p>
+          Tus datos se guardan en Google Firebase (Authentication y Cloud Firestore) bajo tu ruta privada (<code>users/{uid}/...</code>) protegida por reglas de seguridad para que solo tu cuenta autenticada pueda leerlos o modificarlos. Todos los datos se cifran en tránsito (HTTPS/TLS) y en reposo.
+        </p>
+
+        <h2>4. Exportación y eliminación de cuenta</h2>
+        <ul>
+          <li><strong>Exportar en cualquier momento:</strong> Abre la pestaña <strong>Datos</strong> para exportar todo tu historial en CSV o JSON.</li>
+          <li><strong>Eliminar cuenta desde la app:</strong> Ve a <strong>Datos</strong> → <strong>Cuenta y privacidad</strong> → <strong>Eliminar cuenta y datos</strong>. Esto borra permanentemente tus armas, campos, sesiones, registros de mantenimiento y tu cuenta de acceso.</li>
+          <li><strong>Solicitud por correo:</strong> También puedes solicitar la eliminación total escribiendo a <a class="inline" href="mailto:justinbrought@gmail.com?subject=Solicitud%20de%20eliminacion%20de%20cuenta%20RangeVault">justinbrought@gmail.com</a> desde el correo de tu cuenta.</li>
+        </ul>
+
+        <h2>5. Contacto</h2>
+        <p>¿Preguntas sobre tu privacidad? Escribe a <a class="inline" href="mailto:justinbrought@gmail.com">justinbrought@gmail.com</a>.</p>
+      </div>
+    </main>
+
+    <footer>
+      © 2026 RangeVault &nbsp;•&nbsp; <a class="inline" href="/privacy">Privacy</a> &nbsp;•&nbsp; <a class="inline" href="/support">Support</a>
+    </footer>
+  </div>
+
+  <script src="/legal-lang.js" defer></script>
+</body>
+</html>

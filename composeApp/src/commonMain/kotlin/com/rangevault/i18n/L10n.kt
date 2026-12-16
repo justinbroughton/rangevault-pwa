@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.rangevault.domain.ShooterHandedness
 import com.rangevault.model.ServiceType
 import com.rangevault.model.SessionType
 import com.rangevault.model.SyncStatus
@@ -128,6 +129,57 @@ fun SyncStatus.localizedDisplayText(isEs: Boolean): String {
         "Sincronizado"
     } else {
         queued(if (!isOnline) "Sin conexión" else "Sincronizando")
+    }
+}
+
+fun ShooterHandedness.localizedLabel(isEs: Boolean): String = when (this) {
+    ShooterHandedness.RIGHT -> tr(isEs, "Right-Handed", "Diestro")
+    ShooterHandedness.LEFT -> tr(isEs, "Left-Handed", "Zurdo")
+}
+
+fun ShooterHandedness.localizedShortLabel(isEs: Boolean): String = when (this) {
+    ShooterHandedness.RIGHT -> tr(isEs, "Right", "Diestro")
+    ShooterHandedness.LEFT -> tr(isEs, "Left", "Zurdo")
+}
+
+@Composable
+fun HandednessSelectorRow(
+    selected: ShooterHandedness,
+    onSelect: (ShooterHandedness) -> Unit,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val isEs = LocalIsSpanish.current
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ShooterHandedness.entries.forEach { hand ->
+            val isSelected = selected == hand
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                ),
+                modifier = Modifier.clickable { onSelect(hand) }
+            ) {
+                Text(
+                    text = if (compact) hand.localizedShortLabel(isEs) else hand.localizedLabel(isEs),
+                    style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(
+                        horizontal = if (compact) 10.dp else 14.dp,
+                        vertical = if (compact) 5.dp else 7.dp
+                    )
+                )
+            }
+        }
     }
 }
 

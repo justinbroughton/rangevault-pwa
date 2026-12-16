@@ -54,6 +54,7 @@ object AndroidHostBridge {
     private var pendingExportContent: String? = null
     private var pendingGeofencePermCallback: ((GeofenceStatus) -> Unit)? = null
     private var pendingGpsCallback: Pair<(Double, Double) -> Unit, (String) -> Unit>? = null
+    private var pendingMicPermCallback: Pair<() -> Unit, (String) -> Unit>? = null
     @Volatile
     private var pendingOpenSessionId: String? = null
     @Volatile
@@ -130,6 +131,16 @@ object AndroidHostBridge {
             ActivityResultContracts.RequestMultiplePermissions()
         ) { _ ->
             val ctx = appContext ?: return@registerForActivityResult
+            val micCb = pendingMicPermCallback
+            if (micCb != null) {
+                pendingMicPermCallback = null
+                if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    micCb.first()
+                } else {
+                    micCb.second("Microphone permission was denied. You can still use Par-Time-Only mode.")
+                }
+            }
+
             val gpsCb = pendingGpsCallback
             if (gpsCb != null) {
                 pendingGpsCallback = null
@@ -203,6 +214,31 @@ object AndroidHostBridge {
         val current = pendingOpenSessionId
         pendingOpenSessionId = null
         return current
+    }
+
+    fun ensureMicrophonePermission(onGranted: () -> Unit, onDenied: (String) -> Unit) {
+        val ctx = contextOrNull()
+        if (ctx == null) {
+            onDenied("Microphone unavailable.")
+            return
+        }
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            onGranted()
+            return
+        }
+        val launcher = permissionsLauncher
+        if (launcher == null) {
+            onDenied("Unable to request microphone permission right now.")
+            return
+        }
+        pendingMicPermCallback = onGranted to onDenied
+        runOnMain {
+            runCatching { launcher.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }
+                .onFailure {
+                    pendingMicPermCallback = null
+                    onDenied("Could not prompt for microphone permission.")
+                }
+        }
     }
 
     fun requestGeofencePermissions(onUpdated: (GeofenceStatus) -> Unit) {

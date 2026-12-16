@@ -75,6 +75,7 @@ import com.rangevault.state.AppTab
 import com.rangevault.state.RangeVaultViewModel
 import com.rangevault.ui.components.CoachArrowDirection
 import com.rangevault.ui.components.CoachmarkBubble
+import com.rangevault.ui.components.DryFireTimerDialog
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.screens.AnalyticsScreen
 import com.rangevault.ui.screens.AuthScreen
@@ -127,8 +128,10 @@ fun RangeVaultApp(
                 AuthScreen(
                     state = state,
                     onGoogleSignIn = viewModel::signInWithGoogle,
+                    onAppleSignIn = viewModel::signInWithApple,
                     onEnterDemoMode = viewModel::enterDemoMode,
-                    onSelectLanguage = viewModel::setAppLanguage
+                    onSelectLanguage = viewModel::setAppLanguage,
+                    onOpenUrl = viewModel::openExternalUrl
                 )
                 return@Surface
             }
@@ -147,7 +150,8 @@ fun RangeVaultApp(
                         onDismissPhotoStatus = viewModel::dismissPhotoStatus,
                         onCancelGooglePhotos = viewModel::cancelGooglePhotosPicker,
                         onSetDefaultFirearm = viewModel::setDefaultFirearm,
-                        onFinishActiveVisit = viewModel::finishActiveVisit
+                        onFinishActiveVisit = viewModel::finishActiveVisit,
+                        onSelectHandedness = viewModel::setShooterHandedness
                     )
                     SwipeableSnackbarHost(
                         hostState = snackbarHostState,
@@ -453,12 +457,15 @@ fun RangeVaultApp(
                                                 notes = "Quick cleaning logged from Dashboard"
                                             )
                                         )
-                                    }
+                                    },
+                                    onSelectHandedness = viewModel::setShooterHandedness,
+                                    onOpenDryFireTimer = viewModel::openDryFireTimer
                                 )
 
                                 AppTab.ANALYTICS -> AnalyticsScreen(
                                     state = state,
-                                    onOpenNewSession = viewModel::openNewSessionLogger
+                                    onOpenNewSession = viewModel::openNewSessionLogger,
+                                    onSelectHandedness = viewModel::setShooterHandedness
                                 )
 
                                 AppTab.RANGES -> RangesScreen(
@@ -493,6 +500,9 @@ fun RangeVaultApp(
                                     onExportSessionsCsv = viewModel::exportAllSessionsCsv,
                                     onExportJsonBackup = viewModel::exportFullJsonBackup,
                                     onSelectLanguage = viewModel::setAppLanguage,
+                                    onSelectHandedness = viewModel::setShooterHandedness,
+                                    onDeleteAccount = viewModel::deleteAccount,
+                                    onOpenUrl = viewModel::openExternalUrl,
                                     onLaunchEmptySandbox = { viewModel.enterDeveloperSandbox(startEmpty = true) },
                                     onLaunchSampleSandbox = { viewModel.enterDeveloperSandbox(startEmpty = false) },
                                     onResetSandbox = viewModel::resetDeveloperSandbox,
@@ -551,6 +561,23 @@ fun RangeVaultApp(
                             }
                         }
                     }
+                }
+
+                if (state.isDryFireTimerOpen) {
+                    DryFireTimerDialog(
+                        firearms = state.firearms,
+                        onDismiss = viewModel::closeDryFireTimer,
+                        onSaveResult = { res ->
+                            viewModel.saveDryFireTimerSession(
+                                firearm = res.firearm,
+                                drillName = res.drillName,
+                                repTimesSec = res.repTimesSec,
+                                parTimeSec = res.parTimeSec,
+                                durationMinutes = res.durationMinutes,
+                                notes = res.notes
+                            )
+                        }
+                    )
                 }
             }
         }

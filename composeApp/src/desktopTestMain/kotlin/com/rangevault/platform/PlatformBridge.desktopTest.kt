@@ -52,10 +52,21 @@ actual object PlatformBridge {
         onSyncMetaChanged: (FirestoreSyncMeta) -> Unit
     ) {}
     actual fun signInWithGoogle(onSuccess: () -> Unit, onError: (String) -> Unit) {}
+    actual fun isAppleSignInSupported(): Boolean = false
+    actual fun signInWithApple(onSuccess: () -> Unit, onError: (String) -> Unit) {}
     actual fun signInWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit) {}
     actual fun signUpWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit) {}
     actual fun sendEmailMagicLink(email: String, onSuccess: () -> Unit, onError: (String) -> Unit) {}
     actual fun signOut(onComplete: () -> Unit) = onComplete()
+    actual fun deleteUserAccount(userId: String, onSuccess: () -> Unit, onError: (String) -> Unit) = onSuccess()
+    actual fun playTimerTone(frequencyHz: Int, durationMs: Int) {}
+    actual fun startDryFireMicListener(
+        sensitivity: Float,
+        onLevel: (Float) -> Unit,
+        onClickDetected: () -> Unit,
+        onError: (String) -> Unit
+    ) {}
+    actual fun stopDryFireMicListener() {}
 
     actual fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
     actual fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}

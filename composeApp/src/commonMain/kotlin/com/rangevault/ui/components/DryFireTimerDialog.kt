@@ -1,0 +1,898 @@
+package com.rangevault.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.rangevault.domain.DryFireRepResult
+import com.rangevault.domain.DryFireTimerEngine
+import com.rangevault.domain.PREF_DRY_FIRE_SENSITIVITY
+import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.tr
+import com.rangevault.model.Firearm
+import com.rangevault.platform.PlatformBridge
+import com.rangevault.ui.icons.RangeIcons
+import com.rangevault.ui.theme.RangeColors
+import kotlinx.coroutines.delay
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+import kotlin.random.Random
+import kotlin.time.TimeSource
+
+private enum class DryFirePhase {
+    IDLE,
+    STANDBY,
+    RUNNING,
+    REST,
+    DONE
+}
+
+data class DryFireTimerCompletedResult(
+    val firearm: Firearm?,
+    val drillName: String,
+    val repTimesSec: List<Double>,
+    val parTimeSec: Double?,
+    val durationMinutes: Int,
+    val notes: String?
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DryFireTimerDialog(
+    firearms: List<Firearm>,
+    initialFirearmId: String? = null,
+    saveButtonLabel: String? = null,
+    onDismiss: () -> Unit,
+    onSaveResult: (DryFireTimerCompletedResult) -> Unit
+) {
+    val isEs = LocalIsSpanish.current
+    val activeFirearms = remember(firearms) { firearms.filter { it.isActive } }
+    val presets = if (isEs) DryFireTimerEngine.defaultDrillPresetsEs else DryFireTimerEngine.defaultDrillPresetsEn
+
+    var drillName by remember { mutableStateOf(presets.first()) }
+    var selectedFirearmId by remember {
+        mutableStateOf(
+            initialFirearmId
+                ?: activeFirearms.firstOrNull { it.isDefault }?.id
+                ?: activeFirearms.firstOrNull()?.id
+        )
+    }
+    var firearmMenuOpen by remember { mutableStateOf(false) }
+
+    var targetReps by remember { mutableIntStateOf(5) }
+    var randomDelay by remember { mutableStateOf(true) }
+    var parTimeEnabled by remember { mutableStateOf(true) }
+    var parTimeText by remember { mutableStateOf("1.50") }
+    var restSeconds by remember { mutableIntStateOf(4) }
+
+    var micEnabled by remember { mutableStateOf(true) }
+    var micSensitivity by remember {
+        val saved = PlatformBridge.getLocalStringPref(PREF_DRY_FIRE_SENSITIVITY, "0.65").toFloatOrNull() ?: 0.65f
+        mutableFloatStateOf(saved.coerceIn(0f, 1f))
+    }
+    var micTestActive by remember { mutableStateOf(false) }
+    var micLevel by remember { mutableFloatStateOf(0f) }
+    var micError by remember { mutableStateOf<String?>(null) }
+    var lastTestClickFlash by remember { mutableStateOf(false) }
+
+    var phase by remember { mutableStateOf(DryFirePhase.IDLE) }
+    var currentRep by remember { mutableIntStateOf(1) }
+    var liveElapsedSec by remember { mutableStateOf(0.0) }
+    var restRemainingSec by remember { mutableIntStateOf(0) }
+    var parBeepedThisRep by remember { mutableStateOf(false) }
+    var runStartedMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
+    var repStartedMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
+    var echoIgnoreUntilSec by remember { mutableStateOf(0.22) }
+    val completedReps = remember { mutableStateListOf<DryFireRepResult>() }
+    var runToken by remember { mutableIntStateOf(0) }
+
+    val parsedParSec = if (parTimeEnabled) parTimeText.toDoubleOrNull()?.coerceIn(0.2, 30.0) else null
+    val summary = remember(completedReps.toList(), parsedParSec) {
+        DryFireTimerEngine.summarizeReps(completedReps.toList(), parsedParSec)
+    }
+
+    // Always clean up microphone hardware when dialog closes
+    DisposableEffect(Unit) {
+        onDispose {
+            PlatformBridge.stopDryFireMicListener()
+        }
+    }
+
+    fun recordCurrentRep(elapsed: Double, byMic: Boolean) {
+        val safeElapsed = elapsed.coerceAtLeast(0.05)
+        val beat = parsedParSec?.let { safeElapsed <= it + 0.005 }
+        completedReps.add(
+            DryFireRepResult(
+                repNumber = currentRep,
+                elapsedSec = safeElapsed,
+                beatPar = beat,
+                stoppedByMic = byMic
+            )
+        )
+        liveElapsedSec = safeElapsed
+        if (byMic) {
+            PlatformBridge.playTimerTone(1650, 70)
+        }
+        if (currentRep >= targetReps) {
+            phase = DryFirePhase.DONE
+            PlatformBridge.stopDryFireMicListener()
+        } else {
+            currentRep += 1
+            phase = DryFirePhase.REST
+        }
+    }
+
+    val latestPhase by rememberUpdatedState(phase)
+    val latestRepStart by rememberUpdatedState(repStartedMark)
+    val latestEchoIgnore by rememberUpdatedState(echoIgnoreUntilSec)
+    val latestMicTest by rememberUpdatedState(micTestActive)
+
+    fun startMicStream(sensitivity: Float) {
+        micError = null
+        PlatformBridge.startDryFireMicListener(
+            sensitivity = sensitivity,
+            onLevel = { lvl -> micLevel = lvl },
+            onClickDetected = {
+                if (latestMicTest && latestPhase == DryFirePhase.IDLE) {
+                    lastTestClickFlash = true
+                    PlatformBridge.playTimerTone(1650, 60)
+                } else if (latestPhase == DryFirePhase.RUNNING) {
+                    val mark = latestRepStart
+                    if (mark != null) {
+                        val elapsed = mark.elapsedNow().inWholeMilliseconds / 1000.0
+                        if (elapsed >= latestEchoIgnore) {
+                            recordCurrentRep(elapsed, byMic = true)
+                        }
+                    }
+                }
+            },
+            onError = { err ->
+                micError = err
+                micTestActive = false
+                if (latestPhase != DryFirePhase.IDLE) {
+                    // Gracefully degrade to Par-Time-Only mode mid-session
+                    micEnabled = false
+                }
+            }
+        )
+    }
+
+    // Auto-clear test click flash badge
+    LaunchedEffect(lastTestClickFlash) {
+        if (lastTestClickFlash) {
+            delay(650L)
+            lastTestClickFlash = false
+        }
+    }
+
+    // Keep sensitivity synced live to native mic detector & local prefs
+    LaunchedEffect(micSensitivity, micTestActive, phase, micEnabled) {
+        val shouldListen = (micTestActive && phase == DryFirePhase.IDLE) ||
+            (micEnabled && (phase == DryFirePhase.STANDBY || phase == DryFirePhase.RUNNING || phase == DryFirePhase.REST))
+        if (shouldListen) {
+            startMicStream(micSensitivity)
+        } else {
+            PlatformBridge.stopDryFireMicListener()
+            micLevel = 0f
+        }
+    }
+
+    // Core timer phase coroutine loop
+    LaunchedEffect(phase, currentRep, runToken) {
+        when (phase) {
+            DryFirePhase.STANDBY -> {
+                liveElapsedSec = 0.0
+                parBeepedThisRep = false
+                val waitMs = if (randomDelay) {
+                    Random.nextLong(1500L, 3500L)
+                } else {
+                    1500L
+                }
+                delay(waitMs)
+                if (phase == DryFirePhase.STANDBY) {
+                    // Start tone (2400 Hz crisp shot-timer beep)
+                    PlatformBridge.playTimerTone(2400, 180)
+                    repStartedMark = TimeSource.Monotonic.markNow()
+                    echoIgnoreUntilSec = 0.23
+                    phase = DryFirePhase.RUNNING
+                }
+            }
+
+            DryFirePhase.RUNNING -> {
+                val mark = repStartedMark ?: TimeSource.Monotonic.markNow().also { repStartedMark = it }
+                val par = parsedParSec
+                val maxAutoWaitSec = when {
+                    !micEnabled && par != null -> par
+                    par != null -> par + 4.5
+                    else -> 15.0
+                }
+                while (phase == DryFirePhase.RUNNING) {
+                    val elapsed = mark.elapsedNow().inWholeMilliseconds / 1000.0
+                    liveElapsedSec = elapsed
+                    if (par != null && !parBeepedThisRep && elapsed >= par) {
+                        parBeepedThisRep = true
+                        PlatformBridge.playTimerTone(1800, 220)
+                        if (!micEnabled) {
+                            recordCurrentRep(par, byMic = false)
+                            break
+                        }
+                    }
+                    if (elapsed >= maxAutoWaitSec) {
+                        recordCurrentRep(elapsed, byMic = false)
+                        break
+                    }
+                    delay(20L)
+                }
+            }
+
+            DryFirePhase.REST -> {
+                val totalRest = restSeconds.coerceIn(1, 30)
+                for (rem in totalRest downTo 1) {
+                    if (phase != DryFirePhase.REST) break
+                    restRemainingSec = rem
+                    delay(1000L)
+                }
+                if (phase == DryFirePhase.REST) {
+                    phase = DryFirePhase.STANDBY
+                }
+            }
+
+            else -> Unit
+        }
+    }
+
+    fun startNewRun() {
+        micTestActive = false
+        micError = null
+        completedReps.clear()
+        currentRep = 1
+        liveElapsedSec = 0.0
+        runStartedMark = TimeSource.Monotonic.markNow()
+        runToken += 1
+        phase = DryFirePhase.STANDBY
+    }
+
+    fun stopRun() {
+        PlatformBridge.stopDryFireMicListener()
+        phase = if (completedReps.isNotEmpty()) DryFirePhase.DONE else DryFirePhase.IDLE
+    }
+
+    Dialog(
+        onDismissRequest = {
+            PlatformBridge.stopDryFireMicListener()
+            onDismiss()
+        },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.background,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Header
+                Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(RangeIcons.Timer, contentDescription = null, tint = RangeColors.SkyInfo, modifier = Modifier.size(22.dp))
+                            Column {
+                                Text(
+                                    text = tr("Dry-Fire Par Timer", "Temporizador de tiro en seco"),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (micEnabled) {
+                                        tr("Mic trigger-click detection • Home", "Detección de clic por micrófono • Casa")
+                                    } else {
+                                        tr("Par-Time-Only mode (no mic) • Home", "Modo solo tiempo Par (sin mic) • Casa")
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        IconButton(onClick = {
+                            PlatformBridge.stopDryFireMicListener()
+                            onDismiss()
+                        }) {
+                            Icon(RangeIcons.Close, contentDescription = tr("Close", "Cerrar"))
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Big Live Timer Display Card
+                    val stageColor = when (phase) {
+                        DryFirePhase.STANDBY -> RangeColors.TacticalAmber
+                        DryFirePhase.RUNNING -> if (parBeepedThisRep) RangeColors.AlertCrimson else RangeColors.SyncEmerald
+                        DryFirePhase.REST -> RangeColors.SkyInfo
+                        DryFirePhase.DONE -> RangeColors.SyncEmerald
+                        DryFirePhase.IDLE -> MaterialTheme.colorScheme.primary
+                    }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.5.dp, stageColor.copy(alpha = 0.65f))
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val phaseBadge = when (phase) {
+                                DryFirePhase.IDLE -> tr("READY • $targetReps REPS", "LISTO • $targetReps REPS")
+                                DryFirePhase.STANDBY -> tr("STANDBY — REP $currentRep / $targetReps", "PREPARADO — REP $currentRep / $targetReps")
+                                DryFirePhase.RUNNING -> if (parBeepedThisRep) {
+                                    tr("PAR ELAPSED — REP $currentRep / $targetReps", "PAR CUMPLIDO — REP $currentRep / $targetReps")
+                                } else {
+                                    tr("GO! LISTENING — REP $currentRep / $targetReps", "¡YA! ESCUCHANDO — REP $currentRep / $targetReps")
+                                }
+                                DryFirePhase.REST -> tr("REST • NEXT REP IN ${restRemainingSec}s", "DESCANSO • SIGUIENTE EN ${restRemainingSec}s")
+                                DryFirePhase.DONE -> tr("STRING COMPLETE", "SERIE COMPLETADA")
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = stageColor.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, stageColor.copy(alpha = 0.5f))
+                            ) {
+                                Text(
+                                    text = phaseBadge,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = stageColor,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                )
+                            }
+
+                            val bigDisplay = when (phase) {
+                                DryFirePhase.STANDBY -> "..."
+                                DryFirePhase.REST -> "${restRemainingSec}s"
+                                DryFirePhase.DONE -> summary.bestSec?.let { "${DryFireTimerEngine.formatSeconds(it)}s" } ?: "0.00s"
+                                else -> "${DryFireTimerEngine.formatSeconds(liveElapsedSec)}s"
+                            }
+                            Text(
+                                text = bigDisplay,
+                                fontSize = 52.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = stageColor
+                            )
+
+                            if (phase == DryFirePhase.DONE && summary.repCount > 0) {
+                                Text(
+                                    text = buildString {
+                                        append(tr("Best ", "Mejor "))
+                                        append("${DryFireTimerEngine.formatSeconds(summary.bestSec ?: 0.0)}s")
+                                        append("  •  ")
+                                        append(tr("Avg ", "Prom. "))
+                                        append("${DryFireTimerEngine.formatSeconds(summary.averageSec ?: 0.0)}s")
+                                        if (parsedParSec != null) {
+                                            append("  •  ")
+                                            append(tr("${summary.beatParCount}/${summary.repCount} under par", "${summary.beatParCount}/${summary.repCount} bajo par"))
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else if (parsedParSec != null) {
+                                Text(
+                                    text = tr(
+                                        "Par target: ${DryFireTimerEngine.formatSeconds(parsedParSec)}s",
+                                        "Tiempo Par: ${DryFireTimerEngine.formatSeconds(parsedParSec)}s"
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            // Primary Controls
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                when (phase) {
+                                    DryFirePhase.IDLE, DryFirePhase.DONE -> {
+                                        Button(
+                                            onClick = { startNewRun() },
+                                            modifier = Modifier.weight(1f).height(48.dp),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Text(
+                                                text = if (phase == DryFirePhase.DONE) {
+                                                    tr("Run Again", "Repetir serie")
+                                                } else {
+                                                    tr("Start Timer", "Iniciar")
+                                                },
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                    DryFirePhase.RUNNING -> {
+                                        Button(
+                                            onClick = {
+                                                val elapsed = repStartedMark?.elapsedNow()?.inWholeMilliseconds?.div(1000.0) ?: liveElapsedSec
+                                                recordCurrentRep(elapsed, byMic = false)
+                                            },
+                                            modifier = Modifier.weight(1f).height(48.dp),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = RangeColors.SyncEmerald)
+                                        ) {
+                                            Text(tr("Tap to Stop Rep", "Tocar para detener"), fontWeight = FontWeight.Bold)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { stopRun() },
+                                            modifier = Modifier.height(48.dp),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Text(tr("End", "Fin"))
+                                        }
+                                    }
+                                    DryFirePhase.STANDBY -> {
+                                        OutlinedButton(
+                                            onClick = { stopRun() },
+                                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Text(tr("Cancel", "Cancelar"), fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    DryFirePhase.REST -> {
+                                        Button(
+                                            onClick = { phase = DryFirePhase.STANDBY },
+                                            modifier = Modifier.weight(1f).height(48.dp),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Text(tr("Skip Rest", "Saltar descanso"), fontWeight = FontWeight.Bold)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { stopRun() },
+                                            modifier = Modifier.height(48.dp),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Text(tr("End", "Fin"))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Completed Rep Chips & Save Button
+                    if (completedReps.isNotEmpty()) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = tr("Completed Reps (${completedReps.size})", "Repeticiones completadas (${completedReps.size})"),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    completedReps.forEach { rep ->
+                                        val chipColor = when (rep.beatPar) {
+                                            true -> RangeColors.SyncEmerald
+                                            false -> RangeColors.TacticalAmber
+                                            null -> RangeColors.SkyInfo
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = chipColor.copy(alpha = 0.16f),
+                                            border = BorderStroke(1.dp, chipColor.copy(alpha = 0.45f))
+                                        ) {
+                                            Text(
+                                                text = "#${rep.repNumber}  ${DryFireTimerEngine.formatSeconds(rep.elapsedSec)}s" +
+                                                    if (rep.beatPar == true) " ✓" else "",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = chipColor,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (phase == DryFirePhase.DONE || phase == DryFirePhase.IDLE) {
+                                    Button(
+                                        onClick = {
+                                            PlatformBridge.stopDryFireMicListener()
+                                            val elapsedMins = runStartedMark?.let {
+                                                ceil(it.elapsedNow().inWholeSeconds / 60.0).toInt().coerceAtLeast(1)
+                                            } ?: 1
+                                            val gun = activeFirearms.firstOrNull { it.id == selectedFirearmId }
+                                            onSaveResult(
+                                                DryFireTimerCompletedResult(
+                                                    firearm = gun,
+                                                    drillName = drillName.trim().ifBlank { tr(isEs, "Dry-Fire Par Timer", "Temporizador tiro en seco") },
+                                                    repTimesSec = completedReps.map { it.elapsedSec },
+                                                    parTimeSec = parsedParSec,
+                                                    durationMinutes = elapsedMins,
+                                                    notes = if (micEnabled) tr(isEs, "Mic click stop", "Detección por micrófono") else tr(isEs, "Par-time-only mode", "Modo solo tiempo Par")
+                                                )
+                                            )
+                                        },
+                                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Icon(RangeIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = saveButtonLabel ?: tr("Log Dry-Fire Session (Home)", "Guardar sesión en Casa"),
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Microphone Trigger-Click Calibration Card
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(RangeIcons.Mic, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                    Column {
+                                        Text(
+                                            text = tr("Mic Trigger-Click Stop", "Detener con clic del gatillo"),
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                        Text(
+                                            text = tr("100% on-device • zero audio saved", "100% local • no graba ni sube audio"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Switch(
+                                    checked = micEnabled,
+                                    onCheckedChange = { enabled ->
+                                        micEnabled = enabled
+                                        if (!enabled) {
+                                            micTestActive = false
+                                            PlatformBridge.stopDryFireMicListener()
+                                        }
+                                    }
+                                )
+                            }
+
+                            if (micEnabled) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = tr(
+                                            "Sensitivity: ${(micSensitivity * 100).roundToInt()}%",
+                                            "Sensibilidad: ${(micSensitivity * 100).roundToInt()}%"
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (phase == DryFirePhase.IDLE) {
+                                        OutlinedButton(
+                                            onClick = { micTestActive = !micTestActive },
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Text(
+                                                text = if (micTestActive) tr("Stop Test", "Detener prueba") else tr("Test Click", "Probar clic"),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                                Slider(
+                                    value = micSensitivity,
+                                    onValueChange = { v ->
+                                        micSensitivity = v
+                                        PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_SENSITIVITY, v.toString())
+                                    },
+                                    valueRange = 0f..1f
+                                )
+
+                                // Live Audio Level Meter
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(10.dp)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    ) {
+                                        val fillColor = when {
+                                            lastTestClickFlash -> RangeColors.SyncEmerald
+                                            micLevel > 0.72f -> RangeColors.TacticalOrange
+                                            else -> RangeColors.SkyInfo
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth(micLevel.coerceIn(0.02f, 1f))
+                                                .background(fillColor)
+                                        )
+                                    }
+                                    if (lastTestClickFlash) {
+                                        Text(
+                                            text = tr("Click ✓", "Clic ✓"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = RangeColors.SyncEmerald
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = tr(
+                                        "Tip: Place phone 2–4 ft away in a quiet room, tap Test Click, and dry-fire to dial sensitivity.",
+                                        "Consejo: Coloca el teléfono a 1–1.5 m en un cuarto tranquilo, toca Probar clic y acciona el gatillo."
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            micError?.let { err ->
+                                Surface(
+                                    color = RangeColors.TacticalAmber.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = err,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = RangeColors.TacticalAmber,
+                                        modifier = Modifier.padding(8.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Drill & Par Settings Card (editable while IDLE / DONE)
+                    val editable = phase == DryFirePhase.IDLE || phase == DryFirePhase.DONE
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(tr("Drill & Par Setup", "Configuración del ejercicio"), style = MaterialTheme.typography.titleSmall)
+
+                            // Drill presets
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                presets.forEach { presetLabel ->
+                                    FilterChip(
+                                        selected = drillName == presetLabel,
+                                        enabled = editable,
+                                        onClick = { drillName = presetLabel },
+                                        label = { Text(presetLabel, maxLines = 1) }
+                                    )
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = drillName,
+                                onValueChange = { if (editable) drillName = it },
+                                enabled = editable,
+                                label = { Text(tr("Drill Name", "Nombre del ejercicio")) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            if (activeFirearms.isNotEmpty()) {
+                                val gunName = activeFirearms.firstOrNull { it.id == selectedFirearmId }?.name
+                                    ?: tr("Select Firearm", "Elegir arma")
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { if (editable) firearmMenuOpen = true },
+                                        enabled = editable,
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(tr("Firearm: $gunName", "Arma: $gunName"))
+                                        Spacer(Modifier.width(4.dp))
+                                        Icon(RangeIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
+                                    DropdownMenu(expanded = firearmMenuOpen, onDismissRequest = { firearmMenuOpen = false }) {
+                                        activeFirearms.forEach { gun ->
+                                            DropdownMenuItem(
+                                                text = { Text("${gun.name} (${gun.caliber})") },
+                                                onClick = {
+                                                    selectedFirearmId = gun.id
+                                                    firearmMenuOpen = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider()
+
+                            // Par Time row
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(tr("Par Time Goal (seconds)", "Tiempo Par objetivo (seg)"), style = MaterialTheme.typography.labelLarge)
+                                Switch(
+                                    checked = parTimeEnabled,
+                                    enabled = editable,
+                                    onCheckedChange = { parTimeEnabled = it }
+                                )
+                            }
+                            if (parTimeEnabled) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = parTimeText,
+                                        onValueChange = { if (editable) parTimeText = it.filter { c -> c.isDigit() || c == '.' } },
+                                        enabled = editable,
+                                        label = { Text(tr("Par (s)", "Par (s)")) },
+                                        singleLine = true,
+                                        modifier = Modifier.width(100.dp)
+                                    )
+                                    Row(
+                                        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        listOf("0.80", "1.00", "1.25", "1.50", "2.00", "3.00").forEach { presetPar ->
+                                            AssistChip(
+                                                enabled = editable,
+                                                onClick = { parTimeText = presetPar },
+                                                label = { Text("${presetPar}s") }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Reps + Rest + Random Delay
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(tr("Reps:", "Reps:"), style = MaterialTheme.typography.labelMedium)
+                                listOf(1, 3, 5, 10, 15).forEach { r ->
+                                    FilterChip(
+                                        selected = targetReps == r,
+                                        enabled = editable,
+                                        onClick = { targetReps = r },
+                                        label = { Text("$r") }
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(tr("Rest:", "Descanso:"), style = MaterialTheme.typography.labelMedium)
+                                listOf(2, 4, 6, 8).forEach { s ->
+                                    FilterChip(
+                                        selected = restSeconds == s,
+                                        enabled = editable,
+                                        onClick = { restSeconds = s },
+                                        label = { Text("${s}s") }
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = tr("Random start delay (1.5–3.5s)", "Retraso aleatorio de inicio (1.5–3.5s)"),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Switch(
+                                    checked = randomDelay,
+                                    enabled = editable,
+                                    onCheckedChange = { randomDelay = it }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,63 @@
+package com.rangevault.domain
+
+import com.rangevault.model.TargetMetrics
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class HandednessAndDryFireTest {
+
+    @Test
+    fun handednessStorageKeyRoundTripsAndDefaultsToRight() {
+        assertEquals(ShooterHandedness.RIGHT, ShooterHandedness.fromStorageKey(null))
+        assertEquals(ShooterHandedness.RIGHT, ShooterHandedness.fromStorageKey("right"))
+        assertEquals(ShooterHandedness.LEFT, ShooterHandedness.fromStorageKey("left"))
+        assertEquals(ShooterHandedness.LEFT, ShooterHandedness.fromStorageKey("LH"))
+    }
+
+    @Test
+    fun poiCoachingMirrorsLowLeftAndLowRightByHandedness() {
+        val lowLeft = TargetMetrics(poiOffsetXIn = -1.8, poiOffsetYIn = -1.6, poiOffsetXMoa = -6.9, poiOffsetYMoa = -6.1)
+        val lowRight = TargetMetrics(poiOffsetXIn = 1.8, poiOffsetYIn = -1.6, poiOffsetXMoa = 6.9, poiOffsetYMoa = -6.1)
+
+        val rhLowLeft = TargetAnalyzer.diagnosePoiCoaching(lowLeft, ShooterHandedness.RIGHT, isSpanish = false)
+        val lhLowRight = TargetAnalyzer.diagnosePoiCoaching(lowRight, ShooterHandedness.LEFT, isSpanish = false)
+
+        assertFalse(rhLowLeft.isOnCenter)
+        assertFalse(lhLowRight.isOnCenter)
+        assertTrue(rhLowLeft.title.contains("Anticipation", ignoreCase = true))
+        assertTrue(lhLowRight.title.contains("Anticipation", ignoreCase = true))
+        assertTrue(rhLowLeft.detail.contains("low-left", ignoreCase = true))
+        assertTrue(lhLowRight.detail.contains("low-right", ignoreCase = true))
+
+        // Spanish localization check
+        val lhLowRightEs = TargetAnalyzer.diagnosePoiCoaching(lowRight, ShooterHandedness.LEFT, isSpanish = true)
+        assertTrue(lhLowRightEs.detail.contains("abajo-derecha", ignoreCase = true))
+        assertTrue(lhLowRightEs.detail.contains("zurdo", ignoreCase = true))
+    }
+
+    @Test
+    fun poiCoachingRecognizesCenteredGroup() {
+        val centered = TargetMetrics(poiOffsetXIn = 0.12, poiOffsetYIn = -0.10, poiOffsetXMoa = 0.5, poiOffsetYMoa = -0.4)
+        val hint = TargetAnalyzer.diagnosePoiCoaching(centered, ShooterHandedness.LEFT)
+        assertTrue(hint.isOnCenter)
+    }
+
+    @Test
+    fun dryFireTimerSummarizesRepsAndParPassCount() {
+        val reps = listOf(
+            DryFireRepResult(1, 1.42, beatPar = true, stoppedByMic = true),
+            DryFireRepResult(2, 1.65, beatPar = false, stoppedByMic = true),
+            DryFireRepResult(3, 1.18, beatPar = true, stoppedByMic = true)
+        )
+        val summary = DryFireTimerEngine.summarizeReps(reps, parTimeSec = 1.50)
+        assertEquals(3, summary.repCount)
+        assertEquals(1.18, summary.bestSec)
+        assertEquals(1.65, summary.worstSec)
+        assertEquals(1.42, summary.averageSec)
+        assertEquals(2, summary.beatParCount)
+        assertEquals("1.05", DryFireTimerEngine.formatSeconds(1.05))
+        assertEquals("0.00", DryFireTimerEngine.formatSeconds(-0.2))
+    }
+}

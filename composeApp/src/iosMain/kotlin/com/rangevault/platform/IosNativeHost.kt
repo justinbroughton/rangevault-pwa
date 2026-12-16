@@ -26,9 +26,19 @@ interface IosNativeHost {
 
     fun initFirebase(onAuthJson: (String) -> Unit, onSyncMetaJson: (String) -> Unit)
     fun signInWithGoogle(onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun signInWithApple(onSuccess: () -> Unit, onError: (String) -> Unit)
     fun signInEmailPassword(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun signUpEmailPassword(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun signOutSession(onComplete: () -> Unit)
+    fun deleteUserAccount(userId: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun playTimerTone(frequencyHz: Int, durationMs: Int)
+    fun startDryFireMicListener(
+        sensitivity: Double,
+        onLevelText: (String) -> Unit,
+        onClickDetected: () -> Unit,
+        onError: (String) -> Unit
+    )
+    fun stopDryFireMicListener()
 
     fun subscribeFirearms(userId: String, onUpdateJson: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeRanges(userId: String, onUpdateJson: (String) -> Unit, onError: (String) -> Unit): () -> Unit

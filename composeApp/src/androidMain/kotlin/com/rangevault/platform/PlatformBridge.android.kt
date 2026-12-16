@@ -1,6 +1,12 @@
 package com.rangevault.platform
 
+import android.annotation.SuppressLint
 import android.graphics.BitmapFactory
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.AudioTrack
+import android.media.MediaRecorder
 import android.util.Base64
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -15,7 +21,9 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -42,6 +50,11 @@ import kotlinx.serialization.json.longOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.sin
 
 actual object PlatformBridge {
     private const val FIRESTORE_CACHE_BYTES = 100L * 1024L * 1024L
@@ -270,6 +283,12 @@ actual object PlatformBridge {
         }
     }
 
+    actual fun isAppleSignInSupported(): Boolean = false
+
+    actual fun signInWithApple(onSuccess: () -> Unit, onError: (String) -> Unit) {
+        onError("Sign in with Apple is only available on iOS.")
+    }
+
     actual fun signInWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
         if (!isFirebaseConfigured()) { onError("Firebase is not configured."); return }
         FirebaseAuth.getInstance().signInWithEmailAndPassword(email, password)
@@ -304,6 +323,252 @@ actual object PlatformBridge {
         } else {
             onComplete()
         }
+    }
+
+    actual fun deleteUserAccount(userId: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        val db = getDb()
+        val auth = if (isFirebaseConfigured()) FirebaseAuth.getInstance() else null
+        val user = auth?.currentUser
+        if (db == null || user == null) {
+            onError("No active signed-in account found.")
+            return
+        }
+
+        val collections = listOf("firearms", "ranges", "sessions", "maintenance_logs")
+        val allRefs = mutableListOf<DocumentReference>()
+
+        fun commitDeleteChunksAndAuth() {
+            val chunks = allRefs.chunked(400)
+            fun deleteNextChunk(idx: Int) {
+                if (idx >= chunks.size) {
+                    AndroidHostBridge.contextOrNull()?.let { RangeGeofenceManager.clearAllGeofences(it) }
+                    user.delete()
+                        .addOnSuccessListener {
+                            val ctx = AndroidHostBridge.contextOrNull()
+                            if (ctx != null) {
+                                authScope.launch {
+                                    runCatching {
+                                        CredentialManager.create(ctx).clearCredentialState(ClearCredentialStateRequest())
+                                    }
+                                    AndroidHostBridge.runOnMain { onSuccess() }
+                                }
+                            } else {
+                                AndroidHostBridge.runOnMain { onSuccess() }
+                            }
+                        }
+                        .addOnFailureListener { err ->
+                            AndroidHostBridge.runOnMain {
+                                val msg = if (err is FirebaseAuthRecentLoginRequiredException ||
+                                    (err.message?.contains("recent", ignoreCase = true) == true)
+                                ) {
+                                    "For security, please sign out and sign back in, then tap Delete Account again."
+                                } else {
+                                    err.localizedMessage ?: "Could not delete Firebase Auth account."
+                                }
+                                onError(msg)
+                            }
+                        }
+                    return
+                }
+                val batch = db.batch()
+                chunks[idx].forEach { ref -> batch.delete(ref) }
+                batch.commit()
+                    .addOnSuccessListener { deleteNextChunk(idx + 1) }
+                    .addOnFailureListener { err ->
+                        AndroidHostBridge.runOnMain {
+                            onError(err.localizedMessage ?: "Failed to delete cloud records.")
+                        }
+                    }
+            }
+            deleteNextChunk(0)
+        }
+
+        fun fetchCollection(idx: Int) {
+            if (idx >= collections.size) {
+                commitDeleteChunksAndAuth()
+                return
+            }
+            db.collection("users").document(userId).collection(collections[idx])
+                .get()
+                .addOnSuccessListener { snap ->
+                    snap.documents.forEach { allRefs.add(it.reference) }
+                    fetchCollection(idx + 1)
+                }
+                .addOnFailureListener { err ->
+                    AndroidHostBridge.runOnMain {
+                        onError(err.localizedMessage ?: "Failed to read account records for deletion.")
+                    }
+                }
+        }
+        fetchCollection(0)
+    }
+
+    // --- Dry-Fire Par Timer Audio Tone & Local-Only Mic Click Detection ---
+
+    private val micRunning = AtomicBoolean(false)
+    @Volatile
+    private var activeMicSensitivity: Float = 0.65f
+    private var micThread: Thread? = null
+
+    actual fun playTimerTone(frequencyHz: Int, durationMs: Int) {
+        val safeFreq = frequencyHz.coerceIn(300, 6000)
+        val safeDurMs = durationMs.coerceIn(40, 1200)
+        Thread {
+            runCatching {
+                val sampleRate = 44100
+                val sampleCount = (sampleRate * safeDurMs) / 1000
+                val pcm = ShortArray(sampleCount)
+                val fadeSamples = (sampleRate * 0.006).toInt().coerceAtLeast(1)
+                val omega = 2.0 * PI * safeFreq / sampleRate
+                for (i in 0 until sampleCount) {
+                    val env = when {
+                        i < fadeSamples -> i.toDouble() / fadeSamples
+                        i > sampleCount - fadeSamples -> (sampleCount - i).toDouble() / fadeSamples
+                        else -> 1.0
+                    }.coerceIn(0.0, 1.0)
+                    pcm[i] = (sin(omega * i) * env * 28000.0).toInt().toShort()
+                }
+                val bufBytes = sampleCount * 2
+                val track = AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(sampleRate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setBufferSizeInBytes(bufBytes)
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .build()
+                track.write(pcm, 0, pcm.size)
+                track.play()
+                Thread.sleep(safeDurMs.toLong() + 60L)
+                runCatching { track.stop() }
+                runCatching { track.release() }
+            }
+        }.start()
+    }
+
+    @SuppressLint("MissingPermission")
+    actual fun startDryFireMicListener(
+        sensitivity: Float,
+        onLevel: (Float) -> Unit,
+        onClickDetected: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        activeMicSensitivity = sensitivity.coerceIn(0f, 1f)
+        if (micRunning.get()) {
+            // Update sensitivity live without restarting AudioRecord
+            return
+        }
+        AndroidHostBridge.ensureMicrophonePermission(
+            onGranted = {
+                stopDryFireMicListener()
+                micRunning.set(true)
+                val t = Thread {
+                    val sampleRate = 44100
+                    val minBuf = AudioRecord.getMinBufferSize(
+                        sampleRate,
+                        AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT
+                    ).coerceAtLeast(1024)
+                    val record = runCatching {
+                        AudioRecord(
+                            MediaRecorder.AudioSource.MIC,
+                            sampleRate,
+                            AudioFormat.CHANNEL_IN_MONO,
+                            AudioFormat.ENCODING_PCM_16BIT,
+                            minBuf * 2
+                        )
+                    }.getOrNull()
+
+                    if (record == null || record.state != AudioRecord.STATE_INITIALIZED) {
+                        micRunning.set(false)
+                        runCatching { record?.release() }
+                        AndroidHostBridge.runOnMain {
+                            onError("Could not initialize device microphone.")
+                        }
+                        return@Thread
+                    }
+
+                    val chunk = ShortArray(512) // ~11.6 ms chunks at 44.1 kHz
+                    var noiseFloor = 0.025f
+                    var prevSample = 0f
+                    val startedAt = System.currentTimeMillis()
+                    var lastTriggerAt = 0L
+                    var lastLevelAt = 0L
+
+                    try {
+                        record.startRecording()
+                        while (micRunning.get()) {
+                            val read = record.read(chunk, 0, chunk.size)
+                            if (read <= 0) continue
+
+                            var peak = 0f
+                            var hfPeak = 0f
+                            for (i in 0 until read) {
+                                val s = chunk[i] / 32768f
+                                val a = abs(s)
+                                if (a > peak) peak = a
+                                val d = abs(s - prevSample)
+                                if (d > hfPeak) hfPeak = d
+                                prevSample = s
+                            }
+                            val signal = max(peak * 0.65f, hfPeak * 0.85f)
+                            val now = System.currentTimeMillis()
+                            val sens = activeMicSensitivity.coerceIn(0f, 1f)
+                            val minAbs = 0.020f + (1f - sens) * 0.22f
+                            val minRatio = 2.0f + (1f - sens) * 4.5f
+
+                            if (now - startedAt > 200L &&
+                                now - lastTriggerAt > 220L &&
+                                signal >= minAbs &&
+                                signal >= noiseFloor * minRatio
+                            ) {
+                                lastTriggerAt = now
+                                AndroidHostBridge.runOnMain { onClickDetected() }
+                            }
+
+                            // Track ambient floor slowly upward, quicker downward
+                            val alpha = if (signal > noiseFloor) 0.03f else 0.14f
+                            noiseFloor = (noiseFloor * (1f - alpha) + signal * alpha).coerceIn(0.008f, 0.35f)
+
+                            if (now - lastLevelAt >= 50L) {
+                                lastLevelAt = now
+                                val displayLevel = (signal / (minAbs * 1.4f)).coerceIn(0f, 1f)
+                                AndroidHostBridge.runOnMain { onLevel(displayLevel) }
+                            }
+                        }
+                    } catch (err: Exception) {
+                        if (micRunning.get()) {
+                            AndroidHostBridge.runOnMain {
+                                onError(err.localizedMessage ?: "Microphone listener error.")
+                            }
+                        }
+                    } finally {
+                        micRunning.set(false)
+                        runCatching { record.stop() }
+                        runCatching { record.release() }
+                    }
+                }
+                micThread = t
+                t.start()
+            },
+            onDenied = { msg ->
+                AndroidHostBridge.runOnMain { onError(msg) }
+            }
+        )
+    }
+
+    actual fun stopDryFireMicListener() {
+        micRunning.set(false)
+        micThread = null
     }
 
     // --- Real-time Firestore Listeners ---

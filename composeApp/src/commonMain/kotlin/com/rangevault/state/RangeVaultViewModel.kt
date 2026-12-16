@@ -9,14 +9,18 @@ import com.rangevault.data.FirebaseRangeRepository
 import com.rangevault.data.RangeRepository
 import com.rangevault.domain.ActivityRollup
 import com.rangevault.domain.AutocompleteMemory
+import com.rangevault.domain.PREF_SHOOTER_HANDEDNESS
 import com.rangevault.domain.RoundCountCalculator
+import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.i18n.AppLanguage
 import com.rangevault.i18n.PREF_APP_LANGUAGE
 import com.rangevault.i18n.localizedLabel
 import com.rangevault.i18n.tr
 import com.rangevault.model.BackupArchive
+import com.rangevault.model.DrillEntry
 import com.rangevault.model.Firearm
+import com.rangevault.model.FirearmEntry
 import com.rangevault.model.MaintenanceLog
 import com.rangevault.model.PhotoUploadStatus
 import com.rangevault.model.RangeLocation
@@ -83,6 +87,11 @@ data class RangeVaultUiState(
         PlatformBridge.getLocalStringPref(PREF_APP_LANGUAGE, AppLanguage.AUTO.storageKey)
     ),
     val deviceLanguageCode: String = PlatformBridge.getDeviceLanguageCode(),
+    val shooterHandedness: ShooterHandedness = ShooterHandedness.fromStorageKey(
+        PlatformBridge.getLocalStringPref(PREF_SHOOTER_HANDEDNESS, ShooterHandedness.RIGHT.storageKey)
+    ),
+    val isDeletingAccount: Boolean = false,
+    val isDryFireTimerOpen: Boolean = false,
     val isStoragePersisted: Boolean? = null,
     val swUpdateAvailable: Boolean = false,
     val firearms: List<Firearm> = emptyList(),
@@ -491,6 +500,65 @@ class RangeVaultViewModel(
         )
     }
 
+    fun signInWithApple() {
+        _uiState.update { it.copy(authBusy = true, authError = null, authInfo = null) }
+        PlatformBridge.signInWithApple(
+            onSuccess = { _uiState.update { it.copy(authBusy = false) } },
+            onError = { err -> _uiState.update { it.copy(authBusy = false, authError = err) } }
+        )
+    }
+
+    fun deleteAccount() {
+        val currentUser = _uiState.value.user ?: return
+        if (currentUser.isDemoMode || _uiState.value.isSandboxMode) {
+            _uiState.update {
+                it.copy(
+                    bannerMessage = tr(
+                        it.isSpanish,
+                        "Demo/Sandbox mode has no cloud account to delete.",
+                        "El modo Demo/Prueba no tiene una cuenta en la nube que eliminar."
+                    )
+                )
+            }
+            return
+        }
+        _uiState.update { it.copy(isDeletingAccount = true) }
+        PlatformBridge.deleteUserAccount(
+            userId = currentUser.uid,
+            onSuccess = {
+                collectorJob?.cancel()
+                repository?.stop()
+                repository = null
+                suspendedLiveRepository?.stop()
+                suspendedLiveRepository = null
+                _uiState.update {
+                    RangeVaultUiState(
+                        isFirebaseConfigured = PlatformBridge.isFirebaseConfigured(),
+                        isDarkMode = it.isDarkMode,
+                        isStoragePersisted = it.isStoragePersisted,
+                        swUpdateAvailable = it.swUpdateAvailable,
+                        authInfo = tr(
+                            it.isSpanish,
+                            "Your account and all cloud records have been permanently deleted.",
+                            "Tu cuenta y todos tus registros en la nube se eliminaron permanentemente."
+                        )
+                    )
+                }
+                if (PlatformBridge.isFirebaseConfigured()) {
+                    attachRepository(FirebaseRangeRepository())
+                }
+            },
+            onError = { err ->
+                _uiState.update {
+                    it.copy(
+                        isDeletingAccount = false,
+                        bannerMessage = err
+                    )
+                }
+            }
+        )
+    }
+
     fun signInWithEmail(email: String, password: String) {
         if (email.isBlank() || password.length < 8) {
             _uiState.update { it.copy(authError = "Enter a valid email and a password of at least 8 characters.") }
@@ -590,6 +658,128 @@ class RangeVaultViewModel(
                     "Idioma cambiado a ${if (language == AppLanguage.AUTO) "Automático (Español)" else "Español"}."
                 )
             )
+        }
+    }
+
+    fun setShooterHandedness(handedness: ShooterHandedness) {
+        PlatformBridge.setLocalStringPref(PREF_SHOOTER_HANDEDNESS, handedness.storageKey)
+        _uiState.update {
+            it.copy(
+                shooterHandedness = handedness,
+                bannerMessage = tr(
+                    it.isSpanish,
+                    "Shooter handedness set to ${if (handedness == ShooterHandedness.LEFT) "Left-Handed" else "Right-Handed"}.",
+                    "Mano dominante cambiada a ${if (handedness == ShooterHandedness.LEFT) "Zurdo" else "Diestro"}."
+                )
+            )
+        }
+    }
+
+    fun openDryFireTimer() {
+        _uiState.update { it.copy(isDryFireTimerOpen = true) }
+    }
+
+    fun closeDryFireTimer() {
+        PlatformBridge.stopDryFireMicListener()
+        _uiState.update { it.copy(isDryFireTimerOpen = false) }
+    }
+
+    fun saveDryFireTimerSession(
+        firearm: Firearm?,
+        drillName: String,
+        repTimesSec: List<Double>,
+        parTimeSec: Double?,
+        durationMinutes: Int,
+        notes: String?
+    ) {
+        val repo = repository ?: return
+        val activeGun = firearm
+            ?: _uiState.value.firearms.firstOrNull { it.isActive && it.isDefault }
+            ?: _uiState.value.firearms.firstOrNull { it.isActive }
+
+        val bestSec = repTimesSec.minOrNull()
+        val avgSec = if (repTimesSec.isNotEmpty()) repTimesSec.average() else null
+        val beatParCount = if (parTimeSec != null) repTimesSec.count { it <= parTimeSec } else null
+
+        val drillSummaryParts = buildList {
+            if (repTimesSec.isNotEmpty()) {
+                add("${repTimesSec.size} reps")
+                bestSec?.let { add("Best ${TargetAnalyzer.formatDecimal(it, 2)}s") }
+                avgSec?.let { add("Avg ${TargetAnalyzer.formatDecimal(it, 2)}s") }
+                if (parTimeSec != null && beatParCount != null) {
+                    add("Par ${TargetAnalyzer.formatDecimal(parTimeSec, 2)}s ($beatParCount/${repTimesSec.size} under)")
+                }
+            } else if (parTimeSec != null) {
+                add("Par ${TargetAnalyzer.formatDecimal(parTimeSec, 2)}s")
+            }
+            notes?.takeIf { it.isNotBlank() }?.let { add(it.trim()) }
+        }
+        val drillEntry = DrillEntry(
+            name = drillName.ifBlank { "Dry-Fire Par Timer" },
+            parTimeSec = parTimeSec,
+            firstShotSec = repTimesSec.firstOrNull()?.let { (it * 100.0).toInt() / 100.0 },
+            bestTimeSec = bestSec?.let { (it * 100.0).toInt() / 100.0 },
+            scoreOrNotes = drillSummaryParts.joinToString(" • ").ifBlank { null }
+        )
+
+        val entries = if (activeGun != null) {
+            listOf(
+                FirearmEntry(
+                    firearmId = activeGun.id,
+                    firearmNameSnapshot = activeGun.name,
+                    roundsFired = 0,
+                    drills = listOf(drillEntry)
+                )
+            )
+        } else {
+            emptyList()
+        }
+
+        val sessionNotes = buildString {
+            append(drillName.ifBlank { "Dry-Fire Par Timer" })
+            if (repTimesSec.isNotEmpty()) {
+                append(": ")
+                append(repTimesSec.joinToString(", ") { "${TargetAnalyzer.formatDecimal(it, 2)}s" })
+            }
+            if (!notes.isNullOrBlank()) {
+                append("\n")
+                append(notes.trim())
+            }
+        }
+
+        val session = Session(
+            id = "sess-${PlatformBridge.generateUuid().take(12)}",
+            sessionDate = PlatformBridge.todayIsoDate(),
+            sessionType = SessionType.DRY_FIRE,
+            rangeId = RangeLocation.HOME_RANGE_ID,
+            location = RangeLocation.HOME_RANGE_NAME,
+            durationMinutes = durationMinutes.coerceAtLeast(1),
+            totalRounds = 0,
+            firearmIds = activeGun?.let { listOf(it.id) } ?: emptyList(),
+            firearmEntries = entries,
+            notes = sessionNotes
+        )
+
+        PlatformBridge.stopDryFireMicListener()
+        _uiState.update { it.copy(isDryFireTimerOpen = false) }
+        scope.launch {
+            repo.saveSession(session)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = tr(
+                                it.isSpanish,
+                                "Logged Dry-Fire Timer session at Home.",
+                                "Sesión de tiro en seco guardada en Casa."
+                            )
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(bannerMessage = err.message ?: "Could not save Dry-Fire session.")
+                    }
+                }
         }
     }
 

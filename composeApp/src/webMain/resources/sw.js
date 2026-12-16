@@ -54,6 +54,7 @@ self.addEventListener("fetch", (event) => {
   // Only cache same-origin app shell & static assets; never intercept Firebase/Google API or /__/auth traffic
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/__/")) return;
+  if (url.pathname === "/privacy" || url.pathname === "/privacy.html" || url.pathname === "/support" || url.pathname === "/support.html" || url.pathname === "/legal-lang.js") return;
 
   // Navigation requests: network-first so updates land immediately, with offline index.html fallback
   if (req.mode === "navigate") {

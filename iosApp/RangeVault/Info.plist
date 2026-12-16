@@ -26,6 +26,8 @@
 	<string>RangeVault uses background location so arriving within 500 feet of your saved shooting ranges automatically starts your session clock and leaving stops it.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>RangeVault uses your location to pin shooting ranges and detect when you arrive at or leave a saved range.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>RangeVault optionally uses the microphone during the Dry-Fire Par Timer to detect the sound of a dry-fire trigger click and stop your timer. No audio is ever recorded, saved, or uploaded.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

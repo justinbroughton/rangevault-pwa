@@ -305,4 +305,32 @@ object RangeIcons {
             }
         }
     }
+
+    val Timer: ImageVector by lazy {
+        icon("Timer") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(9f, 2f); lineTo(15f, 2f)
+                moveTo(12f, 6f)
+                arcTo(8f, 8f, 0f, true, true, 11.99f, 6f)
+                close()
+                moveTo(12f, 14f); lineTo(15.5f, 10.5f)
+            }
+        }
+    }
+
+    val Mic: ImageVector by lazy {
+        icon("Mic") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(9f, 5f)
+                arcTo(3f, 3f, 0f, false, true, 15f, 5f)
+                lineTo(15f, 11f)
+                arcTo(3f, 3f, 0f, false, true, 9f, 11f)
+                close()
+                moveTo(5.5f, 10.5f)
+                arcTo(6.5f, 6.5f, 0f, false, false, 18.5f, 10.5f)
+                moveTo(12f, 17f); lineTo(12f, 21f)
+                moveTo(8.5f, 21f); lineTo(15.5f, 21f)
+            }
+        }
+    }
 }

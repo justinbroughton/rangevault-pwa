@@ -12,7 +12,8 @@ import {
   isSignInWithEmailLink,
   signInWithEmailLink,
   onAuthStateChanged,
-  signOut as fbSignOut
+  signOut as fbSignOut,
+  deleteUser
 } from "firebase/auth";
 import {
   initializeFirestore,
@@ -28,6 +29,7 @@ import {
   increment,
   serverTimestamp,
   getDoc,
+  getDocs,
   updateDoc
 } from "firebase/firestore";
 import {
@@ -1685,4 +1687,168 @@ export function updateSessionPhotoUploaded(userId, sessionId, photoId, downloadU
       return updateDoc(sessionRef, { photos: updatedPhotos, updatedAt: serverTimestamp() });
     })
     .finally(() => onComplete());
+}
+
+export function deleteUserAccount(userId, onSuccess, onError) {
+  if (!fbAuth || !fbDb || !fbAuth.currentUser) {
+    onError("No active signed-in account found.");
+    return;
+  }
+  const user = fbAuth.currentUser;
+  const subcollections = ["firearms", "ranges", "sessions", "maintenance_logs"];
+
+  (async () => {
+    try {
+      const refs = [];
+      for (const colName of subcollections) {
+        const snap = await getDocs(collection(fbDb, "users", userId, colName));
+        snap.forEach((d) => refs.push(d.ref));
+      }
+      for (let i = 0; i < refs.length; i += 400) {
+        const batch = writeBatch(fbDb);
+        const slice = refs.slice(i, i + 400);
+        slice.forEach((r) => batch.delete(r));
+        await batch.commit();
+      }
+      try { await clearPendingPhotoRecords(); } catch (_) {}
+      await deleteUser(user);
+      onSuccess();
+    } catch (err) {
+      const code = String(err?.code || "");
+      const msg = String(err?.message || "");
+      if (code.includes("requires-recent-login") || msg.toLowerCase().includes("recent")) {
+        onError("For security, please sign out and sign back in, then tap Delete Account again.");
+      } else {
+        onError(msg || "Could not delete account.");
+      }
+    }
+  })();
+}
+
+// --- Dry-Fire Par Timer Audio Tone & Local-Only Mic Click Detection ---
+
+let dryFireToneCtx = null;
+let dryFireMicStream = null;
+let dryFireMicCtx = null;
+let dryFireMicInterval = null;
+let dryFireMicSensitivity = 0.65;
+
+export function playTimerTone(frequencyHz, durationMs) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!dryFireToneCtx) dryFireToneCtx = new AudioCtx();
+    if (dryFireToneCtx.state === "suspended") {
+      dryFireToneCtx.resume().catch(() => {});
+    }
+    const safeFreq = Math.max(300, Math.min(6000, Number(frequencyHz) || 2400));
+    const safeSec = Math.max(0.04, Math.min(1.2, (Number(durationMs) || 200) / 1000));
+    const now = dryFireToneCtx.currentTime;
+    const osc = dryFireToneCtx.createOscillator();
+    const gain = dryFireToneCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(safeFreq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.45, now + 0.008);
+    gain.gain.setValueAtTime(0.45, Math.max(now + 0.01, now + safeSec - 0.012));
+    gain.gain.linearRampToValueAtTime(0.0001, now + safeSec);
+    osc.connect(gain);
+    gain.connect(dryFireToneCtx.destination);
+    osc.start(now);
+    osc.stop(now + safeSec + 0.015);
+  } catch (_) {}
+}
+
+export function startDryFireMicListener(sensitivity, onLevel, onClickDetected, onError) {
+  dryFireMicSensitivity = Math.max(0, Math.min(1, Number(sensitivity) || 0.65));
+  if (dryFireMicInterval) {
+    // Already running — sensitivity updated live
+    return;
+  }
+  if (typeof navigator === "undefined" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    onError("Microphone access is not available in this browser.");
+    return;
+  }
+  (async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        }
+      });
+      stopDryFireMicListener();
+      dryFireMicStream = stream;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      dryFireMicCtx = ctx;
+      const src = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      src.connect(analyser);
+
+      const buf = new Float32Array(analyser.fftSize);
+      let noiseFloor = 0.025;
+      const startedAt = Date.now();
+      let lastTriggerAt = 0;
+      let lastLevelAt = 0;
+
+      dryFireMicInterval = setInterval(() => {
+        if (!dryFireMicStream) return;
+        analyser.getFloatTimeDomainData(buf);
+        let peak = 0;
+        let hfPeak = 0;
+        let prev = buf[0] || 0;
+        for (let i = 0; i < buf.length; i++) {
+          const s = buf[i];
+          const a = Math.abs(s);
+          if (a > peak) peak = a;
+          const d = Math.abs(s - prev);
+          if (d > hfPeak) hfPeak = d;
+          prev = s;
+        }
+        const signal = Math.max(peak * 0.65, hfPeak * 0.85);
+        const now = Date.now();
+        const sens = dryFireMicSensitivity;
+        const minAbs = 0.020 + (1 - sens) * 0.22;
+        const minRatio = 2.0 + (1 - sens) * 4.5;
+
+        if (now - startedAt > 200 &&
+            now - lastTriggerAt > 220 &&
+            signal >= minAbs &&
+            signal >= noiseFloor * minRatio) {
+          lastTriggerAt = now;
+          try { onClickDetected(); } catch (_) {}
+        }
+
+        const alpha = signal > noiseFloor ? 0.03 : 0.14;
+        noiseFloor = Math.max(0.008, Math.min(0.35, noiseFloor * (1 - alpha) + signal * alpha));
+
+        if (now - lastLevelAt >= 50) {
+          lastLevelAt = now;
+          const displayLevel = Math.max(0, Math.min(1, signal / (minAbs * 1.4)));
+          try { onLevel(displayLevel); } catch (_) {}
+        }
+      }, 12);
+    } catch (err) {
+      stopDryFireMicListener();
+      onError(err?.message || "Microphone permission denied. You can still use Par-Time-Only mode.");
+    }
+  })();
+}
+
+export function stopDryFireMicListener() {
+  if (dryFireMicInterval) {
+    clearInterval(dryFireMicInterval);
+    dryFireMicInterval = null;
+  }
+  if (dryFireMicStream) {
+    try { dryFireMicStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+    dryFireMicStream = null;
+  }
+  if (dryFireMicCtx) {
+    try { dryFireMicCtx.close(); } catch (_) {}
+    dryFireMicCtx = null;
+  }
 }

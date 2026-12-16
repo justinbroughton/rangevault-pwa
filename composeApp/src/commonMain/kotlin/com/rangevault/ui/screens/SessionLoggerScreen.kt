@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.RangeLocationUtils
+import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.i18n.LocalIsSpanish
 import com.rangevault.i18n.localizedLabel
@@ -63,6 +64,7 @@ import com.rangevault.model.SessionPhoto
 import com.rangevault.model.SessionType
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.components.DryFireTimerDialog
 import com.rangevault.ui.components.TargetAnalyzerDialog
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -83,7 +85,8 @@ fun SessionLoggerScreen(
     onDismissPhotoStatus: () -> Unit = {},
     onCancelGooglePhotos: () -> Unit = {},
     onSetDefaultFirearm: (String) -> Unit = {},
-    onFinishActiveVisit: (String) -> Unit = {}
+    onFinishActiveVisit: (String) -> Unit = {},
+    onSelectHandedness: (ShooterHandedness) -> Unit = {}
 ) {
     val isEs = LocalIsSpanish.current
     val activeFirearms = remember(state.firearms) { state.firearms.filter { it.isActive } }
@@ -170,6 +173,7 @@ fun SessionLoggerScreen(
     var analyzingPhotoIndex by remember { mutableStateOf<Int?>(null) }
     var analyzingAutoHint by remember { mutableStateOf(false) }
     var analyzingRaggedHint by remember { mutableStateOf(false) }
+    var showDryFireTimer by remember { mutableStateOf(false) }
 
     val totalRounds = if (sessionType == SessionType.DRY_FIRE) 0 else entries.sumOf { it.roundsFired.coerceAtLeast(0) }
 
@@ -421,6 +425,18 @@ fun SessionLoggerScreen(
                                         )
                                     }
                                 }
+                            }
+                            OutlinedButton(
+                                onClick = { showDryFireTimer = true },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(RangeIcons.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = tr("Open Dry-Fire Par Timer (Mic Click Stop)", "Abrir temporizador de tiro en seco (Mic)"),
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                         } else {
                             if (savedShootingRanges.isNotEmpty()) {
@@ -816,10 +832,65 @@ fun SessionLoggerScreen(
             autoCalibratedHint = analyzingAutoHint,
             raggedClusterHint = analyzingRaggedHint,
             readOnly = false,
+            handedness = state.shooterHandedness,
+            onSelectHandedness = onSelectHandedness,
             onDismiss = { analyzingPhotoIndex = null },
             onSave = { updated ->
                 photos[openIdx] = updated
                 analyzingPhotoIndex = null
+            }
+        )
+    }
+
+    if (showDryFireTimer) {
+        DryFireTimerDialog(
+            firearms = state.firearms,
+            initialFirearmId = entries.firstOrNull()?.firearmId,
+            saveButtonLabel = tr("Add Drill to This Session", "Agregar ejercicio a esta sesión"),
+            onDismiss = { showDryFireTimer = false },
+            onSaveResult = { res ->
+                val bestSec = res.repTimesSec.minOrNull()
+                val avgSec = if (res.repTimesSec.isNotEmpty()) res.repTimesSec.average() else null
+                val summaryNotes = buildList {
+                    if (res.repTimesSec.isNotEmpty()) {
+                        add("${res.repTimesSec.size} reps")
+                        bestSec?.let { add("Best ${TargetAnalyzer.formatDecimal(it, 2)}s") }
+                        avgSec?.let { add("Avg ${TargetAnalyzer.formatDecimal(it, 2)}s") }
+                        res.parTimeSec?.let { p ->
+                            val under = res.repTimesSec.count { it <= p + 0.005 }
+                            add("Par ${TargetAnalyzer.formatDecimal(p, 2)}s ($under/${res.repTimesSec.size} under)")
+                        }
+                    }
+                    res.notes?.takeIf { it.isNotBlank() }?.let { add(it) }
+                }.joinToString(" • ").ifBlank { null }
+
+                val drill = DrillEntry(
+                    name = res.drillName,
+                    parTimeSec = res.parTimeSec,
+                    firstShotSec = res.repTimesSec.firstOrNull()?.let { (it * 100.0).toInt() / 100.0 },
+                    bestTimeSec = bestSec?.let { (it * 100.0).toInt() / 100.0 },
+                    scoreOrNotes = summaryNotes
+                )
+
+                val targetGunId = res.firearm?.id ?: entries.firstOrNull()?.firearmId
+                val existingIdx = entries.indexOfFirst { it.firearmId == targetGunId }
+                if (existingIdx >= 0) {
+                    val cur = entries[existingIdx]
+                    entries[existingIdx] = cur.copy(drills = cur.drills + drill)
+                } else if (res.firearm != null) {
+                    entries.add(
+                        FirearmEntry(
+                            firearmId = res.firearm.id,
+                            firearmNameSnapshot = res.firearm.name,
+                            roundsFired = 0,
+                            drills = listOf(drill)
+                        )
+                    )
+                }
+                if (durationText.isBlank()) {
+                    durationText = res.durationMinutes.coerceAtLeast(1).toString()
+                }
+                showDryFireTimer = false
             }
         )
     }

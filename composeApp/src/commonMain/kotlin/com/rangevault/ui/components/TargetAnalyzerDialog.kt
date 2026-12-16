@@ -73,9 +73,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rangevault.domain.PaperTargetCv
+import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.SplatterburstCv
 import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.domain.TargetDetectorMode
+import com.rangevault.i18n.HandednessSelectorRow
 import com.rangevault.i18n.LocalIsSpanish
 import com.rangevault.i18n.localizedLabel
 import com.rangevault.i18n.tr
@@ -127,6 +129,8 @@ fun TargetAnalyzerDialog(
     autoCalibratedHint: Boolean = false,
     raggedClusterHint: Boolean = false,
     readOnly: Boolean = false,
+    handedness: ShooterHandedness = ShooterHandedness.RIGHT,
+    onSelectHandedness: ((ShooterHandedness) -> Unit)? = null,
     onDismiss: () -> Unit,
     onSave: (SessionPhoto) -> Unit
 ) {
@@ -798,7 +802,11 @@ fun TargetAnalyzerDialog(
                     }
 
                     // Live Accuracy Metrics Grid
-                    MetricsSummaryPanel(analysis = liveAnalysis)
+                    MetricsSummaryPanel(
+                        analysis = liveAnalysis,
+                        handedness = handedness,
+                        onSelectHandedness = onSelectHandedness
+                    )
 
                     // Target Settings (Distance, Preset, Caliber, Firearm, Caption)
                     if (!readOnly) {
@@ -1178,10 +1186,18 @@ private fun DetectorControlsSection(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MetricsSummaryPanel(analysis: TargetAnalysis) {
+fun MetricsSummaryPanel(
+    analysis: TargetAnalysis,
+    handedness: ShooterHandedness = ShooterHandedness.RIGHT,
+    onSelectHandedness: ((ShooterHandedness) -> Unit)? = null
+) {
+    val isEs = LocalIsSpanish.current
     val m = analysis.metrics
     val calSpec = CaliberSpec.nearestToDiameter(analysis.caliberDiameterIn)
     val edgeToEdge = if (m.edgeToEdgeSpreadIn > 0.0) m.edgeToEdgeSpreadIn else (m.extremeSpreadIn + analysis.caliberDiameterIn)
+    val coaching = remember(m, handedness, isEs) {
+        TargetAnalyzer.diagnosePoiCoaching(m, handedness, isEs)
+    }
 
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -1284,13 +1300,50 @@ fun MetricsSummaryPanel(analysis: TargetAnalysis) {
 
                 HorizontalDivider()
 
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(tr("Point of Impact (POI)", "Punto de impacto (POI)"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        text = TargetAnalyzer.formatPoiSummary(m),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(tr("Point of Impact (POI)", "Punto de impacto (POI)"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = TargetAnalyzer.formatPoiSummary(m, isEs),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        if (onSelectHandedness != null) {
+                            HandednessSelectorRow(
+                                selected = handedness,
+                                onSelect = onSelectHandedness,
+                                compact = true
+                            )
+                        }
+                    }
+
+                    val coachColor = if (coaching.isOnCenter) RangeColors.SyncEmerald else RangeColors.TacticalAmber
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = coachColor.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, coachColor.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = coaching.title,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = coachColor
+                            )
+                            Text(
+                                text = coaching.detail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
                 }
             }
         }

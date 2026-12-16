@@ -5,6 +5,9 @@ import MapKit
 import CoreLocation
 import PhotosUI
 import UniformTypeIdentifiers
+import AuthenticationServices
+import CryptoKit
+import AVFoundation
 import FirebaseCore
 import FirebaseAuth
 import FirebaseFirestore
@@ -13,8 +16,9 @@ import ComposeApp
 
 /// Concrete Swift implementation of Kotlin's [IosNativeHost] protocol.
 /// Connects RangeVault's shared Compose Multiplatform UI to native iOS Firebase Auth/Firestore,
-/// Google Sign-In, PHPickerViewController, UIDocumentPickerViewController, NWPathMonitor, and CoreLocation.
-final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDelegate, UIDocumentPickerDelegate {
+/// Google Sign-In, Sign in with Apple, PHPickerViewController, UIDocumentPickerViewController,
+/// NWPathMonitor, CoreLocation, and AVAudioEngine dry-fire click detection.
+final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDelegate, UIDocumentPickerDelegate, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     static let shared = IosNativeHostImpl()
 
     private let firestoreCacheBytes: Int64 = 100 * 1024 * 1024
@@ -33,6 +37,19 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
 
     private var pendingPhotoCallback: ((onCaptured: (String) -> Void, onError: (String) -> Void))?
     private var pendingCsvCallback: ((onLoaded: (String, String) -> Void, onError: (String) -> Void))?
+    private var pendingAppleNonce: String?
+    private var pendingAppleCallback: ((onSuccess: () -> Void, onError: (String) -> Void))?
+
+    private var toneEngine: AVAudioEngine?
+    private var tonePlayer: AVAudioPlayerNode?
+    private var micEngine: AVAudioEngine?
+    private var micRunning = false
+    private var micSensitivity: Float = 0.65
+    private var micNoiseFloor: Float = 0.025
+    private var micPrevSample: Float = 0.0
+    private var micStartedAt: TimeInterval = 0
+    private var micLastTriggerAt: TimeInterval = 0
+    private var micLastLevelAt: TimeInterval = 0
 
     private var pendingOpenSessionId: String?
     private var pendingOpenSessionListener: ((String) -> Void)?
@@ -285,6 +302,105 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
         }
     }
 
+    func signInWithApple(onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
+        DispatchQueue.main.async {
+            guard self.isFirebaseConfigured() else {
+                onError("Firebase is not configured.")
+                return
+            }
+            let nonce = Self.randomNonceString()
+            self.pendingAppleNonce = nonce
+            self.pendingAppleCallback = (onSuccess, onError)
+
+            let provider = ASAuthorizationAppleIDProvider()
+            let request = provider.createRequest()
+            request.requestedScopes = [.fullName, .email]
+            request.nonce = Self.sha256Hex(nonce)
+
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            controller.delegate = self
+            controller.presentationContextProvider = self
+            controller.performRequests()
+        }
+    }
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        if let window = scenes.flatMap({ $0.windows }).first(where: { $0.isKeyWindow }) {
+            return window
+        }
+        return scenes.flatMap({ $0.windows }).first ?? UIWindow()
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+        let cb = pendingAppleCallback
+        let nonce = pendingAppleNonce
+        pendingAppleCallback = nil
+        pendingAppleNonce = nil
+        guard let cb else { return }
+
+        guard let appleCred = authorization.credential as? ASAuthorizationAppleIDCredential,
+              let nonce,
+              let tokenData = appleCred.identityToken,
+              let idToken = String(data: tokenData, encoding: .utf8) else {
+            DispatchQueue.main.async { cb.onError("Unable to fetch Apple identity token.") }
+            return
+        }
+
+        let firebaseCred = OAuthProvider.appleCredential(
+            withIDToken: idToken,
+            rawNonce: nonce,
+            fullName: appleCred.fullName
+        )
+        Auth.auth().signIn(with: firebaseCred) { _, err in
+            DispatchQueue.main.async {
+                if let err {
+                    cb.onError(err.localizedDescription)
+                } else {
+                    cb.onSuccess()
+                }
+            }
+        }
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        let cb = pendingAppleCallback
+        pendingAppleCallback = nil
+        pendingAppleNonce = nil
+        guard let cb else { return }
+        let nsErr = error as NSError
+        DispatchQueue.main.async {
+            if nsErr.domain == ASAuthorizationError.errorDomain && nsErr.code == ASAuthorizationError.canceled.rawValue {
+                cb.onError("Sign in with Apple was cancelled.")
+            } else {
+                cb.onError(error.localizedDescription)
+            }
+        }
+    }
+
+    private static func randomNonceString(length: Int = 32) -> String {
+        let charset: [Character] = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._")
+        var result = ""
+        var remaining = length
+        while remaining > 0 {
+            var bytes = [UInt8](repeating: 0, count: 16)
+            _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+            for b in bytes {
+                if remaining == 0 { break }
+                if Int(b) < charset.count {
+                    result.append(charset[Int(b)])
+                    remaining -= 1
+                }
+            }
+        }
+        return result
+    }
+
+    private static func sha256Hex(_ input: String) -> String {
+        let digest = SHA256.hash(data: Data(input.utf8))
+        return digest.compactMap { String(format: "%02x", $0) }.joined()
+    }
+
     func signInEmailPassword(email: String, password: String, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
         guard isFirebaseConfigured() else { onError("Firebase is not configured."); return }
         Auth.auth().signIn(withEmail: email, password: password) { _, err in
@@ -310,6 +426,233 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
             GIDSignIn.sharedInstance.signOut()
         }
         DispatchQueue.main.async { onComplete() }
+    }
+
+    func deleteUserAccount(userId: String, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
+        guard let db = getDb(), let user = Auth.auth().currentUser else {
+            DispatchQueue.main.async { onError("No active signed-in account found.") }
+            return
+        }
+        let collections = ["firearms", "ranges", "sessions", "maintenance_logs"]
+        var allRefs: [DocumentReference] = []
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var fetchErr: Error?
+
+        for colName in collections {
+            group.enter()
+            db.collection("users").document(userId).collection(colName).getDocuments { snap, err in
+                defer { group.leave() }
+                if let err {
+                    lock.lock(); if fetchErr == nil { fetchErr = err }; lock.unlock()
+                    return
+                }
+                if let docs = snap?.documents {
+                    lock.lock(); allRefs.append(contentsOf: docs.map { $0.reference }); lock.unlock()
+                }
+            }
+        }
+
+        group.notify(queue: .main) {
+            if let fetchErr {
+                onError(fetchErr.localizedDescription)
+                return
+            }
+
+            func deleteChunk(from startIdx: Int) {
+                if startIdx >= allRefs.count {
+                    IosGeofenceManager.shared.clearAllGeofences()
+                    user.delete { err in
+                        DispatchQueue.main.async {
+                            if let err = err as NSError? {
+                                if err.code == AuthErrorCode.requiresRecentLogin.rawValue ||
+                                    err.localizedDescription.lowercased().contains("recent") {
+                                    onError("For security, please sign out and sign back in, then tap Delete Account again.")
+                                } else {
+                                    onError(err.localizedDescription)
+                                }
+                            } else {
+                                GIDSignIn.sharedInstance.signOut()
+                                onSuccess()
+                            }
+                        }
+                    }
+                    return
+                }
+                let endIdx = min(startIdx + 400, allRefs.count)
+                let batch = db.batch()
+                for i in startIdx..<endIdx {
+                    batch.deleteDocument(allRefs[i])
+                }
+                batch.commit { err in
+                    DispatchQueue.main.async {
+                        if let err {
+                            onError(err.localizedDescription)
+                        } else {
+                            deleteChunk(from: endIdx)
+                        }
+                    }
+                }
+            }
+
+            deleteChunk(from: 0)
+        }
+    }
+
+    // MARK: - Dry-Fire Par Timer Tone & Local-Only Mic Click Detection
+
+    private func ensureDryFireAudioSession() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .mixWithOthers])
+        try? session.setActive(true)
+    }
+
+    func playTimerTone(frequencyHz: Int32, durationMs: Int32) {
+        let safeFreq = Double(max(300, min(6000, Int(frequencyHz))))
+        let safeDurSec = Double(max(40, min(1200, Int(durationMs)))) / 1000.0
+        ioQueue.async {
+            self.ensureDryFireAudioSession()
+            let sampleRate: Double = 44100.0
+            let frameCount = AVAudioFrameCount(sampleRate * safeDurSec)
+            guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
+                  let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount),
+                  let samples = buffer.floatChannelData?[0] else { return }
+
+            buffer.frameLength = frameCount
+            let fadeFrames = max(1, Int(sampleRate * 0.006))
+            let total = Int(frameCount)
+            let omega = 2.0 * Double.pi * safeFreq / sampleRate
+            for i in 0..<total {
+                let env: Double
+                if i < fadeFrames {
+                    env = Double(i) / Double(fadeFrames)
+                } else if i > total - fadeFrames {
+                    env = Double(total - i) / Double(fadeFrames)
+                } else {
+                    env = 1.0
+                }
+                samples[i] = Float(sin(omega * Double(i)) * env * 0.72)
+            }
+
+            let engine = self.toneEngine ?? AVAudioEngine()
+            let player = self.tonePlayer ?? AVAudioPlayerNode()
+            if self.toneEngine == nil {
+                engine.attach(player)
+                engine.connect(player, to: engine.mainMixerNode, format: format)
+                self.toneEngine = engine
+                self.tonePlayer = player
+            }
+            if !engine.isRunning {
+                try? engine.start()
+            }
+            player.stop()
+            player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
+            player.play()
+        }
+    }
+
+    func startDryFireMicListener(
+        sensitivity: Double,
+        onLevelText: @escaping (String) -> Void,
+        onClickDetected: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        micSensitivity = Float(max(0.0, min(1.0, sensitivity)))
+        if micRunning {
+            return
+        }
+        let session = AVAudioSession.sharedInstance()
+        session.requestRecordPermission { [weak self] granted in
+            guard let self else { return }
+            if !granted {
+                DispatchQueue.main.async {
+                    onError("Microphone permission was denied. You can still use Par-Time-Only mode.")
+                }
+                return
+            }
+            self.ioQueue.async {
+                self.stopDryFireMicListener()
+                self.ensureDryFireAudioSession()
+                let engine = AVAudioEngine()
+                let input = engine.inputNode
+                let format = input.outputFormat(forBus: 0)
+                if format.sampleRate <= 0 || format.channelCount == 0 {
+                    DispatchQueue.main.async { onError("Microphone input format unavailable.") }
+                    return
+                }
+
+                self.micRunning = true
+                self.micNoiseFloor = 0.025
+                self.micPrevSample = 0.0
+                let nowStart = ProcessInfo.processInfo.systemUptime
+                self.micStartedAt = nowStart
+                self.micLastTriggerAt = 0
+                self.micLastLevelAt = 0
+
+                input.installTap(onBus: 0, bufferSize: 512, format: format) { [weak self] buffer, _ in
+                    guard let self, self.micRunning, let ch = buffer.floatChannelData?[0] else { return }
+                    let n = Int(buffer.frameLength)
+                    if n <= 0 { return }
+
+                    var peak: Float = 0
+                    var hfPeak: Float = 0
+                    var prev = self.micPrevSample
+                    for i in 0..<n {
+                        let s = ch[i]
+                        let a = abs(s)
+                        if a > peak { peak = a }
+                        let d = abs(s - prev)
+                        if d > hfPeak { hfPeak = d }
+                        prev = s
+                    }
+                    self.micPrevSample = prev
+
+                    let signal = max(peak * 0.65, hfPeak * 0.85)
+                    let now = ProcessInfo.processInfo.systemUptime
+                    let sens = max(0.0, min(1.0, self.micSensitivity))
+                    let minAbs: Float = 0.020 + (1.0 - sens) * 0.22
+                    let minRatio: Float = 2.0 + (1.0 - sens) * 4.5
+
+                    if (now - self.micStartedAt) > 0.20 &&
+                        (now - self.micLastTriggerAt) > 0.22 &&
+                        signal >= minAbs &&
+                        signal >= self.micNoiseFloor * minRatio {
+                        self.micLastTriggerAt = now
+                        DispatchQueue.main.async { onClickDetected() }
+                    }
+
+                    let alpha: Float = signal > self.micNoiseFloor ? 0.03 : 0.14
+                    self.micNoiseFloor = max(0.008, min(0.35, self.micNoiseFloor * (1.0 - alpha) + signal * alpha))
+
+                    if (now - self.micLastLevelAt) >= 0.05 {
+                        self.micLastLevelAt = now
+                        let display = max(0.0, min(1.0, signal / (minAbs * 1.4)))
+                        let lvlStr = String(format: "%.3f", display)
+                        DispatchQueue.main.async { onLevelText(lvlStr) }
+                    }
+                }
+
+                do {
+                    try engine.start()
+                    self.micEngine = engine
+                } catch {
+                    self.micRunning = false
+                    input.removeTap(onBus: 0)
+                    DispatchQueue.main.async {
+                        onError("Could not start microphone listener: \(error.localizedDescription)")
+                    }
+                }
+            }
+        }
+    }
+
+    func stopDryFireMicListener() {
+        micRunning = false
+        if let engine = micEngine {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+            micEngine = nil
+        }
     }
 
     // MARK: - Firestore Real-Time Subscriptions

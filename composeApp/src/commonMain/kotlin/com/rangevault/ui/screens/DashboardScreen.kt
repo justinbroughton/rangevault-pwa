@@ -54,6 +54,7 @@ import com.rangevault.domain.ActivityCounts
 import com.rangevault.domain.CleaningHealthStatus
 import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.RoundCountCalculator
+import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.i18n.LocalIsSpanish
 import com.rangevault.i18n.localizedLabel
@@ -80,7 +81,9 @@ fun DashboardScreen(
     onDeleteSession: (String) -> Unit,
     onCloseSessionDetail: () -> Unit,
     onFinishActiveVisit: (String) -> Unit = {},
-    onQuickLogCleaning: (Firearm) -> Unit
+    onQuickLogCleaning: (Firearm) -> Unit,
+    onSelectHandedness: (ShooterHandedness) -> Unit = {},
+    onOpenDryFireTimer: () -> Unit = {}
 ) {
     val activeFirearms = state.firearms.filter { it.isActive }
     val filteredSessions = state.sessions.filter { s ->
@@ -111,6 +114,55 @@ fun DashboardScreen(
                 rolling30 = state.rollups.rolling30Days,
                 ytd = state.rollups.yearToDate
             )
+        }
+
+        // Quick-Launch Dry-Fire Par Timer Bar
+        item {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = RangeColors.SkyInfo.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDryFireTimer)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = RangeIcons.Timer,
+                            contentDescription = null,
+                            tint = RangeColors.SkyInfo,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column {
+                            Text(
+                                text = tr("Dry-Fire Par Timer", "Temporizador de tiro en seco"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = RangeColors.SkyInfo
+                            )
+                            Text(
+                                text = tr("Mic click stop • Par beep • Logs to Home", "Detección de clic • Tiempo Par • Guarda en Casa"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onOpenDryFireTimer,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(tr("Open", "Abrir"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
         }
 
         // Per-Firearm Summary Cards Header
@@ -247,6 +299,8 @@ fun DashboardScreen(
         SessionDetailDialog(
             session = session,
             firearms = state.firearms,
+            handedness = state.shooterHandedness,
+            onSelectHandedness = onSelectHandedness,
             onDismiss = onCloseSessionDetail,
             onEdit = { onEditSession(session) },
             onDelete = { onDeleteSession(session.id) }
@@ -737,6 +791,8 @@ private fun SessionListCard(
 private fun SessionDetailDialog(
     session: Session,
     firearms: List<Firearm>,
+    handedness: ShooterHandedness = ShooterHandedness.RIGHT,
+    onSelectHandedness: (ShooterHandedness) -> Unit = {},
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -879,6 +935,8 @@ private fun SessionDetailDialog(
             photo = photo,
             firearms = firearms,
             readOnly = true,
+            handedness = handedness,
+            onSelectHandedness = onSelectHandedness,
             onDismiss = { inspectingPhoto = null },
             onSave = { inspectingPhoto = null }
         )

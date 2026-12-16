@@ -192,6 +192,16 @@ actual object PlatformBridge {
         h.signInWithGoogle(onSuccess, onError)
     }
 
+    actual fun isAppleSignInSupported(): Boolean = true
+
+    actual fun signInWithApple(onSuccess: () -> Unit, onError: (String) -> Unit) {
+        val h = host() ?: run {
+            onError("Sign in with Apple host unavailable.")
+            return
+        }
+        h.signInWithApple(onSuccess, onError)
+    }
+
     actual fun signInWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
         val h = host() ?: run {
             onError("Firebase is not configured.")
@@ -209,7 +219,7 @@ actual object PlatformBridge {
     }
 
     actual fun sendEmailMagicLink(email: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
-        onError("Use Google Sign-In on iOS.")
+        onError("Use Google Sign-In or Sign in with Apple on iOS.")
     }
 
     actual fun signOut(onComplete: () -> Unit) {
@@ -218,6 +228,42 @@ actual object PlatformBridge {
             return
         }
         h.signOutSession(onComplete)
+    }
+
+    actual fun deleteUserAccount(userId: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        val h = host() ?: run {
+            onError("iOS account deletion host unavailable.")
+            return
+        }
+        h.deleteUserAccount(userId, onSuccess, onError)
+    }
+
+    actual fun playTimerTone(frequencyHz: Int, durationMs: Int) {
+        host()?.playTimerTone(frequencyHz, durationMs)
+    }
+
+    actual fun startDryFireMicListener(
+        sensitivity: Float,
+        onLevel: (Float) -> Unit,
+        onClickDetected: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val h = host() ?: run {
+            onError("iOS microphone host unavailable.")
+            return
+        }
+        h.startDryFireMicListener(
+            sensitivity = sensitivity.toDouble(),
+            onLevelText = { raw ->
+                onLevel(raw.toFloatOrNull()?.coerceIn(0f, 1f) ?: 0f)
+            },
+            onClickDetected = onClickDetected,
+            onError = onError
+        )
+    }
+
+    actual fun stopDryFireMicListener() {
+        host()?.stopDryFireMicListener()
     }
 
     actual fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {

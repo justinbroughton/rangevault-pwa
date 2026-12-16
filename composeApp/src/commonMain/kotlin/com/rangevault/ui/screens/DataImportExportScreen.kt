@@ -18,9 +18,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -44,11 +47,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rangevault.csv.CsvEngine
 import com.rangevault.csv.CsvTargetField
+import com.rangevault.domain.ShooterHandedness
 import com.rangevault.i18n.AppLanguage
+import com.rangevault.i18n.HandednessSelectorRow
 import com.rangevault.i18n.LanguageSelectorRow
 import com.rangevault.i18n.LocalIsSpanish
 import com.rangevault.i18n.localizedLabel
 import com.rangevault.i18n.tr
+import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -66,6 +72,9 @@ fun DataImportExportScreen(
     onExportSessionsCsv: () -> Unit,
     onExportJsonBackup: () -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit = {},
+    onSelectHandedness: (ShooterHandedness) -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
+    onOpenUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
     onLaunchEmptySandbox: () -> Unit = {},
     onLaunchSampleSandbox: () -> Unit = {},
     onResetSandbox: () -> Unit = {},
@@ -75,6 +84,9 @@ fun DataImportExportScreen(
     val isEs = LocalIsSpanish.current
     val importState = state.csvImport
     var pasteText by remember(importState.rawText) { mutableStateOf(importState.rawText) }
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
+    var deleteConfirmChecked by remember { mutableStateOf(false) }
+    var deleteConfirmText by remember { mutableStateOf("") }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -102,6 +114,32 @@ fun DataImportExportScreen(
                     LanguageSelectorRow(
                         selected = state.appLanguage,
                         onSelect = onSelectLanguage
+                    )
+                }
+            }
+        }
+
+        // Shooter Handedness Preference Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr("Shooter Handedness", "Mano dominante del tirador"), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = tr(
+                            "Tailors Point-of-Impact (POI) diagnostic coaching in Target Analyzer and Analytics (e.g., low-left for right-handed vs. low-right for left-handed shooters).",
+                            "Adapta el diagnóstico del punto de impacto (POI) en el analizador de blancos y gráficas (ej. abajo-izquierda para diestros vs. abajo-derecha para zurdos)."
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    HandednessSelectorRow(
+                        selected = state.shooterHandedness,
+                        onSelect = onSelectHandedness
                     )
                 }
             }
@@ -399,6 +437,80 @@ fun DataImportExportScreen(
             }
         }
 
+        // Account, Privacy & Support Card
+        item {
+            val canDeleteAccount = state.user != null && !state.user.isDemoMode && !state.isSandboxMode
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr("Account, Privacy & Support", "Cuenta, privacidad y soporte"), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = tr(
+                            "RangeVault stores your logbook under your private account with zero ads or tracking. Export your data or permanently delete your account at any time.",
+                            "RangeVault guarda tu bitácora en tu cuenta privada sin anuncios ni rastreo. Exporta tus datos o elimina tu cuenta permanentemente cuando quieras."
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { onOpenUrl("https://range-vault.web.app/privacy") },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(tr("Privacy Policy", "Política de privacidad"))
+                        }
+                        OutlinedButton(
+                            onClick = { onOpenUrl("https://range-vault.web.app/support") },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(tr("Support & FAQ", "Soporte y ayuda"))
+                        }
+                    }
+
+                    HorizontalDivider()
+
+                    OutlinedButton(
+                        onClick = {
+                            deleteConfirmChecked = false
+                            deleteConfirmText = ""
+                            showDeleteAccountDialog = true
+                        },
+                        enabled = canDeleteAccount && !state.isDeletingAccount,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        ),
+                        border = BorderStroke(
+                            1.dp,
+                            if (canDeleteAccount) MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
+                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        )
+                    ) {
+                        if (state.isDeletingAccount) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(tr("Deleting Account...", "Eliminando cuenta..."))
+                        } else {
+                            Icon(RangeIcons.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (canDeleteAccount) {
+                                    tr("Delete Account & All Data", "Eliminar cuenta y todos los datos")
+                                } else {
+                                    tr("Delete Account (Sign in required)", "Eliminar cuenta (Requiere iniciar sesión)")
+                                },
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Developer-Only Testing & Sandbox Tools (never shown to regular users)
         if (state.user?.isDeveloper == true) {
             item {
@@ -474,6 +586,74 @@ fun DataImportExportScreen(
                 }
             }
         }
+    }
+
+    if (showDeleteAccountDialog) {
+        val requiredWord = tr("DELETE", "ELIMINAR")
+        val wordMatches = deleteConfirmText.trim().equals(requiredWord, ignoreCase = true) ||
+            deleteConfirmText.trim().equals("DELETE", ignoreCase = true)
+        AlertDialog(
+            onDismissRequest = { if (!state.isDeletingAccount) showDeleteAccountDialog = false },
+            title = {
+                Text(
+                    text = tr("Delete Account & All Data?", "¿Eliminar cuenta y todos los datos?"),
+                    color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = tr(
+                            "This permanently deletes your RangeVault login and ALL cloud firearms, ranges, sessions, maintenance logs, and target analyses. This action cannot be undone. Export a JSON/CSV backup first if you want a copy.",
+                            "Esto eliminará permanentemente tu acceso a RangeVault y TODAS tus armas, campos, sesiones, registros de mantenimiento y análisis de blancos. Esta acción no se puede deshacer. Exporta un respaldo JSON/CSV primero si deseas conservar una copia."
+                        ),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = deleteConfirmChecked,
+                            onCheckedChange = { deleteConfirmChecked = it }
+                        )
+                        Text(
+                            text = tr(
+                                "I understand all my data will be permanently erased.",
+                                "Entiendo que todos mis datos serán borrados permanentemente."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = deleteConfirmText,
+                        onValueChange = { deleteConfirmText = it },
+                        label = { Text(tr("Type $requiredWord to confirm", "Escribe $requiredWord para confirmar")) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteAccountDialog = false
+                        onDeleteAccount()
+                    },
+                    enabled = deleteConfirmChecked && wordMatches && !state.isDeletingAccount,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Text(tr("Permanently Delete", "Eliminar definitivamente"), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAccountDialog = false }) {
+                    Text(tr("Cancel", "Cancelar"))
+                }
+            }
+        )
     }
 }
 

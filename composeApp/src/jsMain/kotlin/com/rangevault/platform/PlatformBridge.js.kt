@@ -34,6 +34,10 @@ private external object NativeRangeBridge {
     fun signUpWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun sendEmailMagicLink(email: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun signOut(onComplete: () -> Unit)
+    fun deleteUserAccount(userId: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun playTimerTone(frequencyHz: Int, durationMs: Int)
+    fun startDryFireMicListener(sensitivity: Double, onLevel: (Double) -> Unit, onClickDetected: () -> Unit, onError: (String) -> Unit)
+    fun stopDryFireMicListener()
     fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
@@ -178,6 +182,9 @@ actual object PlatformBridge {
 
     actual fun signInWithGoogle(onSuccess: () -> Unit, onError: (String) -> Unit) =
         NativeRangeBridge.signInWithGoogle(onSuccess, onError)
+    actual fun isAppleSignInSupported(): Boolean = false
+    actual fun signInWithApple(onSuccess: () -> Unit, onError: (String) -> Unit) =
+        onError("Sign in with Apple is only available on iOS.")
     actual fun signInWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit) =
         NativeRangeBridge.signInWithEmail(email, password, onSuccess, onError)
     actual fun signUpWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit) =
@@ -185,6 +192,22 @@ actual object PlatformBridge {
     actual fun sendEmailMagicLink(email: String, onSuccess: () -> Unit, onError: (String) -> Unit) =
         NativeRangeBridge.sendEmailMagicLink(email, onSuccess, onError)
     actual fun signOut(onComplete: () -> Unit) = NativeRangeBridge.signOut(onComplete)
+    actual fun deleteUserAccount(userId: String, onSuccess: () -> Unit, onError: (String) -> Unit) =
+        NativeRangeBridge.deleteUserAccount(userId, onSuccess, onError)
+    actual fun playTimerTone(frequencyHz: Int, durationMs: Int) =
+        NativeRangeBridge.playTimerTone(frequencyHz, durationMs)
+    actual fun startDryFireMicListener(
+        sensitivity: Float,
+        onLevel: (Float) -> Unit,
+        onClickDetected: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.startDryFireMicListener(
+        sensitivity.toDouble(),
+        { lvl -> onLevel(lvl.toFloat()) },
+        onClickDetected,
+        onError
+    )
+    actual fun stopDryFireMicListener() = NativeRangeBridge.stopDryFireMicListener()
 
     actual fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
         NativeRangeBridge.subscribeFirearms(userId, onUpdate, onError)

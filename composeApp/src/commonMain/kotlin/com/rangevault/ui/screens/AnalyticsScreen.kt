@@ -58,7 +58,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.AnalyzedTargetPoint
+import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
+import com.rangevault.i18n.HandednessSelectorRow
 import com.rangevault.i18n.LocalIsSpanish
 import com.rangevault.i18n.tr
 import com.rangevault.model.TargetMetrics
@@ -105,7 +107,8 @@ private enum class TimeWindow(val days: Int?) {
 @Composable
 fun AnalyticsScreen(
     state: RangeVaultUiState,
-    onOpenNewSession: () -> Unit
+    onOpenNewSession: () -> Unit,
+    onSelectHandedness: (ShooterHandedness) -> Unit = {}
 ) {
     val isEs = LocalIsSpanish.current
     val allPoints = remember(state.sessions, state.firearms) {
@@ -322,7 +325,9 @@ fun AnalyticsScreen(
                     avgPoiXIn = summary.avgPoiXIn,
                     avgPoiYIn = summary.avgPoiYIn,
                     avgPoiXMoa = summary.avgPoiXMoa,
-                    avgPoiYMoa = summary.avgPoiYMoa
+                    avgPoiYMoa = summary.avgPoiYMoa,
+                    handedness = state.shooterHandedness,
+                    onSelectHandedness = onSelectHandedness
                 )
             }
 
@@ -375,7 +380,7 @@ fun AnalyticsScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "POI: ${TargetAnalyzer.formatPoiSummary(m)}",
+                            text = "POI: ${TargetAnalyzer.formatPoiSummary(m, isEs)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -393,6 +398,8 @@ fun AnalyticsScreen(
             photo = pt.photo,
             firearms = state.firearms,
             readOnly = true,
+            handedness = state.shooterHandedness,
+            onSelectHandedness = onSelectHandedness,
             onDismiss = { inspectingPoint = null },
             onSave = { inspectingPoint = null }
         )
@@ -652,8 +659,11 @@ private fun CompositePoiBullseyeCard(
     avgPoiXIn: Double,
     avgPoiYIn: Double,
     avgPoiXMoa: Double,
-    avgPoiYMoa: Double
+    avgPoiYMoa: Double,
+    handedness: ShooterHandedness = ShooterHandedness.RIGHT,
+    onSelectHandedness: (ShooterHandedness) -> Unit = {}
 ) {
+    val isEs = LocalIsSpanish.current
     val compositeMetrics = remember(avgPoiXIn, avgPoiYIn, avgPoiXMoa, avgPoiYMoa) {
         TargetMetrics(
             poiOffsetXIn = avgPoiXIn,
@@ -661,6 +671,9 @@ private fun CompositePoiBullseyeCard(
             poiOffsetXMoa = avgPoiXMoa,
             poiOffsetYMoa = avgPoiYMoa
         )
+    }
+    val coaching = remember(compositeMetrics, handedness, isEs) {
+        TargetAnalyzer.diagnosePoiCoaching(compositeMetrics, handedness, isEs)
     }
 
     Card(
@@ -726,13 +739,47 @@ private fun CompositePoiBullseyeCard(
             }
 
             HorizontalDivider()
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(tr("Average POI Offset", "Desviación promedio del POI"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    text = TargetAnalyzer.formatPoiSummary(compositeMetrics),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold
-                )
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(tr("Average POI Offset", "Desviación promedio del POI"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = TargetAnalyzer.formatPoiSummary(compositeMetrics, isEs),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    HandednessSelectorRow(
+                        selected = handedness,
+                        onSelect = onSelectHandedness,
+                        compact = true
+                    )
+                }
+                val coachColor = if (coaching.isOnCenter) RangeColors.SyncEmerald else RangeColors.TacticalAmber
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = coachColor.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, coachColor.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = coaching.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = coachColor
+                        )
+                        Text(
+                            text = coaching.detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
             }
         }
     }

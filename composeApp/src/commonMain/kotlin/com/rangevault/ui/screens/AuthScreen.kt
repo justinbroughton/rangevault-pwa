@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -24,14 +26,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rangevault.i18n.AppLanguage
 import com.rangevault.i18n.LanguageSelectorRow
 import com.rangevault.i18n.tr
+import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -40,8 +45,10 @@ import com.rangevault.ui.theme.RangeColors
 fun AuthScreen(
     state: RangeVaultUiState,
     onGoogleSignIn: () -> Unit,
+    onAppleSignIn: () -> Unit = {},
     onEnterDemoMode: () -> Unit,
-    onSelectLanguage: (AppLanguage) -> Unit = {}
+    onSelectLanguage: (AppLanguage) -> Unit = {},
+    onOpenUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) }
 ) {
     Box(
         modifier = Modifier
@@ -130,6 +137,24 @@ fun AuthScreen(
                         )
                     }
                 } else {
+                    if (PlatformBridge.isAppleSignInSupported()) {
+                        Button(
+                            onClick = onAppleSignIn,
+                            enabled = !state.authBusy,
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (state.isDarkMode) Color.White else Color.Black,
+                                contentColor = if (state.isDarkMode) Color.Black else Color.White
+                            )
+                        ) {
+                            Text(
+                                text = tr("  Continue with Apple", "  Continuar con Apple"),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
                     Button(
                         onClick = onGoogleSignIn,
                         enabled = !state.authBusy,
@@ -190,12 +215,25 @@ fun AuthScreen(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = tr(
-                        "Google Sign-In + Firestore persistent cache • Works offline inside concrete indoor ranges",
-                        "Inicio de sesión con Google + caché local • Funciona sin señal dentro de campos cerrados"
+                        "Cloud sync + persistent offline cache • Works offline inside concrete indoor ranges",
+                        "Sincronización en la nube + caché local • Funciona sin señal dentro de campos cerrados"
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { onOpenUrl("https://range-vault.web.app/privacy") }) {
+                        Text(tr("Privacy Policy", "Política de privacidad"), style = MaterialTheme.typography.labelSmall)
+                    }
+                    Text("•", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = { onOpenUrl("https://range-vault.web.app/support") }) {
+                        Text(tr("Support", "Soporte"), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
         }
     }

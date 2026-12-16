@@ -113,10 +113,23 @@ expect object PlatformBridge {
         onSyncMetaChanged: (FirestoreSyncMeta) -> Unit
     )
     fun signInWithGoogle(onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun isAppleSignInSupported(): Boolean
+    fun signInWithApple(onSuccess: () -> Unit, onError: (String) -> Unit)
     fun signInWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun signUpWithEmail(email: String, password: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun sendEmailMagicLink(email: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun signOut(onComplete: () -> Unit)
+    fun deleteUserAccount(userId: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+
+    // Dry-Fire Par Timer audio tone & local-only microphone trigger-click detection
+    fun playTimerTone(frequencyHz: Int, durationMs: Int)
+    fun startDryFireMicListener(
+        sensitivity: Float,
+        onLevel: (Float) -> Unit,
+        onClickDetected: () -> Unit,
+        onError: (String) -> Unit
+    )
+    fun stopDryFireMicListener()
 
     // Firebase Firestore real-time listeners & WriteBatch operations
     fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
