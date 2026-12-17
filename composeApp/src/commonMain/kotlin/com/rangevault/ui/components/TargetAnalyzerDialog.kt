@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -91,6 +92,8 @@ import com.rangevault.model.TargetCalibration
 import com.rangevault.model.TargetGeometryType
 import com.rangevault.model.TargetPreset
 import com.rangevault.platform.PlatformBridge
+import com.rangevault.ui.TestTags
+import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
 import kotlin.math.abs
@@ -307,7 +310,8 @@ fun TargetAnalyzerDialog(
         Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(12.dp),
+                .padding(12.dp)
+                .enableTestTagsAsResourceId(),
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.background,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
@@ -325,7 +329,10 @@ fun TargetAnalyzerDialog(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            IconButton(onClick = onDismiss) {
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.testTag(TestTags.TARGET_CLOSE_BTN)
+                            ) {
                                 Icon(RangeIcons.Close, contentDescription = tr("Close", "Cerrar"))
                             }
                             Column {
@@ -345,6 +352,7 @@ fun TargetAnalyzerDialog(
 
                         if (!readOnly) {
                             Button(
+                                modifier = Modifier.testTag(TestTags.TARGET_SAVE_BTN),
                                 onClick = {
                                     onSave(
                                         photo.copy(
@@ -482,6 +490,7 @@ fun TargetAnalyzerDialog(
                                 .aspectRatio(canvasAspect)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(Color(0xFF0E0F11))
+                                .testTag(TestTags.TARGET_CANVAS)
                         )
                     }
 
@@ -558,7 +567,8 @@ fun TargetAnalyzerDialog(
                                         toolMode = AnalyzerToolMode.MARK_SHOTS
                                     }
                                 },
-                                label = { Text(tr("Mark (${shots.size})", "Marcar (${shots.size})")) }
+                                label = { Text(tr("Mark (${shots.size})", "Marcar (${shots.size})")) },
+                                modifier = Modifier.testTag(TestTags.TARGET_MODE_MARK)
                             )
                             FilterChip(
                                 selected = toolMode == AnalyzerToolMode.ALIGN_RING,
@@ -567,17 +577,20 @@ fun TargetAnalyzerDialog(
                                     calibration = calibration.copy(calibrationMode = CalibrationMode.CIRCLE_RING)
                                     toolMode = AnalyzerToolMode.ALIGN_RING
                                 },
-                                label = { Text(tr("Align Ring", "Alinear anillo")) }
+                                label = { Text(tr("Align Ring", "Alinear anillo")) },
+                                modifier = Modifier.testTag(TestTags.TARGET_MODE_RING)
                             )
                             FilterChip(
                                 selected = toolMode == AnalyzerToolMode.RULER_CALIBRATE,
                                 onClick = { activateRulerMode() },
-                                label = { Text(tr("2-Pt Ruler", "Regla 2 pts")) }
+                                label = { Text(tr("2-Pt Ruler", "Regla 2 pts")) },
+                                modifier = Modifier.testTag(TestTags.TARGET_MODE_RULER)
                             )
                             if (decodedBitmap != null) {
                                 AssistChip(
                                     onClick = { runRoiRedetect() },
-                                    label = { Text(tr("Re-Detect", "Re-detectar"), fontWeight = FontWeight.SemiBold) }
+                                    label = { Text(tr("Re-Detect", "Re-detectar"), fontWeight = FontWeight.SemiBold) },
+                                    modifier = Modifier.testTag(TestTags.TARGET_REDETECT_BTN)
                                 )
                             }
                             listOf(1f, 2f, 3f).forEach { z ->
@@ -781,6 +794,7 @@ fun TargetAnalyzerDialog(
                                             }
                                         }
                                         Button(
+                                            modifier = Modifier.testTag(TestTags.TARGET_RULER_DONE_BTN),
                                             onClick = {
                                                 if (shots.isEmpty() && decodedBitmap != null) {
                                                     runRoiRedetect()
@@ -825,7 +839,7 @@ fun TargetAnalyzerDialog(
                                         onValueChange = { distanceText = it.filter(Char::isDigit) },
                                         label = { Text(tr("Distance (yds)", "Distancia (yds)")) },
                                         singleLine = true,
-                                        modifier = Modifier.width(130.dp)
+                                        modifier = Modifier.width(130.dp).testTag(TestTags.TARGET_DISTANCE_INPUT)
                                     )
                                     Row(
                                         modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
@@ -843,7 +857,11 @@ fun TargetAnalyzerDialog(
                                 // Preset, Caliber & Firearm pickers
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Box {
-                                        OutlinedButton(onClick = { presetMenuOpen = true }, shape = RoundedCornerShape(10.dp)) {
+                                        OutlinedButton(
+                                            onClick = { presetMenuOpen = true },
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.testTag(TestTags.TARGET_PRESET_BTN)
+                                        ) {
                                             TargetPresetIcon(
                                                 preset = preset,
                                                 modifier = Modifier.size(22.dp)

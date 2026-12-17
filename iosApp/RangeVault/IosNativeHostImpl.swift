@@ -1454,7 +1454,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
             onError("Invalid session payload.")
             return
         }
-        let deltas = Self.parseIntDeltas(roundDeltasJson)
+        let deltas = Self.parseRoundDeltas(roundDeltasJson)
 
         // Strip transient localPreviewUrl before persisting to Firestore
         if let rawPhotos = sessionMap["photos"] as? [[String: Any]] {
@@ -1479,13 +1479,12 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
             batch.setData(sessionMap, forDocument: sessionRef, merge: true)
         }
 
-        for (firearmId, delta) in deltas where delta != 0 {
+        for (firearmId, deltaPair) in deltas where deltaPair.0 != 0 || deltaPair.1 != 0 {
             let fRef = userDoc.collection("firearms").document(firearmId)
-            batch.updateData([
-                "lifetimeRounds": FieldValue.increment(delta),
-                "roundsSinceCleaning": FieldValue.increment(delta),
-                "updatedAt": FieldValue.serverTimestamp()
-            ], forDocument: fRef)
+            var updates: [String: Any] = ["updatedAt": FieldValue.serverTimestamp()]
+            if deltaPair.0 != 0 { updates["lifetimeRounds"] = FieldValue.increment(deltaPair.0) }
+            if deltaPair.1 != 0 { updates["roundsSinceCleaning"] = FieldValue.increment(deltaPair.1) }
+            batch.updateData(updates, forDocument: fRef)
         }
 
         let needsReviewFalse = (sessionMap["needsReview"] as? Bool) == false
@@ -1517,18 +1516,17 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
         onError: @escaping (String) -> Void
     ) {
         guard let db = getDb() else { onError("Firestore unavailable"); return }
-        let deltas = Self.parseIntDeltas(roundDeltasJson)
+        let deltas = Self.parseRoundDeltas(roundDeltasJson)
         let userDoc = db.collection("users").document(userId)
         let batch = db.batch()
         batch.deleteDocument(userDoc.collection("sessions").document(sessionId))
 
-        for (firearmId, delta) in deltas where delta != 0 {
+        for (firearmId, deltaPair) in deltas where deltaPair.0 != 0 || deltaPair.1 != 0 {
             let fRef = userDoc.collection("firearms").document(firearmId)
-            batch.updateData([
-                "lifetimeRounds": FieldValue.increment(delta),
-                "roundsSinceCleaning": FieldValue.increment(delta),
-                "updatedAt": FieldValue.serverTimestamp()
-            ], forDocument: fRef)
+            var updates: [String: Any] = ["updatedAt": FieldValue.serverTimestamp()]
+            if deltaPair.0 != 0 { updates["lifetimeRounds"] = FieldValue.increment(deltaPair.0) }
+            if deltaPair.1 != 0 { updates["roundsSinceCleaning"] = FieldValue.increment(deltaPair.1) }
+            batch.updateData(updates, forDocument: fRef)
         }
 
         batch.commit { err in
@@ -1677,6 +1675,22 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
         for (k, v) in dict {
             if let num = v as? NSNumber {
                 result[k] = num.int64Value
+            }
+        }
+        return result
+    }
+
+    private static func parseRoundDeltas(_ raw: String) -> [String: (Int64, Int64)] {
+        guard let dict = parseJsonDict(raw.isEmpty ? "{}" : raw) else { return [:] }
+        var result: [String: (Int64, Int64)] = [:]
+        for (k, v) in dict {
+            if let num = v as? NSNumber {
+                let d = num.int64Value
+                result[k] = (d, d)
+            } else if let obj = v as? [String: Any] {
+                let lifetime = (obj["lifetime"] as? NSNumber)?.int64Value ?? 0
+                let cleaning = (obj["cleaning"] as? NSNumber)?.int64Value ?? 0
+                result[k] = (lifetime, cleaning)
             }
         }
         return result

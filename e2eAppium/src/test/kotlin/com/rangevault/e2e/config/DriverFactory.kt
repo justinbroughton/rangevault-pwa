@@ -29,6 +29,8 @@ object DriverFactory {
             .setNoReset(config.noReset)
             .setNewCommandTimeout(Duration.ofSeconds(120))
             .amend("appium:disableIdLocatorAutocompletion", true)
+            .amend("appium:androidInstallTimeout", 180_000)
+            .amend("appium:enforceAppInstall", System.getProperty("rv.reinstall")?.equals("true", ignoreCase = true) == true)
 
         if (config.androidUdid.isNotBlank()) {
             options.setUdid(config.androidUdid)

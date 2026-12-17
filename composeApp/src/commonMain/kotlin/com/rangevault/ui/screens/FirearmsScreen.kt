@@ -290,7 +290,9 @@ fun FirearmsScreen(
                         if (!firearm.isBorrowedOrRented) {
                             OutlinedButton(
                                 onClick = { maintenanceDrawerFirearm = firearm },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag(TestTags.firearmMaintButton(firearm.name)),
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                             ) {
@@ -326,7 +328,8 @@ fun FirearmsScreen(
                     if (firearm.isActive && !firearm.isDefault) {
                         TextButton(
                             onClick = { onSetDefaultFirearm(firearm.id) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.testTag(TestTags.firearmSetDefaultButton(firearm.name))
                         ) {
                             Icon(RangeIcons.Target, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(6.dp))
@@ -749,7 +752,11 @@ private fun FirearmEditorDialog(
 
                 if (isActive) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Switch(checked = isDefault, onCheckedChange = { isDefault = it })
+                        Switch(
+                            checked = isDefault,
+                            onCheckedChange = { isDefault = it },
+                            modifier = Modifier.testTag(TestTags.FIREARM_DEFAULT_SWITCH)
+                        )
                         Text(tr("Default firearm when logging new sessions", "Arma principal al registrar nuevas sesiones"))
                     }
                 }
@@ -860,14 +867,14 @@ private fun MaintenanceDrawerDialog(
                     onValueChange = { productsUsed = it },
                     label = { Text(tr("Products Used (e.g. Slip 2000 725 + EWL)", "Productos usados (ej. Slip 2000)")) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag(TestTags.FIREARM_MAINT_PRODUCTS_INPUT)
                 )
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text(tr("Wear notes, spring swap, etc.", "Notas de desgaste, cambio de resorte, etc.")) },
                     minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag(TestTags.FIREARM_MAINT_NOTES_INPUT)
                 )
                 if (serviceType == ServiceType.CLEANING) {
                     Text(
@@ -895,7 +902,7 @@ private fun MaintenanceDrawerDialog(
                         productsUsed = ""
                         notes = ""
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag(TestTags.FIREARM_MAINT_RECORD_BTN),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(tr("Record ${serviceType.label}", "Registrar ${serviceType.localizedLabel(true)}"))
@@ -938,7 +945,10 @@ private fun MaintenanceDrawerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(tr("Done", "Listo")) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag(TestTags.FIREARM_MAINT_DONE_BTN)
+            ) { Text(tr("Done", "Listo")) }
         }
     )
 }

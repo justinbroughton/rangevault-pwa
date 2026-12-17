@@ -40,8 +40,21 @@ class DryFireTimerPage(
     }
 
     fun tapEndString() {
-        if (isTagVisible(E2eTags.DRY_FIRE_END_BTN, timeoutSec = 3)) {
+        if (isTagVisible(E2eTags.DRY_FIRE_END_BTN, timeoutSec = 5)) {
             tapTag(E2eTags.DRY_FIRE_END_BTN)
+            Thread.sleep(300)
+        }
+    }
+
+    fun tapSaveToSession() {
+        val btn = if (isTagVisible(E2eTags.DRY_FIRE_SAVE_SESSION_BTN, timeoutSec = 2)) {
+            waitTag(E2eTags.DRY_FIRE_SAVE_SESSION_BTN, timeoutSec = 5)
+        } else {
+            scrollToTag(E2eTags.DRY_FIRE_SAVE_SESSION_BTN, timeoutSec = 10)
+        }
+        btn.click()
+        if (isTagVisible(E2eTags.DRY_FIRE_SAVE_SESSION_BTN, timeoutSec = 1)) {
+            waitTag(E2eTags.DRY_FIRE_SAVE_SESSION_BTN, timeoutSec = 3).click()
         }
     }
 

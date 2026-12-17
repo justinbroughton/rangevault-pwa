@@ -702,7 +702,7 @@ fun SessionLoggerScreen(
                                     analyzingPhotoIndex = photos.lastIndex
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().testTag(TestTags.SESSION_ATTACH_PHOTO_BTN),
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Icon(RangeIcons.Camera, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -755,7 +755,7 @@ fun SessionLoggerScreen(
                                         analyzingPhotoIndex = photos.lastIndex
                                     }
                                 },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).testTag(TestTags.SESSION_PASTE_PHOTO_BTN),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
                                 Text(tr("Paste Image", "Pegar imagen"))
@@ -839,7 +839,7 @@ fun SessionLoggerScreen(
                         onClick = { onDelete(editingSession.id) },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.SESSION_DELETE_BTN)
                     ) {
                         Icon(RangeIcons.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
@@ -1157,7 +1157,8 @@ private fun PistolEntryEditorCard(
                     ROUND_QUICK_CHIPS.forEach { step ->
                         AssistChip(
                             onClick = { onChange(entry.copy(roundsFired = entry.roundsFired + step)) },
-                            label = { Text("+$step") }
+                            label = { Text("+$step") },
+                            modifier = if (step == 50) Modifier.testTag(TestTags.SESSION_ROUNDS_CHIP_50) else Modifier
                         )
                     }
                 }
@@ -1169,7 +1170,7 @@ private fun PistolEntryEditorCard(
                         },
                         label = { Text(tr("Rounds", "Disparos")) },
                         singleLine = true,
-                        modifier = Modifier.width(120.dp)
+                        modifier = Modifier.width(120.dp).testTag(TestTags.SESSION_ROUNDS_INPUT)
                     )
                     TextButton(onClick = { onChange(entry.copy(roundsFired = 0)) }) {
                         Text(tr("Reset", "Cero"))

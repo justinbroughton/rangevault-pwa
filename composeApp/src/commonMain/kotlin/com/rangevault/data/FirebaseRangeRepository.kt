@@ -380,12 +380,13 @@ class FirebaseRangeRepository : RangeRepository {
             id = normalized.id.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
         )
         val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, finalSession)
+        val clampedDeltasJson = buildClampedRoundDeltasJson(deltas)
 
         return suspendCoroutine { cont ->
             PlatformBridge.saveSessionBatch(
                 userId = uid,
                 sessionJson = json.encodeToString(finalSession),
-                roundDeltasJson = json.encodeToString(deltas),
+                roundDeltasJson = clampedDeltasJson,
                 isNew = isNew,
                 onSuccess = {
                     if (PlatformBridge.isOnline()) flushOfflineQueue()
@@ -400,6 +401,7 @@ class FirebaseRangeRepository : RangeRepository {
         val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
         val existing = _sessions.value.find { it.id == sessionId } ?: return Result.success(Unit)
         val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, null)
+        val clampedDeltasJson = buildClampedRoundDeltasJson(deltas)
         val storagePaths = existing.photos.map { it.storagePath }.filter { it.isNotBlank() }
         existing.photos.forEach { PlatformBridge.deletePendingPhoto(it.photoId) }
 
@@ -407,12 +409,41 @@ class FirebaseRangeRepository : RangeRepository {
             PlatformBridge.deleteSessionBatch(
                 userId = uid,
                 sessionId = sessionId,
-                roundDeltasJson = json.encodeToString(deltas),
+                roundDeltasJson = clampedDeltasJson,
                 photoStoragePathsJson = json.encodeToString(storagePaths),
                 onSuccess = { cont.resume(Result.success(Unit)) },
                 onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
             )
         }
+    }
+
+    /**
+     * Clamps negative round deltas individually against each firearm's `lifetimeRounds` and
+     * `roundsSinceCleaning` so deleting or editing a past session after a cleaning never drives
+     * `roundsSinceCleaning` below 0 (which Firestore security rules reject).
+     */
+    private fun buildClampedRoundDeltasJson(rawDeltas: Map<String, Int>): String {
+        val firearmsById = _firearms.value.associateBy { it.id }
+        val payload = buildMap<String, Map<String, Int>> {
+            for ((firearmId, delta) in rawDeltas) {
+                if (delta == 0) continue
+                val gun = firearmsById[firearmId]
+                val lifetimeDelta = if (gun != null && gun.lifetimeRounds + delta < 0) {
+                    -gun.lifetimeRounds
+                } else {
+                    delta
+                }
+                val cleaningDelta = if (gun != null && gun.roundsSinceCleaning + delta < 0) {
+                    -gun.roundsSinceCleaning
+                } else {
+                    delta
+                }
+                if (lifetimeDelta != 0 || cleaningDelta != 0) {
+                    put(firearmId, mapOf("lifetime" to lifetimeDelta, "cleaning" to cleaningDelta))
+                }
+            }
+        }
+        return json.encodeToString(payload)
     }
 
     override suspend fun logMaintenance(log: MaintenanceLog): Result<MaintenanceLog> {

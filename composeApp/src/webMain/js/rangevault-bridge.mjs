@@ -1161,14 +1161,15 @@ export function saveSessionBatch(userId, sessionJson, roundDeltasJson, isNew, on
     }
     batch.set(sessionRef, payload, { merge: !isNew });
 
-    for (const [firearmId, delta] of Object.entries(deltas)) {
-      if (delta !== 0) {
+    for (const [firearmId, raw] of Object.entries(deltas)) {
+      const lifetimeDelta = typeof raw === "number" ? raw : Number(raw?.lifetime || 0);
+      const cleaningDelta = typeof raw === "number" ? raw : Number(raw?.cleaning || 0);
+      if (lifetimeDelta !== 0 || cleaningDelta !== 0) {
         const fRef = doc(fbDb, "users", userId, "firearms", firearmId);
-        batch.update(fRef, {
-          lifetimeRounds: increment(delta),
-          roundsSinceCleaning: increment(delta),
-          updatedAt: serverTimestamp()
-        });
+        const updates = { updatedAt: serverTimestamp() };
+        if (lifetimeDelta !== 0) updates.lifetimeRounds = increment(lifetimeDelta);
+        if (cleaningDelta !== 0) updates.roundsSinceCleaning = increment(cleaningDelta);
+        batch.update(fRef, updates);
       }
     }
 
@@ -1186,14 +1187,15 @@ export function deleteSessionBatch(userId, sessionId, roundDeltasJson, photoStor
     const batch = writeBatch(fbDb);
     batch.delete(doc(fbDb, "users", userId, "sessions", sessionId));
 
-    for (const [firearmId, delta] of Object.entries(deltas)) {
-      if (delta !== 0) {
+    for (const [firearmId, raw] of Object.entries(deltas)) {
+      const lifetimeDelta = typeof raw === "number" ? raw : Number(raw?.lifetime || 0);
+      const cleaningDelta = typeof raw === "number" ? raw : Number(raw?.cleaning || 0);
+      if (lifetimeDelta !== 0 || cleaningDelta !== 0) {
         const fRef = doc(fbDb, "users", userId, "firearms", firearmId);
-        batch.update(fRef, {
-          lifetimeRounds: increment(delta),
-          roundsSinceCleaning: increment(delta),
-          updatedAt: serverTimestamp()
-        });
+        const updates = { updatedAt: serverTimestamp() };
+        if (lifetimeDelta !== 0) updates.lifetimeRounds = increment(lifetimeDelta);
+        if (cleaningDelta !== 0) updates.roundsSinceCleaning = increment(cleaningDelta);
+        batch.update(fRef, updates);
       }
     }
 

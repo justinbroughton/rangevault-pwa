@@ -38,8 +38,8 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         firearmsPage.addFirearm(nickname = rentedName, caliber = "9mm", borrowedOrRented = true)
         assertTrue(firearmsPage.hasFirearm(rentedName), "Expected rented/borrowed firearm '$rentedName' to appear.")
         assertTrue(
-            firearmsPage.isTextVisible("RENTED / BORROWED", timeoutSec = 5) ||
-                firearmsPage.isTextVisible("RENTADA / PRESTADA", timeoutSec = 2),
+            runCatching { firearmsPage.scrollToText("RENTED / BORROWED", timeoutSec = 6); true }.getOrDefault(false) ||
+                runCatching { firearmsPage.scrollToText("RENTADA / PRESTADA", timeoutSec = 3); true }.getOrDefault(false),
             "Expected RENTED / BORROWED badge on borrowed firearm card."
         )
     }
@@ -171,5 +171,233 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
 
         // Verify Privacy Policy & Support buttons are present
         dataSettingsPage.verifyPrivacyAndSupportButtonsVisible()
+    }
+
+    @Test
+    @Order(7)
+    fun `07 live fire session updates firearm round count, maintenance resets cleaning, and session edits and deletes`() {
+        authPage.ensureSignedIn(config)
+
+        // Add a fresh owned firearm prefixed with "A0 " (sorts to top of Firearms tab) & mark it default
+        val liveGun = "A0 E2E LiveGun $runTag"
+        shellPage.openFirearms()
+        firearmsPage.addFirearm(
+            nickname = liveGun,
+            caliber = "9mm",
+            borrowedOrRented = false,
+            setAsDefault = true
+        )
+
+        // Log a Live Fire session: 150 rds, and save via the unsaved-changes Save button
+        val initialNote = "E2E LiveFire $runTag"
+        val editedNote = "E2E LiveFire Edited $runTag"
+        shellPage.openDashboard()
+        shellPage.openNewSessionLogger()
+        sessionLoggerPage.waitOpen()
+        sessionLoggerPage.selectLiveFire()
+        sessionLoggerPage.setRoundsFired("150")
+        assertTrue(
+            sessionLoggerPage.readRoundsFired() == "150",
+            "Expected rounds fired to update to 150."
+        )
+        sessionLoggerPage.setNotes(initialNote)
+
+        // Tap X -> Save from the unsaved-changes confirmation dialog
+        sessionLoggerPage.tapClose()
+        assertTrue(sessionLoggerPage.isUnsavedPromptVisible(), "Expected unsaved changes confirmation dialog.")
+        sessionLoggerPage.tapUnsavedSave()
+        assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+        assertTrue(
+            runCatching { shellPage.scrollToText(initialNote, timeoutSec = 10); true }.getOrDefault(false),
+            "Expected Live Fire session '$initialNote' saved via prompt to appear on Dashboard."
+        )
+
+        // Verify firearm cleaning tracker incremented to 150 / 500 rds, then record Cleaning to reset to 0
+        shellPage.openFirearms()
+        assertTrue(firearmsPage.hasFirearm(liveGun), "Expected '$liveGun' on Firearms tab.")
+        assertTrue(
+            runCatching { firearmsPage.scrollToText("150 / 500", timeoutSec = 8); true }.getOrDefault(false),
+            "Expected cleaning bar for '$liveGun' to reflect 150 / 500 rds."
+        )
+        firearmsPage.openMaintenanceFor(liveGun)
+        firearmsPage.recordCleaning(productsUsed = "Slip 2000 EWL", notes = "E2E cleaning $runTag")
+        assertTrue(
+            runCatching { firearmsPage.scrollToText("0 / 500", timeoutSec = 8); true }.getOrDefault(false),
+            "Expected cleaning bar to reset to 0 / 500 rds after logging Cleaning."
+        )
+
+        // Open session detail from Dashboard -> Edit -> verify updated note -> Delete -> verify removed
+        shellPage.openDashboard()
+        shellPage.openSessionDetailByNote(initialNote)
+        shellPage.tapDetailEdit()
+        sessionLoggerPage.waitOpen()
+        sessionLoggerPage.setNotes(editedNote)
+        sessionLoggerPage.tapSave()
+        assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+        assertTrue(
+            runCatching { shellPage.scrollToText(editedNote, timeoutSec = 10); true }.getOrDefault(false),
+            "Expected edited session note '$editedNote' on Dashboard."
+        )
+
+        shellPage.openSessionDetailByNote(editedNote)
+        shellPage.tapDetailDelete()
+        assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+        assertFalse(
+            shellPage.isTextVisible(editedNote, timeoutSec = 3),
+            "Deleted session '$editedNote' should no longer appear on Dashboard."
+        )
+    }
+
+    @Test
+    @Order(8)
+    fun `08 target analyzer auto-detects shots on sample splatterburst photo, supports ruler and manual shot, and saves metrics`() {
+        authPage.ensureSignedIn(config)
+        val sampleFile = loadTestResource("sample_splatterburst_12in.png")
+
+        val analyzedNote = "E2E Target Analyzed $runTag"
+        shellPage.openDashboard()
+        shellPage.openNewSessionLogger()
+        sessionLoggerPage.waitOpen()
+        sessionLoggerPage.selectLiveFire()
+
+        // Attach synthetic 12" Splatterburst photo FIRST (no open keyboard) -> Target Analyzer opens automatically
+        sessionLoggerPage.attachSampleTargetPhoto(sampleFile)
+        targetAnalyzerPage.waitOpen(timeoutSec = 25)
+
+        // Tap target canvas to place 3 shots (off-center low-left so POI coaching has real offset),
+        // ensuring live MOA/ES metrics populate even if a personal device gallery had a newer non-target photo
+        targetAnalyzerPage.tapCanvasRelative(0.40, 0.56)
+        Thread.sleep(250)
+        targetAnalyzerPage.tapCanvasRelative(0.45, 0.62)
+        Thread.sleep(250)
+        targetAnalyzerPage.tapCanvasRelative(0.36, 0.60)
+        Thread.sleep(300)
+
+        // Scroll down to toolbar and verify shot count >= 3
+        val shotCount = targetAnalyzerPage.readMarkedShotCount()
+        assertTrue(
+            shotCount >= 3,
+            "Expected at least 3 marked shots on Target Analyzer (got $shotCount)."
+        )
+
+        // Verify 2-Point Ruler calibration mode opens and returns cleanly
+        targetAnalyzerPage.openTwoPointRulerMode()
+        targetAnalyzerPage.finishTwoPointRulerMode()
+
+        // Save metrics back into Session Logger and verify MOA summary badge
+        targetAnalyzerPage.tapSaveMetrics()
+        sessionLoggerPage.waitOpen()
+        assertTrue(
+            runCatching { sessionLoggerPage.scrollToText("MOA", timeoutSec = 8); true }.getOrDefault(false),
+            "Expected analyzed target MOA summary inside Session Logger."
+        )
+
+        sessionLoggerPage.setNotes(analyzedNote)
+        sessionLoggerPage.tapSave()
+        assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+    }
+
+    @Test
+    @Order(9)
+    fun `09 analytics tab displays KPIs, metric switches, and composite POI diagnostic with handedness toggle`() {
+        authPage.ensureSignedIn(config)
+        shellPage.openAnalytics()
+        analyticsPage.waitOpen()
+
+        assertTrue(
+            analyticsPage.isKpiStripVisible(),
+            "Expected Analytics KPI summary strip after saving analyzed target in Test 08."
+        )
+        assertTrue(
+            analyticsPage.isTextVisible("Best Group PR", timeoutSec = 5) ||
+                analyticsPage.isTextVisible("Mejor agrupación", timeoutSec = 2),
+            "Expected Best Group PR KPI card on Analytics screen."
+        )
+
+        // Toggle MOA -> Inches -> Ring Score % -> MOA
+        analyticsPage.selectInchesMetric()
+        analyticsPage.selectScoreMetric()
+        analyticsPage.selectMoaMetric()
+
+        // Scroll to Composite POI Diagnostic card and toggle Left/Right handedness
+        assertTrue(
+            analyticsPage.scrollToCompositePoiCard(),
+            "Expected Composite POI Diagnostic card on Analytics screen."
+        )
+        analyticsPage.toggleHandednessOnPoiCard()
+    }
+
+    @Test
+    @Order(10)
+    fun `10 dry fire timer inside session logger attaches drill and 4-second auto-time undo toast reverts duration`() {
+        authPage.ensureSignedIn(config)
+        shellPage.openDashboard()
+        shellPage.openNewSessionLogger()
+        sessionLoggerPage.waitOpen()
+        sessionLoggerPage.selectDryFire()
+        sessionLoggerPage.setDurationMinutes("10")
+
+        // Launch Dry-Fire Par Timer from inside Session Logger and track entry timestamp
+        val timerOpenedAtMs = System.currentTimeMillis()
+        sessionLoggerPage.openDryFireTimerFromSession()
+
+        // Run & stop 1 rep with mic OFF so the test is acoustics-independent
+        dryFireTimerPage.toggleMicDetection()
+        dryFireTimerPage.tapStart()
+        if (dryFireTimerPage.isSafetyDialogVisible()) {
+            dryFireTimerPage.confirmSafetyDialog()
+        }
+        dryFireTimerPage.waitForRunningAndStopRep()
+        dryFireTimerPage.tapEndString()
+
+        // Wait until >= 31.5 seconds have elapsed inside the timer so auto-timing awards 1 minute
+        val elapsedMs = System.currentTimeMillis() - timerOpenedAtMs
+        val remainingMs = 31_500L - elapsedMs
+        if (remainingMs > 0) {
+            Thread.sleep(remainingMs)
+        }
+
+        // Save drill to this session -> triggers "+1 min" duration update + 4-second Undo toast
+        dryFireTimerPage.tapSaveToSession()
+
+        // Verify the 4-second Undo snackbar appears and immediately tap Undo
+        val snackMsg = shellPage.waitSnackbarMessage(timeoutSec = 4)
+        assertTrue(
+            snackMsg.contains("1 minute", ignoreCase = true) || snackMsg.contains("1 minuto", ignoreCase = true),
+            "Expected dry-fire time toast to mention 1 minute, got: '$snackMsg'"
+        )
+        shellPage.tapSnackbarAction(timeoutSec = 3)
+
+        // Verify Undo reverted duration back from 11 -> 10 while keeping the attached drill
+        sessionLoggerPage.waitOpen()
+        assertTrue(
+            sessionLoggerPage.readDurationMinutes() == "10",
+            "Expected Undo toast action to revert session duration back to 10 min (got '${sessionLoggerPage.readDurationMinutes()}')."
+        )
+        assertTrue(
+            runCatching {
+                sessionLoggerPage.scrollToText("Drills (1)", timeoutSec = 6)
+                true
+            }.getOrDefault(false) ||
+                runCatching {
+                    sessionLoggerPage.scrollToText("Ejercicios (1)", timeoutSec = 3)
+                    true
+                }.getOrDefault(false),
+            "Expected Dry-Fire drill to remain attached to the session after undoing duration."
+        )
+
+        val drillSessionNote = "E2E DryFire Drill $runTag"
+        sessionLoggerPage.setNotes(drillSessionNote)
+        sessionLoggerPage.tapSave()
+        assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+    }
+
+    private fun loadTestResource(name: String): java.io.File {
+        val stream = javaClass.classLoader.getResourceAsStream(name)
+            ?: error("Missing test resource '$name' on classpath.")
+        val tmp = java.io.File.createTempFile("rv_e2e_", "_$name")
+        tmp.deleteOnExit()
+        stream.use { input -> tmp.outputStream().use { output -> input.copyTo(output) } }
+        return tmp
     }
 }

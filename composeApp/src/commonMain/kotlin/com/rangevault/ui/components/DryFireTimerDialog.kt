@@ -660,7 +660,7 @@ fun DryFireTimerDialog(
                                         }
                                         OutlinedButton(
                                             onClick = { stopRun() },
-                                            modifier = Modifier.height(48.dp),
+                                            modifier = Modifier.height(48.dp).testTag(TestTags.DRY_FIRE_END_BTN),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
                                             Text(tr("End", "Fin"))

@@ -16,18 +16,52 @@ class FirearmsPage(
     fun addFirearm(
         nickname: String,
         caliber: String = "9mm",
-        borrowedOrRented: Boolean = false
+        borrowedOrRented: Boolean = false,
+        setAsDefault: Boolean = false
     ) {
+        scrollToTop()
         openAddFirearmDialog()
         typeIntoTag(E2eTags.FIREARM_NICKNAME_INPUT, nickname)
         typeIntoTag(E2eTags.FIREARM_CALIBER_INPUT, caliber)
         if (borrowedOrRented) {
             scrollToTag(E2eTags.FIREARM_BORROWED_SWITCH).click()
         }
+        if (setAsDefault) {
+            scrollToTag(E2eTags.FIREARM_DEFAULT_SWITCH).click()
+            hideKeyboardSafe()
+        }
+        hideKeyboardSafe()
         tapTag(E2eTags.FIREARM_SAVE_BTN)
-        waitVisible(byTextContains(nickname), timeoutSec = 12)
+        // Wait for dialog to close, then scroll to verify the newly saved firearm card
+        waitTag(E2eTags.FIREARM_ADD_BTN, timeoutSec = 12)
+        scrollToText(nickname, timeoutSec = 12)
     }
 
     fun hasFirearm(nickname: String): Boolean =
-        runCatching { scrollToText(nickname, timeoutSec = 8); true }.getOrDefault(false)
+        runCatching { scrollToText(nickname, timeoutSec = 10); true }.getOrDefault(false)
+
+    fun openMaintenanceFor(nickname: String) {
+        val tag = E2eTags.firearmMaintButton(nickname)
+        val el = scrollToTag(tag, timeoutSec = 12)
+        Thread.sleep(250)
+        val winHeight = driver.manage().window().size.height
+        if (el.rect.y > (winHeight * 0.72).toInt()) {
+            swipeUpSmall()
+            Thread.sleep(250)
+        }
+        waitTag(tag, timeoutSec = 8).click()
+        if (!isTagVisible(E2eTags.FIREARM_MAINT_RECORD_BTN, timeoutSec = 3)) {
+            waitTag(tag, timeoutSec = 5).click()
+        }
+        waitTag(E2eTags.FIREARM_MAINT_RECORD_BTN, timeoutSec = 10)
+    }
+
+    fun recordCleaning(productsUsed: String, notes: String) {
+        typeIntoTag(E2eTags.FIREARM_MAINT_PRODUCTS_INPUT, productsUsed)
+        typeIntoTag(E2eTags.FIREARM_MAINT_NOTES_INPUT, notes)
+        scrollToTag(E2eTags.FIREARM_MAINT_RECORD_BTN).click()
+        // Wait for history to show the recorded log, then close
+        waitVisible(byTextContains(productsUsed), timeoutSec = 10)
+        tapTag(E2eTags.FIREARM_MAINT_DONE_BTN)
+    }
 }

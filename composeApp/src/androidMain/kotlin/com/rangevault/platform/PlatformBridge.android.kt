@@ -1102,7 +1102,6 @@ actual object PlatformBridge {
         runCatching {
             val sessionMap = parseJsonObjectToMutableMap(sessionJson)
             val id = sessionMap["id"] as? String ?: throw IllegalArgumentException("Missing session id")
-            val deltas = parseIntDeltas(roundDeltasJson)
 
             // Strip transient localPreviewUrl from photos before saving to Firestore
             val rawPhotos = sessionMap["photos"] as? List<*>
@@ -1118,6 +1117,7 @@ actual object PlatformBridge {
                 sessionMap["createdAt"] = FieldValue.serverTimestamp()
             }
 
+            val deltas = parseRoundDeltas(roundDeltasJson)
             val userDoc = db.collection("users").document(userId)
             val batch = db.batch()
             val sessionRef = userDoc.collection("sessions").document(id)
@@ -1127,17 +1127,14 @@ actual object PlatformBridge {
                 batch.set(sessionRef, sessionMap, SetOptions.merge())
             }
 
-            for ((firearmId, delta) in deltas) {
-                if (delta != 0L) {
+            for ((firearmId, deltaPair) in deltas) {
+                val (lifetimeDelta, cleaningDelta) = deltaPair
+                if (lifetimeDelta != 0L || cleaningDelta != 0L) {
                     val fRef = userDoc.collection("firearms").document(firearmId)
-                    batch.update(
-                        fRef,
-                        mapOf(
-                            "lifetimeRounds" to FieldValue.increment(delta),
-                            "roundsSinceCleaning" to FieldValue.increment(delta),
-                            "updatedAt" to FieldValue.serverTimestamp()
-                        )
-                    )
+                    val updates = mutableMapOf<String, Any>("updatedAt" to FieldValue.serverTimestamp())
+                    if (lifetimeDelta != 0L) updates["lifetimeRounds"] = FieldValue.increment(lifetimeDelta)
+                    if (cleaningDelta != 0L) updates["roundsSinceCleaning"] = FieldValue.increment(cleaningDelta)
+                    batch.update(fRef, updates)
                 }
             }
 
@@ -1169,21 +1166,18 @@ actual object PlatformBridge {
     ) {
         val db = getDb() ?: run { onError("Firestore unavailable"); return }
         runCatching {
-            val deltas = parseIntDeltas(roundDeltasJson)
+            val deltas = parseRoundDeltas(roundDeltasJson)
             val userDoc = db.collection("users").document(userId)
             val batch = db.batch()
             batch.delete(userDoc.collection("sessions").document(sessionId))
-            for ((firearmId, delta) in deltas) {
-                if (delta != 0L) {
+            for ((firearmId, deltaPair) in deltas) {
+                val (lifetimeDelta, cleaningDelta) = deltaPair
+                if (lifetimeDelta != 0L || cleaningDelta != 0L) {
                     val fRef = userDoc.collection("firearms").document(firearmId)
-                    batch.update(
-                        fRef,
-                        mapOf(
-                            "lifetimeRounds" to FieldValue.increment(delta),
-                            "roundsSinceCleaning" to FieldValue.increment(delta),
-                            "updatedAt" to FieldValue.serverTimestamp()
-                        )
-                    )
+                    val updates = mutableMapOf<String, Any>("updatedAt" to FieldValue.serverTimestamp())
+                    if (lifetimeDelta != 0L) updates["lifetimeRounds"] = FieldValue.increment(lifetimeDelta)
+                    if (cleaningDelta != 0L) updates["roundsSinceCleaning"] = FieldValue.increment(cleaningDelta)
+                    batch.update(fRef, updates)
                 }
             }
             batch.commit()
@@ -1311,6 +1305,24 @@ actual object PlatformBridge {
         return obj.entries.mapNotNull { (k, v) ->
             val num = (v as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
             k to num
+        }.toMap()
+    }
+
+    private fun parseRoundDeltas(rawJson: String): Map<String, Pair<Long, Long>> {
+        val obj = json.parseToJsonElement(rawJson.ifBlank { "{}" }).jsonObject
+        return obj.entries.mapNotNull { (k, v) ->
+            when (v) {
+                is JsonPrimitive -> {
+                    val num = v.longOrNull ?: return@mapNotNull null
+                    k to (num to num)
+                }
+                is JsonObject -> {
+                    val lifetime = (v["lifetime"] as? JsonPrimitive)?.longOrNull ?: 0L
+                    val cleaning = (v["cleaning"] as? JsonPrimitive)?.longOrNull ?: 0L
+                    k to (lifetime to cleaning)
+                }
+                else -> null
+            }
         }.toMap()
     }
 

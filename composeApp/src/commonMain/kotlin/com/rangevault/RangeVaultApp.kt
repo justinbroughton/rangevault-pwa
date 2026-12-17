@@ -656,9 +656,22 @@ private fun SwipeableSnackbarHost(
                 .clickable { data.dismiss() }
         ) {
             Snackbar(
-                snackbarData = data,
-                actionColor = MaterialTheme.colorScheme.primary
-            )
+                action = data.visuals.actionLabel?.let { actionLabel ->
+                    {
+                        TextButton(
+                            onClick = { data.performAction() },
+                            modifier = Modifier.testTag(TestTags.SNACKBAR_ACTION_BTN)
+                        ) {
+                            Text(actionLabel, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            ) {
+                Text(
+                    text = data.visuals.message,
+                    modifier = Modifier.testTag(TestTags.SNACKBAR_MESSAGE)
+                )
+            }
         }
     }
 }

@@ -2,16 +2,20 @@ package com.rangevault.e2e
 
 import com.rangevault.e2e.config.DriverFactory
 import com.rangevault.e2e.config.TestConfig
+import com.rangevault.e2e.pages.AnalyticsPage
 import com.rangevault.e2e.pages.AppShellPage
 import com.rangevault.e2e.pages.AuthPage
 import com.rangevault.e2e.pages.DataSettingsPage
 import com.rangevault.e2e.pages.DryFireTimerPage
+import com.rangevault.e2e.pages.E2eTags
 import com.rangevault.e2e.pages.FirearmsPage
 import com.rangevault.e2e.pages.RangesPage
 import com.rangevault.e2e.pages.SessionLoggerPage
+import com.rangevault.e2e.pages.TargetAnalyzerPage
 import io.appium.java_client.AppiumDriver
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -30,9 +34,11 @@ abstract class BaseAppiumTest {
 
     protected lateinit var authPage: AuthPage
     protected lateinit var shellPage: AppShellPage
+    protected lateinit var analyticsPage: AnalyticsPage
     protected lateinit var firearmsPage: FirearmsPage
     protected lateinit var rangesPage: RangesPage
     protected lateinit var sessionLoggerPage: SessionLoggerPage
+    protected lateinit var targetAnalyzerPage: TargetAnalyzerPage
     protected lateinit var dryFireTimerPage: DryFireTimerPage
     protected lateinit var dataSettingsPage: DataSettingsPage
 
@@ -50,11 +56,49 @@ abstract class BaseAppiumTest {
         driver = DriverFactory.createDriver(config)
         authPage = AuthPage(driver, config.platform)
         shellPage = AppShellPage(driver, config.platform)
+        analyticsPage = AnalyticsPage(driver, config.platform)
         firearmsPage = FirearmsPage(driver, config.platform)
         rangesPage = RangesPage(driver, config.platform)
         sessionLoggerPage = SessionLoggerPage(driver, config.platform)
+        targetAnalyzerPage = TargetAnalyzerPage(driver, config.platform)
         dryFireTimerPage = DryFireTimerPage(driver, config.platform)
         dataSettingsPage = DataSettingsPage(driver, config.platform)
+    }
+
+    @BeforeEach
+    fun recoverFromLeftoverModal() {
+        if (!::shellPage.isInitialized) return
+        // If a prior test failed while a full-screen dialog or editor was open, dismiss it
+        // cleanly back to the main shell so subsequent tests don't cascade-fail.
+        repeat(3) {
+            shellPage.hideKeyboardSafe()
+            if (shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 1) ||
+                authPage.isOnAuthScreen(timeoutSec = 1)
+            ) {
+                return
+            }
+            when {
+                shellPage.isTagVisible(E2eTags.SESSION_UNSAVED_DISCARD_BTN, timeoutSec = 1) ->
+                    shellPage.tapTag(E2eTags.SESSION_UNSAVED_DISCARD_BTN)
+                shellPage.isTagVisible(E2eTags.TARGET_CLOSE_BTN, timeoutSec = 1) ->
+                    shellPage.tapTag(E2eTags.TARGET_CLOSE_BTN)
+                shellPage.isTagVisible(E2eTags.DRY_FIRE_SAFETY_CANCEL_BTN, timeoutSec = 1) ->
+                    shellPage.tapTag(E2eTags.DRY_FIRE_SAFETY_CANCEL_BTN)
+                shellPage.isTagVisible(E2eTags.DRY_FIRE_CLOSE_BTN, timeoutSec = 1) ->
+                    shellPage.tapTag(E2eTags.DRY_FIRE_CLOSE_BTN)
+                shellPage.isTagVisible(E2eTags.SESSION_CLOSE_BTN, timeoutSec = 1) ->
+                    shellPage.tapTag(E2eTags.SESSION_CLOSE_BTN)
+                shellPage.isTagVisible(E2eTags.SESSION_DETAIL_CLOSE_BTN, timeoutSec = 1) ->
+                    shellPage.tapTag(E2eTags.SESSION_DETAIL_CLOSE_BTN)
+                shellPage.isTagVisible(E2eTags.FIREARM_MAINT_DONE_BTN, timeoutSec = 1) ->
+                    shellPage.tapTag(E2eTags.FIREARM_MAINT_DONE_BTN)
+                shellPage.isTagVisible(E2eTags.FIREARM_CANCEL_BTN, timeoutSec = 1) ->
+                    shellPage.tapTag(E2eTags.FIREARM_CANCEL_BTN)
+                shellPage.isTagVisible(E2eTags.RANGE_CANCEL_BTN, timeoutSec = 1) ->
+                    shellPage.tapTag(E2eTags.RANGE_CANCEL_BTN)
+                else -> return
+            }
+        }
     }
 
     @AfterAll

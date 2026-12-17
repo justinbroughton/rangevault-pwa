@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -66,6 +67,7 @@ import com.rangevault.i18n.tr
 import com.rangevault.model.TargetMetrics
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
+import com.rangevault.ui.TestTags
 import com.rangevault.ui.components.TargetAnalyzerDialog
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -156,7 +158,11 @@ fun AnalyticsScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(tr("Accuracy & Target Analytics", "Precisión y gráficas de blancos"), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    text = tr("Accuracy & Target Analytics", "Precisión y gráficas de blancos"),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.testTag(TestTags.ANALYTICS_HEADER)
+                )
                 Text(
                     text = tr(
                         "Track MOA, Mean Radius, Extreme Spread, Splatterburst & bullseye ring scores, and POI drift over time.",
@@ -231,10 +237,16 @@ fun AnalyticsScreen(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ChartMetricMode.entries.forEach { mode ->
+                            val chipTag = when (mode) {
+                                ChartMetricMode.MOA -> TestTags.ANALYTICS_METRIC_MOA
+                                ChartMetricMode.INCHES -> TestTags.ANALYTICS_METRIC_INCHES
+                                ChartMetricMode.SCORE -> TestTags.ANALYTICS_METRIC_SCORE
+                            }
                             FilterChip(
                                 selected = metricMode == mode,
                                 onClick = { metricMode = mode },
-                                label = { Text(mode.localizedLabel(isEs)) }
+                                label = { Text(mode.localizedLabel(isEs)) },
+                                modifier = Modifier.testTag(chipTag)
                             )
                         }
                     }
@@ -283,7 +295,7 @@ fun AnalyticsScreen(
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag(TestTags.ANALYTICS_KPI_STRIP)
                 ) {
                     val bestPt = summary.bestGroupPoint
                     KpiCard(
@@ -467,7 +479,7 @@ private fun AccuracyTrendChartCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testTag(TestTags.ANALYTICS_POI_CARD),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
@@ -677,7 +689,7 @@ private fun CompositePoiBullseyeCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testTag(TestTags.ANALYTICS_POI_CARD),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))

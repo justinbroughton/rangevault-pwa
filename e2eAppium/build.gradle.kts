@@ -32,6 +32,7 @@ fun Test.configureE2eSystemProperties() {
 tasks.test {
     description = "Runs the standard RangeVault Appium E2E test suite (excludes @Tag(\"destructive\"))."
     group = "verification"
+    mustRunAfter(":androidApp:assembleDebug")
     useJUnitPlatform {
         excludeTags("destructive")
     }
@@ -41,6 +42,7 @@ tasks.test {
 tasks.register<Test>("destructiveTest") {
     description = "Runs opt-in destructive Appium E2E tests (e.g. Delete Account & All Data on the dedicated test account)."
     group = "verification"
+    mustRunAfter(":androidApp:assembleDebug")
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform {

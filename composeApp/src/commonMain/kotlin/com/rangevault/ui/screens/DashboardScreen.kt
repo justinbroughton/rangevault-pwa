@@ -68,6 +68,7 @@ import com.rangevault.model.SessionType
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.TestTags
+import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.TargetAnalyzerDialog
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -804,6 +805,7 @@ private fun SessionDetailDialog(
     var inspectingPhoto by remember { mutableStateOf<SessionPhoto?>(null) }
 
     AlertDialog(
+        modifier = Modifier.enableTestTagsAsResourceId(),
         onDismissRequest = onDismiss,
         title = {
             Row(
@@ -912,7 +914,10 @@ private fun SessionDetailDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onEdit) {
+            Button(
+                onClick = onEdit,
+                modifier = Modifier.testTag(TestTags.SESSION_DETAIL_EDIT_BTN)
+            ) {
                 Icon(RangeIcons.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(tr("Edit", "Editar"))
@@ -922,11 +927,15 @@ private fun SessionDetailDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
                     onClick = onDelete,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag(TestTags.SESSION_DETAIL_DELETE_BTN)
                 ) {
                     Text(tr("Delete", "Eliminar"))
                 }
-                OutlinedButton(onClick = onDismiss) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag(TestTags.SESSION_DETAIL_CLOSE_BTN)
+                ) {
                     Text(tr("Close", "Cerrar"))
                 }
             }

@@ -31,16 +31,42 @@ object TestTags {
     const val NAV_FIREARMS = "rv_nav_firearms"
     const val NAV_DATA = "rv_nav_data"
 
-    // Dashboard
+    // Dashboard & Session Detail
     const val DASH_DRY_FIRE_TIMER_BTN = "rv_dash_dry_fire_timer_btn"
+    const val SESSION_DETAIL_EDIT_BTN = "rv_session_detail_edit_btn"
+    const val SESSION_DETAIL_DELETE_BTN = "rv_session_detail_delete_btn"
+    const val SESSION_DETAIL_CLOSE_BTN = "rv_session_detail_close_btn"
+
+    // Analytics
+    const val ANALYTICS_HEADER = "rv_analytics_header"
+    const val ANALYTICS_METRIC_MOA = "rv_analytics_metric_moa"
+    const val ANALYTICS_METRIC_INCHES = "rv_analytics_metric_inches"
+    const val ANALYTICS_METRIC_SCORE = "rv_analytics_metric_score"
+    const val ANALYTICS_KPI_STRIP = "rv_analytics_kpi_strip"
+    const val ANALYTICS_POI_CARD = "rv_analytics_poi_card"
+
+    // Snackbar / Undo Toast
+    const val SNACKBAR_MESSAGE = "rv_snackbar_message"
+    const val SNACKBAR_ACTION_BTN = "rv_snackbar_action_btn"
 
     // Firearms
     const val FIREARM_ADD_BTN = "rv_firearm_add_btn"
     const val FIREARM_NICKNAME_INPUT = "rv_firearm_nickname_input"
     const val FIREARM_CALIBER_INPUT = "rv_firearm_caliber_input"
     const val FIREARM_BORROWED_SWITCH = "rv_firearm_borrowed_switch"
+    const val FIREARM_DEFAULT_SWITCH = "rv_firearm_default_switch"
     const val FIREARM_SAVE_BTN = "rv_firearm_save_btn"
     const val FIREARM_CANCEL_BTN = "rv_firearm_cancel_btn"
+    const val FIREARM_MAINT_RECORD_BTN = "rv_firearm_maint_record_btn"
+    const val FIREARM_MAINT_PRODUCTS_INPUT = "rv_firearm_maint_products_input"
+    const val FIREARM_MAINT_NOTES_INPUT = "rv_firearm_maint_notes_input"
+    const val FIREARM_MAINT_DONE_BTN = "rv_firearm_maint_done_btn"
+
+    fun firearmMaintButton(firearmName: String): String =
+        "rv_firearm_maint_${firearmName.filter { it.isLetterOrDigit() }.take(32)}"
+
+    fun firearmSetDefaultButton(firearmName: String): String =
+        "rv_firearm_default_${firearmName.filter { it.isLetterOrDigit() }.take(32)}"
 
     // Ranges
     const val RANGE_ADD_BTN = "rv_range_add_btn"
@@ -52,17 +78,34 @@ object TestTags {
     // Session Logger
     const val SESSION_CLOSE_BTN = "rv_session_close_btn"
     const val SESSION_SAVE_BTN = "rv_session_save_btn"
+    const val SESSION_DELETE_BTN = "rv_session_delete_btn"
     const val SESSION_TYPE_LIVE_FIRE = "rv_session_type_live_fire"
     const val SESSION_TYPE_DRY_FIRE = "rv_session_type_dry_fire"
     const val SESSION_TYPE_CLASS = "rv_session_type_class"
     const val SESSION_TYPE_MATCH = "rv_session_type_match"
     const val SESSION_DATE_INPUT = "rv_session_date_input"
     const val SESSION_DURATION_INPUT = "rv_session_duration_input"
+    const val SESSION_ROUNDS_INPUT = "rv_session_rounds_input"
+    const val SESSION_ROUNDS_CHIP_50 = "rv_session_rounds_chip_50"
+    const val SESSION_ATTACH_PHOTO_BTN = "rv_session_attach_photo_btn"
+    const val SESSION_PASTE_PHOTO_BTN = "rv_session_paste_photo_btn"
     const val SESSION_NOTES_INPUT = "rv_session_notes_input"
     const val SESSION_DRY_FIRE_TIMER_BTN = "rv_session_dry_fire_timer_btn"
     const val SESSION_UNSAVED_SAVE_BTN = "rv_session_unsaved_save_btn"
     const val SESSION_UNSAVED_DISCARD_BTN = "rv_session_unsaved_discard_btn"
     const val SESSION_UNSAVED_KEEP_BTN = "rv_session_unsaved_keep_btn"
+
+    // Target Analyzer Dialog
+    const val TARGET_CLOSE_BTN = "rv_target_close_btn"
+    const val TARGET_SAVE_BTN = "rv_target_save_btn"
+    const val TARGET_CANVAS = "rv_target_canvas"
+    const val TARGET_MODE_MARK = "rv_target_mode_mark"
+    const val TARGET_MODE_RING = "rv_target_mode_ring"
+    const val TARGET_MODE_RULER = "rv_target_mode_ruler"
+    const val TARGET_REDETECT_BTN = "rv_target_redetect_btn"
+    const val TARGET_RULER_DONE_BTN = "rv_target_ruler_done_btn"
+    const val TARGET_PRESET_BTN = "rv_target_preset_btn"
+    const val TARGET_DISTANCE_INPUT = "rv_target_distance_input"
 
     // Dry-Fire Par Timer
     const val DRY_FIRE_CLOSE_BTN = "rv_dry_fire_close_btn"
