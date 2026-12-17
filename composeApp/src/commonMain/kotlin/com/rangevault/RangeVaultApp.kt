@@ -64,6 +64,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.rangevault.domain.PaywallTrigger
 import com.rangevault.i18n.LocalIsSpanish
 import com.rangevault.i18n.localizedDisplayText
 import com.rangevault.i18n.localizedLabel
@@ -80,6 +81,7 @@ import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.CoachArrowDirection
 import com.rangevault.ui.components.CoachmarkBubble
 import com.rangevault.ui.components.DryFireTimerDialog
+import com.rangevault.ui.components.PaywallDialog
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.screens.AnalyticsScreen
 import com.rangevault.ui.screens.AuthScreen
@@ -166,6 +168,7 @@ fun RangeVaultApp(
                         onFinishActiveVisit = viewModel::finishActiveVisit,
                         onSelectHandedness = viewModel::setShooterHandedness,
                         onLoadPhotoBlob = viewModel::loadPhotoBlob,
+                        onRequestUpgrade = { viewModel.openPaywall(PaywallTrigger.TARGET_ANALYZER) },
                         onShowUndoToast = { msg, undoLabel, onUndo ->
                             viewModel.showBanner(
                                 message = msg,
@@ -179,6 +182,16 @@ fun RangeVaultApp(
                         hostState = snackbarHostState,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
+                    if (state.isPaywallOpen) {
+                        PaywallDialog(
+                            proState = state.proState,
+                            trigger = state.paywallTrigger,
+                            onDismiss = viewModel::closePaywall,
+                            onPurchase = viewModel::purchaseProPackage,
+                            onRestore = viewModel::restoreProPurchases,
+                            onOpenUrl = viewModel::openExternalUrl
+                        )
+                    }
                 }
                 return@Surface
             }
@@ -501,7 +514,8 @@ fun RangeVaultApp(
                                     onOpenDryFireTimer = viewModel::openDryFireTimer,
                                     onSelectHandedness = viewModel::setShooterHandedness,
                                     onLoadFullHistory = viewModel::loadFullSessionHistory,
-                                    onLoadPhotoBlob = viewModel::loadPhotoBlob
+                                    onLoadPhotoBlob = viewModel::loadPhotoBlob,
+                                    onRequestUpgrade = { viewModel.openPaywall(PaywallTrigger.ANALYTICS) }
                                 )
 
                                 AppTab.RANGES -> RangesScreen(
@@ -515,7 +529,8 @@ fun RangeVaultApp(
                                     onDismissNearbyRanges = viewModel::dismissNearbyRanges,
                                     onSearchAddress = viewModel::searchRangeAddress,
                                     onGetCurrentGps = viewModel::getCurrentGpsLocation,
-                                    onOpenMaps = viewModel::openExternalUrl
+                                    onOpenMaps = viewModel::openExternalUrl,
+                                    onRequestUpgrade = { viewModel.openPaywall(PaywallTrigger.AUTO_GEOFENCING) }
                                 )
 
                                 AppTab.FIREARMS -> FirearmsScreen(
@@ -539,6 +554,10 @@ fun RangeVaultApp(
                                     onSelectHandedness = viewModel::setShooterHandedness,
                                     onDeleteAccount = viewModel::deleteAccount,
                                     onOpenUrl = viewModel::openExternalUrl,
+                                    onOpenPaywall = viewModel::openPaywall,
+                                    onRestorePurchases = viewModel::restoreProPurchases,
+                                    onManageSubscriptions = viewModel::openManageSubscriptions,
+                                    onToggleSimulateFreeTier = viewModel::setSimulateFreeTier,
                                     onLaunchEmptySandbox = { viewModel.enterDeveloperSandbox(startEmpty = true) },
                                     onLaunchSampleSandbox = { viewModel.enterDeveloperSandbox(startEmpty = false) },
                                     onSeedMultiYearSessions = { viewModel.seedMultiYearDemoSessions(200) },
@@ -615,6 +634,17 @@ fun RangeVaultApp(
                                 durationMinutes = res.durationMinutes
                             )
                         }
+                    )
+                }
+
+                if (state.isPaywallOpen) {
+                    PaywallDialog(
+                        proState = state.proState,
+                        trigger = state.paywallTrigger,
+                        onDismiss = viewModel::closePaywall,
+                        onPurchase = viewModel::purchaseProPackage,
+                        onRestore = viewModel::restoreProPurchases,
+                        onOpenUrl = viewModel::openExternalUrl
                     )
                 }
             }

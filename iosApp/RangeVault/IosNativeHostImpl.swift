@@ -12,13 +12,14 @@ import FirebaseCore
 import FirebaseAuth
 import FirebaseFirestore
 import GoogleSignIn
+import RevenueCat
 import ComposeApp
 
 /// Concrete Swift implementation of Kotlin's [IosNativeHost] protocol.
 /// Connects RangeVault's shared Compose Multiplatform UI to native iOS Firebase Auth/Firestore,
 /// Google Sign-In, Sign in with Apple, PHPickerViewController, UIDocumentPickerViewController,
 /// NWPathMonitor, CoreLocation, and AVAudioEngine dry-fire click detection.
-final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDelegate, UIDocumentPickerDelegate, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPickerViewControllerDelegate, UIDocumentPickerDelegate, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     static let shared = IosNativeHostImpl()
 
     private let firestoreCacheBytes: Int64 = 100 * 1024 * 1024
@@ -40,6 +41,11 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
     private var pendingCsvCallback: ((onLoaded: (String, String) -> Void, onError: (String) -> Void))?
     private var pendingAppleNonce: String?
     private var pendingAppleCallback: ((onSuccess: () -> Void, onError: (String) -> Void))?
+
+    private var rcConfigured = false
+    private var rcLastUserId: String?
+    private var rcEntitlementCallback: ((String) -> Void)?
+    private var rcCachedPackages: [String: RevenueCat.Package] = [:]
 
     private var toneEngine: AVAudioEngine?
     private var tonePlayer: AVAudioPlayerNode?
@@ -1369,6 +1375,207 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
         DispatchQueue.main.async {
             UIApplication.shared.open(url)
         }
+    }
+
+    // MARK: - RevenueCat Subscriptions & RangeVault Pro Entitlements
+
+    private func readRevenueCatApiKey() -> String {
+        let raw = (Bundle.main.object(forInfoDictionaryKey: "RevenueCatApiKey") as? String) ?? ""
+        return raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func ensureRevenueCatConfigured() -> Bool {
+        if rcConfigured { return true }
+        let apiKey = readRevenueCatApiKey()
+        guard !apiKey.isEmpty, !apiKey.hasPrefix("$(") else { return false }
+        if !Purchases.isConfigured {
+            Purchases.configure(withAPIKey: apiKey)
+        }
+        Purchases.shared.delegate = self
+        rcConfigured = true
+        return true
+    }
+
+    private func encodeEntitlementSnapshot(_ info: CustomerInfo?) -> String {
+        guard let info = info else {
+            return Self.encodeJson(["isActive": false])
+        }
+        let ent = info.entitlements["pro"]
+        let isActive = ent?.isActive == true
+        let prodId = (ent?.productIdentifier ?? "").lowercased()
+        var dict: [String: Any] = ["isActive": isActive]
+        if isActive {
+            if prodId.contains("lifetime") {
+                dict["activePlanLabel"] = "Lifetime Pro"
+            } else if prodId.contains("annual") || prodId.contains("year") {
+                dict["activePlanLabel"] = "Annual Pro"
+            } else if prodId.contains("month") {
+                dict["activePlanLabel"] = "Monthly Pro"
+            } else {
+                dict["activePlanLabel"] = "RangeVault Pro"
+            }
+        }
+        if let exp = ent?.expirationDate {
+            dict["expirationIso"] = ISO8601DateFormatter().string(from: exp)
+        }
+        if let mgmt = info.managementURL?.absoluteString {
+            dict["managementUrl"] = mgmt
+        }
+        return Self.encodeJson(dict)
+    }
+
+    func purchases(_ purchases: Purchases, receivedUpdated customerInfo: CustomerInfo) {
+        let payload = encodeEntitlementSnapshot(customerInfo)
+        DispatchQueue.main.async { [weak self] in
+            self?.rcEntitlementCallback?(payload)
+        }
+    }
+
+    func billingConfigured() -> Bool {
+        let key = readRevenueCatApiKey()
+        return !key.isEmpty && !key.hasPrefix("$(")
+    }
+
+    func syncBillingAccount(userId: String, onEntitlementJson: @escaping (String) -> Void) {
+        rcEntitlementCallback = onEntitlementJson
+        guard ensureRevenueCatConfigured() else {
+            DispatchQueue.main.async { onEntitlementJson("{\"isActive\":false}") }
+            return
+        }
+        let cleanUid = userId.trimmingCharacters(in: .whitespacesAndNewlines)
+        if cleanUid.isEmpty {
+            rcLastUserId = nil
+            if !Purchases.shared.isAnonymous {
+                Purchases.shared.logOut { [weak self] info, _ in
+                    let payload = self?.encodeEntitlementSnapshot(info) ?? "{\"isActive\":false}"
+                    DispatchQueue.main.async { onEntitlementJson(payload) }
+                }
+            } else {
+                DispatchQueue.main.async { onEntitlementJson("{\"isActive\":false}") }
+            }
+            return
+        }
+        if rcLastUserId == cleanUid { return }
+        rcLastUserId = cleanUid
+        Purchases.shared.logIn(cleanUid) { [weak self] info, _, _ in
+            let payload = self?.encodeEntitlementSnapshot(info) ?? "{\"isActive\":false}"
+            DispatchQueue.main.async { onEntitlementJson(payload) }
+        }
+    }
+
+    func fetchPaywallPackages(onLoadedJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
+        guard ensureRevenueCatConfigured() else {
+            DispatchQueue.main.async { onLoadedJson("[]") }
+            return
+        }
+        Purchases.shared.getOfferings { [weak self] offerings, error in
+            if let error = error {
+                DispatchQueue.main.async { onError(error.localizedDescription) }
+                return
+            }
+            let available = offerings?.current?.availablePackages ?? []
+            var byId: [String: RevenueCat.Package] = [:]
+            var items: [(Int, [String: Any])] = []
+            for pkg in available {
+                let planType: String
+                let canonicalId: String
+                let periodLabel: String
+                let sortOrder: Int
+                switch pkg.packageType {
+                case .annual:
+                    planType = "ANNUAL"
+                    canonicalId = "rangevault_pro_annual"
+                    periodLabel = "/ year"
+                    sortOrder = 0
+                case .monthly:
+                    planType = "MONTHLY"
+                    canonicalId = "rangevault_pro_monthly"
+                    periodLabel = "/ month"
+                    sortOrder = 1
+                case .lifetime:
+                    planType = "LIFETIME"
+                    canonicalId = "rangevault_pro_lifetime"
+                    periodLabel = "one-time"
+                    sortOrder = 2
+                default:
+                    let lower = pkg.identifier.lowercased()
+                    if lower.contains("annual") {
+                        planType = "ANNUAL"; canonicalId = "rangevault_pro_annual"; periodLabel = "/ year"; sortOrder = 0
+                    } else if lower.contains("monthly") {
+                        planType = "MONTHLY"; canonicalId = "rangevault_pro_monthly"; periodLabel = "/ month"; sortOrder = 1
+                    } else if lower.contains("lifetime") {
+                        planType = "LIFETIME"; canonicalId = "rangevault_pro_lifetime"; periodLabel = "one-time"; sortOrder = 2
+                    } else {
+                        continue
+                    }
+                }
+                byId[canonicalId] = pkg
+                byId[pkg.identifier] = pkg
+                let hasTrial = (planType == "ANNUAL") && (pkg.storeProduct.introductoryDiscount?.paymentMode == .freeTrial)
+                var obj: [String: Any] = [
+                    "id": canonicalId,
+                    "planType": planType,
+                    "priceString": pkg.storeProduct.localizedPriceString,
+                    "billingPeriodLabel": periodLabel,
+                    "hasFreeTrial": hasTrial
+                ]
+                if hasTrial {
+                    obj["trialLabel"] = "14-day free trial"
+                }
+                if planType == "ANNUAL" {
+                    obj["badgeText"] = "BEST VALUE"
+                } else if planType == "LIFETIME" {
+                    obj["badgeText"] = "NO SUBSCRIPTION"
+                }
+                items.append((sortOrder, obj))
+            }
+            self?.rcCachedPackages = byId
+            let sorted = items.sorted { $0.0 < $1.0 }.map { $0.1 }
+            let encoded = Self.encodeJson(sorted)
+            DispatchQueue.main.async { onLoadedJson(encoded) }
+        }
+    }
+
+    func purchasePaywallPackage(packageId: String, onSuccessJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
+        guard ensureRevenueCatConfigured() else {
+            DispatchQueue.main.async { onError("App Store billing is not configured in this build yet.") }
+            return
+        }
+        guard let pkg = rcCachedPackages[packageId] else {
+            DispatchQueue.main.async { onError("Selected plan is still loading. Please try again.") }
+            return
+        }
+        Purchases.shared.purchase(package: pkg) { [weak self] _, customerInfo, error, userCancelled in
+            DispatchQueue.main.async {
+                if userCancelled {
+                    onError("Purchase cancelled.")
+                } else if let error = error {
+                    onError(error.localizedDescription)
+                } else {
+                    onSuccessJson(self?.encodeEntitlementSnapshot(customerInfo) ?? "{\"isActive\":false}")
+                }
+            }
+        }
+    }
+
+    func restoreBillingPurchases(onSuccessJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
+        guard ensureRevenueCatConfigured() else {
+            DispatchQueue.main.async { onSuccessJson("{\"isActive\":false}") }
+            return
+        }
+        Purchases.shared.restorePurchases { [weak self] customerInfo, error in
+            DispatchQueue.main.async {
+                if let error = error {
+                    onError(error.localizedDescription)
+                } else {
+                    onSuccessJson(self?.encodeEntitlementSnapshot(customerInfo) ?? "{\"isActive\":false}")
+                }
+            }
+        }
+    }
+
+    func openSubscriptionSettings() {
+        openBrowserLink(targetUrl: "https://apps.apple.com/account/subscriptions")
     }
 
     func fetchCurrentLocation(onLocationJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) {

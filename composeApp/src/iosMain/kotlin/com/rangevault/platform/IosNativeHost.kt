@@ -89,6 +89,14 @@ interface IosNativeHost {
     fun writeLocalText(prefKey: String, textValue: String)
     fun readDeviceLanguageCode(): String
     fun openBrowserLink(targetUrl: String)
+
+    // RevenueCat Subscriptions & RangeVault Pro Entitlements
+    fun billingConfigured(): Boolean
+    fun syncBillingAccount(userId: String, onEntitlementJson: (String) -> Unit)
+    fun fetchPaywallPackages(onLoadedJson: (String) -> Unit, onError: (String) -> Unit)
+    fun purchasePaywallPackage(packageId: String, onSuccessJson: (String) -> Unit, onError: (String) -> Unit)
+    fun restoreBillingPurchases(onSuccessJson: (String) -> Unit, onError: (String) -> Unit)
+    fun openSubscriptionSettings()
     fun fetchCurrentLocation(onLocationJson: (String) -> Unit, onError: (String) -> Unit)
 
     fun readGeofenceStatusJson(): String

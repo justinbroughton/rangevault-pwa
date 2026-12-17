@@ -109,6 +109,7 @@ fun SessionLoggerScreen(
     onFinishActiveVisit: (String) -> Unit = {},
     onSelectHandedness: (ShooterHandedness) -> Unit = {},
     onLoadPhotoBlob: (photoId: String, onLoaded: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
+    onRequestUpgrade: () -> Unit = {},
     onShowUndoToast: (message: String, undoLabel: String, onUndo: () -> Unit) -> Unit = { _, _, _ -> }
 ) {
     val isEs = LocalIsSpanish.current
@@ -702,8 +703,43 @@ fun SessionLoggerScreen(
                             )
                         }
 
+                        if (!state.proState.isPro) {
+                            val rem = state.proState.remainingFreeTargets
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (rem > 0) RangeColors.SkyInfo.copy(alpha = 0.14f) else RangeColors.TacticalAmber.copy(alpha = 0.16f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (rem > 0) RangeColors.SkyInfo.copy(alpha = 0.45f) else RangeColors.TacticalAmber.copy(alpha = 0.55f)
+                                ),
+                                modifier = Modifier.fillMaxWidth().testTag(TestTags.SESSION_FREE_TARGETS_BADGE)
+                            ) {
+                                Text(
+                                    text = if (rem > 0) {
+                                        tr(
+                                            "$rem of ${state.proState.freeTargetLimit} free target analyses remaining • Upgrade to Pro for unlimited",
+                                            "Te quedan $rem de ${state.proState.freeTargetLimit} análisis gratis • Pasa a Pro para ilimitados"
+                                        )
+                                    } else {
+                                        tr(
+                                            "All ${state.proState.freeTargetLimit} free target analyses used • Tap below to unlock RangeVault Pro",
+                                            "Usaste tus ${state.proState.freeTargetLimit} análisis gratis • Toca abajo para desbloquear RangeVault Pro"
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (rem > 0) RangeColors.SkyInfo else RangeColors.TacticalAmber,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+
                         Button(
                             onClick = {
+                                if (!state.proState.canAnalyzeNewTarget) {
+                                    onRequestUpgrade()
+                                    return@Button
+                                }
                                 onCapturePhoto(
                                     draftSessionId,
                                     entries.firstOrNull()?.firearmId,
@@ -732,6 +768,10 @@ fun SessionLoggerScreen(
                             if (state.isFirebaseConfigured && state.user?.isDemoMode != true) {
                                 OutlinedButton(
                                     onClick = {
+                                        if (!state.proState.canAnalyzeNewTarget) {
+                                            onRequestUpgrade()
+                                            return@OutlinedButton
+                                        }
                                         if (state.photoPickerBusy) {
                                             onCancelGooglePhotos()
                                         } else {
@@ -757,6 +797,10 @@ fun SessionLoggerScreen(
                             }
                             OutlinedButton(
                                 onClick = {
+                                    if (!state.proState.canAnalyzeNewTarget) {
+                                        onRequestUpgrade()
+                                        return@OutlinedButton
+                                    }
                                     onPasteClipboardPhoto(
                                         draftSessionId,
                                         entries.firstOrNull()?.firearmId,

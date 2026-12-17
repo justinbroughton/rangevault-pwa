@@ -1,0 +1,142 @@
+package com.rangevault.domain
+
+import com.rangevault.i18n.tr
+import com.rangevault.model.Session
+import kotlinx.serialization.Serializable
+
+const val FREE_TARGET_ANALYSIS_LIMIT = 3
+const val REVENUECAT_PRO_ENTITLEMENT_ID = "pro"
+const val PRODUCT_ID_ANNUAL = "rangevault_pro_annual"
+const val PRODUCT_ID_MONTHLY = "rangevault_pro_monthly"
+const val PRODUCT_ID_LIFETIME = "rangevault_pro_lifetime"
+
+@Serializable
+enum class ProPlanType {
+    ANNUAL,
+    MONTHLY,
+    LIFETIME
+}
+
+enum class PaywallTrigger {
+    TARGET_ANALYZER,
+    ANALYTICS,
+    AUTO_GEOFENCING,
+    CSV_IMPORT,
+    UPGRADE_BUTTON
+}
+
+@Serializable
+data class PaywallPackage(
+    val id: String,
+    val planType: ProPlanType,
+    val priceString: String,
+    val billingPeriodLabel: String = "",
+    val hasFreeTrial: Boolean = false,
+    val trialLabel: String? = null,
+    val badgeText: String? = null
+)
+
+@Serializable
+data class EntitlementSnapshot(
+    val isActive: Boolean = false,
+    val activePlanLabel: String? = null,
+    val expirationIso: String? = null,
+    val managementUrl: String? = null
+)
+
+data class ProEntitlementState(
+    val hasActiveSubscription: Boolean = false,
+    val isBillingConfigured: Boolean = false,
+    val isDemoOrSandbox: Boolean = false,
+    val isDeveloper: Boolean = false,
+    val simulateFreeTier: Boolean = false,
+    val activePlanLabel: String? = null,
+    val expirationIso: String? = null,
+    val managementUrl: String? = null,
+    val analyzedTargetCount: Int = 0,
+    val freeTargetLimit: Int = FREE_TARGET_ANALYSIS_LIMIT,
+    val packages: List<PaywallPackage> = ProFeatureGate.defaultFallbackPackages(false),
+    val isLoadingOfferings: Boolean = false,
+    val isPurchasing: Boolean = false,
+    val errorMessage: String? = null
+) {
+    val isPro: Boolean
+        get() = ProFeatureGate.isProEffective(this)
+
+    val remainingFreeTargets: Int
+        get() = ProFeatureGate.remainingFreeTargetAnalyses(this)
+
+    val canAnalyzeNewTarget: Boolean
+        get() = ProFeatureGate.canAnalyzeNewTarget(this)
+
+    val canUseAnalytics: Boolean
+        get() = ProFeatureGate.canUseAnalytics(this)
+
+    val canUseAutoGeofencing: Boolean
+        get() = ProFeatureGate.canUseAutoGeofencing(this)
+
+    val canUseCsvImport: Boolean
+        get() = ProFeatureGate.canUseCsvImport(this)
+}
+
+object ProFeatureGate {
+
+    /**
+     * Resolves effective Pro access:
+     * - Explicit `simulateFreeTier` (Developer/Demo paywall preview) ALWAYS forces Free tier so every gate is testable.
+     * - Otherwise active RevenueCat subscription, Developer override, Demo/Sandbox exploration,
+     *   or pre-key builds where billing isn't configured yet unlock Pro cleanly.
+     */
+    fun isProEffective(state: ProEntitlementState): Boolean {
+        if (state.simulateFreeTier) return false
+        return state.hasActiveSubscription ||
+            state.isDeveloper ||
+            state.isDemoOrSandbox ||
+            !state.isBillingConfigured
+    }
+
+    fun countAnalyzedTargets(sessions: List<Session>): Int =
+        sessions.sumOf { s -> s.photos.count { it.analysis != null } }
+
+    fun remainingFreeTargetAnalyses(state: ProEntitlementState): Int =
+        (state.freeTargetLimit - state.analyzedTargetCount).coerceAtLeast(0)
+
+    fun canAnalyzeNewTarget(state: ProEntitlementState): Boolean =
+        isProEffective(state) || state.analyzedTargetCount < state.freeTargetLimit
+
+    fun canUseAnalytics(state: ProEntitlementState): Boolean = isProEffective(state)
+
+    fun canUseAutoGeofencing(state: ProEntitlementState): Boolean = isProEffective(state)
+
+    fun canUseCsvImport(state: ProEntitlementState): Boolean = isProEffective(state)
+
+    fun defaultFallbackPackages(isEs: Boolean): List<PaywallPackage> = listOf(
+        PaywallPackage(
+            id = PRODUCT_ID_ANNUAL,
+            planType = ProPlanType.ANNUAL,
+            priceString = "$19.99",
+            billingPeriodLabel = tr(isEs, "/ year", "/ año"),
+            hasFreeTrial = true,
+            trialLabel = tr(isEs, "14-day free trial", "14 días gratis"),
+            badgeText = tr(isEs, "BEST VALUE • SAVE 44%", "MEJOR VALOR • AHORRA 44%")
+        ),
+        PaywallPackage(
+            id = PRODUCT_ID_MONTHLY,
+            planType = ProPlanType.MONTHLY,
+            priceString = "$2.99",
+            billingPeriodLabel = tr(isEs, "/ month", "/ mes"),
+            hasFreeTrial = false,
+            trialLabel = null,
+            badgeText = null
+        ),
+        PaywallPackage(
+            id = PRODUCT_ID_LIFETIME,
+            planType = ProPlanType.LIFETIME,
+            priceString = "$49.99",
+            billingPeriodLabel = tr(isEs, "one-time", "pago único"),
+            hasFreeTrial = false,
+            trialLabel = null,
+            badgeText = tr(isEs, "NO SUBSCRIPTION", "SIN SUSCRIPCIÓN")
+        )
+    )
+}

@@ -163,4 +163,22 @@ object E2eTags {
     const val DELETE_CANCEL_BTN = "rv_delete_cancel_btn"
     const val DATA_SEED_200_SESSIONS_BTN = "rv_data_seed_200_sessions_btn"
     const val DATA_EXIT_SANDBOX_BTN = "rv_data_exit_sandbox_btn"
+    const val DATA_PRO_IMPORT_BTN = "rv_data_pro_import_btn"
+    const val DATA_VIEW_PRO_BTN = "rv_data_view_pro_btn"
+    const val DATA_SIMULATE_FREE_SWITCH = "rv_data_simulate_free_switch"
+
+    // RangeVault Pro Paywall & Gating
+    const val PAYWALL_DIALOG = "rv_paywall_dialog"
+    const val PAYWALL_CLOSE_BTN = "rv_paywall_close_btn"
+    const val PAYWALL_PLAN_ANNUAL = "rv_paywall_plan_annual"
+    const val PAYWALL_PLAN_MONTHLY = "rv_paywall_plan_monthly"
+    const val PAYWALL_PLAN_LIFETIME = "rv_paywall_plan_lifetime"
+    const val PAYWALL_PURCHASE_BTN = "rv_paywall_purchase_btn"
+    const val PAYWALL_RESTORE_BTN = "rv_paywall_restore_btn"
+    const val PAYWALL_PRIVACY_BTN = "rv_paywall_privacy_btn"
+    const val PAYWALL_TERMS_BTN = "rv_paywall_terms_btn"
+    const val ANALYTICS_PRO_LOCK_CARD = "rv_analytics_pro_lock_card"
+    const val ANALYTICS_UNLOCK_PRO_BTN = "rv_analytics_unlock_pro_btn"
+    const val RANGES_PRO_AUTOTRACK_BTN = "rv_ranges_pro_autotrack_btn"
+    const val SESSION_FREE_TARGETS_BADGE = "rv_session_free_targets_badge"
 }

@@ -87,6 +87,27 @@ class DryFireTimerPage(
         }
     }
 
+    fun readCompletedRepsCount(timeoutSec: Long = 5): Int {
+        val deadline = System.currentTimeMillis() + (timeoutSec * 1000L)
+        while (System.currentTimeMillis() < deadline) {
+            val el = runCatching {
+                driver.findElements(byTextContains("Completed Reps (")).firstOrNull { it.isDisplayed }
+                    ?: driver.findElements(byTextContains("Repeticiones completadas (")).firstOrNull { it.isDisplayed }
+            }.getOrNull()
+            if (el != null) {
+                val txt = listOfNotNull(
+                    runCatching { el.text }.getOrNull(),
+                    runCatching { el.getAttribute("label") }.getOrNull(),
+                    runCatching { el.getAttribute("value") }.getOrNull()
+                ).firstOrNull { it.isNotBlank() }.orEmpty()
+                val n = Regex("""\((\d+)\)""").find(txt)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                if (n != null) return n
+            }
+            Thread.sleep(150)
+        }
+        return 0
+    }
+
     fun tapRepChip(index: Int) {
         val tag = E2eTags.dryFireRepChip(index)
         val el = if (isTagVisible(tag, timeoutSec = 2)) waitTag(tag, timeoutSec = 4) else scrollToTag(tag, timeoutSec = 8)

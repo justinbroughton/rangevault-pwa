@@ -16,6 +16,18 @@ val keystoreProps = Properties().apply {
     }
 }
 
+val localPropsFile = rootProject.file("local.properties")
+val localProps = Properties().apply {
+    if (localPropsFile.exists()) {
+        localPropsFile.inputStream().use { load(it) }
+    }
+}
+val revenueCatAndroidKey = (
+    System.getenv("REVENUECAT_ANDROID_API_KEY")
+        ?: localProps.getProperty("revenuecat.android.apiKey")
+        ?: ""
+).trim()
+
 android {
     namespace = "com.rangevault.app"
     compileSdk {
@@ -30,6 +42,7 @@ android {
         targetSdk = 36
         versionCode = 32
         versionName = "2.10.0"
+        resValue("string", "revenuecat_api_key", revenueCatAndroidKey)
     }
 
     signingConfigs {
@@ -64,6 +77,7 @@ android {
 
     buildFeatures {
         compose = true
+        resValues = true
     }
 
     compileOptions {

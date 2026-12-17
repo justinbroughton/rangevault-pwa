@@ -9,7 +9,10 @@ import com.rangevault.data.FirebaseRangeRepository
 import com.rangevault.data.RangeRepository
 import com.rangevault.domain.ActivityRollup
 import com.rangevault.domain.AutocompleteMemory
+import com.rangevault.domain.PaywallTrigger
 import com.rangevault.domain.PREF_SHOOTER_HANDEDNESS
+import com.rangevault.domain.ProEntitlementState
+import com.rangevault.domain.ProFeatureGate
 import com.rangevault.domain.RoundCountCalculator
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
@@ -103,6 +106,11 @@ data class RangeVaultUiState(
     val hasLoadedInitialData: Boolean = false,
     val hasMoreHistory: Boolean = false,
     val isLoadingFullHistory: Boolean = false,
+    val proState: ProEntitlementState = ProEntitlementState(
+        isBillingConfigured = PlatformBridge.isBillingConfigured()
+    ),
+    val isPaywallOpen: Boolean = false,
+    val paywallTrigger: PaywallTrigger = PaywallTrigger.UPGRADE_BUTTON,
     val dontAskLocationPrompt: Boolean = PlatformBridge.getLocalBoolPref(PREF_DONT_ASK_LOCATION, false),
     val dismissedLocationPromptThisSession: Boolean = false,
     val dismissedRangesTabPrompt: Boolean = PlatformBridge.getLocalBoolPref(PREF_DISMISSED_RANGES_TAB, false),
@@ -170,6 +178,7 @@ class RangeVaultViewModel(
     private var lastSyncedGeofenceKey: String? = null
     private var pendingDeepLinkSessionId: String? = null
     private var lastSyncedUnfilledNotifJson: String? = null
+    private var lastSyncedBillingUid: String? = "__INIT__"
     private var pendingBannerAction: (() -> Unit)? = null
 
     init {
@@ -457,9 +466,34 @@ class RangeVaultViewModel(
                 val today = PlatformBridge.todayIsoDate()
                 val rollups = RoundCountCalculator.calculateRollups(sessions, today)
                 val memory = RoundCountCalculator.buildAutocompleteMemory(sessions)
+                val analyzedTargetCount = ProFeatureGate.countAnalyzedTargets(sessions)
 
-                // Keep Android background 500-ft geofences synchronized with saved ranges & default pistol
-                if (user != null && !user.isDemoMode) {
+                // Sync RevenueCat billing identity when live Firebase user changes
+                val billingUid = if (user != null && !user.isDemoMode) user.uid else null
+                if (billingUid != lastSyncedBillingUid) {
+                    lastSyncedBillingUid = billingUid
+                    PlatformBridge.syncBillingUser(billingUid) { snap ->
+                        _uiState.update { st ->
+                            st.copy(
+                                proState = st.proState.copy(
+                                    hasActiveSubscription = snap.isActive,
+                                    activePlanLabel = snap.activePlanLabel,
+                                    expirationIso = snap.expirationIso,
+                                    managementUrl = snap.managementUrl
+                                )
+                            )
+                        }
+                    }
+                }
+
+                // Keep Android/iOS background 500-ft geofences synchronized when Pro auto-tracking is enabled
+                val canAutoGeofence = ProFeatureGate.canUseAutoGeofencing(
+                    _uiState.value.proState.copy(
+                        isDemoOrSandbox = user?.isDemoMode == true || _uiState.value.isSandboxMode,
+                        isDeveloper = user?.isDeveloper == true
+                    )
+                )
+                if (user != null && !user.isDemoMode && canAutoGeofence) {
                     val defaultGun = firearms.firstOrNull { it.isActive && it.isDefault }
                         ?: firearms.firstOrNull { it.isActive }
                     val rangesJson = prettyJson.encodeToString(ranges)
@@ -524,6 +558,12 @@ class RangeVaultViewModel(
                         hasLoadedInitialData = loaded,
                         hasMoreHistory = hasMoreHistory,
                         isLoadingFullHistory = isLoadingFullHistory,
+                        proState = current.proState.copy(
+                            isBillingConfigured = PlatformBridge.isBillingConfigured(),
+                            isDemoOrSandbox = user?.isDemoMode == true || current.isSandboxMode,
+                            isDeveloper = user?.isDeveloper == true,
+                            analyzedTargetCount = analyzedTargetCount
+                        ),
                         rollups = rollups,
                         autocomplete = memory,
                         csvImport = refreshedImport,
@@ -696,6 +736,153 @@ class RangeVaultViewModel(
             return
         }
         repo.loadPhotoBlob(photoId, onLoaded)
+    }
+
+    // --- RangeVault Pro Subscriptions & Paywall Actions ---
+
+    fun openPaywall(trigger: PaywallTrigger = PaywallTrigger.UPGRADE_BUTTON) {
+        val isEs = _uiState.value.isSpanish
+        _uiState.update {
+            it.copy(
+                isPaywallOpen = true,
+                paywallTrigger = trigger,
+                proState = it.proState.copy(
+                    isLoadingOfferings = PlatformBridge.isBillingConfigured(),
+                    errorMessage = null,
+                    packages = if (it.proState.packages.isEmpty()) ProFeatureGate.defaultFallbackPackages(isEs) else it.proState.packages
+                )
+            )
+        }
+        if (PlatformBridge.isBillingConfigured()) {
+            PlatformBridge.fetchPaywallPackages(
+                onLoaded = { livePkgs ->
+                    _uiState.update { st ->
+                        st.copy(
+                            proState = st.proState.copy(
+                                isLoadingOfferings = false,
+                                packages = livePkgs.ifEmpty { ProFeatureGate.defaultFallbackPackages(st.isSpanish) }
+                            )
+                        )
+                    }
+                },
+                onError = { err ->
+                    _uiState.update { st ->
+                        st.copy(
+                            proState = st.proState.copy(
+                                isLoadingOfferings = false,
+                                errorMessage = err
+                            )
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun closePaywall() {
+        _uiState.update {
+            it.copy(
+                isPaywallOpen = false,
+                proState = it.proState.copy(isPurchasing = false, errorMessage = null)
+            )
+        }
+    }
+
+    fun purchaseProPackage(packageId: String) {
+        val isEs = _uiState.value.isSpanish
+        _uiState.update { it.copy(proState = it.proState.copy(isPurchasing = true, errorMessage = null)) }
+        PlatformBridge.purchasePackage(
+            packageId = packageId,
+            onSuccess = { snap ->
+                _uiState.update { st ->
+                    st.copy(
+                        isPaywallOpen = !snap.isActive,
+                        proState = st.proState.copy(
+                            hasActiveSubscription = snap.isActive,
+                            activePlanLabel = snap.activePlanLabel,
+                            expirationIso = snap.expirationIso,
+                            managementUrl = snap.managementUrl,
+                            simulateFreeTier = if (snap.isActive) false else st.proState.simulateFreeTier,
+                            isPurchasing = false,
+                            errorMessage = null
+                        ),
+                        bannerMessage = if (snap.isActive) {
+                            tr(isEs, "Welcome to RangeVault Pro! All features unlocked.", "¡Bienvenido a RangeVault Pro! Todas las funciones desbloqueadas.")
+                        } else null,
+                        bannerSeq = st.bannerSeq + 1
+                    )
+                }
+            },
+            onError = { err ->
+                _uiState.update { st ->
+                    st.copy(
+                        proState = st.proState.copy(
+                            isPurchasing = false,
+                            errorMessage = err
+                        )
+                    )
+                }
+            }
+        )
+    }
+
+    fun restoreProPurchases() {
+        val isEs = _uiState.value.isSpanish
+        _uiState.update { it.copy(proState = it.proState.copy(isPurchasing = true, errorMessage = null)) }
+        PlatformBridge.restorePurchases(
+            onSuccess = { snap ->
+                _uiState.update { st ->
+                    st.copy(
+                        isPaywallOpen = if (snap.isActive) false else st.isPaywallOpen,
+                        proState = st.proState.copy(
+                            hasActiveSubscription = snap.isActive,
+                            activePlanLabel = snap.activePlanLabel,
+                            expirationIso = snap.expirationIso,
+                            managementUrl = snap.managementUrl,
+                            simulateFreeTier = if (snap.isActive) false else st.proState.simulateFreeTier,
+                            isPurchasing = false,
+                            errorMessage = if (snap.isActive) null else tr(
+                                isEs,
+                                "No active RangeVault Pro subscription found to restore.",
+                                "No se encontró ninguna suscripción activa de RangeVault Pro."
+                            )
+                        ),
+                        bannerMessage = if (snap.isActive) {
+                            tr(isEs, "RangeVault Pro restored!", "¡RangeVault Pro restaurado!")
+                        } else st.bannerMessage,
+                        bannerSeq = if (snap.isActive) st.bannerSeq + 1 else st.bannerSeq
+                    )
+                }
+            },
+            onError = { err ->
+                _uiState.update { st ->
+                    st.copy(
+                        proState = st.proState.copy(
+                            isPurchasing = false,
+                            errorMessage = err
+                        )
+                    )
+                }
+            }
+        )
+    }
+
+    fun openManageSubscriptions() {
+        PlatformBridge.openManageSubscriptions()
+    }
+
+    fun setSimulateFreeTier(enabled: Boolean) {
+        _uiState.update { st ->
+            st.copy(
+                proState = st.proState.copy(simulateFreeTier = enabled),
+                bannerMessage = if (enabled) {
+                    tr(st.isSpanish, "Previewing Free Tier (Pro gates active).", "Vista previa de plan gratuito (límites Pro activos).")
+                } else {
+                    tr(st.isSpanish, "Pro access restored.", "Acceso Pro restaurado.")
+                },
+                bannerSeq = st.bannerSeq + 1
+            )
+        }
     }
 
     fun toggleDarkMode() {

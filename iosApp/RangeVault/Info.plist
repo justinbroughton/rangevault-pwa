@@ -63,5 +63,7 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>RevenueCatApiKey</key>
+	<string>$(REVENUECAT_IOS_API_KEY)</string>
 </dict>
 </plist>

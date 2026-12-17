@@ -151,8 +151,7 @@ jobs:
           xcodebuild -resolvePackageDependencies \
             -project RangeVault.xcodeproj \
             -scheme RangeVault \
-            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
-            -onlyUsePackageVersionsFromResolvedFile
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages"
 
           xcodebuild build \
             -project RangeVault.xcodeproj \
@@ -162,7 +161,6 @@ jobs:
             -destination "id=$SIM_UDID" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
-            -onlyUsePackageVersionsFromResolvedFile \
             -skipPackageUpdates \
             -disableAutomaticPackageResolution \
             CODE_SIGNING_ALLOWED=NO \

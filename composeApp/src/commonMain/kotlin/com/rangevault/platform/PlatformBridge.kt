@@ -1,6 +1,8 @@
 package com.rangevault.platform
 
 import androidx.compose.ui.graphics.ImageBitmap
+import com.rangevault.domain.EntitlementSnapshot
+import com.rangevault.domain.PaywallPackage
 import com.rangevault.model.ShotMarker
 import com.rangevault.model.TargetCalibration
 import kotlinx.serialization.Serializable
@@ -203,6 +205,14 @@ expect object PlatformBridge {
     fun getDeviceLanguageCode(): String
 
     fun openExternalUrl(url: String)
+
+    // RevenueCat Subscriptions & RangeVault Pro Entitlements
+    fun isBillingConfigured(): Boolean
+    fun syncBillingUser(userId: String?, onEntitlementChanged: (EntitlementSnapshot) -> Unit)
+    fun fetchPaywallPackages(onLoaded: (List<PaywallPackage>) -> Unit, onError: (String) -> Unit)
+    fun purchasePackage(packageId: String, onSuccess: (EntitlementSnapshot) -> Unit, onError: (String) -> Unit)
+    fun restorePurchases(onSuccess: (EntitlementSnapshot) -> Unit, onError: (String) -> Unit)
+    fun openManageSubscriptions()
 
     fun getCurrentLocation(
         onLocation: (Double, Double) -> Unit,

@@ -2,6 +2,8 @@ package com.rangevault.platform
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import com.rangevault.domain.EntitlementSnapshot
+import com.rangevault.domain.PaywallPackage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.jetbrains.skia.Image
@@ -415,6 +417,68 @@ actual object PlatformBridge {
 
     actual fun openExternalUrl(url: String) {
         host()?.openBrowserLink(url)
+    }
+
+    actual fun isBillingConfigured(): Boolean = host()?.billingConfigured() ?: false
+
+    actual fun syncBillingUser(userId: String?, onEntitlementChanged: (EntitlementSnapshot) -> Unit) {
+        val h = host() ?: run { onEntitlementChanged(EntitlementSnapshot()); return }
+        h.syncBillingAccount(userId.orEmpty()) { raw ->
+            val snap = runCatching { json.decodeFromString<EntitlementSnapshot>(raw) }
+                .getOrDefault(EntitlementSnapshot())
+            onEntitlementChanged(snap)
+        }
+    }
+
+    actual fun fetchPaywallPackages(
+        onLoaded: (List<PaywallPackage>) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val h = host() ?: run { onError("Store billing unavailable."); return }
+        h.fetchPaywallPackages(
+            onLoadedJson = { raw ->
+                val list = runCatching { json.decodeFromString<List<PaywallPackage>>(raw) }
+                    .getOrDefault(emptyList())
+                onLoaded(list)
+            },
+            onError = onError
+        )
+    }
+
+    actual fun purchasePackage(
+        packageId: String,
+        onSuccess: (EntitlementSnapshot) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val h = host() ?: run { onError("Store billing unavailable."); return }
+        h.purchasePaywallPackage(
+            packageId = packageId,
+            onSuccessJson = { raw ->
+                val snap = runCatching { json.decodeFromString<EntitlementSnapshot>(raw) }
+                    .getOrDefault(EntitlementSnapshot())
+                onSuccess(snap)
+            },
+            onError = onError
+        )
+    }
+
+    actual fun restorePurchases(
+        onSuccess: (EntitlementSnapshot) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val h = host() ?: run { onError("Store billing unavailable."); return }
+        h.restoreBillingPurchases(
+            onSuccessJson = { raw ->
+                val snap = runCatching { json.decodeFromString<EntitlementSnapshot>(raw) }
+                    .getOrDefault(EntitlementSnapshot())
+                onSuccess(snap)
+            },
+            onError = onError
+        )
+    }
+
+    actual fun openManageSubscriptions() {
+        host()?.openSubscriptionSettings()
     }
 
     actual fun getCurrentLocation(

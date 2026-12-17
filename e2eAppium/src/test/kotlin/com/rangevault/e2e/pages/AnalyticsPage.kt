@@ -12,6 +12,15 @@ class AnalyticsPage(
         waitTag(E2eTags.ANALYTICS_MODE_TARGETS, timeoutSec = 12)
     }
 
+    fun isProLockCardVisible(): Boolean =
+        isTagVisible(E2eTags.ANALYTICS_PRO_LOCK_CARD, timeoutSec = 8) ||
+            isTagVisible(E2eTags.ANALYTICS_UNLOCK_PRO_BTN, timeoutSec = 4)
+
+    fun tapUnlockPro() {
+        scrollToTag(E2eTags.ANALYTICS_UNLOCK_PRO_BTN, timeoutSec = 8).click()
+        Thread.sleep(300)
+    }
+
     fun selectTargetsMode() {
         scrollToTop()
         tapTag(E2eTags.ANALYTICS_MODE_TARGETS)

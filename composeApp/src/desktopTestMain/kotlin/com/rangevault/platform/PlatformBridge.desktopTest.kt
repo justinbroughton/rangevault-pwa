@@ -1,6 +1,8 @@
 package com.rangevault.platform
 
 import androidx.compose.ui.graphics.ImageBitmap
+import com.rangevault.domain.EntitlementSnapshot
+import com.rangevault.domain.PaywallPackage
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -150,6 +152,17 @@ actual object PlatformBridge {
     actual fun getDeviceLanguageCode(): String = testDeviceLanguageCode
 
     actual fun openExternalUrl(url: String) {}
+
+    actual fun isBillingConfigured(): Boolean = false
+    actual fun syncBillingUser(userId: String?, onEntitlementChanged: (EntitlementSnapshot) -> Unit) =
+        onEntitlementChanged(EntitlementSnapshot())
+    actual fun fetchPaywallPackages(onLoaded: (List<PaywallPackage>) -> Unit, onError: (String) -> Unit) =
+        onLoaded(emptyList())
+    actual fun purchasePackage(packageId: String, onSuccess: (EntitlementSnapshot) -> Unit, onError: (String) -> Unit) =
+        onError("Billing unavailable in test environment.")
+    actual fun restorePurchases(onSuccess: (EntitlementSnapshot) -> Unit, onError: (String) -> Unit) =
+        onSuccess(EntitlementSnapshot())
+    actual fun openManageSubscriptions() {}
 
     actual fun getCurrentLocation(
         onLocation: (Double, Double) -> Unit,

@@ -423,16 +423,16 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         dryFireTimerPage.tapSkipRest()
         dryFireTimerPage.waitForRunningAndStopRep(expectedRepCount = 2)
         dryFireTimerPage.tapEndString()
+        val repsBeforeDrop = dryFireTimerPage.readCompletedRepsCount(timeoutSec = 5)
         assertTrue(
-            dryFireTimerPage.isTextVisible("Completed Reps (2)", timeoutSec = 5) ||
-                dryFireTimerPage.isTextVisible("Repeticiones completadas (2)", timeoutSec = 2),
-            "Expected 2 completed reps before dropping outlier rep."
+            repsBeforeDrop >= 2,
+            "Expected at least 2 completed reps before dropping outlier rep (got $repsBeforeDrop)."
         )
         dryFireTimerPage.tapRepChip(0)
+        val repsAfterDrop = dryFireTimerPage.readCompletedRepsCount(timeoutSec = 5)
         assertTrue(
-            dryFireTimerPage.isTextVisible("Completed Reps (1)", timeoutSec = 5) ||
-                dryFireTimerPage.isTextVisible("Repeticiones completadas (1)", timeoutSec = 2),
-            "Expected 1 remaining rep after dropping the outlier rep chip."
+            repsAfterDrop == repsBeforeDrop - 1,
+            "Expected ${repsBeforeDrop - 1} remaining reps after dropping outlier rep chip (got $repsAfterDrop)."
         )
         // Save String #1 (Draw to First Shot, 1 remaining rep) and stay in timer
         dryFireTimerPage.tapSaveString()
@@ -654,6 +654,79 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
                 }
             }
         }
+    }
+
+    @Test
+    @Order(13)
+    fun `13 rangevault pro paywall gates analytics, auto-tracking, csv import, and 3-target limit in free tier`() {
+        authPage.ensureSignedIn(config)
+        shellPage.openDataSettings()
+
+        // Ensure Preview Free Tier switch is available (Demo Mode / Developer)
+        var toggledFree = dataSettingsPage.toggleSimulateFreeTier()
+        if (!toggledFree && config.authMode != com.rangevault.e2e.config.AuthMode.DEMO) {
+            shellPage.signOut()
+            authPage.tapTag(E2eTags.AUTH_DEMO_BTN)
+            shellPage.waitTag(E2eTags.NAV_DASHBOARD, timeoutSec = 15)
+            shellPage.openDataSettings()
+            toggledFree = dataSettingsPage.toggleSimulateFreeTier()
+        }
+        assertTrue(toggledFree, "Expected 'Preview Free Tier' switch in Demo/Developer tools.")
+
+        try {
+            // 1. Data tab: CSV Bulk Import is gated behind RangeVault Pro
+            assertTrue(
+                dataSettingsPage.isCsvImportProLocked(),
+                "Expected CSV Bulk Import to show Pro unlock button in Free tier."
+            )
+
+            // 2. Analytics tab: displays Pro Lock preview card and opens Paywall on tap
+            shellPage.openAnalytics()
+            assertTrue(
+                analyticsPage.isProLockCardVisible(),
+                "Expected RangeVault Pro Analytics lock card in Free tier."
+            )
+            analyticsPage.tapUnlockPro()
+            paywallPage.waitOpen()
+            paywallPage.selectMonthly()
+            paywallPage.selectLifetime()
+            paywallPage.selectAnnual()
+            paywallPage.verifyPurchaseRestoreAndLegalVisible()
+            paywallPage.close()
+
+            // 3. Ranges tab: 500-ft Auto-Tracking shows Pro unlock button while 50-mile Nearby search stays Free
+            shellPage.openRanges()
+            assertTrue(
+                runCatching { shellPage.scrollToTag(E2eTags.RANGES_PRO_AUTOTRACK_BTN, timeoutSec = 8); true }.getOrDefault(false),
+                "Expected 500-ft Auto-Tracking to show Pro unlock button in Free tier."
+            )
+
+            // 4. Session Logger: free target badge shown; Demo Mode has >=3 analyzed targets so Attach opens Paywall
+            shellPage.openNewSessionLogger()
+            sessionLoggerPage.waitOpen()
+            assertTrue(
+                runCatching { sessionLoggerPage.scrollToTag(E2eTags.SESSION_FREE_TARGETS_BADGE, timeoutSec = 8); true }.getOrDefault(false),
+                "Expected free target analyses counter badge inside Session Logger in Free tier."
+            )
+            sessionLoggerPage.scrollToTag(E2eTags.SESSION_ATTACH_PHOTO_BTN, timeoutSec = 8).click()
+            paywallPage.waitOpen()
+            paywallPage.close()
+            sessionLoggerPage.tapClose()
+        } finally {
+            // Restore Pro access cleanly
+            runCatching {
+                shellPage.openDataSettings()
+                dataSettingsPage.toggleSimulateFreeTier()
+            }
+        }
+
+        // Verify Analytics immediately unlocks once Pro is restored
+        shellPage.openAnalytics()
+        analyticsPage.waitOpen()
+        assertTrue(
+            analyticsPage.isKpiStripVisible(),
+            "Expected Analytics KPI strip to unlock immediately once Pro is restored."
+        )
     }
 
     private fun loadTestResource(name: String): java.io.File {

@@ -8,8 +8,13 @@ class DataSettingsPage(
     platform: TargetPlatform
 ) : BasePage(driver, platform) {
 
-    fun selectSpanish() = tapTag(E2eTags.LANG_ES)
-    fun selectEnglish() = tapTag(E2eTags.LANG_EN)
+    fun selectSpanish() {
+        scrollToTag(E2eTags.LANG_ES, timeoutSec = 8).click()
+    }
+
+    fun selectEnglish() {
+        scrollToTag(E2eTags.LANG_EN, timeoutSec = 8).click()
+    }
 
     fun selectLeftHanded() {
         scrollToTag(E2eTags.HAND_LEFT).click()
@@ -30,6 +35,19 @@ class DataSettingsPage(
         btn.click()
         Thread.sleep(500)
         return true
+    }
+
+    fun toggleSimulateFreeTier(): Boolean {
+        val sw = runCatching { scrollToTag(E2eTags.DATA_SIMULATE_FREE_SWITCH, timeoutSec = 10) }.getOrNull()
+            ?: return false
+        sw.click()
+        Thread.sleep(350)
+        return true
+    }
+
+    fun isCsvImportProLocked(): Boolean {
+        scrollToTop()
+        return runCatching { scrollToTag(E2eTags.DATA_PRO_IMPORT_BTN, timeoutSec = 8); true }.getOrDefault(false)
     }
 
     fun exitSandboxIfActive() {

@@ -35,6 +35,25 @@ import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import com.rangevault.domain.EntitlementSnapshot
+import com.rangevault.domain.PaywallPackage
+import com.rangevault.domain.PRODUCT_ID_ANNUAL
+import com.rangevault.domain.PRODUCT_ID_LIFETIME
+import com.rangevault.domain.PRODUCT_ID_MONTHLY
+import com.rangevault.domain.ProPlanType
+import com.rangevault.domain.REVENUECAT_PRO_ENTITLEMENT_ID
+import com.revenuecat.purchases.CustomerInfo
+import com.revenuecat.purchases.Package
+import com.revenuecat.purchases.PackageType
+import com.revenuecat.purchases.PurchaseParams
+import com.revenuecat.purchases.Purchases
+import com.revenuecat.purchases.PurchasesConfiguration
+import com.revenuecat.purchases.getOfferingsWith
+import com.revenuecat.purchases.interfaces.UpdatedCustomerInfoListener
+import com.revenuecat.purchases.logInWith
+import com.revenuecat.purchases.logOutWith
+import com.revenuecat.purchases.purchaseWith
+import com.revenuecat.purchases.restorePurchasesWith
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -921,6 +940,212 @@ actual object PlatformBridge {
         java.util.Locale.getDefault().language.lowercase()
 
     actual fun openExternalUrl(url: String) = AndroidHostBridge.openExternalUrl(url)
+
+    // --- RevenueCat Subscriptions & RangeVault Pro Entitlements ---
+
+    private var rcConfigured = false
+    private var rcLastUserId: String? = null
+    private var rcEntitlementCallback: ((EntitlementSnapshot) -> Unit)? = null
+    private var rcCachedPackages: Map<String, Package> = emptyMap()
+
+    private fun readRevenueCatApiKey(): String {
+        val ctx = AndroidHostBridge.contextOrNull() ?: return ""
+        val resId = ctx.resources.getIdentifier("revenuecat_api_key", "string", ctx.packageName)
+        if (resId == 0) return ""
+        return runCatching { ctx.getString(resId).trim() }.getOrDefault("")
+    }
+
+    private fun ensureRevenueCatConfigured(): Boolean {
+        if (rcConfigured) return true
+        val ctx = AndroidHostBridge.contextOrNull() ?: return false
+        val apiKey = readRevenueCatApiKey()
+        if (apiKey.isBlank()) return false
+        return runCatching {
+            if (!Purchases.isConfigured) {
+                Purchases.configure(
+                    PurchasesConfiguration.Builder(ctx.applicationContext, apiKey).build()
+                )
+            }
+            Purchases.sharedInstance.updatedCustomerInfoListener = UpdatedCustomerInfoListener { info ->
+                val snap = mapCustomerInfoToSnapshot(info)
+                AndroidHostBridge.runOnMain { rcEntitlementCallback?.invoke(snap) }
+            }
+            rcConfigured = true
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun mapCustomerInfoToSnapshot(info: CustomerInfo): EntitlementSnapshot {
+        val ent = info.entitlements[REVENUECAT_PRO_ENTITLEMENT_ID]
+        val active = ent?.isActive == true
+        val productId = ent?.productIdentifier.orEmpty()
+        val planLabel = when {
+            !active -> null
+            productId.contains("lifetime", ignoreCase = true) -> "Lifetime Pro"
+            productId.contains("annual", ignoreCase = true) || productId.contains("year", ignoreCase = true) -> "Annual Pro"
+            productId.contains("month", ignoreCase = true) -> "Monthly Pro"
+            else -> "RangeVault Pro"
+        }
+        val expIso = ent?.expirationDate?.toInstant()?.toString()
+        val mgmt = info.managementURL?.toString()
+        return EntitlementSnapshot(
+            isActive = active,
+            activePlanLabel = planLabel,
+            expirationIso = expIso,
+            managementUrl = mgmt
+        )
+    }
+
+    actual fun isBillingConfigured(): Boolean = readRevenueCatApiKey().isNotBlank()
+
+    actual fun syncBillingUser(userId: String?, onEntitlementChanged: (EntitlementSnapshot) -> Unit) {
+        rcEntitlementCallback = onEntitlementChanged
+        if (!ensureRevenueCatConfigured()) {
+            AndroidHostBridge.runOnMain { onEntitlementChanged(EntitlementSnapshot()) }
+            return
+        }
+        val cleanUid = userId?.trim()?.takeIf { it.isNotEmpty() }
+        if (cleanUid == null) {
+            rcLastUserId = null
+            if (!Purchases.sharedInstance.isAnonymous) {
+                Purchases.sharedInstance.logOutWith(
+                    onError = { AndroidHostBridge.runOnMain { onEntitlementChanged(EntitlementSnapshot()) } },
+                    onSuccess = { info ->
+                        AndroidHostBridge.runOnMain { onEntitlementChanged(mapCustomerInfoToSnapshot(info)) }
+                    }
+                )
+            } else {
+                AndroidHostBridge.runOnMain { onEntitlementChanged(EntitlementSnapshot()) }
+            }
+            return
+        }
+        if (rcLastUserId == cleanUid) return
+        rcLastUserId = cleanUid
+        Purchases.sharedInstance.logInWith(
+            appUserID = cleanUid,
+            onError = { AndroidHostBridge.runOnMain { onEntitlementChanged(EntitlementSnapshot()) } },
+            onSuccess = { info, _ ->
+                AndroidHostBridge.runOnMain { onEntitlementChanged(mapCustomerInfoToSnapshot(info)) }
+            }
+        )
+    }
+
+    actual fun fetchPaywallPackages(
+        onLoaded: (List<PaywallPackage>) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (!ensureRevenueCatConfigured()) {
+            AndroidHostBridge.runOnMain { onLoaded(emptyList()) }
+            return
+        }
+        Purchases.sharedInstance.getOfferingsWith(
+            onError = { err -> AndroidHostBridge.runOnMain { onError(err.message) } },
+            onSuccess = { offerings ->
+                val available = offerings.current?.availablePackages.orEmpty()
+                val byId = linkedMapOf<String, Package>()
+                val mapped = available.mapNotNull { pkg ->
+                    val planType = when (pkg.packageType) {
+                        PackageType.ANNUAL -> ProPlanType.ANNUAL
+                        PackageType.MONTHLY -> ProPlanType.MONTHLY
+                        PackageType.LIFETIME -> ProPlanType.LIFETIME
+                        else -> when {
+                            pkg.identifier.contains("annual", ignoreCase = true) -> ProPlanType.ANNUAL
+                            pkg.identifier.contains("monthly", ignoreCase = true) -> ProPlanType.MONTHLY
+                            pkg.identifier.contains("lifetime", ignoreCase = true) -> ProPlanType.LIFETIME
+                            else -> null
+                        }
+                    } ?: return@mapNotNull null
+
+                    val canonicalId = when (planType) {
+                        ProPlanType.ANNUAL -> PRODUCT_ID_ANNUAL
+                        ProPlanType.MONTHLY -> PRODUCT_ID_MONTHLY
+                        ProPlanType.LIFETIME -> PRODUCT_ID_LIFETIME
+                    }
+                    byId[canonicalId] = pkg
+                    byId[pkg.identifier] = pkg
+                    val hasTrial = planType == ProPlanType.ANNUAL &&
+                        (pkg.product.defaultOption?.freePhase != null)
+                    PaywallPackage(
+                        id = canonicalId,
+                        planType = planType,
+                        priceString = pkg.product.price.formatted,
+                        billingPeriodLabel = when (planType) {
+                            ProPlanType.ANNUAL -> "/ year"
+                            ProPlanType.MONTHLY -> "/ month"
+                            ProPlanType.LIFETIME -> "one-time"
+                        },
+                        hasFreeTrial = hasTrial,
+                        trialLabel = if (hasTrial) "14-day free trial" else null,
+                        badgeText = when (planType) {
+                            ProPlanType.ANNUAL -> "BEST VALUE"
+                            ProPlanType.LIFETIME -> "NO SUBSCRIPTION"
+                            ProPlanType.MONTHLY -> null
+                        }
+                    )
+                }.sortedBy {
+                    when (it.planType) {
+                        ProPlanType.ANNUAL -> 0
+                        ProPlanType.MONTHLY -> 1
+                        ProPlanType.LIFETIME -> 2
+                    }
+                }
+                rcCachedPackages = byId
+                AndroidHostBridge.runOnMain { onLoaded(mapped) }
+            }
+        )
+    }
+
+    actual fun purchasePackage(
+        packageId: String,
+        onSuccess: (EntitlementSnapshot) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (!ensureRevenueCatConfigured()) {
+            AndroidHostBridge.runOnMain {
+                onError("Google Play billing is not configured in this build yet.")
+            }
+            return
+        }
+        val activity = AndroidHostBridge.currentActivity() ?: run {
+            AndroidHostBridge.runOnMain { onError("No active window for purchase.") }
+            return
+        }
+        val pkg = rcCachedPackages[packageId] ?: run {
+            AndroidHostBridge.runOnMain { onError("Selected plan is still loading. Please try again.") }
+            return
+        }
+        val params = PurchaseParams.Builder(activity, pkg).build()
+        Purchases.sharedInstance.purchaseWith(
+            purchaseParams = params,
+            onError = { err, userCancelled ->
+                AndroidHostBridge.runOnMain {
+                    if (userCancelled) onError("Purchase cancelled.")
+                    else onError(err.message)
+                }
+            },
+            onSuccess = { _, customerInfo ->
+                AndroidHostBridge.runOnMain { onSuccess(mapCustomerInfoToSnapshot(customerInfo)) }
+            }
+        )
+    }
+
+    actual fun restorePurchases(
+        onSuccess: (EntitlementSnapshot) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (!ensureRevenueCatConfigured()) {
+            AndroidHostBridge.runOnMain { onSuccess(EntitlementSnapshot()) }
+            return
+        }
+        Purchases.sharedInstance.restorePurchasesWith(
+            onError = { err -> AndroidHostBridge.runOnMain { onError(err.message) } },
+            onSuccess = { info -> AndroidHostBridge.runOnMain { onSuccess(mapCustomerInfoToSnapshot(info)) } }
+        )
+    }
+
+    actual fun openManageSubscriptions() {
+        AndroidHostBridge.openExternalUrl("https://play.google.com/store/account/subscriptions")
+    }
 
     actual fun getCurrentLocation(
         onLocation: (Double, Double) -> Unit,

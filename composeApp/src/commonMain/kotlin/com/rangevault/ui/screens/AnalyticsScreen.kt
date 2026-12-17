@@ -126,7 +126,8 @@ fun AnalyticsScreen(
     onOpenDryFireTimer: () -> Unit = {},
     onSelectHandedness: (ShooterHandedness) -> Unit = {},
     onLoadFullHistory: () -> Unit = {},
-    onLoadPhotoBlob: (photoId: String, onLoaded: (String?) -> Unit) -> Unit = { _, cb -> cb(null) }
+    onLoadPhotoBlob: (photoId: String, onLoaded: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
+    onRequestUpgrade: () -> Unit = {}
 ) {
     val isEs = LocalIsSpanish.current
     var activeSection by remember { mutableStateOf(AnalyticsSection.TARGETS) }
@@ -301,6 +302,67 @@ fun AnalyticsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
+                if (!state.proState.canUseAnalytics) {
+                    // Pro Upgrade Lock Card for Free Tier
+                    Card(
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.ANALYTICS_PRO_LOCK_CARD),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                ) {
+                                    Text(
+                                        text = "RANGEVAULT PRO",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = tr("Unlock Target & Dry-Fire Analytics", "Desbloquea gráficas de blancos y tiro en seco"),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = tr(
+                                    "See MOA, Mean Radius, Ring Score % trends, Composite POI coaching (Right/Left-handed), and Dry-Fire speed progression across your entire history.",
+                                    "Consulta gráficas de MOA, radio medio, puntaje, diagnóstico compuesto de POI y evolución de velocidad en tiro en seco."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = tr(
+                                    "Your logbook currently has ${allPoints.size} analyzed targets and ${allDryFirePoints.size} timed dry-fire strings ready to chart.",
+                                    "Tu bitácora ya tiene ${allPoints.size} blancos analizados y ${allDryFirePoints.size} series de tiro en seco listos para graficar."
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = RangeColors.SkyInfo,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Button(
+                                onClick = onRequestUpgrade,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth().testTag(TestTags.ANALYTICS_UNLOCK_PRO_BTN)
+                            ) {
+                                Text(tr("Unlock Full Analytics with Pro", "Desbloquear analíticas con Pro"), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                } else {
                 // Top Segmented Switch: Target Accuracy | Dry Fire
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -356,10 +418,13 @@ fun AnalyticsScreen(
                         }
                     }
                 }
+                }
             }
         }
 
-        if (activeSection == AnalyticsSection.DRY_FIRE) {
+        if (!state.proState.canUseAnalytics) {
+            // Free tier sees the Pro lock preview card above
+        } else if (activeSection == AnalyticsSection.DRY_FIRE) {
             // Dry-Fire Filter Bar
             item(key = "df-filters") {
                 Card(

@@ -79,7 +79,8 @@ fun RangesScreen(
     onDismissNearbyRanges: () -> Unit,
     onSearchAddress: (query: String, onResults: (List<RangeSearchResult>) -> Unit, onError: (String) -> Unit) -> Unit,
     onGetCurrentGps: (onLocation: (Double, Double) -> Unit, onError: (String) -> Unit) -> Unit,
-    onOpenMaps: (String) -> Unit
+    onOpenMaps: (String) -> Unit,
+    onRequestUpgrade: () -> Unit = {}
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var editingRange by remember { mutableStateOf<RangeLocation?>(null) }
@@ -234,7 +235,18 @@ fun RangesScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (geo.supported && !geo.isFullyReady) {
+                    if (!state.proState.canUseAutoGeofencing) {
+                        Button(
+                            onClick = onRequestUpgrade,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag(TestTags.RANGES_PRO_AUTOTRACK_BTN)
+                        ) {
+                            Text(
+                                tr("Unlock 500-ft Auto-Tracking (Pro)", "Desbloquear rastreo automático (Pro)"),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    } else if (geo.supported && !geo.isFullyReady) {
                         Button(
                             onClick = onRequestGeofencePermissions,
                             shape = RoundedCornerShape(10.dp)
@@ -250,8 +262,9 @@ fun RangesScreen(
             }
         }
 
-        // Onboarding Coachmark pointing at the Enable Location button
+        // Onboarding Coachmark pointing at the Enable Location button (only for Pro auto-tracking users)
         if (
+            state.proState.canUseAutoGeofencing &&
             state.geofenceStatus.supported &&
             !state.geofenceStatus.isFullyReady &&
             !state.dontAskLocationPrompt &&
@@ -620,7 +633,8 @@ private fun RangeEditorDialog(
     onSave: (RangeLocation) -> Unit,
     onSearchAddress: (query: String, onResults: (List<RangeSearchResult>) -> Unit, onError: (String) -> Unit) -> Unit,
     onGetCurrentGps: (onLocation: (Double, Double) -> Unit, onError: (String) -> Unit) -> Unit,
-    onOpenMaps: (String) -> Unit
+    onOpenMaps: (String) -> Unit,
+    onRequestUpgrade: () -> Unit = {}
 ) {
     val isEs = LocalIsSpanish.current
     val isHome = initial?.isHome == true || initial?.id == RangeLocation.HOME_RANGE_ID

@@ -4,6 +4,8 @@ package com.rangevault.platform
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import com.rangevault.domain.EntitlementSnapshot
+import com.rangevault.domain.PaywallPackage
 import kotlinx.serialization.json.Json
 import org.jetbrains.skia.Image
 import kotlin.io.encoding.Base64
@@ -324,6 +326,29 @@ actual object PlatformBridge {
         NativeRangeBridge.getDeviceLanguageCode()
 
     actual fun openExternalUrl(url: String) = NativeRangeBridge.openExternalUrl(url)
+
+    actual fun isBillingConfigured(): Boolean = false
+
+    actual fun syncBillingUser(userId: String?, onEntitlementChanged: (EntitlementSnapshot) -> Unit) =
+        onEntitlementChanged(EntitlementSnapshot())
+
+    actual fun fetchPaywallPackages(
+        onLoaded: (List<PaywallPackage>) -> Unit,
+        onError: (String) -> Unit
+    ) = onLoaded(emptyList())
+
+    actual fun purchasePackage(
+        packageId: String,
+        onSuccess: (EntitlementSnapshot) -> Unit,
+        onError: (String) -> Unit
+    ) = onError("Subscribe via the RangeVault iOS or Android app to unlock Pro across all devices.")
+
+    actual fun restorePurchases(
+        onSuccess: (EntitlementSnapshot) -> Unit,
+        onError: (String) -> Unit
+    ) = onSuccess(EntitlementSnapshot())
+
+    actual fun openManageSubscriptions() {}
 
     actual fun getCurrentLocation(
         onLocation: (Double, Double) -> Unit,

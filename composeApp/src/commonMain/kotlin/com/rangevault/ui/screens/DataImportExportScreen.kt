@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rangevault.csv.CsvEngine
 import com.rangevault.csv.CsvTargetField
+import com.rangevault.domain.PaywallTrigger
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.i18n.AppLanguage
 import com.rangevault.i18n.HandednessSelectorRow
@@ -78,6 +79,10 @@ fun DataImportExportScreen(
     onSelectHandedness: (ShooterHandedness) -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     onOpenUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
+    onOpenPaywall: (PaywallTrigger) -> Unit = {},
+    onRestorePurchases: () -> Unit = {},
+    onManageSubscriptions: () -> Unit = {},
+    onToggleSimulateFreeTier: (Boolean) -> Unit = {},
     onLaunchEmptySandbox: () -> Unit = {},
     onLaunchSampleSandbox: () -> Unit = {},
     onSeedMultiYearSessions: () -> Unit = {},
@@ -97,6 +102,82 @@ fun DataImportExportScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // RangeVault Pro Subscription Status Card
+        item {
+            val pro = state.proState
+            val isPro = pro.isPro
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(
+                    1.2.dp,
+                    if (isPro) RangeColors.SyncEmerald.copy(alpha = 0.55f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(tr("RangeVault Pro", "RangeVault Pro"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isPro) RangeColors.SyncEmerald.copy(alpha = 0.16f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = if (isPro) {
+                                    pro.activePlanLabel ?: tr("PRO ACTIVE", "PRO ACTIVO")
+                                } else {
+                                    tr("FREE PLAN", "PLAN GRATIS")
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isPro) RangeColors.SyncEmerald else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (isPro) {
+                            tr(
+                                "Unlimited Target Photo Analysis, Live & Dry-Fire Analytics, 500-ft Range Auto-Tracking, and CSV Bulk Import are unlocked.",
+                                "Análisis ilimitado de blancos, gráficas de tiro real y en seco, rastreo automático de 500 ft e importación CSV están activos."
+                            )
+                        } else {
+                            tr(
+                                "Upgrade to unlock unlimited Target Photo Analysis, Live & Dry-Fire Analytics, 500-ft Auto-Tracking, and CSV Bulk Import. 14-day free trial on Annual Pro.",
+                                "Pasa a Pro para análisis ilimitados de blancos, gráficas completas, rastreo automático de 500 ft e importación CSV. Prueba de 14 días en Pro Anual."
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { onOpenPaywall(PaywallTrigger.UPGRADE_BUTTON) },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag(TestTags.DATA_VIEW_PRO_BTN)
+                        ) {
+                            Text(
+                                if (isPro) tr("View Pro Plans", "Ver planes Pro") else tr("Upgrade to Pro", "Pasar a Pro"),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        OutlinedButton(onClick = onRestorePurchases, shape = RoundedCornerShape(10.dp)) {
+                            Text(tr("Restore Purchases", "Restaurar compras"))
+                        }
+                        if (pro.hasActiveSubscription) {
+                            TextButton(onClick = onManageSubscriptions) {
+                                Text(tr("Manage Subscription", "Administrar suscripción"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Language / Idioma Preference Card
         item {
             Card(
@@ -203,6 +284,15 @@ fun DataImportExportScreen(
                     )
 
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!state.proState.canUseCsvImport) {
+                            Button(
+                                onClick = { onOpenPaywall(PaywallTrigger.CSV_IMPORT) },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.testTag(TestTags.DATA_PRO_IMPORT_BTN)
+                            ) {
+                                Text(tr("Unlock CSV Bulk Import (Pro)", "Desbloquear importación CSV (Pro)"), fontWeight = FontWeight.Bold)
+                            }
+                        } else {
                         Button(onClick = onPickCsvFile, shape = RoundedCornerShape(10.dp)) {
                             Icon(RangeIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
@@ -220,8 +310,10 @@ fun DataImportExportScreen(
                         }) {
                             Text(tr("Load Sample CSV", "Cargar CSV de ejemplo"))
                         }
+                        }
                     }
 
+                    if (state.proState.canUseCsvImport) {
                     OutlinedTextField(
                         value = pasteText,
                         onValueChange = { pasteText = it },
@@ -246,6 +338,7 @@ fun DataImportExportScreen(
                                 modifier = Modifier.align(Alignment.CenterVertically)
                             )
                         }
+                    }
                     }
 
                     importState.lastImportSummary?.let { summary ->
@@ -469,6 +562,12 @@ fun DataImportExportScreen(
                             Text(tr("Privacy Policy", "Política de privacidad"))
                         }
                         OutlinedButton(
+                            onClick = { onOpenUrl("https://range-vault.web.app/terms") },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(tr("Terms of Use", "Términos de uso"))
+                        }
+                        OutlinedButton(
                             onClick = { onOpenUrl("https://range-vault.web.app/support") },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.testTag(TestTags.DATA_SUPPORT_BTN)
@@ -614,6 +713,34 @@ fun DataImportExportScreen(
                                     Text("Reset Onboarding Prompts")
                                 }
                             }
+                        }
+
+                        HorizontalDivider(color = RangeColors.TacticalAmber.copy(alpha = 0.25f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tr("Preview Free Tier (Test Paywall)", "Vista previa gratis (Probar Paywall)"),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = tr(
+                                        "Temporarily hides Pro so you can test the 3-target limit, Analytics lock, Auto-Tracking gate & Paywall.",
+                                        "Oculta Pro temporalmente para probar el límite de 3 blancos, gráficas bloqueadas y Paywall."
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            androidx.compose.material3.Switch(
+                                checked = state.proState.simulateFreeTier,
+                                onCheckedChange = onToggleSimulateFreeTier,
+                                modifier = Modifier.testTag(TestTags.DATA_SIMULATE_FREE_SWITCH)
+                            )
                         }
                     }
                 }

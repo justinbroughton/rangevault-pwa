@@ -9,6 +9,7 @@ import com.rangevault.e2e.pages.DataSettingsPage
 import com.rangevault.e2e.pages.DryFireTimerPage
 import com.rangevault.e2e.pages.E2eTags
 import com.rangevault.e2e.pages.FirearmsPage
+import com.rangevault.e2e.pages.PaywallPage
 import com.rangevault.e2e.pages.RangesPage
 import com.rangevault.e2e.pages.SessionLoggerPage
 import com.rangevault.e2e.pages.TargetAnalyzerPage
@@ -41,6 +42,7 @@ abstract class BaseAppiumTest {
     protected lateinit var targetAnalyzerPage: TargetAnalyzerPage
     protected lateinit var dryFireTimerPage: DryFireTimerPage
     protected lateinit var dataSettingsPage: DataSettingsPage
+    protected lateinit var paywallPage: PaywallPage
 
     @RegisterExtension
     @JvmField
@@ -63,6 +65,7 @@ abstract class BaseAppiumTest {
         targetAnalyzerPage = TargetAnalyzerPage(driver, config.platform)
         dryFireTimerPage = DryFireTimerPage(driver, config.platform)
         dataSettingsPage = DataSettingsPage(driver, config.platform)
+        paywallPage = PaywallPage(driver, config.platform)
     }
 
     @BeforeEach
