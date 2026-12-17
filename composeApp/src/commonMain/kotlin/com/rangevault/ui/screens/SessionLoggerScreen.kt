@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -51,6 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.ShooterHandedness
@@ -1173,13 +1177,20 @@ private fun PistolEntryEditorCard(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val roundsFocusManager = LocalFocusManager.current
                     OutlinedTextField(
-                        value = entry.roundsFired.toString(),
+                        value = if (entry.roundsFired == 0) "" else entry.roundsFired.toString(),
                         onValueChange = { v ->
                             onChange(entry.copy(roundsFired = v.filter(Char::isDigit).toIntOrNull() ?: 0))
                         },
                         label = { Text(tr("Rounds", "Disparos")) },
+                        placeholder = { Text("0") },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { roundsFocusManager.clearFocus() }),
                         modifier = Modifier.width(120.dp).testTag(TestTags.SESSION_ROUNDS_INPUT)
                     )
                     TextButton(onClick = { onChange(entry.copy(roundsFired = 0)) }) {
