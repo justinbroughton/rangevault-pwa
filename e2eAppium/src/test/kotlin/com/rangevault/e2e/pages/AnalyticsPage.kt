@@ -30,4 +30,20 @@ class AnalyticsPage(
         scrollToTag(E2eTags.HAND_LEFT, timeoutSec = 8).click()
         scrollToTag(E2eTags.HAND_RIGHT, timeoutSec = 8).click()
     }
+
+    fun selectYear(year: Int) {
+        scrollToTag(E2eTags.analyticsYearChip(year), timeoutSec = 10).click()
+        Thread.sleep(250)
+    }
+
+    fun isMonthlyBucketToggleVisible(): Boolean =
+        runCatching {
+            scrollToTag(E2eTags.ANALYTICS_BUCKET_TOGGLE, timeoutSec = 8)
+            true
+        }.getOrDefault(false)
+
+    fun toggleMonthlyBucketing() {
+        scrollToTag(E2eTags.ANALYTICS_BUCKET_TOGGLE, timeoutSec = 8).click()
+        Thread.sleep(200)
+    }
 }

@@ -34,10 +34,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +60,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.rangevault.domain.AnalyticsChartBucket
 import com.rangevault.domain.AnalyzedTargetPoint
+import com.rangevault.domain.SessionHistoryHelper
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.i18n.HandednessSelectorRow
@@ -121,19 +125,37 @@ fun AnalyticsScreen(
     var selectedDistanceYds by remember { mutableStateOf<Int?>(null) }
     var metricMode by remember { mutableStateOf(ChartMetricMode.MOA) }
     var timeWindow by remember { mutableStateOf(TimeWindow.ALL) }
+    var selectedYear by remember { mutableStateOf<Int?>(null) }
+    var bucketModeOverride by remember { mutableStateOf<Boolean?>(null) }
+    var visibleTargetLimit by remember { mutableStateOf(25) }
     var selectedPointIdx by remember { mutableStateOf<Int?>(null) }
     var inspectingPoint by remember { mutableStateOf<AnalyzedTargetPoint?>(null) }
 
     val distinctDistances = remember(allPoints) {
         allPoints.map { it.analysis.distanceYds }.distinct().sorted()
     }
+    val distinctYears = remember(allPoints) {
+        SessionHistoryHelper.extractDistinctAnalyticsYears(allPoints)
+    }
+    LaunchedEffect(distinctYears) {
+        if (selectedYear != null && selectedYear !in distinctYears) {
+            selectedYear = null
+        }
+    }
+    LaunchedEffect(selectedFirearmId, selectedDistanceYds, timeWindow, selectedYear) {
+        visibleTargetLimit = 25
+        selectedPointIdx = null
+        bucketModeOverride = null
+    }
 
-    val filteredPoints = remember(allPoints, selectedFirearmId, selectedDistanceYds, timeWindow) {
+    val filteredPoints = remember(allPoints, selectedFirearmId, selectedDistanceYds, timeWindow, selectedYear) {
         val today = runCatching { LocalDate.parse(PlatformBridge.todayIsoDate()) }.getOrNull()
         allPoints.filter { pt ->
             val okGun = selectedFirearmId == null || pt.firearmId == selectedFirearmId
             val okDist = selectedDistanceYds == null || pt.analysis.distanceYds == selectedDistanceYds
-            val okDate = if (today == null || timeWindow == TimeWindow.ALL) {
+            val okDate = if (selectedYear != null) {
+                SessionHistoryHelper.parseYear(pt.sessionDate) == selectedYear
+            } else if (today == null || timeWindow == TimeWindow.ALL) {
                 true
             } else {
                 val d = runCatching { LocalDate.parse(pt.sessionDate) }.getOrNull()
@@ -147,6 +169,19 @@ fun AnalyticsScreen(
             }
             okGun && okDist && okDate
         }
+    }
+
+    val autoBucketMonthly = filteredPoints.size > 40
+    val useMonthlyBuckets = bucketModeOverride ?: autoBucketMonthly
+    val chartBuckets = remember(filteredPoints, useMonthlyBuckets, isEs) {
+        SessionHistoryHelper.buildAnalyticsChartBuckets(
+            points = filteredPoints,
+            bucketMonthly = useMonthlyBuckets,
+            isEs = isEs
+        )
+    }
+    val pagedTargets = remember(filteredPoints, visibleTargetLimit) {
+        filteredPoints.reversed().take(visibleTargetLimit)
     }
 
     val summary = remember(filteredPoints) { TargetAnalyzer.summarizePoints(filteredPoints) }
@@ -228,10 +263,36 @@ fun AnalyticsScreen(
                         Spacer(Modifier.width(8.dp))
                         TimeWindow.entries.forEach { tw ->
                             FilterChip(
-                                selected = timeWindow == tw,
-                                onClick = { timeWindow = tw; selectedPointIdx = null },
+                                selected = selectedYear == null && timeWindow == tw,
+                                onClick = { selectedYear = null; timeWindow = tw; selectedPointIdx = null },
                                 label = { Text(tw.localizedLabel(isEs)) }
                             )
+                        }
+                    }
+
+                    // Dedicated Year Filter Chips row (when analyzed targets span 2+ years)
+                    if (distinctYears.size >= 2) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            FilterChip(
+                                selected = selectedYear == null,
+                                onClick = { selectedYear = null; selectedPointIdx = null },
+                                label = { Text(tr("All Years", "Todos")) }
+                            )
+                            distinctYears.forEach { yr ->
+                                FilterChip(
+                                    selected = selectedYear == yr,
+                                    onClick = {
+                                        selectedYear = if (selectedYear == yr) null else yr
+                                        selectedPointIdx = null
+                                    },
+                                    label = { Text(yr.toString()) },
+                                    modifier = Modifier.testTag(TestTags.analyticsYearChip(yr))
+                                )
+                            }
                         }
                     }
 
@@ -322,7 +383,14 @@ fun AnalyticsScreen(
             // Chart 1: Accuracy Over Time Line Chart
             item {
                 AccuracyTrendChartCard(
-                    points = filteredPoints,
+                    buckets = chartBuckets,
+                    totalRawPoints = filteredPoints.size,
+                    isMonthlyBucketed = useMonthlyBuckets,
+                    showBucketToggle = filteredPoints.size > 15,
+                    onToggleBucketMode = {
+                        bucketModeOverride = !useMonthlyBuckets
+                        selectedPointIdx = null
+                    },
                     metricMode = metricMode,
                     selectedIndex = selectedPointIdx,
                     onSelectIndex = { selectedPointIdx = it },
@@ -351,7 +419,7 @@ fun AnalyticsScreen(
                 )
             }
 
-            items(filteredPoints.reversed(), key = { "${it.sessionId}-${it.photo.photoId}" }) { pt ->
+            items(pagedTargets, key = { "${it.sessionId}-${it.photo.photoId}" }) { pt ->
                 val m = pt.analysis.metrics
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { inspectingPoint = pt },
@@ -402,6 +470,26 @@ fun AnalyticsScreen(
                     }
                 }
             }
+
+            if (filteredPoints.size > visibleTargetLimit) {
+                val remaining = filteredPoints.size - visibleTargetLimit
+                val step = remaining.coerceAtMost(25)
+                item(key = "analytics-load-more") {
+                    OutlinedButton(
+                        onClick = { visibleTargetLimit += 25 },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.ANALYTICS_LOAD_MORE_BTN)
+                    ) {
+                        Text(
+                            tr(
+                                "Load $step more targets ($remaining remaining)",
+                                "Cargar $step blancos más ($remaining restantes)"
+                            ),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -437,23 +525,27 @@ private fun KpiCard(title: String, value: String, sub: String, accent: Color) {
 
 @Composable
 private fun AccuracyTrendChartCard(
-    points: List<AnalyzedTargetPoint>,
+    buckets: List<AnalyticsChartBucket>,
+    totalRawPoints: Int,
+    isMonthlyBucketed: Boolean,
+    showBucketToggle: Boolean,
+    onToggleBucketMode: () -> Unit,
     metricMode: ChartMetricMode,
     selectedIndex: Int?,
     onSelectIndex: (Int) -> Unit,
     onInspectPoint: (AnalyzedTargetPoint) -> Unit
 ) {
-    val primaryValues = points.map { pt ->
+    val primaryValues = buckets.map { b ->
         when (metricMode) {
-            ChartMetricMode.MOA -> pt.analysis.metrics.meanRadiusMoa
-            ChartMetricMode.INCHES -> pt.analysis.metrics.meanRadiusIn
-            ChartMetricMode.SCORE -> pt.analysis.metrics.ringScorePercent
+            ChartMetricMode.MOA -> b.avgMeanRadiusMoa
+            ChartMetricMode.INCHES -> b.avgMeanRadiusIn
+            ChartMetricMode.SCORE -> b.avgRingScorePercent
         }
     }
-    val secondaryValues = points.map { pt ->
+    val secondaryValues = buckets.map { b ->
         when (metricMode) {
-            ChartMetricMode.MOA -> pt.analysis.metrics.extremeSpreadMoa
-            ChartMetricMode.INCHES -> pt.analysis.metrics.extremeSpreadIn
+            ChartMetricMode.MOA -> b.avgExtremeSpreadMoa
+            ChartMetricMode.INCHES -> b.avgExtremeSpreadIn
             ChartMetricMode.SCORE -> null
         }
     }
@@ -493,7 +585,8 @@ private fun AccuracyTrendChartCard(
             ) {
                 Text(
                     tr("Accuracy Over Time (${metricMode.localizedLabel(false)})", "Precisión en el tiempo (${metricMode.localizedLabel(true)})"),
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = if (metricMode == ChartMetricMode.SCORE) tr("Higher is better", "Mayor es mejor") else tr("Lower is tighter", "Menor es mejor"),
@@ -502,13 +595,36 @@ private fun AccuracyTrendChartCard(
                 )
             }
 
-            // Legend
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (metricMode == ChartMetricMode.SCORE) {
-                    LegendDot(RangeColors.SyncEmerald, tr("Ring Score %", "Puntaje %"))
-                } else {
-                    LegendDot(RangeColors.TacticalOrange, tr("Mean Radius (solid)", "Radio medio (sólida)"))
-                    LegendDot(RangeColors.SkyInfo, tr("Extreme Spread (dashed)", "Dispersión máx. (punteada)"))
+            // Legend + optional Monthly Avg / Raw toggle when many targets exist
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (metricMode == ChartMetricMode.SCORE) {
+                        LegendDot(RangeColors.SyncEmerald, tr("Ring Score %", "Puntaje %"))
+                    } else {
+                        LegendDot(RangeColors.TacticalOrange, tr("Mean Radius (solid)", "Radio medio (sólida)"))
+                        LegendDot(RangeColors.SkyInfo, tr("Extreme Spread (dashed)", "Dispersión máx. (punteada)"))
+                    }
+                }
+                if (showBucketToggle) {
+                    FilterChip(
+                        selected = isMonthlyBucketed,
+                        onClick = onToggleBucketMode,
+                        label = {
+                            Text(
+                                if (isMonthlyBucketed) {
+                                    tr("Monthly Avg (${buckets.size})", "Prom. mensual (${buckets.size})")
+                                } else {
+                                    tr("All Points ($totalRawPoints)", "Todos ($totalRawPoints)")
+                                },
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        },
+                        modifier = Modifier.testTag(TestTags.ANALYTICS_BUCKET_TOGGLE)
+                    )
                 }
             }
 
@@ -533,14 +649,14 @@ private fun AccuracyTrendChartCard(
                         .weight(1f)
                         .fillMaxSize()
                         .onSizeChanged { chartSize = it }
-                        .pointerInput(points) {
+                        .pointerInput(buckets) {
                             detectTapGestures { tap ->
                                 val padX = 18f
                                 val usableW = (chartSize.width - padX * 2).coerceAtLeast(1f)
                                 var bestIdx = 0
                                 var bestDist = Float.MAX_VALUE
-                                points.indices.forEach { i ->
-                                    val x = if (points.size == 1) padX + usableW / 2f else padX + usableW * (i.toFloat() / (points.size - 1))
+                                buckets.indices.forEach { i ->
+                                    val x = if (buckets.size == 1) padX + usableW / 2f else padX + usableW * (i.toFloat() / (buckets.size - 1))
                                     val d = abs(tap.x - x)
                                     if (d < bestDist) { bestDist = d; bestIdx = i }
                                 }
@@ -555,8 +671,8 @@ private fun AccuracyTrendChartCard(
                     val range = (maxVal - minVal).coerceAtLeast(0.01)
 
                     fun pointOffset(index: Int, value: Double): Offset {
-                        val x = if (points.size == 1) padX + usableW / 2f
-                        else padX + usableW * (index.toFloat() / (points.size - 1))
+                        val x = if (buckets.size == 1) padX + usableW / 2f
+                        else padX + usableW * (index.toFloat() / (buckets.size - 1))
                         val normY = ((value - minVal) / range).toFloat().coerceIn(0f, 1f)
                         val y = padY + usableH * (1f - normY)
                         return Offset(x, y)
@@ -569,7 +685,7 @@ private fun AccuracyTrendChartCard(
                     }
 
                     // Secondary line (Extreme Spread dashed)
-                    if (metricMode != ChartMetricMode.SCORE && points.size >= 2) {
+                    if (metricMode != ChartMetricMode.SCORE && buckets.size >= 2) {
                         val esPath = Path()
                         secondaryValues.forEachIndexed { i, v ->
                             val o = pointOffset(i, v ?: 0.0)
@@ -589,7 +705,7 @@ private fun AccuracyTrendChartCard(
 
                     // Primary line (Mean Radius or Score % solid)
                     val primaryColor = if (metricMode == ChartMetricMode.SCORE) RangeColors.SyncEmerald else RangeColors.TacticalOrange
-                    if (points.size >= 2) {
+                    if (buckets.size >= 2) {
                         val mrPath = Path()
                         primaryValues.forEachIndexed { i, v ->
                             val o = pointOffset(i, v)
@@ -603,14 +719,15 @@ private fun AccuracyTrendChartCard(
                     }
 
                     // Data dots
-                    points.indices.forEach { i ->
+                    val dense = buckets.size > 30
+                    buckets.indices.forEach { i ->
                         val isSel = selectedIndex == i
                         secondaryValues[i]?.let { es ->
                             val o2 = pointOffset(i, es)
-                            drawCircle(RangeColors.SkyInfo, radius = if (isSel) 6.5f else 4.5f, center = o2)
+                            drawCircle(RangeColors.SkyInfo, radius = if (isSel) 6.5f else if (dense) 3f else 4.5f, center = o2)
                         }
                         val o1 = pointOffset(i, primaryValues[i])
-                        drawCircle(primaryColor, radius = if (isSel) 8f else 5.5f, center = o1)
+                        drawCircle(primaryColor, radius = if (isSel) 8f else if (dense) 3.8f else 5.5f, center = o1)
                         if (isSel) {
                             drawCircle(Color.White, radius = 9.5f, center = o1, style = Stroke(width = 2f))
                         }
@@ -623,18 +740,18 @@ private fun AccuracyTrendChartCard(
                 modifier = Modifier.fillMaxWidth().padding(start = 62.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(points.first().sessionDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (points.size > 2) {
-                    Text(points[points.size / 2].sessionDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(buckets.first().shortLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (buckets.size > 2) {
+                    Text(buckets[buckets.size / 2].shortLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (points.size > 1) {
-                    Text(points.last().sessionDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (buckets.size > 1) {
+                    Text(buckets.last().shortLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
-            // Selected point inspector banner
-            val activePt = selectedIndex?.let { points.getOrNull(it) } ?: points.last()
-            val am = activePt.analysis.metrics
+            // Selected bucket / point inspector banner
+            val activeBucket = selectedIndex?.let { buckets.getOrNull(it) } ?: buckets.last()
+            val activePt = activeBucket.representativePoint
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
@@ -647,11 +764,15 @@ private fun AccuracyTrendChartCard(
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "${activePt.sessionDate} • ${activePt.firearmName} @ ${activePt.analysis.distanceYds} yds",
+                            text = if (activeBucket.pointCount > 1) {
+                                "${activeBucket.label} • ${activeBucket.pointCount} ${tr("targets avg", "blancos prom.")}"
+                            } else {
+                                "${activePt.sessionDate} • ${activePt.firearmName} @ ${activePt.analysis.distanceYds} yds"
+                            },
                             style = MaterialTheme.typography.labelLarge
                         )
                         Text(
-                            text = "MR: ${TargetAnalyzer.formatDecimal(am.meanRadiusMoa)} MOA (${TargetAnalyzer.formatDecimal(am.meanRadiusIn)}\") • ES: ${TargetAnalyzer.formatDecimal(am.extremeSpreadMoa)} MOA (${TargetAnalyzer.formatDecimal(am.extremeSpreadIn)}\") • Score: ${TargetAnalyzer.formatDecimal(am.ringScorePercent, 1)}%",
+                            text = "MR: ${TargetAnalyzer.formatDecimal(activeBucket.avgMeanRadiusMoa)} MOA (${TargetAnalyzer.formatDecimal(activeBucket.avgMeanRadiusIn)}\") • ES: ${TargetAnalyzer.formatDecimal(activeBucket.avgExtremeSpreadMoa)} MOA (${TargetAnalyzer.formatDecimal(activeBucket.avgExtremeSpreadIn)}\") • Score: ${TargetAnalyzer.formatDecimal(activeBucket.avgRingScorePercent, 1)}%",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -751,6 +751,167 @@ class DemoRangeRepository(
         updateSyncIndicator()
     }
 
+    /**
+     * Generates [count] deterministic multi-year sessions spanning 4 calendar years (today.year - 3 .. today.year),
+     * including 48 analyzed targets across all 4 years so multi-year Dashboard & Analytics scaling can be
+     * verified locally or in Appium CI without ever touching live Firestore.
+     */
+    fun seedMultiYearBenchmark(count: Int = 200) {
+        if (_firearms.value.isEmpty()) {
+            seedInitialData()
+        }
+        val today = runCatching { LocalDate.parse(todayProvider()) }.getOrElse { LocalDate(2026, 12, 17) }
+        val guns = _firearms.value.ifEmpty {
+            listOf(
+                Firearm(id = "staccato-hd-p4", name = "Staccato HD P4", caliber = "9mm"),
+                Firearm(id = "hk-vp9", name = "HK VP9", caliber = "9mm"),
+                Firearm(id = "sig-p365", name = "Sig Sauer P365", caliber = "9mm")
+            )
+        }
+        val ammoBrands = listOf(
+            Triple("Federal American Eagle", 124, "FMJ"),
+            Triple("Speer Lawman", 124, "FMJ"),
+            Triple("Blazer Brass", 115, "FMJ"),
+            Triple("Federal HST", 147, "JHP")
+        )
+        val rangeNames = listOf("Indoor Tactical Range", "Outdoor Tactical Bay")
+        val targetYears = listOf(today.year, today.year - 1, today.year - 2, today.year - 3)
+        val perYear = (count / targetYears.size).coerceAtLeast(1)
+        val cal = TargetCalibration(centerX = 0.5, centerY = 0.5, radiusNorm = 0.42, aspectRatio = 1.0)
+        val generated = mutableListOf<Session>()
+
+        var globalIdx = 0
+        for ((yearOffset, year) in targetYears.withIndex()) {
+            val maxMonth = if (year == today.year) today.monthNumber else 12
+            val sessionsThisYear = if (yearOffset == targetYears.lastIndex) {
+                (count - generated.size).coerceAtLeast(1)
+            } else {
+                perYear
+            }
+            for (i in 0 until sessionsThisYear) {
+                globalIdx++
+                val month = ((i * maxMonth) / sessionsThisYear).coerceIn(0, maxMonth - 1) + 1
+                val maxDay = when (month) {
+                    2 -> 28
+                    4, 6, 9, 11 -> 30
+                    else -> 31
+                }.let { mDay ->
+                    if (year == today.year && month == today.monthNumber) minOf(mDay, today.dayOfMonth) else mDay
+                }
+                val day = ((i * 7 + yearOffset * 3) % maxDay.coerceAtLeast(1)) + 1
+                val isoDate = "$year-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
+
+                val sessionType = when (globalIdx % 20) {
+                    0, 4, 8, 12, 16 -> SessionType.DRY_FIRE
+                    5, 15 -> SessionType.CLASS
+                    10, 19 -> SessionType.MATCH
+                    else -> SessionType.LIVE_FIRE
+                }
+                val gun = guns[globalIdx % guns.size]
+                val (brand, grain, ammoType) = ammoBrands[globalIdx % ammoBrands.size]
+                val isDry = sessionType == SessionType.DRY_FIRE
+                val rounds = if (isDry) 0 else listOf(100, 150, 200, 250)[globalIdx % 4]
+                val durationMin = if (isDry) listOf(15, 20, 30)[globalIdx % 3] else listOf(45, 60, 75, 90)[globalIdx % 4]
+                val location = if (isDry) RangeLocation.HOME_RANGE_NAME else rangeNames[globalIdx % rangeNames.size]
+                val isNeedle = (year == today.year - 2 && i == sessionsThisYear / 2)
+                val notes = if (isNeedle) {
+                    "Night Vision Clinic — Low-light bill drills with Federal HST 147gr"
+                } else {
+                    when (sessionType) {
+                        SessionType.DRY_FIRE -> "Dry-fire draw & trigger press block #$globalIdx ($year)"
+                        SessionType.CLASS -> "Defensive pistol clinic #$globalIdx — cadence & reloads"
+                        SessionType.MATCH -> "Club USPSA stage practice #$globalIdx — transitions"
+                        SessionType.LIVE_FIRE -> "Live-fire group & recoil control #$globalIdx ($brand ${grain}gr)"
+                    }
+                }
+                val drillName = when (sessionType) {
+                    SessionType.DRY_FIRE -> "1.5s Concealed Draw Par"
+                    SessionType.CLASS -> "Dot Torture @ 7yd"
+                    SessionType.MATCH -> "Bill Drill (6 rds @ 7yd)"
+                    SessionType.LIVE_FIRE -> "15-Yard Slow Fire Group"
+                }
+
+                // Attach 12 analyzed targets per year (48 total > 40-pt threshold for Monthly Avg chart bucketing)
+                val photos = if (!isDry && i % 4 == 0) {
+                    val spreadScale = 0.75 + (yearOffset * 0.22) // Tighter groups in newer years
+                    val baseOffsets = listOf(
+                        -0.45 * spreadScale to -0.25 * spreadScale,
+                        0.35 * spreadScale to 0.40 * spreadScale,
+                        -0.20 * spreadScale to 0.50 * spreadScale,
+                        0.40 * spreadScale to -0.35 * spreadScale,
+                        -0.10 * spreadScale to 0.15 * spreadScale
+                    )
+                    val markers = baseOffsets.map { (dx, dy) ->
+                        val (nx, ny) = TargetAnalyzer.toNormalized(dx, dy, cal, 12.0)
+                        ShotMarker(nx, ny)
+                    }
+                    val distanceYds = listOf(10, 15, 25)[globalIdx % 3]
+                    val analysis = TargetAnalyzer.analyze(
+                        preset = TargetPreset.SPLATTERBURST_12,
+                        targetDiameterIn = 12.0,
+                        distanceYds = distanceYds,
+                        calibration = cal,
+                        rawShots = markers,
+                        opticClickMoa = 1.0
+                    )
+                    listOf(
+                        SessionPhoto(
+                            photoId = "bench-photo-$globalIdx",
+                            storagePath = "users/demo-shooter/sessions/bench-$globalIdx/target.webp",
+                            firearmId = gun.id,
+                            distanceYds = distanceYds,
+                            caption = "${gun.name} @ ${distanceYds}yd ($year)",
+                            uploadStatus = PhotoUploadStatus.UPLOADED,
+                            analysis = analysis
+                        )
+                    )
+                } else {
+                    emptyList()
+                }
+
+                generated += Session(
+                    id = "bench-session-$globalIdx",
+                    sessionDate = isoDate,
+                    sessionType = sessionType,
+                    location = location,
+                    rangeId = if (isDry) RangeLocation.HOME_RANGE_ID else null,
+                    durationMinutes = durationMin,
+                    totalRounds = rounds,
+                    firearmIds = listOf(gun.id),
+                    firearmEntries = listOf(
+                        FirearmEntry(
+                            firearmId = gun.id,
+                            firearmNameSnapshot = gun.name,
+                            roundsFired = rounds,
+                            ammoBrand = if (isDry) null else brand,
+                            ammoGrain = if (isDry) null else grain,
+                            ammoType = if (isDry) null else ammoType,
+                            drills = listOf(
+                                DrillEntry(
+                                    name = drillName,
+                                    distanceYds = if (isDry) 5 else 15,
+                                    scoreOrNotes = if (isNeedle) "Clean A-zone hits" else "Consistent cadence"
+                                )
+                            )
+                        )
+                    ),
+                    notes = notes,
+                    photos = photos,
+                    createdAt = "${isoDate}T18:00:00Z",
+                    updatedAt = "${isoDate}T18:00:00Z"
+                )
+            }
+        }
+
+        _sessions.update { existing ->
+            val nonBenchmark = existing.filterNot { it.id.startsWith("bench-session-") }
+            (nonBenchmark + generated).sortedWith(
+                compareByDescending<Session> { it.sessionDate }.thenByDescending { it.id }
+            )
+        }
+        updateSyncIndicator()
+    }
+
     override fun toggleSimulatedOffline() {
         simulatedOffline = !simulatedOffline
         if (!simulatedOffline) {

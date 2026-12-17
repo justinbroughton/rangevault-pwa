@@ -33,9 +33,19 @@ object TestTags {
 
     // Dashboard & Session Detail
     const val DASH_DRY_FIRE_TIMER_BTN = "rv_dash_dry_fire_timer_btn"
+    const val DASH_SESSIONS_HEADER = "rv_dash_sessions_header"
+    const val DASH_YEAR_ALL = "rv_dash_year_all"
+    const val DASH_SEARCH_INPUT = "rv_dash_search_input"
+    const val DASH_SEARCH_CLEAR_BTN = "rv_dash_search_clear_btn"
+    const val DASH_FILTER_SUMMARY = "rv_dash_filter_summary"
+    const val DASH_LOAD_MORE_BTN = "rv_dash_load_more_btn"
+    const val DASH_SHOW_ALL_BTN = "rv_dash_show_all_btn"
     const val SESSION_DETAIL_EDIT_BTN = "rv_session_detail_edit_btn"
     const val SESSION_DETAIL_DELETE_BTN = "rv_session_detail_delete_btn"
     const val SESSION_DETAIL_CLOSE_BTN = "rv_session_detail_close_btn"
+
+    fun dashYearChip(year: Int): String = "rv_dash_year_$year"
+    fun dashMonthHeader(monthKey: String): String = "rv_dash_month_$monthKey"
 
     // Analytics
     const val ANALYTICS_HEADER = "rv_analytics_header"
@@ -44,6 +54,10 @@ object TestTags {
     const val ANALYTICS_METRIC_SCORE = "rv_analytics_metric_score"
     const val ANALYTICS_KPI_STRIP = "rv_analytics_kpi_strip"
     const val ANALYTICS_POI_CARD = "rv_analytics_poi_card"
+    const val ANALYTICS_BUCKET_TOGGLE = "rv_analytics_bucket_toggle"
+    const val ANALYTICS_LOAD_MORE_BTN = "rv_analytics_load_more_btn"
+
+    fun analyticsYearChip(year: Int): String = "rv_analytics_year_$year"
 
     // Snackbar / Undo Toast
     const val SNACKBAR_MESSAGE = "rv_snackbar_message"
@@ -124,7 +138,7 @@ object TestTags {
     const val HAND_RIGHT = "rv_hand_right"
     const val HAND_LEFT = "rv_hand_left"
 
-    // Data / Account / Privacy
+    // Data / Account / Privacy & Demo Benchmark
     const val DATA_PRIVACY_BTN = "rv_data_privacy_btn"
     const val DATA_SUPPORT_BTN = "rv_data_support_btn"
     const val DATA_DELETE_ACCOUNT_BTN = "rv_data_delete_account_btn"
@@ -132,4 +146,6 @@ object TestTags {
     const val DELETE_CONFIRM_INPUT = "rv_delete_confirm_input"
     const val DELETE_CONFIRM_BTN = "rv_delete_confirm_btn"
     const val DELETE_CANCEL_BTN = "rv_delete_cancel_btn"
+    const val DATA_SEED_200_SESSIONS_BTN = "rv_data_seed_200_sessions_btn"
+    const val DATA_EXIT_SANDBOX_BTN = "rv_data_exit_sandbox_btn"
 }

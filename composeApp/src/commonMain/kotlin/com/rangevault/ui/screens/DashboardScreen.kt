@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,9 +32,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,14 +51,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.ActivityCounts
 import com.rangevault.domain.CleaningHealthStatus
 import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.RoundCountCalculator
+import com.rangevault.domain.SessionHistoryHelper
+import com.rangevault.domain.SessionMonthGroup
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.i18n.LocalIsSpanish
@@ -89,10 +97,66 @@ fun DashboardScreen(
     onOpenDryFireTimer: () -> Unit = {}
 ) {
     val activeFirearms = state.firearms.filter { it.isActive }
-    val filteredSessions = state.sessions.filter { s ->
-        val matchesGun = state.selectedFirearmFilterId == null || state.selectedFirearmFilterId in s.firearmIds
-        val matchesType = state.selectedSessionTypeFilter == null || s.sessionType == state.selectedSessionTypeFilter
-        matchesGun && matchesType
+    val isEs = LocalIsSpanish.current
+    val focusManager = LocalFocusManager.current
+
+    var selectedYear by remember { mutableStateOf<Int?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var visibleLimit by remember { mutableStateOf(30) }
+    var collapsedMonths by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showAllFirearms by remember { mutableStateOf(false) }
+
+    val distinctYears = remember(state.sessions) {
+        SessionHistoryHelper.extractDistinctYears(state.sessions)
+    }
+    val yearCounts = remember(state.sessions) {
+        state.sessions.mapNotNull { SessionHistoryHelper.parseYear(it.sessionDate) }
+            .groupingBy { it }
+            .eachCount()
+    }
+    // Reset selectedYear if data changes (e.g., switching accounts/sandbox) and year no longer exists
+    LaunchedEffect(distinctYears) {
+        if (selectedYear != null && selectedYear !in distinctYears) {
+            selectedYear = null
+        }
+    }
+    // Reset page size whenever active filters change so filtered views always start crisp
+    LaunchedEffect(state.selectedFirearmFilterId, state.selectedSessionTypeFilter, selectedYear, searchQuery) {
+        visibleLimit = 30
+    }
+
+    val filteredSessions = remember(
+        state.sessions,
+        state.selectedFirearmFilterId,
+        state.selectedSessionTypeFilter,
+        selectedYear,
+        searchQuery
+    ) {
+        SessionHistoryHelper.filterSessions(
+            sessions = state.sessions,
+            firearmId = state.selectedFirearmFilterId,
+            sessionType = state.selectedSessionTypeFilter,
+            year = selectedYear,
+            searchQuery = searchQuery
+        )
+    }
+    val hasActiveFilters = state.selectedFirearmFilterId != null ||
+        state.selectedSessionTypeFilter != null ||
+        selectedYear != null ||
+        searchQuery.isNotBlank()
+    val filteredSummary = remember(filteredSessions) {
+        SessionHistoryHelper.summarizeSessions(filteredSessions)
+    }
+    val pagedSessions = remember(filteredSessions, visibleLimit) {
+        filteredSessions.take(visibleLimit)
+    }
+    val monthGroups = remember(pagedSessions) {
+        SessionHistoryHelper.groupByMonth(pagedSessions)
+    }
+    val visibleFirearms = if (showAllFirearms || activeFirearms.size <= 4) {
+        activeFirearms
+    } else {
+        activeFirearms.take(4)
     }
 
     LazyColumn(
@@ -211,7 +275,7 @@ fun DashboardScreen(
                 }
             }
         } else {
-            items(activeFirearms, key = { it.id }) { firearm ->
+            items(visibleFirearms, key = { it.id }) { firearm ->
                 FirearmSummaryCard(
                     firearm = firearm,
                     isSelectedFilter = state.selectedFirearmFilterId == firearm.id,
@@ -221,18 +285,126 @@ fun DashboardScreen(
                     onQuickClean = { onQuickLogCleaning(firearm) }
                 )
             }
+            if (activeFirearms.size > 4) {
+                item(key = "toggle-all-firearms") {
+                    TextButton(
+                        onClick = { showAllFirearms = !showAllFirearms },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (showAllFirearms) {
+                                tr("Show fewer firearms", "Mostrar menos armas")
+                            } else {
+                                tr(
+                                    "Show all ${activeFirearms.size} active firearms (+${activeFirearms.size - 4} more)",
+                                    "Mostrar todas las ${activeFirearms.size} armas activas (+${activeFirearms.size - 4} más)"
+                                )
+                            }
+                        )
+                    }
+                }
+            }
         }
 
-        // Recent Sessions + Filters
-        item {
-            val isEs = LocalIsSpanish.current
+        // Sessions Header, Search, Year & Type Filters
+        item(key = "sessions-filter-bar") {
             Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = tr("Sessions (${filteredSessions.size})", "Sesiones (${filteredSessions.size})"),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = tr("Sessions (${filteredSessions.size})", "Sesiones (${filteredSessions.size})"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.testTag(TestTags.DASH_SESSIONS_HEADER)
+                )
+                if (hasActiveFilters) {
+                    TextButton(
+                        onClick = {
+                            selectedYear = null
+                            searchQuery = ""
+                            onSelectFirearmFilter(null)
+                            onSelectSessionTypeFilter(null)
+                        }
+                    ) {
+                        Text(tr("Clear Filters", "Limpiar filtros"))
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
+
+            // Instant Search Bar (notes, range, firearm, ammo, drills)
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text(
+                        tr(
+                            "Search notes, range, ammo, drill...",
+                            "Buscar notas, campo, munición, ejercicio..."
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = RangeIcons.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                trailingIcon = if (searchQuery.isNotEmpty()) {
+                    {
+                        IconButton(
+                            onClick = { searchQuery = "" },
+                            modifier = Modifier.testTag(TestTags.DASH_SEARCH_CLEAR_BTN)
+                        ) {
+                            Icon(
+                                imageVector = RangeIcons.Close,
+                                contentDescription = tr("Clear search", "Limpiar búsqueda"),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                } else null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().testTag(TestTags.DASH_SEARCH_INPUT)
+            )
+
+            // Year Filter Chips (shown whenever sessions span 2+ years)
+            if (distinctYears.size >= 2) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedYear == null,
+                        onClick = { selectedYear = null },
+                        label = { Text(tr("All", "Todos")) },
+                        modifier = Modifier.testTag(TestTags.DASH_YEAR_ALL)
+                    )
+                    distinctYears.forEach { yr ->
+                        val count = yearCounts[yr] ?: 0
+                        FilterChip(
+                            selected = selectedYear == yr,
+                            onClick = { selectedYear = if (selectedYear == yr) null else yr },
+                            label = { Text("$yr ($count)") },
+                            modifier = Modifier.testTag(TestTags.dashYearChip(yr))
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -273,10 +445,33 @@ fun DashboardScreen(
                     }
                 }
             }
+
+            // Compact Filtered / Selected-Year Rollup Summary Strip
+            if (hasActiveFilters && filteredSessions.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                val scopePrefix = selectedYear?.toString() ?: tr("Filtered", "Filtrado")
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth().testTag(TestTags.DASH_FILTER_SUMMARY)
+                ) {
+                    Text(
+                        text = tr(
+                            "$scopePrefix • ${filteredSummary.sessionCount} sessions • ${formatNumber(filteredSummary.totalRounds)} rds • ${filteredSummary.totalDryFireMinutes} dry-fire min",
+                            "$scopePrefix • ${filteredSummary.sessionCount} sesiones • ${formatNumber(filteredSummary.totalRounds)} disp. • ${filteredSummary.totalDryFireMinutes} min seco"
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
         }
 
         if (filteredSessions.isEmpty()) {
-            item {
+            item(key = "sessions-empty") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -293,8 +488,59 @@ fun DashboardScreen(
                 }
             }
         } else {
-            items(filteredSessions, key = { it.id }) { session ->
-                SessionListCard(session = session, onClick = { onSessionClick(session) })
+            monthGroups.forEach { group ->
+                val isCollapsed = group.monthKey in collapsedMonths
+                item(key = "month-hdr-${group.monthKey}") {
+                    MonthSectionHeader(
+                        group = group,
+                        isCollapsed = isCollapsed,
+                        isEs = isEs,
+                        onToggle = {
+                            collapsedMonths = if (isCollapsed) {
+                                collapsedMonths - group.monthKey
+                            } else {
+                                collapsedMonths + group.monthKey
+                            }
+                        }
+                    )
+                }
+                if (!isCollapsed) {
+                    items(group.sessions, key = { it.id }) { session ->
+                        SessionListCard(session = session, onClick = { onSessionClick(session) })
+                    }
+                }
+            }
+
+            if (filteredSessions.size > visibleLimit) {
+                val remaining = filteredSessions.size - visibleLimit
+                val step = remaining.coerceAtMost(30)
+                item(key = "sessions-load-more") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = { visibleLimit += 30 },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).testTag(TestTags.DASH_LOAD_MORE_BTN)
+                        ) {
+                            Text(
+                                tr(
+                                    "Load $step more ($remaining remaining)",
+                                    "Cargar $step más ($remaining restantes)"
+                                ),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        TextButton(
+                            onClick = { visibleLimit = filteredSessions.size },
+                            modifier = Modifier.testTag(TestTags.DASH_SHOW_ALL_BTN)
+                        ) {
+                            Text(tr("Show All", "Ver todas"))
+                        }
+                    }
+                }
             }
         }
     }
@@ -952,6 +1198,63 @@ private fun SessionDetailDialog(
             onDismiss = { inspectingPhoto = null },
             onSave = { inspectingPhoto = null }
         )
+    }
+}
+
+@Composable
+private fun MonthSectionHeader(
+    group: SessionMonthGroup,
+    isCollapsed: Boolean,
+    isEs: Boolean,
+    onToggle: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .testTag(TestTags.dashMonthHeader(group.monthKey))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = SessionHistoryHelper.localizedMonthYear(group.year, group.month, isEs),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val metricPart = when {
+                    group.totalRounds > 0 -> "${formatNumber(group.totalRounds)} rds"
+                    group.totalDryFireMinutes > 0 -> "${group.totalDryFireMinutes} min"
+                    else -> ""
+                }
+                val countLabel = if (group.sessions.size == 1) {
+                    tr("1 session", "1 sesión")
+                } else {
+                    tr("${group.sessions.size} sessions", "${group.sessions.size} sesiones")
+                }
+                Text(
+                    text = if (metricPart.isNotEmpty()) "$countLabel • $metricPart" else countLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Icon(
+                    imageVector = if (isCollapsed) RangeIcons.ChevronDown else RangeIcons.ChevronUp,
+                    contentDescription = if (isCollapsed) tr("Expand", "Expandir") else tr("Collapse", "Contraer"),
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 

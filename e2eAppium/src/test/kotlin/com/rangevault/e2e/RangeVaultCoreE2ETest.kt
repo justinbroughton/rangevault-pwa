@@ -29,8 +29,8 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         authPage.ensureSignedIn(config)
         shellPage.openFirearms()
 
-        val ownedName = "E2E Glock 19 $runTag"
-        val rentedName = "E2E Rental P365 $runTag"
+        val ownedName = "A1 E2E Glock 19 $runTag"
+        val rentedName = "A1 E2E Rental P365 $runTag"
 
         firearmsPage.addFirearm(nickname = ownedName, caliber = "9mm", borrowedOrRented = false)
         assertTrue(firearmsPage.hasFirearm(ownedName), "Expected newly added owned firearm '$ownedName' to appear.")
@@ -390,6 +390,98 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         sessionLoggerPage.setNotes(drillSessionNote)
         sessionLoggerPage.tapSave()
         assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+    }
+
+    @Test
+    @Order(11)
+    fun `11 multi-year 200-session history supports year filter, search, month collapse, paging, and analytics bucketing`() {
+        authPage.ensureSignedIn(config)
+        shellPage.openDataSettings()
+
+        // Seed 200 multi-year sessions (2023-2026) + 48 analyzed targets in local Demo/Sandbox memory.
+        // On a live non-developer test account (e.g. local Pixel 9), switch cleanly into Offline Demo Mode
+        // first so live Firestore is never polluted with 200 synthetic sessions.
+        var seeded = dataSettingsPage.seed200MultiYearSessions()
+        if (!seeded && config.authMode != com.rangevault.e2e.config.AuthMode.DEMO) {
+            shellPage.signOut()
+            authPage.tapTag(E2eTags.AUTH_DEMO_BTN)
+            shellPage.waitTag(E2eTags.NAV_DASHBOARD, timeoutSec = 15)
+            shellPage.openDataSettings()
+            seeded = dataSettingsPage.seed200MultiYearSessions()
+        }
+        assertTrue(seeded, "Expected 'Seed 200 Multi-Year Sessions' button to be available in Demo/Developer mode.")
+
+        try {
+            // 1. Dashboard: verify 200+ sessions loaded, progressive paging active, year filter & search work
+            shellPage.openDashboard()
+            val totalCount = shellPage.readDashboardSessionsCount()
+            assertTrue(
+                totalCount >= 200,
+                "Expected Dashboard to report >= 200 sessions after multi-year seeding (got $totalCount)."
+            )
+
+            // Filter by 2024 -> should narrow to 50 sessions and show the selected-year summary strip
+            shellPage.selectDashboardYear(2024)
+            val count2024 = shellPage.readDashboardSessionsCount()
+            assertTrue(
+                count2024 == 50,
+                "Expected 50 sessions when filtered to 2024 (got $count2024)."
+            )
+            assertTrue(
+                shellPage.isTagVisible(E2eTags.DASH_FILTER_SUMMARY, timeoutSec = 5),
+                "Expected selected-year summary strip when 2024 filter is active."
+            )
+
+            // Verify collapsible month header toggles cleanly for December 2024
+            shellPage.toggleDashboardMonthHeader("2024-12")
+            shellPage.toggleDashboardMonthHeader("2024-12")
+
+            // Search inside 2024 for the seeded needle session
+            shellPage.searchDashboardSessions("Night Vision Clinic")
+            val searchCount = shellPage.readDashboardSessionsCount()
+            assertTrue(
+                searchCount == 1,
+                "Expected instant search for 'Night Vision Clinic' to narrow to 1 session (got $searchCount)."
+            )
+            assertTrue(
+                shellPage.isTextVisible("Night Vision Clinic", timeoutSec = 6),
+                "Expected 'Night Vision Clinic' session card to be immediately visible."
+            )
+
+            // Clear search & switch back to All Years -> verify progressive Load More button appears
+            shellPage.clearDashboardSearch()
+            shellPage.selectDashboardAllYears()
+            val restoredTotal = shellPage.readDashboardSessionsCount()
+            assertTrue(
+                restoredTotal >= 200,
+                "Expected >= 200 sessions after clearing filters back to All Years (got $restoredTotal)."
+            )
+
+            // 2. Analytics: verify automatic Monthly Avg bucketing (>40 targets) + 2024 year filter
+            shellPage.openAnalytics()
+            analyticsPage.waitOpen()
+            assertTrue(
+                analyticsPage.isMonthlyBucketToggleVisible(),
+                "Expected Monthly Avg chart bucketing toggle when >40 multi-year targets are loaded."
+            )
+            analyticsPage.toggleMonthlyBucketing()
+            analyticsPage.toggleMonthlyBucketing()
+
+            // Switch Analytics to 2024 and confirm KPI strip stays populated
+            analyticsPage.selectYear(2024)
+            assertTrue(
+                analyticsPage.isKpiStripVisible(),
+                "Expected Analytics KPI strip to remain populated when filtered to 2024."
+            )
+        } finally {
+            // If running on a live developer device (Sandbox was entered), exit Sandbox cleanly
+            if (config.authMode != com.rangevault.e2e.config.AuthMode.DEMO) {
+                runCatching {
+                    shellPage.openDataSettings()
+                    dataSettingsPage.exitSandboxIfActive()
+                }
+            }
+        }
     }
 
     private fun loadTestResource(name: String): java.io.File {

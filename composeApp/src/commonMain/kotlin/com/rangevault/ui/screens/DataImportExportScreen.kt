@@ -80,6 +80,7 @@ fun DataImportExportScreen(
     onOpenUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
     onLaunchEmptySandbox: () -> Unit = {},
     onLaunchSampleSandbox: () -> Unit = {},
+    onSeedMultiYearSessions: () -> Unit = {},
     onResetSandbox: () -> Unit = {},
     onExitSandbox: () -> Unit = {},
     onResetOnboardingTips: () -> Unit = {}
@@ -517,9 +518,10 @@ fun DataImportExportScreen(
             }
         }
 
-        // Developer-Only Testing & Sandbox Tools (never shown to regular users)
-        if (state.user?.isDeveloper == true) {
+        // Developer & Demo-Mode Testing Tools (never shown to regular live users)
+        if (state.user?.isDeveloper == true || state.user?.isDemoMode == true) {
             item {
+                val isDev = state.user?.isDeveloper == true
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -535,7 +537,7 @@ fun DataImportExportScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "Developer Tools",
+                                text = if (isDev) "Developer Tools" else tr("Demo Testing Tools", "Herramientas de demostración"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = RangeColors.TacticalAmber
@@ -546,7 +548,7 @@ fun DataImportExportScreen(
                                 border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.55f))
                             ) {
                                 Text(
-                                    text = "DEV ONLY",
+                                    text = if (isDev) "DEV ONLY" else "LOCAL DEMO",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = RangeColors.TacticalAmber,
@@ -558,8 +560,13 @@ fun DataImportExportScreen(
                         Text(
                             text = if (state.isSandboxMode) {
                                 "You are currently in a temporary local Sandbox. All firearms, ranges, and sessions added here live only in memory and are permanently discarded when you exit."
+                            } else if (isDev) {
+                                "Test onboarding, 50-mile range discovery, or 200 multi-year sessions in an isolated local Sandbox without touching your live Firestore data."
                             } else {
-                                "Test the full new-user onboarding experience (empty firearms/ranges, location permission stepping, and 50-mile nearby range discovery) in an isolated local Sandbox without touching your live Firestore data."
+                                tr(
+                                    "Seed 200 multi-year sessions locally in Demo Mode to test year filters, month grouping, search, and multi-year analytics.",
+                                    "Genera 200 sesiones de varios años en modo demo para probar filtros por año, agrupación mensual, búsqueda y analíticas."
+                                )
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -569,23 +576,43 @@ fun DataImportExportScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            if (state.isSandboxMode) {
-                                Button(onClick = onExitSandbox, shape = RoundedCornerShape(10.dp)) {
-                                    Text("Exit Sandbox (Discard & Return)", fontWeight = FontWeight.Bold)
-                                }
-                                OutlinedButton(onClick = onResetSandbox, shape = RoundedCornerShape(10.dp)) {
-                                    Text("Reset Sandbox to Empty")
-                                }
-                            } else {
-                                Button(onClick = onLaunchEmptySandbox, shape = RoundedCornerShape(10.dp)) {
-                                    Text("Launch New-User Sandbox (Empty)", fontWeight = FontWeight.Bold)
-                                }
-                                OutlinedButton(onClick = onLaunchSampleSandbox, shape = RoundedCornerShape(10.dp)) {
-                                    Text("Launch Sample-Data Sandbox")
+                            if (isDev) {
+                                if (state.isSandboxMode) {
+                                    Button(
+                                        onClick = onExitSandbox,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.testTag(TestTags.DATA_EXIT_SANDBOX_BTN)
+                                    ) {
+                                        Text("Exit Sandbox (Discard & Return)", fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(onClick = onResetSandbox, shape = RoundedCornerShape(10.dp)) {
+                                        Text("Reset Sandbox to Empty")
+                                    }
+                                } else {
+                                    Button(onClick = onLaunchEmptySandbox, shape = RoundedCornerShape(10.dp)) {
+                                        Text("Launch New-User Sandbox (Empty)", fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(onClick = onLaunchSampleSandbox, shape = RoundedCornerShape(10.dp)) {
+                                        Text("Launch Sample-Data Sandbox")
+                                    }
                                 }
                             }
-                            OutlinedButton(onClick = onResetOnboardingTips, shape = RoundedCornerShape(10.dp)) {
-                                Text("Reset Onboarding Prompts")
+                            OutlinedButton(
+                                onClick = onSeedMultiYearSessions,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.testTag(TestTags.DATA_SEED_200_SESSIONS_BTN)
+                            ) {
+                                Text(
+                                    tr(
+                                        "Seed 200 Multi-Year Sessions",
+                                        "Generar 200 sesiones (4 años)"
+                                    )
+                                )
+                            }
+                            if (isDev) {
+                                OutlinedButton(onClick = onResetOnboardingTips, shape = RoundedCornerShape(10.dp)) {
+                                    Text("Reset Onboarding Prompts")
+                                }
                             }
                         }
                     }

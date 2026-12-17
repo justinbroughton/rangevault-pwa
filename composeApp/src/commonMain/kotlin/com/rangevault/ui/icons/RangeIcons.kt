@@ -333,4 +333,15 @@ object RangeIcons {
             }
         }
     }
+
+    val Search: ImageVector by lazy {
+        icon("Search") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(11f, 4f)
+                arcTo(7f, 7f, 0f, true, true, 10.99f, 4f)
+                close()
+                moveTo(16.2f, 16.2f); lineTo(21f, 21f)
+            }
+        }
+    }
 }

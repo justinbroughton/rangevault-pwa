@@ -535,6 +535,7 @@ fun RangeVaultApp(
                                     onOpenUrl = viewModel::openExternalUrl,
                                     onLaunchEmptySandbox = { viewModel.enterDeveloperSandbox(startEmpty = true) },
                                     onLaunchSampleSandbox = { viewModel.enterDeveloperSandbox(startEmpty = false) },
+                                    onSeedMultiYearSessions = { viewModel.seedMultiYearDemoSessions(200) },
                                     onResetSandbox = viewModel::resetDeveloperSandbox,
                                     onExitSandbox = viewModel::exitDeveloperSandbox,
                                     onResetOnboardingTips = viewModel::resetOnboardingTips

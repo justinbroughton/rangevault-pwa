@@ -103,4 +103,43 @@ class AppShellPage(
         tapTag(E2eTags.TOP_SIGN_OUT_BTN)
         waitTag(E2eTags.AUTH_DEMO_BTN, timeoutSec = 15)
     }
+
+    /** Parses the count from `Sessions (N)` / `Sesiones (N)` on Dashboard. */
+    fun readDashboardSessionsCount(): Int {
+        val el = scrollToTag(E2eTags.DASH_SESSIONS_HEADER, timeoutSec = 10)
+        val txt = listOfNotNull(
+            runCatching { el.text }.getOrNull(),
+            runCatching { el.getAttribute("label") }.getOrNull(),
+            runCatching { el.getAttribute("value") }.getOrNull()
+        ).firstOrNull { it.isNotBlank() }.orEmpty()
+        return Regex("""\((\d+)\)""").find(txt)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+    }
+
+    fun selectDashboardYear(year: Int) {
+        scrollToTag(E2eTags.dashYearChip(year), timeoutSec = 10).click()
+        Thread.sleep(250)
+    }
+
+    fun selectDashboardAllYears() {
+        scrollToTag(E2eTags.DASH_YEAR_ALL, timeoutSec = 10).click()
+        Thread.sleep(250)
+    }
+
+    fun searchDashboardSessions(query: String) {
+        scrollToTag(E2eTags.DASH_SEARCH_INPUT, timeoutSec = 10)
+        typeIntoTag(E2eTags.DASH_SEARCH_INPUT, query)
+        Thread.sleep(300)
+    }
+
+    fun clearDashboardSearch() {
+        if (isTagVisible(E2eTags.DASH_SEARCH_CLEAR_BTN, timeoutSec = 3)) {
+            tapTag(E2eTags.DASH_SEARCH_CLEAR_BTN)
+            Thread.sleep(250)
+        }
+    }
+
+    fun toggleDashboardMonthHeader(monthKey: String) {
+        scrollToTag(E2eTags.dashMonthHeader(monthKey), timeoutSec = 10).click()
+        Thread.sleep(250)
+    }
 }

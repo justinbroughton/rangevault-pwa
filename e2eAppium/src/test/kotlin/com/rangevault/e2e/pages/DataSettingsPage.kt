@@ -24,6 +24,20 @@ class DataSettingsPage(
         waitTag(E2eTags.DATA_SUPPORT_BTN)
     }
 
+    fun seed200MultiYearSessions(): Boolean {
+        val btn = runCatching { scrollToTag(E2eTags.DATA_SEED_200_SESSIONS_BTN, timeoutSec = 10) }.getOrNull()
+            ?: return false
+        btn.click()
+        Thread.sleep(500)
+        return true
+    }
+
+    fun exitSandboxIfActive() {
+        val btn = runCatching { scrollToTag(E2eTags.DATA_EXIT_SANDBOX_BTN, timeoutSec = 4) }.getOrNull()
+        btn?.click()
+        if (btn != null) Thread.sleep(500)
+    }
+
     fun deleteAccountAndConfirm() {
         scrollToTag(E2eTags.DATA_DELETE_ACCOUNT_BTN).click()
         waitTag(E2eTags.DELETE_CONFIRM_CHECKBOX).click()

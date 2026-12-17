@@ -290,6 +290,36 @@ class RangeVaultViewModel(
         enterDeveloperSandbox(startEmpty = true)
     }
 
+    fun seedMultiYearDemoSessions(count: Int = 200) {
+        val current = _uiState.value
+        val demoRepo = repository as? DemoRangeRepository
+        if (demoRepo != null) {
+            demoRepo.seedMultiYearBenchmark(count)
+            _uiState.update {
+                it.copy(
+                    bannerMessage = "Seeded $count multi-year sessions across 4 years (local memory only).",
+                    bannerSeq = it.bannerSeq + 1,
+                    bannerActionLabel = null,
+                    bannerDurationMs = null
+                )
+            }
+            return
+        }
+        // If a developer triggers this from a live account, isolate it in local Sandbox so live Firestore is never touched
+        if (current.user?.isDeveloper == true) {
+            enterDeveloperSandbox(startEmpty = false)
+            (repository as? DemoRangeRepository)?.seedMultiYearBenchmark(count)
+            _uiState.update {
+                it.copy(
+                    bannerMessage = "Sandbox active with $count multi-year sessions (local only — live data untouched).",
+                    bannerSeq = it.bannerSeq + 1,
+                    bannerActionLabel = null,
+                    bannerDurationMs = null
+                )
+            }
+        }
+    }
+
     fun exitDeveloperSandbox() {
         val liveRepo = suspendedLiveRepository
         suspendedLiveRepository = null
