@@ -64,6 +64,8 @@ object TestTags {
     const val ANALYTICS_DRY_FIRE_CHART = "rv_analytics_dry_fire_chart"
     const val ANALYTICS_DRY_FIRE_BUCKET_TOGGLE = "rv_analytics_dry_fire_bucket_toggle"
     const val ANALYTICS_DRY_FIRE_LOAD_MORE_BTN = "rv_analytics_dry_fire_load_more_btn"
+    const val ANALYTICS_DRY_FIRE_FIRST_STRING_CARD = "rv_analytics_df_first_string_card"
+    const val ANALYTICS_DRY_FIRE_EXPANDED_REPS = "rv_analytics_df_expanded_reps"
 
     fun analyticsYearChip(year: Int): String = "rv_analytics_year_$year"
     fun analyticsDryFireDrillChip(drillName: String): String =
@@ -135,6 +137,7 @@ object TestTags {
     const val DRY_FIRE_CLOSE_BTN = "rv_dry_fire_close_btn"
     const val DRY_FIRE_START_BTN = "rv_dry_fire_start_btn"
     const val DRY_FIRE_STOP_REP_BTN = "rv_dry_fire_stop_rep_btn"
+    const val DRY_FIRE_SKIP_REST_BTN = "rv_dry_fire_skip_rest_btn"
     const val DRY_FIRE_END_BTN = "rv_dry_fire_end_btn"
     const val DRY_FIRE_MIC_SWITCH = "rv_dry_fire_mic_switch"
     const val DRY_FIRE_SAFETY_CONFIRM_BTN = "rv_dry_fire_safety_confirm_btn"
@@ -145,8 +148,11 @@ object TestTags {
     const val DRY_FIRE_SAVE_SESSION_BTN = "rv_dry_fire_save_session_btn"
     const val DRY_FIRE_CLOSE_SAVE_BTN = "rv_dry_fire_close_save_btn"
     const val DRY_FIRE_CLOSE_DISCARD_BTN = "rv_dry_fire_close_discard_btn"
+    const val DRY_FIRE_CLOSE_STAY_BTN = "rv_dry_fire_close_stay_btn"
 
     fun dryFireRepChip(index: Int): String = "rv_dry_fire_rep_chip_$index"
+    fun dryFireSavedStringRemove(index: Int): String = "rv_dry_fire_saved_remove_$index"
+    fun dryFireDrillPreset(index: Int): String = "rv_dry_fire_preset_$index"
 
     // Language & Handedness Selectors
     const val LANG_AUTO = "rv_lang_auto"

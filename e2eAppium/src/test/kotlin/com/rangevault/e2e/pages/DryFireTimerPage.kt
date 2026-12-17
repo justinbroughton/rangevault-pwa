@@ -21,7 +21,18 @@ class DryFireTimerPage(
     }
 
     fun tapStart() {
+        if (!isTagVisible(E2eTags.DRY_FIRE_START_BTN, timeoutSec = 1)) {
+            scrollToTop()
+        }
         scrollToTag(E2eTags.DRY_FIRE_START_BTN).click()
+    }
+
+    fun selectDrillPreset(index: Int) {
+        val tag = E2eTags.dryFireDrillPreset(index)
+        scrollToTag(tag, timeoutSec = 10).click()
+        Thread.sleep(250)
+        // Return near the top so timer controls are immediately visible
+        scrollToTop()
     }
 
     fun isSafetyDialogVisible(): Boolean =
@@ -35,7 +46,7 @@ class DryFireTimerPage(
         tapTag(E2eTags.DRY_FIRE_SAFETY_CANCEL_BTN)
     }
 
-    fun waitForRunningAndStopRep() {
+    fun waitForRunningAndStopRep(expectedRepCount: Int = 1) {
         val deadline = System.currentTimeMillis() + 12_000L
         while (System.currentTimeMillis() < deadline) {
             if (isTagVisible(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 1)) {
@@ -43,9 +54,9 @@ class DryFireTimerPage(
                 runCatching { waitTag(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 1).click() }
                 return
             }
-            // If the 1.50s par already auto-completed Rep #1 while Appium was polling, we're done!
-            if (isTextVisible("Completed Reps (1)", timeoutSec = 1) ||
-                isTextVisible("Repeticiones completadas (1)", timeoutSec = 1)
+            // If the 1.50s par already auto-completed this rep while Appium was polling, we're done!
+            if (isTextVisible("Completed Reps ($expectedRepCount)", timeoutSec = 1) ||
+                isTextVisible("Repeticiones completadas ($expectedRepCount)", timeoutSec = 1)
             ) {
                 return
             }
@@ -54,12 +65,19 @@ class DryFireTimerPage(
         // Final attempt / clear failure if neither running nor completed
         runCatching { waitTag(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 2).click() }
             .onFailure {
-                if (!isTextVisible("Completed Reps (", timeoutSec = 1) &&
-                    !isTextVisible("Repeticiones completadas (", timeoutSec = 1)
+                if (!isTextVisible("Completed Reps ($expectedRepCount)", timeoutSec = 1) &&
+                    !isTextVisible("Repeticiones completadas ($expectedRepCount)", timeoutSec = 1)
                 ) {
                     throw it
                 }
             }
+    }
+
+    fun tapSkipRest() {
+        if (isTagVisible(E2eTags.DRY_FIRE_SKIP_REST_BTN, timeoutSec = 3)) {
+            runCatching { waitTag(E2eTags.DRY_FIRE_SKIP_REST_BTN, timeoutSec = 1).click() }
+            Thread.sleep(200)
+        }
     }
 
     fun tapEndString() {
@@ -99,6 +117,26 @@ class DryFireTimerPage(
     fun isSavedStringsCardVisible(): Boolean =
         isTagVisible(E2eTags.DRY_FIRE_SAVED_STRINGS_CARD, timeoutSec = 4) ||
             runCatching { scrollToTag(E2eTags.DRY_FIRE_SAVED_STRINGS_CARD, timeoutSec = 4); true }.getOrDefault(false)
+
+    fun removeSavedStringAt(index: Int) {
+        val tag = E2eTags.dryFireSavedStringRemove(index)
+        val el = if (isTagVisible(tag, timeoutSec = 2)) waitTag(tag, timeoutSec = 4) else scrollToTag(tag, timeoutSec = 8)
+        el.click()
+        Thread.sleep(300)
+    }
+
+    fun isCloseGuardDialogVisible(): Boolean =
+        isTagVisible(E2eTags.DRY_FIRE_CLOSE_SAVE_BTN, timeoutSec = 5) &&
+            isTagVisible(E2eTags.DRY_FIRE_CLOSE_STAY_BTN, timeoutSec = 3)
+
+    fun tapCloseGuardStay() {
+        tapTag(E2eTags.DRY_FIRE_CLOSE_STAY_BTN)
+        Thread.sleep(250)
+    }
+
+    fun tapCloseGuardSaveAndClose() {
+        tapTag(E2eTags.DRY_FIRE_CLOSE_SAVE_BTN)
+    }
 
     fun tapSaveToSession() {
         val btn = if (isTagVisible(E2eTags.DRY_FIRE_SAVE_SESSION_BTN, timeoutSec = 2)) {

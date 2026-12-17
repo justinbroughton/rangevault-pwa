@@ -747,7 +747,7 @@ fun DryFireTimerDialog(
                                     DryFirePhase.REST -> {
                                         Button(
                                             onClick = { phase = DryFirePhase.STANDBY },
-                                            modifier = Modifier.weight(1f).height(48.dp),
+                                            modifier = Modifier.weight(1f).height(48.dp).testTag(TestTags.DRY_FIRE_SKIP_REST_BTN),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
                                             Text(tr("Skip Rest", "Saltar descanso"), fontWeight = FontWeight.Bold)
@@ -926,7 +926,7 @@ fun DryFireTimerDialog(
                                         }
                                         IconButton(
                                             onClick = { savedStrings.removeAt(idx) },
-                                            modifier = Modifier.size(32.dp)
+                                            modifier = Modifier.size(32.dp).testTag(TestTags.dryFireSavedStringRemove(idx))
                                         ) {
                                             Icon(
                                                 imageVector = RangeIcons.Close,
@@ -1134,12 +1134,13 @@ fun DryFireTimerDialog(
                                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                presets.forEach { presetLabel ->
+                                presets.forEachIndexed { idx, presetLabel ->
                                     FilterChip(
                                         selected = drillName == presetLabel,
                                         enabled = editable,
                                         onClick = { drillName = presetLabel },
-                                        label = { Text(presetLabel, maxLines = 1) }
+                                        label = { Text(presetLabel, maxLines = 1) },
+                                        modifier = Modifier.testTag(TestTags.dryFireDrillPreset(idx))
                                     )
                                 }
                             }
@@ -1323,7 +1324,10 @@ fun DryFireTimerDialog(
                     ) {
                         Text(tr("Discard All", "Descartar"))
                     }
-                    TextButton(onClick = { showUnsavedStringsCloseDialog = false }) {
+                    TextButton(
+                        modifier = Modifier.testTag(TestTags.DRY_FIRE_CLOSE_STAY_BTN),
+                        onClick = { showUnsavedStringsCloseDialog = false }
+                    ) {
                         Text(tr("Stay", "Quedarse"))
                     }
                 }

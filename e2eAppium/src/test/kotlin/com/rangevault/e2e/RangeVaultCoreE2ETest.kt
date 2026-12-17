@@ -405,7 +405,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
 
     @Test
     @Order(11)
-    fun `11 dry fire timer supports outlier rep drop, discard string, multi-string save, and dry-fire analytics`() {
+    fun `11 dry fire timer supports outlier rep drop, discard string, multi-string save, close guard, and dry-fire analytics`() {
         authPage.ensureSignedIn(config)
         shellPage.openDashboard()
         shellPage.openDryFireTimerFromDashboard()
@@ -414,54 +414,94 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         // Toggle mic OFF so the test is acoustics-independent
         dryFireTimerPage.toggleMicDetection()
 
-        // 1. Run 1 rep, then drop that single outlier rep chip -> active reps clear cleanly
+        // 1. Run 2 reps in one string, drop Rep #1 outlier chip -> remaining 1 rep stays intact and saves cleanly
         dryFireTimerPage.tapStart()
         if (dryFireTimerPage.isSafetyDialogVisible()) {
             dryFireTimerPage.confirmSafetyDialog()
         }
-        dryFireTimerPage.waitForRunningAndStopRep()
+        dryFireTimerPage.waitForRunningAndStopRep(expectedRepCount = 1)
+        dryFireTimerPage.tapSkipRest()
+        dryFireTimerPage.waitForRunningAndStopRep(expectedRepCount = 2)
         dryFireTimerPage.tapEndString()
+        assertTrue(
+            dryFireTimerPage.isTextVisible("Completed Reps (2)", timeoutSec = 5) ||
+                dryFireTimerPage.isTextVisible("Repeticiones completadas (2)", timeoutSec = 2),
+            "Expected 2 completed reps before dropping outlier rep."
+        )
         dryFireTimerPage.tapRepChip(0)
         assertTrue(
-            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_SAVE_STRING_BTN, timeoutSec = 2),
-            "Expected Save String button to hide after removing the only rep chip."
+            dryFireTimerPage.isTextVisible("Completed Reps (1)", timeoutSec = 5) ||
+                dryFireTimerPage.isTextVisible("Repeticiones completadas (1)", timeoutSec = 2),
+            "Expected 1 remaining rep after dropping the outlier rep chip."
         )
-
-        // 2. Run a bad string and explicitly tap Discard -> timer stays open with zero saved strings
-        dryFireTimerPage.tapStart()
-        dryFireTimerPage.waitForRunningAndStopRep()
-        dryFireTimerPage.tapEndString()
-        dryFireTimerPage.tapDiscardString()
-        assertTrue(
-            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_SAVED_STRINGS_CARD, timeoutSec = 2),
-            "Expected Saved Strings card to remain absent after discarding a string."
-        )
-
-        // 3. Run String #1 -> Save String (stay in timer), then Run String #2 -> Save String -> Finish & Log 2 Strings
-        dryFireTimerPage.tapStart()
-        dryFireTimerPage.waitForRunningAndStopRep()
-        dryFireTimerPage.tapEndString()
+        // Save String #1 (Draw to First Shot, 1 remaining rep) and stay in timer
         dryFireTimerPage.tapSaveString()
         assertTrue(
             dryFireTimerPage.isSavedStringsCardVisible(),
             "Expected Saved Strings (1) card after tapping Save String."
         )
 
+        // 2. Run a bad string and explicitly tap Discard -> Saved Strings count stays at 1
         dryFireTimerPage.tapStart()
-        dryFireTimerPage.waitForRunningAndStopRep()
+        dryFireTimerPage.waitForRunningAndStopRep(expectedRepCount = 1)
+        dryFireTimerPage.tapEndString()
+        dryFireTimerPage.tapDiscardString()
+        assertTrue(
+            dryFireTimerPage.isTextVisible("Saved Strings (1)", timeoutSec = 4) ||
+                dryFireTimerPage.isTextVisible("Series guardadas (1)", timeoutSec = 2),
+            "Expected Saved Strings count to remain 1 after discarding a bad string."
+        )
+
+        // 3. Switch drill preset to #1 ('Reload Drill') -> save String #2 and String #3, then remove String #3 via X icon
+        dryFireTimerPage.selectDrillPreset(1)
+        dryFireTimerPage.tapStart()
+        dryFireTimerPage.waitForRunningAndStopRep(expectedRepCount = 1)
         dryFireTimerPage.tapEndString()
         dryFireTimerPage.tapSaveString()
         assertTrue(
             dryFireTimerPage.isTextVisible("Saved Strings (2)", timeoutSec = 5) ||
                 dryFireTimerPage.isTextVisible("Series guardadas (2)", timeoutSec = 2),
-            "Expected Saved Strings (2) after saving a second string in the same workout."
+            "Expected Saved Strings (2) after saving Reload Drill string."
         )
 
-        // Commit both saved strings to Home dry-fire session
-        dryFireTimerPage.tapSaveToSession()
+        dryFireTimerPage.tapStart()
+        dryFireTimerPage.waitForRunningAndStopRep(expectedRepCount = 1)
+        dryFireTimerPage.tapEndString()
+        dryFireTimerPage.tapSaveString()
+        assertTrue(
+            dryFireTimerPage.isTextVisible("Saved Strings (3)", timeoutSec = 5) ||
+                dryFireTimerPage.isTextVisible("Series guardadas (3)", timeoutSec = 2),
+            "Expected Saved Strings (3) before removing queued string #3."
+        )
+        dryFireTimerPage.removeSavedStringAt(2)
+        assertTrue(
+            dryFireTimerPage.isTextVisible("Saved Strings (2)", timeoutSec = 5) ||
+                dryFireTimerPage.isTextVisible("Series guardadas (2)", timeoutSec = 2),
+            "Expected Saved Strings count to drop back to 2 after removing queued string #3."
+        )
+
+        // 4. Close (X) guard dialog: tapping X with queued strings prompts Save & Close / Discard All / Stay
+        dryFireTimerPage.close()
+        assertTrue(
+            dryFireTimerPage.isCloseGuardDialogVisible(),
+            "Expected Save Saved Strings close-guard dialog when tapping X with queued strings."
+        )
+        dryFireTimerPage.tapCloseGuardStay()
+        assertTrue(
+            dryFireTimerPage.isTextVisible("Saved Strings (2)", timeoutSec = 4) ||
+                dryFireTimerPage.isTextVisible("Series guardadas (2)", timeoutSec = 2),
+            "Expected tapping Stay to keep timer open with Saved Strings (2) intact."
+        )
+        // Tap X again and choose Save & Close to commit both strings (Draw to First Shot + Reload Drill)
+        dryFireTimerPage.close()
+        assertTrue(
+            dryFireTimerPage.isCloseGuardDialogVisible(),
+            "Expected close-guard dialog on second close tap."
+        )
+        dryFireTimerPage.tapCloseGuardSaveAndClose()
         assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
 
-        // 4. Open Analytics -> Dry Fire toggle and verify KPIs, Speed Trend Chart, and Drill filter
+        // 5. Open Analytics -> Dry Fire: verify KPIs, Speed Trend Chart, Reload Drill filter, and expanded per-rep chips
         shellPage.openAnalytics()
         analyticsPage.waitOpen()
         analyticsPage.selectDryFireMode()
@@ -472,6 +512,15 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         assertTrue(
             analyticsPage.isDryFireChartVisible(),
             "Expected Dry-Fire Speed Trend chart in Analytics -> Dry Fire."
+        )
+        analyticsPage.selectDryFireDrill("Reload Drill")
+        assertTrue(
+            analyticsPage.isDryFireKpiStripVisible(),
+            "Expected Dry-Fire KPI strip to remain populated when filtering by Reload Drill."
+        )
+        assertTrue(
+            analyticsPage.expandFirstDryFireStringAndVerifyReps(),
+            "Expected tapping recorded Dry-Fire string card to expand individual rep-time chips."
         )
         analyticsPage.selectDryFireDrill("Draw to First Shot")
         assertTrue(

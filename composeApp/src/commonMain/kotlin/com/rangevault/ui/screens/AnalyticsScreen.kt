@@ -605,9 +605,14 @@ fun AnalyticsScreen(
 
                 items(pagedDryFireStrings, key = { it.id }) { pt ->
                     val expanded = dfExpandedStringId == pt.id
+                    val isFirstString = pagedDryFireStrings.firstOrNull()?.id == pt.id
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(
+                                if (isFirstString) Modifier.testTag(TestTags.ANALYTICS_DRY_FIRE_FIRST_STRING_CARD)
+                                else Modifier
+                            )
                             .clickable { dfExpandedStringId = if (expanded) null else pt.id },
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -666,6 +671,7 @@ fun AnalyticsScreen(
                             if (expanded && pt.repTimesSec.isNotEmpty()) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                                 FlowRow(
+                                    modifier = Modifier.testTag(TestTags.ANALYTICS_DRY_FIRE_EXPANDED_REPS),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {

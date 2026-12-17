@@ -57,6 +57,19 @@ class AnalyticsPage(
         Thread.sleep(250)
     }
 
+    fun expandFirstDryFireStringAndVerifyReps(): Boolean {
+        val card = scrollToTag(E2eTags.ANALYTICS_DRY_FIRE_FIRST_STRING_CARD, timeoutSec = 10)
+        val winHeight = driver.manage().window().size.height
+        if (card.rect.y > (winHeight * 0.72).toInt()) {
+            swipeUpSmall()
+            Thread.sleep(200)
+        }
+        waitTag(E2eTags.ANALYTICS_DRY_FIRE_FIRST_STRING_CARD, timeoutSec = 6).click()
+        Thread.sleep(300)
+        return isTagVisible(E2eTags.ANALYTICS_DRY_FIRE_EXPANDED_REPS, timeoutSec = 4) ||
+            runCatching { scrollToTag(E2eTags.ANALYTICS_DRY_FIRE_EXPANDED_REPS, timeoutSec = 5); true }.getOrDefault(false)
+    }
+
     fun isKpiStripVisible(): Boolean =
         isTextVisible("Best Group PR", timeoutSec = 8) ||
             isTextVisible("Mejor agrupación", timeoutSec = 2)
