@@ -94,8 +94,8 @@ jobs:
 
   ios-e2e:
     name: iOS Simulator Appium E2E
-    # Runs automatically on Sunday nights in cron (saves macOS CI minutes) or anytime manually via workflow_dispatch
-    if: ${{ (github.event_name == 'schedule' && false) || inputs.platforms == 'ios' || inputs.platforms == 'both' }}
+    # Runs nightly alongside Android on schedule, or anytime manually via workflow_dispatch
+    if: ${{ github.event_name == 'schedule' || inputs.platforms == 'ios' || inputs.platforms == 'both' }}
     runs-on: ${{ inputs.ios_runner || 'macos-26' }}
     timeout-minutes: 60
 
