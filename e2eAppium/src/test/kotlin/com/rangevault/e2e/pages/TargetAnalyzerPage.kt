@@ -19,12 +19,20 @@ class TargetAnalyzerPage(
         val el = scrollToTagNative(E2eTags.TARGET_MODE_MARK, timeoutSec = 10)
         val combinedText = buildString {
             append(el.text.orEmpty())
-            if (platform == TargetPlatform.ANDROID) {
-                runCatching {
-                    el.findElements(By.className("android.widget.TextView")).forEach { child ->
-                        append(" ")
-                        append(child.text.orEmpty())
-                    }
+            append(" ")
+            runCatching { append(el.getAttribute("label").orEmpty()) }
+            append(" ")
+            runCatching { append(el.getAttribute("value").orEmpty()) }
+            val childClass = when (platform) {
+                TargetPlatform.ANDROID -> "android.widget.TextView"
+                TargetPlatform.IOS -> "XCUIElementTypeStaticText"
+            }
+            runCatching {
+                el.findElements(By.className(childClass)).forEach { child ->
+                    append(" ")
+                    append(child.text.orEmpty())
+                    append(" ")
+                    runCatching { append(child.getAttribute("label").orEmpty()) }
                 }
             }
         }
@@ -35,7 +43,12 @@ class TargetAnalyzerPage(
         // Fallback: read from "Mark (" or "Marcar (" text node directly
         val fallbackEl = runCatching { waitVisible(byTextContains("Mark ("), timeoutSec = 2) }.getOrNull()
             ?: runCatching { waitVisible(byTextContains("Marcar ("), timeoutSec = 2) }.getOrNull()
-        val fbMatch = fallbackEl?.text?.let { Regex("""\((\d+)\)""").find(it) }
+        val fbText = buildString {
+            append(fallbackEl?.text.orEmpty())
+            append(" ")
+            runCatching { append(fallbackEl?.getAttribute("label").orEmpty()) }
+        }
+        val fbMatch = Regex("""\((\d+)\)""").find(fbText)
         return fbMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
     }
 

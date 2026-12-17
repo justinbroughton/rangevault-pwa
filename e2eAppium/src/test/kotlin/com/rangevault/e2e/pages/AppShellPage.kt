@@ -56,22 +56,47 @@ class AppShellPage(
     fun tapDetailClose() = tapTag(E2eTags.SESSION_DETAIL_CLOSE_BTN)
 
     fun waitSnackbarMessage(timeoutSec: Long = 5): String {
-        val byId = runCatching { waitTag(E2eTags.SNACKBAR_MESSAGE, timeoutSec = 2).text.orEmpty() }
-            .getOrDefault("")
-        if (byId.isNotBlank()) return byId
-        return runCatching { waitVisible(byTextContains("dry fire time"), timeoutSec = timeoutSec).text.orEmpty() }
-            .getOrElse {
-                waitVisible(byTextContains("tiro en seco"), timeoutSec = 2).text.orEmpty()
+        val deadline = System.currentTimeMillis() + (timeoutSec * 1000L)
+        val locators = listOf(
+            byTag(E2eTags.SNACKBAR_MESSAGE),
+            byTextContains("dry fire time"),
+            byTextContains("tiro en seco")
+        )
+        while (System.currentTimeMillis() < deadline) {
+            for (loc in locators) {
+                val el = runCatching { driver.findElements(loc).firstOrNull { it.isDisplayed } }.getOrNull()
+                if (el != null) {
+                    val txt = listOfNotNull(
+                        runCatching { el.text }.getOrNull(),
+                        runCatching { el.getAttribute("label") }.getOrNull(),
+                        runCatching { el.getAttribute("value") }.getOrNull()
+                    ).firstOrNull { it.isNotBlank() }.orEmpty()
+                    if (txt.isNotBlank()) return txt
+                }
             }
+            Thread.sleep(120)
+        }
+        return waitVisible(byTextContains("dry fire time"), timeoutSec = 2).text.orEmpty()
     }
 
     fun tapSnackbarAction(timeoutSec: Long = 4) {
-        if (isTagVisible(E2eTags.SNACKBAR_ACTION_BTN, timeoutSec = 2)) {
-            tapTag(E2eTags.SNACKBAR_ACTION_BTN, timeoutSec)
-        } else {
-            runCatching { tapText("Undo", timeoutSec = timeoutSec) }
-                .onFailure { tapText("Deshacer", timeoutSec = 2) }
+        val deadline = System.currentTimeMillis() + (timeoutSec * 1000L)
+        val locators = listOf(
+            byTag(E2eTags.SNACKBAR_ACTION_BTN),
+            byExactText("Undo"),
+            byExactText("Deshacer")
+        )
+        while (System.currentTimeMillis() < deadline) {
+            for (loc in locators) {
+                val el = runCatching { driver.findElements(loc).firstOrNull { it.isDisplayed } }.getOrNull()
+                if (el != null) {
+                    el.click()
+                    return
+                }
+            }
+            Thread.sleep(100)
         }
+        tapTag(E2eTags.SNACKBAR_ACTION_BTN, timeoutSec = 2)
     }
 
     fun signOut() {

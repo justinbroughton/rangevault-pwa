@@ -76,9 +76,6 @@ class DryFireTimerPage(
             scrollToTag(E2eTags.DRY_FIRE_SAVE_SESSION_BTN, timeoutSec = 10)
         }
         btn.click()
-        if (isTagVisible(E2eTags.DRY_FIRE_SAVE_SESSION_BTN, timeoutSec = 1)) {
-            waitTag(E2eTags.DRY_FIRE_SAVE_SESSION_BTN, timeoutSec = 3).click()
-        }
     }
 
     fun close() {

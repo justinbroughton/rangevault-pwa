@@ -81,6 +81,20 @@ open class BasePage(
                 val el = waitTag(tag, timeoutSec = 6)
                 if (clearFirst) {
                     runCatching { el.clear() }
+                    if (platform == TargetPlatform.IOS) {
+                        val remaining = runCatching {
+                            el.text.orEmpty().ifBlank { el.getAttribute("value").orEmpty() }
+                        }.getOrDefault("")
+                        if (remaining.isNotEmpty()) {
+                            // Tap near the right edge so the caret is at the end, then backspace every character
+                            runCatching {
+                                val r = el.rect
+                                tapAt(r.x + (r.width * 0.85).toInt(), r.y + r.height / 2)
+                                Thread.sleep(100)
+                                el.sendKeys("\u0008".repeat(remaining.length + 4))
+                            }
+                        }
+                    }
                 }
                 el.sendKeys(value)
             }
