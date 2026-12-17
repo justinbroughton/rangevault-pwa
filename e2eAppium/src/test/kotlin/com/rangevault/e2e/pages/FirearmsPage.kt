@@ -32,9 +32,16 @@ class FirearmsPage(
         }
         hideKeyboardSafe()
         tapTag(E2eTags.FIREARM_SAVE_BTN)
-        // Wait for dialog to close, then scroll to verify the newly saved firearm card
+        // Wait for dialog to close cleanly before checking the list
+        val closeDeadline = System.currentTimeMillis() + 6_000L
+        while (System.currentTimeMillis() < closeDeadline && isTagVisible(E2eTags.FIREARM_SAVE_BTN, timeoutSec = 1)) {
+            Thread.sleep(200)
+        }
         waitTag(E2eTags.FIREARM_ADD_BTN, timeoutSec = 12)
-        scrollToText(nickname, timeoutSec = 12)
+        Thread.sleep(300)
+        if (!isTextVisible(nickname, timeoutSec = 2)) {
+            scrollToText(nickname, timeoutSec = 12)
+        }
     }
 
     fun hasFirearm(nickname: String): Boolean =

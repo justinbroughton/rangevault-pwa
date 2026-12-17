@@ -127,8 +127,8 @@ open class BasePage(
         findVisibleNow(locator)?.let { return it }
         // Compose Multiplatform renders into a Skiko canvas on iOS (not a native UIScrollView),
         // so W3C pointer drags work reliably on BOTH Android and iOS.
-        val deadline = System.currentTimeMillis() + (timeoutSec * 1000L).coerceAtLeast(25_000L)
-        val maxSwipes = if (platform == TargetPlatform.ANDROID) 22 else 10
+        val deadline = System.currentTimeMillis() + (timeoutSec * 1000L).coerceAtLeast(30_000L)
+        val maxSwipes = if (platform == TargetPlatform.ANDROID) 22 else 6
         val iosKeyboardUp = platform == TargetPlatform.IOS &&
             runCatching { (driver as? IOSDriver)?.isKeyboardShown == true }.getOrDefault(false)
         val downStart = if (iosKeyboardUp) 0.48 else 0.72
