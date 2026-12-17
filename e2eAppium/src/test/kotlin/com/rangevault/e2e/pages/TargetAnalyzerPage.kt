@@ -14,6 +14,11 @@ class TargetAnalyzerPage(
         waitTag(E2eTags.TARGET_CANVAS, timeoutSec)
     }
 
+    fun waitReadOnlyOpen(timeoutSec: Long = 20) {
+        waitTag(E2eTags.TARGET_CLOSE_BTN, timeoutSec)
+        waitTag(E2eTags.TARGET_CANVAS, timeoutSec)
+    }
+
     /** Parses the current shot count from the `Mark (N)` / `Marcar (N)` chip label. */
     fun readMarkedShotCount(): Int {
         val el = scrollToTagNative(E2eTags.TARGET_MODE_MARK, timeoutSec = 10)

@@ -165,6 +165,7 @@ fun RangeVaultApp(
                         onSetDefaultFirearm = viewModel::setDefaultFirearm,
                         onFinishActiveVisit = viewModel::finishActiveVisit,
                         onSelectHandedness = viewModel::setShooterHandedness,
+                        onLoadPhotoBlob = viewModel::loadPhotoBlob,
                         onShowUndoToast = { msg, undoLabel, onUndo ->
                             viewModel.showBanner(
                                 message = msg,
@@ -489,13 +490,17 @@ fun RangeVaultApp(
                                         )
                                     },
                                     onSelectHandedness = viewModel::setShooterHandedness,
-                                    onOpenDryFireTimer = viewModel::openDryFireTimer
+                                    onOpenDryFireTimer = viewModel::openDryFireTimer,
+                                    onLoadFullHistory = viewModel::loadFullSessionHistory,
+                                    onLoadPhotoBlob = viewModel::loadPhotoBlob
                                 )
 
                                 AppTab.ANALYTICS -> AnalyticsScreen(
                                     state = state,
                                     onOpenNewSession = viewModel::openNewSessionLogger,
-                                    onSelectHandedness = viewModel::setShooterHandedness
+                                    onSelectHandedness = viewModel::setShooterHandedness,
+                                    onLoadFullHistory = viewModel::loadFullSessionHistory,
+                                    onLoadPhotoBlob = viewModel::loadPhotoBlob
                                 )
 
                                 AppTab.RANGES -> RangesScreen(

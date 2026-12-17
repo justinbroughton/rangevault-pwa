@@ -339,7 +339,7 @@ actual object PlatformBridge {
             return
         }
 
-        val collections = listOf("firearms", "ranges", "sessions", "maintenance_logs")
+        val collections = listOf("firearms", "ranges", "sessions", "session_photos", "maintenance_logs")
         val allRefs = mutableListOf<DocumentReference>()
 
         fun commitDeleteChunksAndAuth() {
@@ -970,11 +970,14 @@ actual object PlatformBridge {
         }
     }
 
-    actual fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
+    actual fun subscribeSessions(userId: String, limit: Int, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
         val db = getDb() ?: return {}
-        val reg = db.collection("users").document(userId).collection("sessions")
+        var q: Query = db.collection("users").document(userId).collection("sessions")
             .orderBy("sessionDate", Query.Direction.DESCENDING)
-            .addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
+        if (limit > 0) {
+            q = q.limit(limit.toLong())
+        }
+        val reg = q.addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
                 if (err != null || snap == null) {
                     AndroidHostBridge.runOnMain { onError("Failed to sync sessions.") }
                     return@addSnapshotListener
@@ -984,6 +987,67 @@ actual object PlatformBridge {
                 AndroidHostBridge.runOnMain { onUpdate(arr.toString()) }
             }
         return { reg.remove() }
+    }
+
+    actual fun savePhotoBlob(
+        userId: String,
+        photoId: String,
+        sessionId: String,
+        dataUrl: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val db = getDb() ?: run { onError("Firestore unavailable"); return }
+        if (photoId.isBlank() || dataUrl.isBlank()) {
+            onSuccess()
+            return
+        }
+        val payload = hashMapOf<String, Any>(
+            "sessionId" to sessionId,
+            "dataUrl" to dataUrl,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val task = db.collection("users").document(userId)
+            .collection("session_photos").document(photoId)
+            .set(payload)
+        // Resolve optimistically when offline (Firestore persistent cache queues the write immediately)
+        if (!isOnline()) {
+            AndroidHostBridge.runOnMain { onSuccess() }
+            return
+        }
+        task.addOnSuccessListener { AndroidHostBridge.runOnMain { onSuccess() } }
+            .addOnFailureListener { err -> AndroidHostBridge.runOnMain { onError(err.message ?: "Failed to save target photo.") } }
+    }
+
+    actual fun loadPhotoBlob(
+        userId: String,
+        photoId: String,
+        onLoaded: (String?) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val db = getDb() ?: run { onLoaded(null); return }
+        if (photoId.isBlank()) {
+            onLoaded(null)
+            return
+        }
+        db.collection("users").document(userId)
+            .collection("session_photos").document(photoId)
+            .get()
+            .addOnSuccessListener { snap ->
+                val dataUrl = snap.getString("dataUrl")?.takeIf { it.isNotBlank() }
+                AndroidHostBridge.runOnMain { onLoaded(dataUrl) }
+            }
+            .addOnFailureListener { err ->
+                AndroidHostBridge.runOnMain { onError(err.message ?: "Failed to load target photo.") }
+            }
+    }
+
+    actual fun deletePhotoBlob(userId: String, photoId: String) {
+        val db = getDb() ?: return
+        if (photoId.isBlank()) return
+        db.collection("users").document(userId)
+            .collection("session_photos").document(photoId)
+            .delete()
     }
 
     actual fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {

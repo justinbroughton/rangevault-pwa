@@ -45,8 +45,24 @@ interface IosNativeHost {
 
     fun subscribeFirearms(userId: String, onUpdateJson: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeRanges(userId: String, onUpdateJson: (String) -> Unit, onError: (String) -> Unit): () -> Unit
-    fun subscribeSessions(userId: String, onUpdateJson: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun subscribeSessions(userId: String, limitCount: Int, onUpdateJson: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeMaintenanceLogs(userId: String, onUpdateJson: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+
+    fun savePhotoBlob(
+        userId: String,
+        photoId: String,
+        sessionId: String,
+        dataUrl: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+    fun fetchPhotoBlob(
+        userId: String,
+        photoId: String,
+        onLoaded: (String) -> Unit,
+        onError: (String) -> Unit
+    )
+    fun removePhotoBlob(userId: String, photoId: String)
 
     fun saveRange(userId: String, rangeJson: String, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun deleteRange(userId: String, rangeId: String, onSuccess: () -> Unit, onError: (String) -> Unit)

@@ -114,7 +114,9 @@ private enum class TimeWindow(val days: Int?) {
 fun AnalyticsScreen(
     state: RangeVaultUiState,
     onOpenNewSession: () -> Unit,
-    onSelectHandedness: (ShooterHandedness) -> Unit = {}
+    onSelectHandedness: (ShooterHandedness) -> Unit = {},
+    onLoadFullHistory: () -> Unit = {},
+    onLoadPhotoBlob: (photoId: String, onLoaded: (String?) -> Unit) -> Unit = { _, cb -> cb(null) }
 ) {
     val isEs = LocalIsSpanish.current
     val allPoints = remember(state.sessions, state.firearms) {
@@ -311,6 +313,45 @@ fun AnalyticsScreen(
                             )
                         }
                     }
+
+                    if (state.hasMoreHistory) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = tr(
+                                    "Showing newest ${state.sessions.size} sessions",
+                                    "Mostrando las ${state.sessions.size} sesiones más recientes"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = RangeColors.SkyInfo,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            OutlinedButton(
+                                onClick = onLoadFullHistory,
+                                enabled = !state.isLoadingFullHistory,
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.testTag(TestTags.ANALYTICS_LOAD_FULL_HISTORY_BTN)
+                            ) {
+                                Text(
+                                    text = if (state.isLoadingFullHistory) {
+                                        tr("Loading...", "Cargando...")
+                                    } else {
+                                        tr("Load Full History", "Cargar historial")
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -500,6 +541,7 @@ fun AnalyticsScreen(
             readOnly = true,
             handedness = state.shooterHandedness,
             onSelectHandedness = onSelectHandedness,
+            onLoadPhotoBlob = onLoadPhotoBlob,
             onDismiss = { inspectingPoint = null },
             onSave = { inspectingPoint = null }
         )

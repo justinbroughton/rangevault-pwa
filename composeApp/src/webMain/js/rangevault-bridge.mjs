@@ -23,6 +23,7 @@ import {
   doc,
   query,
   orderBy,
+  limit as fsLimit,
   onSnapshot,
   onSnapshotsInSync,
   writeBatch,
@@ -30,6 +31,8 @@ import {
   serverTimestamp,
   getDoc,
   getDocs,
+  setDoc,
+  deleteDoc,
   updateDoc
 } from "firebase/firestore";
 import {
@@ -1038,9 +1041,12 @@ export function subscribeRanges(userId, onUpdate, onError) {
   );
 }
 
-export function subscribeSessions(userId, onUpdate, onError) {
+export function subscribeSessions(userId, limitCount, onUpdate, onError) {
   if (!fbDb) return () => {};
-  const q = query(collection(fbDb, "users", userId, "sessions"), orderBy("sessionDate", "desc"));
+  const col = collection(fbDb, "users", userId, "sessions");
+  const q = limitCount > 0
+    ? query(col, orderBy("sessionDate", "desc"), fsLimit(limitCount))
+    : query(col, orderBy("sessionDate", "desc"));
   return onSnapshot(
     q,
     { includeMetadataChanges: true },
@@ -1054,6 +1060,34 @@ export function subscribeSessions(userId, onUpdate, onError) {
     },
     () => onError("Failed to sync sessions.")
   );
+}
+
+export function savePhotoBlob(userId, photoId, sessionId, dataUrl, onSuccess, onError) {
+  if (!fbDb) { onError("Firestore unavailable"); return; }
+  if (!photoId || !dataUrl) { onSuccess(); return; }
+  const ref = doc(fbDb, "users", userId, "session_photos", photoId);
+  const p = setDoc(ref, { sessionId, dataUrl, updatedAt: serverTimestamp() });
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    onSuccess();
+    return;
+  }
+  p.then(() => onSuccess()).catch((err) => onError(err?.message || "Failed to save target photo."));
+}
+
+export function loadPhotoBlob(userId, photoId, onLoaded, onError) {
+  if (!fbDb || !photoId) { onLoaded(""); return; }
+  const ref = doc(fbDb, "users", userId, "session_photos", photoId);
+  getDoc(ref)
+    .then((snap) => {
+      const dataUrl = snap.exists() ? (snap.data()?.dataUrl || "") : "";
+      onLoaded(dataUrl);
+    })
+    .catch((err) => onError(err?.message || "Failed to load target photo."));
+}
+
+export function deletePhotoBlob(userId, photoId) {
+  if (!fbDb || !photoId) return;
+  deleteDoc(doc(fbDb, "users", userId, "session_photos", photoId)).catch(() => {});
 }
 
 export function subscribeMaintenanceLogs(userId, onUpdate, onError) {
@@ -1697,7 +1731,7 @@ export function deleteUserAccount(userId, onSuccess, onError) {
     return;
   }
   const user = fbAuth.currentUser;
-  const subcollections = ["firearms", "ranges", "sessions", "maintenance_logs"];
+  const subcollections = ["firearms", "ranges", "sessions", "session_photos", "maintenance_logs"];
 
   (async () => {
     try {

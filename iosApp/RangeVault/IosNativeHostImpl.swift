@@ -535,7 +535,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
             DispatchQueue.main.async { onError("No active signed-in account found.") }
             return
         }
-        let collections = ["firearms", "ranges", "sessions", "maintenance_logs"]
+        let collections = ["firearms", "ranges", "sessions", "session_photos", "maintenance_logs"]
         var allRefs: [DocumentReference] = []
         let group = DispatchGroup()
         let lock = NSLock()
@@ -963,11 +963,14 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
         return { reg.remove() }
     }
 
-    func subscribeSessions(userId: String, onUpdateJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) -> () -> Void {
+    func subscribeSessions(userId: String, limitCount: Int32, onUpdateJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) -> () -> Void {
         guard let db = getDb() else { return {} }
-        let reg = db.collection("users").document(userId).collection("sessions")
+        var q: Query = db.collection("users").document(userId).collection("sessions")
             .order(by: "sessionDate", descending: true)
-            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snap, err in
+        if limitCount > 0 {
+            q = q.limit(to: Int(limitCount))
+        }
+        let reg = q.addSnapshotListener(includeMetadataChanges: true) { [weak self] snap, err in
                 guard let self else { return }
                 if err != nil || snap == nil {
                     DispatchQueue.main.async { onError("Failed to sync sessions.") }
@@ -979,6 +982,65 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
                 DispatchQueue.main.async { onUpdateJson(json) }
             }
         return { reg.remove() }
+    }
+
+    func savePhotoBlob(userId: String, photoId: String, sessionId: String, dataUrl: String, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        if photoId.isEmpty || dataUrl.isEmpty {
+            DispatchQueue.main.async { onSuccess() }
+            return
+        }
+        let payload: [String: Any] = [
+            "sessionId": sessionId,
+            "dataUrl": dataUrl,
+            "updatedAt": FieldValue.serverTimestamp()
+        ]
+        let ref = db.collection("users").document(userId)
+            .collection("session_photos").document(photoId)
+        if !isOnline() {
+            ref.setData(payload)
+            DispatchQueue.main.async { onSuccess() }
+            return
+        }
+        ref.setData(payload) { err in
+            DispatchQueue.main.async {
+                if let err = err {
+                    onError(err.localizedDescription)
+                } else {
+                    onSuccess()
+                }
+            }
+        }
+    }
+
+    func fetchPhotoBlob(userId: String, photoId: String, onLoaded: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
+        guard let db = getDb() else {
+            DispatchQueue.main.async { onLoaded("") }
+            return
+        }
+        if photoId.isEmpty {
+            DispatchQueue.main.async { onLoaded("") }
+            return
+        }
+        db.collection("users").document(userId)
+            .collection("session_photos").document(photoId)
+            .getDocument { snap, err in
+                DispatchQueue.main.async {
+                    if let err = err {
+                        onError(err.localizedDescription)
+                    } else {
+                        let dataUrl = (snap?.data()?["dataUrl"] as? String) ?? ""
+                        onLoaded(dataUrl)
+                    }
+                }
+            }
+    }
+
+    func removePhotoBlob(userId: String, photoId: String) {
+        guard let db = getDb(), !photoId.isEmpty else { return }
+        db.collection("users").document(userId)
+            .collection("session_photos").document(photoId)
+            .delete()
     }
 
     func subscribeMaintenanceLogs(userId: String, onUpdateJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) -> () -> Void {

@@ -291,8 +291,34 @@ actual object PlatformBridge {
         return host()?.subscribeRanges(userId, onUpdate, onError) ?: {}
     }
 
-    actual fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
-        return host()?.subscribeSessions(userId, onUpdate, onError) ?: {}
+    actual fun subscribeSessions(userId: String, limit: Int, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
+        return host()?.subscribeSessions(userId, limit, onUpdate, onError) ?: {}
+    }
+
+    actual fun savePhotoBlob(
+        userId: String,
+        photoId: String,
+        sessionId: String,
+        dataUrl: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val h = host() ?: run { onError("Firestore unavailable"); return }
+        h.savePhotoBlob(userId, photoId, sessionId, dataUrl, onSuccess, onError)
+    }
+
+    actual fun loadPhotoBlob(
+        userId: String,
+        photoId: String,
+        onLoaded: (String?) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val h = host() ?: run { onLoaded(null); return }
+        h.fetchPhotoBlob(userId, photoId, { raw -> onLoaded(raw.ifBlank { null }) }, onError)
+    }
+
+    actual fun deletePhotoBlob(userId: String, photoId: String) {
+        host()?.removePhotoBlob(userId, photoId)
     }
 
     actual fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {

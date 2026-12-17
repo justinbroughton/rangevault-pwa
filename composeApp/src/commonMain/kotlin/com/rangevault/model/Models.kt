@@ -249,6 +249,7 @@ data class SessionPhoto(
     val caption: String? = null,
     val uploadStatus: PhotoUploadStatus = PhotoUploadStatus.PENDING_OFFLINE,
     val thumbnailDataUrl: String? = null,
+    val hasPhotoBlob: Boolean = false,
     val analysis: TargetAnalysis? = null,
     @Transient
     val localPreviewUrl: String? = null

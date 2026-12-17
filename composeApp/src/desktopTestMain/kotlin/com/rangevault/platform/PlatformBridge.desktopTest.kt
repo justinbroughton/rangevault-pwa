@@ -73,8 +73,23 @@ actual object PlatformBridge {
 
     actual fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
     actual fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
-    actual fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
+    actual fun subscribeSessions(userId: String, limit: Int, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
     actual fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
+    actual fun savePhotoBlob(
+        userId: String,
+        photoId: String,
+        sessionId: String,
+        dataUrl: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = onSuccess()
+    actual fun loadPhotoBlob(
+        userId: String,
+        photoId: String,
+        onLoaded: (String?) -> Unit,
+        onError: (String) -> Unit
+    ) = onLoaded(null)
+    actual fun deletePhotoBlob(userId: String, photoId: String) {}
 
     actual fun saveRange(
         userId: String,

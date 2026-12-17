@@ -29,6 +29,8 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 
+const val INITIAL_SESSION_WINDOW = 150
+
 interface RangeRepository {
     val user: StateFlow<UserProfile?>
     val firearms: StateFlow<List<Firearm>>
@@ -37,9 +39,15 @@ interface RangeRepository {
     val maintenanceLogs: StateFlow<List<MaintenanceLog>>
     val syncStatus: StateFlow<SyncStatus>
     val hasLoadedInitialData: StateFlow<Boolean>
+    val hasMoreHistory: StateFlow<Boolean>
+    val isLoadingFullHistory: StateFlow<Boolean>
 
     fun start()
     fun stop()
+    fun loadFullSessionHistory() {}
+    fun loadPhotoBlob(photoId: String, onLoaded: (String?) -> Unit) {
+        onLoaded(null)
+    }
 
     suspend fun saveFirearm(firearm: Firearm): Result<Firearm>
     suspend fun setDefaultFirearm(firearmId: String): Result<Unit>
@@ -106,8 +114,38 @@ class DemoRangeRepository(
     private val _hasLoadedInitialData = MutableStateFlow(true)
     override val hasLoadedInitialData: StateFlow<Boolean> = _hasLoadedInitialData.asStateFlow()
 
+    private val _hasMoreHistory = MutableStateFlow(false)
+    override val hasMoreHistory: StateFlow<Boolean> = _hasMoreHistory.asStateFlow()
+
+    private val _isLoadingFullHistory = MutableStateFlow(false)
+    override val isLoadingFullHistory: StateFlow<Boolean> = _isLoadingFullHistory.asStateFlow()
+
+    private var allSessions: List<Session> = emptyList()
+    private var currentSessionLimit: Int = INITIAL_SESSION_WINDOW
+    private val demoPhotoBlobs = mutableMapOf<String, String>()
     private var simulatedOffline = false
     private var queuedWrites = 0
+
+    private fun publishSessionsWindow() {
+        allSessions = allSessions.sortedWith(
+            compareByDescending<Session> { it.sessionDate }
+                .thenByDescending { it.createdAt ?: it.updatedAt ?: "9999" }
+                .thenByDescending { it.id }
+        )
+        val hasMore = currentSessionLimit > 0 && allSessions.size > currentSessionLimit
+        _sessions.value = if (hasMore) allSessions.take(currentSessionLimit) else allSessions
+        _hasMoreHistory.value = hasMore
+    }
+
+    override fun loadFullSessionHistory() {
+        currentSessionLimit = 0
+        _isLoadingFullHistory.value = false
+        publishSessionsWindow()
+    }
+
+    override fun loadPhotoBlob(photoId: String, onLoaded: (String?) -> Unit) {
+        onLoaded(demoPhotoBlobs[photoId])
+    }
 
     init {
         if (startEmpty) {
@@ -506,7 +544,8 @@ class DemoRangeRepository(
 
         _firearms.value = initialFirearms
         _ranges.value = initialRanges
-        _sessions.value = initialSessions
+        allSessions = initialSessions
+        publishSessionsWindow()
         _maintenanceLogs.value = initialLogs
     }
 
@@ -613,15 +652,14 @@ class DemoRangeRepository(
             (filtered + saved).sortedWith(compareByDescending<RangeLocation> { it.isHome }.thenBy { it.name.lowercase() })
         }
         if (!saved.isHome) {
-            _sessions.update { list ->
-                list.map { s ->
-                    if (RangeLocationUtils.sessionMatchesRange(s, saved, previousName = existing?.name) &&
-                        (s.rangeId != saved.id || s.location != saved.name)
-                    ) {
-                        s.copy(rangeId = saved.id, location = saved.name, updatedAt = now)
-                    } else s
-                }
+            allSessions = allSessions.map { s ->
+                if (RangeLocationUtils.sessionMatchesRange(s, saved, previousName = existing?.name) &&
+                    (s.rangeId != saved.id || s.location != saved.name)
+                ) {
+                    s.copy(rangeId = saved.id, location = saved.name, updatedAt = now)
+                } else s
             }
+            publishSessionsWindow()
         }
         recordWriteActivity()
         saved
@@ -636,7 +674,7 @@ class DemoRangeRepository(
     }
 
     override suspend fun finishActiveVisit(sessionId: String): Result<Session> = runCatching {
-        val existing = _sessions.value.find { it.id == sessionId }
+        val existing = allSessions.find { it.id == sessionId }
             ?: throw IllegalArgumentException("Active session not found.")
         val now = PlatformBridge.nowIsoTimestamp()
         val elapsed = RangeLocationUtils.computeElapsedMinutes(existing.startedAt, now)
@@ -646,10 +684,8 @@ class DemoRangeRepository(
             isActiveVisit = false,
             updatedAt = now
         )
-        _sessions.update { list ->
-            val filtered = list.filterNot { it.id == finished.id }
-            (filtered + finished).sortedByDescending { it.sessionDate }
-        }
+        allSessions = allSessions.filterNot { it.id == finished.id } + finished
+        publishSessionsWindow()
         recordWriteActivity()
         finished
     }
@@ -657,9 +693,25 @@ class DemoRangeRepository(
     override suspend fun saveSession(session: Session): Result<Session> = runCatching {
         val now = PlatformBridge.nowIsoTimestamp()
         val normalized = RoundCountCalculator.normalizeSession(session)
-        val existing = _sessions.value.find { it.id == normalized.id && normalized.id.isNotBlank() }
+        val existing = allSessions.find { it.id == normalized.id && normalized.id.isNotBlank() }
+        val resolvedId = normalized.id.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
+        val strippedPhotos = normalized.photos.map { photo ->
+            val inlineBlob = photo.thumbnailDataUrl?.takeIf { it.isNotBlank() }
+                ?: photo.localPreviewUrl?.takeIf { it.isNotBlank() }
+            if (inlineBlob != null) {
+                demoPhotoBlobs[photo.photoId] = inlineBlob
+                photo.copy(
+                    thumbnailDataUrl = null,
+                    localPreviewUrl = null,
+                    hasPhotoBlob = true
+                )
+            } else {
+                photo
+            }
+        }
         val finalSession = normalized.copy(
-            id = normalized.id.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" },
+            id = resolvedId,
+            photos = strippedPhotos,
             createdAt = existing?.createdAt ?: now,
             updatedAt = now
         )
@@ -667,24 +719,31 @@ class DemoRangeRepository(
         val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, finalSession)
         applyFirearmDeltas(deltas)
 
-        _sessions.update { list ->
-            val filtered = list.filterNot { it.id == finalSession.id }
-            (filtered + finalSession).sortedByDescending { it.sessionDate }
+        val keptPhotoIds = finalSession.photos.map { it.photoId }.toSet()
+        existing?.photos.orEmpty().forEach { oldPhoto ->
+            if (oldPhoto.photoId !in keptPhotoIds) {
+                demoPhotoBlobs.remove(oldPhoto.photoId)
+            }
         }
+
+        allSessions = allSessions.filterNot { it.id == finalSession.id } + finalSession
+        publishSessionsWindow()
         recordWriteActivity()
         finalSession
     }
 
     override suspend fun deleteSession(sessionId: String): Result<Unit> = runCatching {
-        val existing = _sessions.value.find { it.id == sessionId } ?: return@runCatching
+        val existing = allSessions.find { it.id == sessionId } ?: return@runCatching
         val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, null)
         applyFirearmDeltas(deltas)
 
         existing.photos.forEach { photo ->
+            demoPhotoBlobs.remove(photo.photoId)
             PlatformBridge.deletePendingPhoto(photo.photoId)
         }
 
-        _sessions.update { list -> list.filterNot { it.id == sessionId } }
+        allSessions = allSessions.filterNot { it.id == sessionId }
+        publishSessionsWindow()
         recordWriteActivity()
     }
 
@@ -724,9 +783,8 @@ class DemoRangeRepository(
                 }
             }
             if (chunk.sessionsToCreate.isNotEmpty()) {
-                _sessions.update { existing ->
-                    (existing + chunk.sessionsToCreate).sortedByDescending { it.sessionDate }
-                }
+                allSessions = allSessions + chunk.sessionsToCreate
+                publishSessionsWindow()
                 totalImported += chunk.sessionsToCreate.size
             }
             applyFirearmDeltas(chunk.roundIncrements)
@@ -736,18 +794,17 @@ class DemoRangeRepository(
     }
 
     override suspend fun markPhotoUploaded(sessionId: String, photoId: String, downloadUrl: String) {
-        _sessions.update { list ->
-            list.map { s ->
-                if (s.id != sessionId) s
-                else s.copy(
-                    photos = s.photos.map { p ->
-                        if (p.photoId == photoId) {
-                            p.copy(downloadUrl = downloadUrl, uploadStatus = PhotoUploadStatus.UPLOADED)
-                        } else p
-                    }
-                )
-            }
+        allSessions = allSessions.map { s ->
+            if (s.id != sessionId) s
+            else s.copy(
+                photos = s.photos.map { p ->
+                    if (p.photoId == photoId) {
+                        p.copy(downloadUrl = downloadUrl, uploadStatus = PhotoUploadStatus.UPLOADED)
+                    } else p
+                }
+            )
         }
+        publishSessionsWindow()
         updateSyncIndicator()
     }
 
@@ -903,12 +960,10 @@ class DemoRangeRepository(
             }
         }
 
-        _sessions.update { existing ->
-            val nonBenchmark = existing.filterNot { it.id.startsWith("bench-session-") }
-            (nonBenchmark + generated).sortedWith(
-                compareByDescending<Session> { it.sessionDate }.thenByDescending { it.id }
-            )
-        }
+        val nonBenchmark = allSessions.filterNot { it.id.startsWith("bench-session-") }
+        currentSessionLimit = INITIAL_SESSION_WINDOW
+        allSessions = nonBenchmark + generated
+        publishSessionsWindow()
         updateSyncIndicator()
     }
 
@@ -924,19 +979,18 @@ class DemoRangeRepository(
     override fun flushOfflineQueue() {
         queuedWrites = 0
         // Mark any PENDING_OFFLINE demo photos as UPLOADED when going back online
-        _sessions.update { list ->
-            list.map { s ->
-                if (s.photos.any { it.uploadStatus == PhotoUploadStatus.PENDING_OFFLINE }) {
-                    s.copy(
-                        photos = s.photos.map { p ->
-                            if (p.uploadStatus == PhotoUploadStatus.PENDING_OFFLINE) {
-                                p.copy(uploadStatus = PhotoUploadStatus.UPLOADED, downloadUrl = p.localPreviewUrl ?: p.downloadUrl)
-                            } else p
-                        }
-                    )
-                } else s
-            }
+        allSessions = allSessions.map { s ->
+            if (s.photos.any { it.uploadStatus == PhotoUploadStatus.PENDING_OFFLINE }) {
+                s.copy(
+                    photos = s.photos.map { p ->
+                        if (p.uploadStatus == PhotoUploadStatus.PENDING_OFFLINE) {
+                            p.copy(uploadStatus = PhotoUploadStatus.UPLOADED, downloadUrl = p.localPreviewUrl ?: p.downloadUrl)
+                        } else p
+                    }
+                )
+            } else s
         }
+        publishSessionsWindow()
         updateSyncIndicator()
     }
 

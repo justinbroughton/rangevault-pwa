@@ -1094,7 +1094,7 @@ private fun NearbyRangesDiscoveryCard(
                 else -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -1103,16 +1103,22 @@ private fun NearbyRangesDiscoveryCard(
                                 "Marca los campos donde disparas (${results.size} encontrados):"
                             ),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
                         )
                         if (results.size > 1) {
                             val allSelected = selectedKeys.size == results.size
                             TextButton(
                                 onClick = {
                                     selectedKeys = if (allSelected) emptySet() else results.map(::keyFor).toSet()
-                                }
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                             ) {
-                                Text(if (allSelected) tr("Clear All", "Quitar todos") else tr("Select All", "Seleccionar todos"))
+                                Text(
+                                    text = if (allSelected) tr("Clear All", "Quitar todos") else tr("Select All", "Seleccionar todos"),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
                     }

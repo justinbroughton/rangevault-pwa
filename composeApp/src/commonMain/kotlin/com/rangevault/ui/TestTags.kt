@@ -40,6 +40,7 @@ object TestTags {
     const val DASH_FILTER_SUMMARY = "rv_dash_filter_summary"
     const val DASH_LOAD_MORE_BTN = "rv_dash_load_more_btn"
     const val DASH_SHOW_ALL_BTN = "rv_dash_show_all_btn"
+    const val DASH_LOAD_FULL_HISTORY_BTN = "rv_dash_load_full_history_btn"
     const val SESSION_DETAIL_EDIT_BTN = "rv_session_detail_edit_btn"
     const val SESSION_DETAIL_DELETE_BTN = "rv_session_detail_delete_btn"
     const val SESSION_DETAIL_CLOSE_BTN = "rv_session_detail_close_btn"
@@ -56,6 +57,7 @@ object TestTags {
     const val ANALYTICS_POI_CARD = "rv_analytics_poi_card"
     const val ANALYTICS_BUCKET_TOGGLE = "rv_analytics_bucket_toggle"
     const val ANALYTICS_LOAD_MORE_BTN = "rv_analytics_load_more_btn"
+    const val ANALYTICS_LOAD_FULL_HISTORY_BTN = "rv_analytics_load_full_history_btn"
 
     fun analyticsYearChip(year: Int): String = "rv_analytics_year_$year"
 

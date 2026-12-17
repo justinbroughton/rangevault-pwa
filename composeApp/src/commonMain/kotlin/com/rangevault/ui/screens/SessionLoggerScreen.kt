@@ -108,6 +108,7 @@ fun SessionLoggerScreen(
     onSetDefaultFirearm: (String) -> Unit = {},
     onFinishActiveVisit: (String) -> Unit = {},
     onSelectHandedness: (ShooterHandedness) -> Unit = {},
+    onLoadPhotoBlob: (photoId: String, onLoaded: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
     onShowUndoToast: (message: String, undoLabel: String, onUndo: () -> Unit) -> Unit = { _, _, _ -> }
 ) {
     val isEs = LocalIsSpanish.current
@@ -951,6 +952,7 @@ fun SessionLoggerScreen(
             readOnly = false,
             handedness = state.shooterHandedness,
             onSelectHandedness = onSelectHandedness,
+            onLoadPhotoBlob = onLoadPhotoBlob,
             onDismiss = { analyzingPhotoIndex = null },
             onSave = { updated ->
                 photos[openIdx] = updated

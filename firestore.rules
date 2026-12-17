@@ -88,6 +88,11 @@ service cloud.firestore {
         && isOptionalString(data.notes, 5000);
     }
 
+    function isValidSessionPhotoBlob(data) {
+      return isNonEmptyString(data.sessionId, 128)
+        && isNonEmptyString(data.dataUrl, 900000);
+    }
+
     match /users/{userId} {
       // Deny direct writes to root user doc unless explicitly needed
       allow read: if isOwner(userId);
@@ -106,6 +111,11 @@ service cloud.firestore {
       match /sessions/{sessionId} {
         allow read, delete: if isOwner(userId);
         allow create, update: if isOwner(userId) && isValidSession(request.resource.data);
+      }
+
+      match /session_photos/{photoId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidSessionPhotoBlob(request.resource.data);
       }
 
       match /maintenance_logs/{logId} {

@@ -9,6 +9,14 @@ class FirearmsPage(
 ) : BasePage(driver, platform) {
 
     fun openAddFirearmDialog() {
+        if (!isTagVisible(E2eTags.FIREARM_ADD_BTN, timeoutSec = 1)) {
+            val maxSwipes = if (platform == TargetPlatform.ANDROID) 28 else 10
+            repeat(maxSwipes) {
+                if (isTagVisible(E2eTags.FIREARM_ADD_BTN, timeoutSec = 1)) return@repeat
+                swipeVertical(startRatio = 0.24, endRatio = 0.80, durationMs = 260)
+                Thread.sleep(90)
+            }
+        }
         tapTag(E2eTags.FIREARM_ADD_BTN)
         waitTag(E2eTags.FIREARM_NICKNAME_INPUT)
     }
@@ -19,7 +27,6 @@ class FirearmsPage(
         borrowedOrRented: Boolean = false,
         setAsDefault: Boolean = false
     ) {
-        scrollToTop()
         openAddFirearmDialog()
         typeIntoTag(E2eTags.FIREARM_NICKNAME_INPUT, nickname)
         typeIntoTag(E2eTags.FIREARM_CALIBER_INPUT, caliber)

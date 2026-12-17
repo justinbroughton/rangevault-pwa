@@ -1,17 +1,31 @@
 package com.rangevault.domain
 
 import com.rangevault.data.DemoRangeRepository
+import com.rangevault.data.INITIAL_SESSION_WINDOW
+import com.rangevault.model.Session
+import com.rangevault.model.SessionPhoto
 import com.rangevault.model.SessionType
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SessionHistoryHelperTest {
 
     @Test
-    fun benchmarkSeederProduces200SessionsAcrossFourYearsWithAnalyzedTargets() {
+    fun benchmarkSeederWindowsTo150ThenExpandsToFullHistory() {
         val repo = DemoRangeRepository(todayProvider = { "2026-12-17" })
         repo.seedMultiYearBenchmark(200)
+
+        // Phase B windowed sync initially exposes the newest 150 sessions + hasMoreHistory=true
+        assertEquals(INITIAL_SESSION_WINDOW, repo.sessions.value.size)
+        assertTrue(repo.hasMoreHistory.value, "Expected hasMoreHistory=true when 200+ sessions exist")
+
+        // Expanding to full history reveals all 200+ sessions across 4 years
+        repo.loadFullSessionHistory()
+        assertFalse(repo.hasMoreHistory.value, "Expected hasMoreHistory=false after loading full history")
         val sessions = repo.sessions.value
         assertTrue(sessions.size >= 200, "Expected at least 200 sessions, got ${sessions.size}")
 
@@ -21,9 +35,11 @@ class SessionHistoryHelperTest {
         val points = TargetAnalyzer.extractAnalyticsPoints(sessions, repo.firearms.value)
         assertTrue(points.size > 40, "Expected >40 analyzed targets to trigger monthly chart bucketing, got ${points.size}")
 
-        // Re-seeding replaces benchmark sessions cleanly without duplicating
+        // Re-seeding resets window cleanly without duplicating benchmark sessions
         val countBefore = sessions.size
         repo.seedMultiYearBenchmark(200)
+        assertEquals(INITIAL_SESSION_WINDOW, repo.sessions.value.size)
+        repo.loadFullSessionHistory()
         assertEquals(countBefore, repo.sessions.value.size)
     }
 
@@ -31,6 +47,7 @@ class SessionHistoryHelperTest {
     fun filterByYearAndSearchFindsNeedleSessionAndGroupsByMonth() {
         val repo = DemoRangeRepository(todayProvider = { "2026-12-17" })
         repo.seedMultiYearBenchmark(200)
+        repo.loadFullSessionHistory()
         val all = repo.sessions.value
 
         val year2024 = SessionHistoryHelper.filterSessions(all, year = 2024)
@@ -53,6 +70,7 @@ class SessionHistoryHelperTest {
     fun monthlyAnalyticsBucketingCompressesMultiYearTargets() {
         val repo = DemoRangeRepository(todayProvider = { "2026-12-17" })
         repo.seedMultiYearBenchmark(200)
+        repo.loadFullSessionHistory()
         val points = TargetAnalyzer.extractAnalyticsPoints(repo.sessions.value, repo.firearms.value)
 
         val rawBuckets = SessionHistoryHelper.buildAnalyticsChartBuckets(points, bucketMonthly = false, isEs = false)
@@ -61,5 +79,38 @@ class SessionHistoryHelperTest {
         val monthlyBuckets = SessionHistoryHelper.buildAnalyticsChartBuckets(points, bucketMonthly = true, isEs = false)
         assertTrue(monthlyBuckets.size < points.size, "Expected monthly bucketing to reduce point count")
         assertEquals(points.size, monthlyBuckets.sumOf { it.pointCount })
+    }
+
+    @Test
+    fun lazyPhotoBlobExtractionStripsInlineThumbnailAndHydratesOnDemand() = runTest {
+        val repo = DemoRangeRepository(todayProvider = { "2026-12-17" })
+        val fakeDataUrl = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/"
+        val session = Session(
+            id = "lazy-photo-test",
+            sessionDate = "2026-12-17",
+            sessionType = SessionType.LIVE_FIRE,
+            photos = listOf(
+                SessionPhoto(
+                    photoId = "photo-lazy-1",
+                    storagePath = "users/demo/sessions/lazy-photo-test/photo-lazy-1.webp",
+                    thumbnailDataUrl = fakeDataUrl
+                )
+            )
+        )
+
+        val saved = repo.saveSession(session).getOrThrow()
+        val savedPhoto = saved.photos.single()
+        assertTrue(savedPhoto.hasPhotoBlob, "Expected hasPhotoBlob=true after extracting inline thumbnail")
+        assertNull(savedPhoto.thumbnailDataUrl, "Expected inline thumbnailDataUrl to be stripped from session doc")
+
+        var hydrated: String? = null
+        repo.loadPhotoBlob("photo-lazy-1") { hydrated = it }
+        assertEquals(fakeDataUrl, hydrated, "Expected loadPhotoBlob to hydrate the extracted data URL")
+
+        // Deleting the session cleans up its photo blob
+        repo.deleteSession("lazy-photo-test").getOrThrow()
+        var afterDelete: String? = "sentinel"
+        repo.loadPhotoBlob("photo-lazy-1") { afterDelete = it }
+        assertNull(afterDelete, "Expected photo blob to be removed when parent session is deleted")
     }
 }

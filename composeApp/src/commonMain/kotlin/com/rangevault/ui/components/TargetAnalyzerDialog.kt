@@ -134,6 +134,7 @@ fun TargetAnalyzerDialog(
     readOnly: Boolean = false,
     handedness: ShooterHandedness = ShooterHandedness.RIGHT,
     onSelectHandedness: ((ShooterHandedness) -> Unit)? = null,
+    onLoadPhotoBlob: (photoId: String, onLoaded: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
     onDismiss: () -> Unit,
     onSave: (SessionPhoto) -> Unit
 ) {
@@ -187,7 +188,23 @@ fun TargetAnalyzerDialog(
     var caliberMenuOpen by remember { mutableStateOf(false) }
     var firearmMenuOpen by remember { mutableStateOf(false) }
 
-    val imageSource = photo.localPreviewUrl ?: photo.thumbnailDataUrl
+    var hydratedDataUrl by remember(photo.photoId) { mutableStateOf<String?>(null) }
+    var isLoadingPhotoBlob by remember(photo.photoId) {
+        mutableStateOf(photo.localPreviewUrl == null && photo.thumbnailDataUrl == null && photo.hasPhotoBlob)
+    }
+    LaunchedEffect(photo.photoId, photo.hasPhotoBlob, photo.localPreviewUrl, photo.thumbnailDataUrl) {
+        if (photo.localPreviewUrl == null && photo.thumbnailDataUrl == null && photo.hasPhotoBlob) {
+            isLoadingPhotoBlob = true
+            onLoadPhotoBlob(photo.photoId) { loaded ->
+                hydratedDataUrl = loaded
+                isLoadingPhotoBlob = false
+            }
+        } else {
+            isLoadingPhotoBlob = false
+        }
+    }
+
+    val imageSource = photo.localPreviewUrl ?: photo.thumbnailDataUrl ?: hydratedDataUrl
     val decodedBitmap: ImageBitmap? = remember(imageSource) {
         imageSource?.let { PlatformBridge.decodeDataUrlToImageBitmap(it) }
     }
@@ -492,6 +509,21 @@ fun TargetAnalyzerDialog(
                                 .background(Color(0xFF0E0F11))
                                 .testTag(TestTags.TARGET_CANVAS)
                         )
+                        if (isLoadingPhotoBlob && decodedBitmap == null) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xCC121418),
+                                border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.55f))
+                            ) {
+                                Text(
+                                    text = tr("Loading target photo...", "Cargando foto de blanco..."),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = RangeColors.SkyInfo,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
                     }
 
                     // Selected-shot action bar (with scored zone readout)

@@ -295,6 +295,17 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         sessionLoggerPage.setNotes(analyzedNote)
         sessionLoggerPage.tapSave()
         assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+
+        // Phase B: Re-open saved session detail and inspect the target to verify lazy photo blob hydration
+        shellPage.openSessionDetailByNote(analyzedNote)
+        shellPage.tapDetailInspectTarget()
+        targetAnalyzerPage.waitReadOnlyOpen()
+        assertTrue(
+            targetAnalyzerPage.isTagVisible(E2eTags.TARGET_CANVAS, timeoutSec = 10),
+            "Expected Target Analyzer canvas to render hydrated lazy photo blob."
+        )
+        targetAnalyzerPage.tapClose()
+        shellPage.tapDetailClose()
     }
 
     @Test
@@ -412,12 +423,27 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         assertTrue(seeded, "Expected 'Seed 200 Multi-Year Sessions' button to be available in Demo/Developer mode.")
 
         try {
-            // 1. Dashboard: verify 200+ sessions loaded, progressive paging active, year filter & search work
+            // 1. Dashboard: verify Phase B windowed sync (150 newest sessions + Load Full History button)
             shellPage.openDashboard()
+            val initialWindowCount = shellPage.readDashboardSessionsCount()
+            assertTrue(
+                initialWindowCount == 150,
+                "Expected Dashboard initial window to show 150 sessions before Load Full History (got $initialWindowCount)."
+            )
+            assertTrue(
+                shellPage.isDashboardLoadFullHistoryVisible(),
+                "Expected 'Load Full History' button to be visible when >150 sessions exist."
+            )
+            shellPage.tapDashboardLoadFullHistory()
+
             val totalCount = shellPage.readDashboardSessionsCount()
             assertTrue(
                 totalCount >= 200,
-                "Expected Dashboard to report >= 200 sessions after multi-year seeding (got $totalCount)."
+                "Expected Dashboard to report >= 200 sessions after tapping Load Full History (got $totalCount)."
+            )
+            assertTrue(
+                !shellPage.isTagVisible(E2eTags.DASH_LOAD_FULL_HISTORY_BTN, timeoutSec = 2),
+                "Expected 'Load Full History' button to disappear once full history is loaded."
             )
 
             // Filter by 2024 -> should narrow to 50 sessions and show the selected-year summary strip

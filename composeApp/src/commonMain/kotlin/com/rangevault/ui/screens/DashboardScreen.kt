@@ -94,7 +94,9 @@ fun DashboardScreen(
     onFinishActiveVisit: (String) -> Unit = {},
     onQuickLogCleaning: (Firearm) -> Unit,
     onSelectHandedness: (ShooterHandedness) -> Unit = {},
-    onOpenDryFireTimer: () -> Unit = {}
+    onOpenDryFireTimer: () -> Unit = {},
+    onLoadFullHistory: () -> Unit = {},
+    onLoadPhotoBlob: (photoId: String, onLoaded: (String?) -> Unit) -> Unit = { _, cb -> cb(null) }
 ) {
     val activeFirearms = state.firearms.filter { it.isActive }
     val isEs = LocalIsSpanish.current
@@ -468,6 +470,53 @@ fun DashboardScreen(
                     )
                 }
             }
+
+            // Windowed Sync Archive Banner (shown when older sessions exist beyond the initial 150-session window)
+            if (state.hasMoreHistory) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = RangeColors.SkyInfo.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = tr(
+                                "Showing newest ${state.sessions.size} sessions",
+                                "Mostrando las ${state.sessions.size} sesiones más recientes"
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(
+                            onClick = onLoadFullHistory,
+                            enabled = !state.isLoadingFullHistory,
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.testTag(TestTags.DASH_LOAD_FULL_HISTORY_BTN)
+                        ) {
+                            Text(
+                                text = if (state.isLoadingFullHistory) {
+                                    tr("Loading...", "Cargando...")
+                                } else {
+                                    tr("Load Full History", "Cargar historial")
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         if (filteredSessions.isEmpty()) {
@@ -551,6 +600,7 @@ fun DashboardScreen(
             firearms = state.firearms,
             handedness = state.shooterHandedness,
             onSelectHandedness = onSelectHandedness,
+            onLoadPhotoBlob = onLoadPhotoBlob,
             onDismiss = onCloseSessionDetail,
             onEdit = { onEditSession(session) },
             onDelete = { onDeleteSession(session.id) }
@@ -1009,7 +1059,9 @@ private fun SessionListCard(
                     }
                     if (photoCount > 0) {
                         val pending = session.photos.count {
-                            it.uploadStatus != PhotoUploadStatus.UPLOADED && it.thumbnailDataUrl.isNullOrBlank()
+                            it.uploadStatus != PhotoUploadStatus.UPLOADED &&
+                                it.thumbnailDataUrl.isNullOrBlank() &&
+                                !it.hasPhotoBlob
                         }
                         val photoLabel = tr(
                             if (pending > 0) "$photoCount target ${if (photoCount == 1) "photo" else "photos"} ($pending queued)" else "$photoCount target ${if (photoCount == 1) "photo" else "photos"}",
@@ -1043,6 +1095,7 @@ private fun SessionDetailDialog(
     firearms: List<Firearm>,
     handedness: ShooterHandedness = ShooterHandedness.RIGHT,
     onSelectHandedness: (ShooterHandedness) -> Unit = {},
+    onLoadPhotoBlob: (photoId: String, onLoaded: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -1195,6 +1248,7 @@ private fun SessionDetailDialog(
             readOnly = true,
             handedness = handedness,
             onSelectHandedness = onSelectHandedness,
+            onLoadPhotoBlob = onLoadPhotoBlob,
             onDismiss = { inspectingPhoto = null },
             onSave = { inspectingPhoto = null }
         )

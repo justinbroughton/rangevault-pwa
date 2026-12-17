@@ -137,8 +137,25 @@ expect object PlatformBridge {
     // Firebase Firestore real-time listeners & WriteBatch operations
     fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
-    fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun subscribeSessions(userId: String, limit: Int, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+
+    // Lazy-loaded target photo blob subcollection (`users/{uid}/session_photos/{photoId}`)
+    fun savePhotoBlob(
+        userId: String,
+        photoId: String,
+        sessionId: String,
+        dataUrl: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+    fun loadPhotoBlob(
+        userId: String,
+        photoId: String,
+        onLoaded: (String?) -> Unit,
+        onError: (String) -> Unit
+    )
+    fun deletePhotoBlob(userId: String, photoId: String)
 
     fun saveRange(
         userId: String,

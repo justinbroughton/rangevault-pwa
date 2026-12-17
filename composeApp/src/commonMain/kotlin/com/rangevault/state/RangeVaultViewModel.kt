@@ -101,6 +101,8 @@ data class RangeVaultUiState(
     val syncStatus: SyncStatus = SyncStatus(),
     val geofenceStatus: GeofenceStatus = PlatformBridge.getGeofenceStatus(),
     val hasLoadedInitialData: Boolean = false,
+    val hasMoreHistory: Boolean = false,
+    val isLoadingFullHistory: Boolean = false,
     val dontAskLocationPrompt: Boolean = PlatformBridge.getLocalBoolPref(PREF_DONT_ASK_LOCATION, false),
     val dismissedLocationPromptThisSession: Boolean = false,
     val dismissedRangesTabPrompt: Boolean = PlatformBridge.getLocalBoolPref(PREF_DISMISSED_RANGES_TAB, false),
@@ -440,10 +442,18 @@ class RangeVaultViewModel(
                 combine(repo.user, repo.firearms, repo.ranges) { u, f, r -> Triple(u, f, r) },
                 combine(repo.sessions, repo.maintenanceLogs, repo.syncStatus, repo.hasLoadedInitialData) { s, m, sync, loaded ->
                     Tuple4(s, m, sync, loaded)
+                },
+                combine(repo.hasMoreHistory, repo.isLoadingFullHistory) { more, loading ->
+                    Pair(more, loading)
                 }
-            ) { (user, firearms, ranges), (sessions, logs, sync, loaded) ->
-                Tuple7(user, firearms, ranges, sessions, logs, sync, loaded)
-            }.collect { (user, firearms, ranges, sessions, logs, sync, loaded) ->
+            ) { (user, firearms, ranges), (sessions, logs, sync, loaded), (hasMore, loadingMore) ->
+                Triple(
+                    Tuple7(user, firearms, ranges, sessions, logs, sync, loaded),
+                    hasMore,
+                    loadingMore
+                )
+            }.collect { (core, hasMoreHistory, isLoadingFullHistory) ->
+                val (user, firearms, ranges, sessions, logs, sync, loaded) = core
                 val today = PlatformBridge.todayIsoDate()
                 val rollups = RoundCountCalculator.calculateRollups(sessions, today)
                 val memory = RoundCountCalculator.buildAutocompleteMemory(sessions)
@@ -512,6 +522,8 @@ class RangeVaultViewModel(
                         syncStatus = sync,
                         geofenceStatus = effectiveGeofenceStatus(current.isSandboxMode, current.sandboxLocationMode),
                         hasLoadedInitialData = loaded,
+                        hasMoreHistory = hasMoreHistory,
+                        isLoadingFullHistory = isLoadingFullHistory,
                         rollups = rollups,
                         autocomplete = memory,
                         csvImport = refreshedImport,
@@ -672,6 +684,18 @@ class RangeVaultViewModel(
 
     fun selectTab(tab: AppTab) {
         _uiState.update { it.copy(activeTab = tab) }
+    }
+
+    fun loadFullSessionHistory() {
+        repository?.loadFullSessionHistory()
+    }
+
+    fun loadPhotoBlob(photoId: String, onLoaded: (String?) -> Unit) {
+        val repo = repository ?: run {
+            onLoaded(null)
+            return
+        }
+        repo.loadPhotoBlob(photoId, onLoaded)
     }
 
     fun toggleDarkMode() {

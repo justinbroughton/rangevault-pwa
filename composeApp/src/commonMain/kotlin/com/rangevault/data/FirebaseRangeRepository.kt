@@ -53,10 +53,21 @@ class FirebaseRangeRepository : RangeRepository {
     private val _hasLoadedInitialData = MutableStateFlow(false)
     override val hasLoadedInitialData: StateFlow<Boolean> = _hasLoadedInitialData.asStateFlow()
 
+    private val _hasMoreHistory = MutableStateFlow(false)
+    override val hasMoreHistory: StateFlow<Boolean> = _hasMoreHistory.asStateFlow()
+
+    private val _isLoadingFullHistory = MutableStateFlow(false)
+    override val isLoadingFullHistory: StateFlow<Boolean> = _isLoadingFullHistory.asStateFlow()
+
     private var unsubFirearms: (() -> Unit)? = null
     private var unsubRanges: (() -> Unit)? = null
     private var unsubSessions: (() -> Unit)? = null
     private var unsubMaintenance: (() -> Unit)? = null
+
+    private var activeUid: String? = null
+    private var currentSessionLimit: Int = INITIAL_SESSION_WINDOW
+    private val photoBlobCache = LinkedHashMap<String, String>()
+    private val maxCachedPhotoBlobs = 60
 
     private var hasReceivedFirearmsSnapshot = false
     private var hasReceivedRangesSnapshot = false
@@ -76,11 +87,16 @@ class FirebaseRangeRepository : RangeRepository {
             onAuthChanged = { auth ->
                 unsubscribeAll()
                 if (auth == null) {
+                    activeUid = null
+                    currentSessionLimit = INITIAL_SESSION_WINDOW
+                    photoBlobCache.clear()
                     _user.value = null
                     _firearms.value = emptyList()
                     _ranges.value = emptyList()
                     _sessions.value = emptyList()
                     _maintenanceLogs.value = emptyList()
+                    _hasMoreHistory.value = false
+                    _isLoadingFullHistory.value = false
                     hasReceivedFirearmsSnapshot = false
                     hasReceivedRangesSnapshot = false
                     hasReceivedSessionsSnapshot = false
@@ -88,6 +104,11 @@ class FirebaseRangeRepository : RangeRepository {
                     rawRangesFromFirestore = emptyList()
                     seededRangesForUid = null
                 } else {
+                    activeUid = auth.uid
+                    currentSessionLimit = INITIAL_SESSION_WINDOW
+                    photoBlobCache.clear()
+                    _hasMoreHistory.value = false
+                    _isLoadingFullHistory.value = false
                     hasReceivedFirearmsSnapshot = false
                     hasReceivedRangesSnapshot = false
                     hasReceivedSessionsSnapshot = false
@@ -149,19 +170,7 @@ class FirebaseRangeRepository : RangeRepository {
             onError = {}
         )
 
-        unsubSessions = PlatformBridge.subscribeSessions(
-            userId = uid,
-            onUpdate = { rawJson ->
-                runCatching { json.decodeFromString<List<Session>>(rawJson) }
-                    .onSuccess { list ->
-                        hasReceivedSessionsSnapshot = true
-                        _sessions.value = list.sortedByDescending { it.sessionDate }
-                        maybeSeedRangesFromHistory(uid)
-                        updateInitialLoadFlag()
-                    }
-            },
-            onError = {}
-        )
+        subscribeSessionsWindow(uid, INITIAL_SESSION_WINDOW)
 
         unsubMaintenance = PlatformBridge.subscribeMaintenanceLogs(
             userId = uid,
@@ -175,6 +184,77 @@ class FirebaseRangeRepository : RangeRepository {
         PlatformBridge.getPendingPhotoCount { count ->
             _syncStatus.update { it.copy(pendingPhotoCount = count) }
         }
+    }
+
+    private fun subscribeSessionsWindow(uid: String, limit: Int) {
+        unsubSessions?.invoke()
+        unsubSessions = null
+        currentSessionLimit = limit
+        unsubSessions = PlatformBridge.subscribeSessions(
+            userId = uid,
+            limit = limit,
+            onUpdate = { rawJson ->
+                runCatching { json.decodeFromString<List<Session>>(rawJson) }
+                    .onSuccess { list ->
+                        hasReceivedSessionsSnapshot = true
+                        _sessions.value = list.sortedWith(
+                            compareByDescending<Session> { it.sessionDate }
+                                .thenByDescending { it.createdAt ?: it.updatedAt ?: "9999" }
+                                .thenByDescending { it.id }
+                        )
+                        _hasMoreHistory.value = currentSessionLimit > 0 && list.size >= currentSessionLimit
+                        _isLoadingFullHistory.value = false
+                        maybeSeedRangesFromHistory(uid)
+                        updateInitialLoadFlag()
+                    }
+                    .onFailure {
+                        _isLoadingFullHistory.value = false
+                    }
+            },
+            onError = {
+                _isLoadingFullHistory.value = false
+            }
+        )
+    }
+
+    override fun loadFullSessionHistory() {
+        val uid = activeUid ?: return
+        if (currentSessionLimit <= 0) return
+        _isLoadingFullHistory.value = true
+        subscribeSessionsWindow(uid, limit = 0)
+    }
+
+    private fun cachePhotoBlob(photoId: String, dataUrl: String) {
+        photoBlobCache.remove(photoId)
+        while (photoBlobCache.size >= maxCachedPhotoBlobs) {
+            val eldest = photoBlobCache.keys.firstOrNull() ?: break
+            photoBlobCache.remove(eldest)
+        }
+        photoBlobCache[photoId] = dataUrl
+    }
+
+    override fun loadPhotoBlob(photoId: String, onLoaded: (String?) -> Unit) {
+        photoBlobCache[photoId]?.let { cached ->
+            onLoaded(cached)
+            return
+        }
+        val uid = _user.value?.uid ?: run {
+            onLoaded(null)
+            return
+        }
+        PlatformBridge.loadPhotoBlob(
+            userId = uid,
+            photoId = photoId,
+            onLoaded = { dataUrl ->
+                if (!dataUrl.isNullOrBlank()) {
+                    cachePhotoBlob(photoId, dataUrl)
+                    onLoaded(dataUrl)
+                } else {
+                    onLoaded(null)
+                }
+            },
+            onError = { onLoaded(null) }
+        )
     }
 
     private fun updateInitialLoadFlag() {
@@ -376,11 +456,51 @@ class FirebaseRangeRepository : RangeRepository {
         val normalized = RoundCountCalculator.normalizeSession(session)
         val existing = _sessions.value.find { it.id == normalized.id && normalized.id.isNotBlank() }
         val isNew = existing == null
+        val finalSessionId = normalized.id.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
+        val strippedPhotos = normalized.photos.map { photo ->
+            val inlineBlob = photo.thumbnailDataUrl?.takeIf { it.isNotBlank() }
+                ?: photo.localPreviewUrl?.takeIf { it.isNotBlank() }
+            if (inlineBlob != null) {
+                val savedBlob = suspendCoroutine<Boolean> { cont ->
+                    PlatformBridge.savePhotoBlob(
+                        userId = uid,
+                        photoId = photo.photoId,
+                        sessionId = finalSessionId,
+                        dataUrl = inlineBlob,
+                        onSuccess = { cont.resume(true) },
+                        onError = { cont.resume(false) }
+                    )
+                }
+                if (savedBlob) {
+                    cachePhotoBlob(photo.photoId, inlineBlob)
+                    photo.copy(
+                        thumbnailDataUrl = null,
+                        localPreviewUrl = null,
+                        hasPhotoBlob = true
+                    )
+                } else {
+                    // Fail-safe fallback: keep inline thumbnail if subcollection write failed
+                    photo
+                }
+            } else {
+                photo
+            }
+        }
         val finalSession = normalized.copy(
-            id = normalized.id.ifBlank { "sess-${PlatformBridge.generateUuid().take(12)}" }
+            id = finalSessionId,
+            photos = strippedPhotos
         )
         val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, finalSession)
         val clampedDeltasJson = buildClampedRoundDeltasJson(deltas)
+
+        // Clean up any removed photo blobs when editing an existing session
+        val keptPhotoIds = finalSession.photos.map { it.photoId }.toSet()
+        existing?.photos.orEmpty().forEach { oldPhoto ->
+            if (oldPhoto.photoId !in keptPhotoIds) {
+                photoBlobCache.remove(oldPhoto.photoId)
+                PlatformBridge.deletePhotoBlob(uid, oldPhoto.photoId)
+            }
+        }
 
         return suspendCoroutine { cont ->
             PlatformBridge.saveSessionBatch(
@@ -403,7 +523,11 @@ class FirebaseRangeRepository : RangeRepository {
         val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, null)
         val clampedDeltasJson = buildClampedRoundDeltasJson(deltas)
         val storagePaths = existing.photos.map { it.storagePath }.filter { it.isNotBlank() }
-        existing.photos.forEach { PlatformBridge.deletePendingPhoto(it.photoId) }
+        existing.photos.forEach { photo ->
+            photoBlobCache.remove(photo.photoId)
+            PlatformBridge.deletePendingPhoto(photo.photoId)
+            PlatformBridge.deletePhotoBlob(uid, photo.photoId)
+        }
 
         return suspendCoroutine { cont ->
             PlatformBridge.deleteSessionBatch(

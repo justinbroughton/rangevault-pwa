@@ -43,8 +43,11 @@ private external object NativeRangeBridge {
     fun setKeepScreenOn(enabled: Boolean)
     fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
-    fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun subscribeSessions(userId: String, limit: Int, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun savePhotoBlob(userId: String, photoId: String, sessionId: String, dataUrl: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun loadPhotoBlob(userId: String, photoId: String, onLoaded: (String) -> Unit, onError: (String) -> Unit)
+    fun deletePhotoBlob(userId: String, photoId: String)
     fun saveRange(userId: String, rangeJson: String, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun deleteRange(userId: String, rangeId: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun renameRangeSessionsBatch(userId: String, rangeId: String, newRangeName: String, sessionIdsJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
@@ -221,10 +224,26 @@ actual object PlatformBridge {
         NativeRangeBridge.subscribeFirearms(userId, onUpdate, onError)
     actual fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
         NativeRangeBridge.subscribeRanges(userId, onUpdate, onError)
-    actual fun subscribeSessions(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
-        NativeRangeBridge.subscribeSessions(userId, onUpdate, onError)
+    actual fun subscribeSessions(userId: String, limit: Int, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
+        NativeRangeBridge.subscribeSessions(userId, limit, onUpdate, onError)
     actual fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
         NativeRangeBridge.subscribeMaintenanceLogs(userId, onUpdate, onError)
+    actual fun savePhotoBlob(
+        userId: String,
+        photoId: String,
+        sessionId: String,
+        dataUrl: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.savePhotoBlob(userId, photoId, sessionId, dataUrl, onSuccess, onError)
+    actual fun loadPhotoBlob(
+        userId: String,
+        photoId: String,
+        onLoaded: (String?) -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.loadPhotoBlob(userId, photoId, { raw -> onLoaded(raw.ifBlank { null }) }, onError)
+    actual fun deletePhotoBlob(userId: String, photoId: String) =
+        NativeRangeBridge.deletePhotoBlob(userId, photoId)
 
     actual fun saveRange(
         userId: String,

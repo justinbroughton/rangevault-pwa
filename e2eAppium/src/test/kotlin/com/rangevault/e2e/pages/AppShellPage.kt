@@ -153,4 +153,25 @@ class AppShellPage(
         scrollToTag(E2eTags.dashMonthHeader(monthKey), timeoutSec = 10).click()
         Thread.sleep(250)
     }
+
+    fun isDashboardLoadFullHistoryVisible(): Boolean =
+        runCatching { scrollToTag(E2eTags.DASH_LOAD_FULL_HISTORY_BTN, timeoutSec = 8); true }.getOrDefault(false)
+
+    fun tapDashboardLoadFullHistory() {
+        val el = scrollToTag(E2eTags.DASH_LOAD_FULL_HISTORY_BTN, timeoutSec = 10)
+        val winHeight = driver.manage().window().size.height
+        if (el.rect.y > (winHeight * 0.72).toInt()) {
+            swipeUpSmall()
+            Thread.sleep(200)
+        }
+        waitTag(E2eTags.DASH_LOAD_FULL_HISTORY_BTN, timeoutSec = 6).click()
+        Thread.sleep(500)
+    }
+
+    fun tapDetailInspectTarget() {
+        val el = runCatching { waitVisible(byExactText("Inspect"), timeoutSec = 5) }.getOrNull()
+            ?: waitVisible(byExactText("Ver"), timeoutSec = 3)
+        el.click()
+        Thread.sleep(400)
+    }
 }
