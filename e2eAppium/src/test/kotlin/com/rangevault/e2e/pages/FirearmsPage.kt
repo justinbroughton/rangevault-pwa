@@ -60,8 +60,8 @@ class FirearmsPage(
         typeIntoTag(E2eTags.FIREARM_MAINT_PRODUCTS_INPUT, productsUsed)
         typeIntoTag(E2eTags.FIREARM_MAINT_NOTES_INPUT, notes)
         scrollToTag(E2eTags.FIREARM_MAINT_RECORD_BTN).click()
-        // Wait for history to show the recorded log, then close
-        waitVisible(byTextContains(productsUsed), timeoutSec = 10)
+        // Wait for history to show the recorded log (scroll inside dialog if keyboard hides it), then close
+        scrollToText(productsUsed, timeoutSec = 10)
         tapTag(E2eTags.FIREARM_MAINT_DONE_BTN)
     }
 }
