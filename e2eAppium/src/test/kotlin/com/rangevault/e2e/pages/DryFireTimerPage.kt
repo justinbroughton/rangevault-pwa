@@ -69,6 +69,37 @@ class DryFireTimerPage(
         }
     }
 
+    fun tapRepChip(index: Int) {
+        val tag = E2eTags.dryFireRepChip(index)
+        val el = if (isTagVisible(tag, timeoutSec = 2)) waitTag(tag, timeoutSec = 4) else scrollToTag(tag, timeoutSec = 8)
+        el.click()
+        Thread.sleep(250)
+    }
+
+    fun tapSaveString() {
+        val el = if (isTagVisible(E2eTags.DRY_FIRE_SAVE_STRING_BTN, timeoutSec = 2)) {
+            waitTag(E2eTags.DRY_FIRE_SAVE_STRING_BTN, timeoutSec = 5)
+        } else {
+            scrollToTag(E2eTags.DRY_FIRE_SAVE_STRING_BTN, timeoutSec = 8)
+        }
+        el.click()
+        Thread.sleep(300)
+    }
+
+    fun tapDiscardString() {
+        val el = if (isTagVisible(E2eTags.DRY_FIRE_DISCARD_STRING_BTN, timeoutSec = 2)) {
+            waitTag(E2eTags.DRY_FIRE_DISCARD_STRING_BTN, timeoutSec = 5)
+        } else {
+            scrollToTag(E2eTags.DRY_FIRE_DISCARD_STRING_BTN, timeoutSec = 8)
+        }
+        el.click()
+        Thread.sleep(300)
+    }
+
+    fun isSavedStringsCardVisible(): Boolean =
+        isTagVisible(E2eTags.DRY_FIRE_SAVED_STRINGS_CARD, timeoutSec = 4) ||
+            runCatching { scrollToTag(E2eTags.DRY_FIRE_SAVED_STRINGS_CARD, timeoutSec = 4); true }.getOrDefault(false)
+
     fun tapSaveToSession() {
         val btn = if (isTagVisible(E2eTags.DRY_FIRE_SAVE_SESSION_BTN, timeoutSec = 2)) {
             waitTag(E2eTags.DRY_FIRE_SAVE_SESSION_BTN, timeoutSec = 5)

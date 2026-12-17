@@ -9,7 +9,52 @@ class AnalyticsPage(
 ) : BasePage(driver, platform) {
 
     fun waitOpen() {
-        waitTag(E2eTags.ANALYTICS_METRIC_MOA, timeoutSec = 12)
+        waitTag(E2eTags.ANALYTICS_MODE_TARGETS, timeoutSec = 12)
+    }
+
+    fun selectTargetsMode() {
+        scrollToTop()
+        tapTag(E2eTags.ANALYTICS_MODE_TARGETS)
+        Thread.sleep(250)
+    }
+
+    fun selectDryFireMode() {
+        if (!isTagVisible(E2eTags.ANALYTICS_MODE_DRY_FIRE, timeoutSec = 1)) {
+            scrollToTop()
+        }
+        tapTag(E2eTags.ANALYTICS_MODE_DRY_FIRE)
+        Thread.sleep(300)
+    }
+
+    fun isDryFireKpiStripVisible(): Boolean =
+        isTagVisible(E2eTags.ANALYTICS_DRY_FIRE_KPI_STRIP, timeoutSec = 6) ||
+            isTextVisible("Best Time PR", timeoutSec = 4) ||
+            isTextVisible("Mejor tiempo PR", timeoutSec = 2)
+
+    fun isDryFireChartVisible(): Boolean =
+        runCatching {
+            scrollToTag(E2eTags.ANALYTICS_DRY_FIRE_CHART, timeoutSec = 8)
+            true
+        }.getOrDefault(false)
+
+    fun isDryFireMonthlyBucketToggleVisible(): Boolean =
+        runCatching {
+            scrollToTag(E2eTags.ANALYTICS_DRY_FIRE_BUCKET_TOGGLE, timeoutSec = 8)
+            true
+        }.getOrDefault(false)
+
+    fun toggleDryFireMonthlyBucketing() {
+        scrollToTag(E2eTags.ANALYTICS_DRY_FIRE_BUCKET_TOGGLE, timeoutSec = 8).click()
+        Thread.sleep(200)
+    }
+
+    fun selectDryFireDrill(drillName: String) {
+        val tag = E2eTags.analyticsDryFireDrillChip(drillName)
+        if (!isTagVisible(tag, timeoutSec = 2)) {
+            scrollToTop()
+        }
+        scrollToTag(tag, timeoutSec = 8).click()
+        Thread.sleep(250)
     }
 
     fun isKpiStripVisible(): Boolean =

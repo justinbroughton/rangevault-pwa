@@ -383,12 +383,16 @@ class DemoRangeRepository(
                         roundsFired = 0,
                         drills = listOf(
                             DrillEntry(
-                                name = "AIWB Draw to First Sight Picture",
+                                name = "Draw to First Shot",
                                 distanceYds = 7,
                                 parTimeSec = 1.4,
-                                firstShotSec = 1.15,
+                                firstShotSec = 1.28,
                                 bestTimeSec = 1.15,
-                                scoreOrNotes = "Clean cover garment clear, dot centered"
+                                avgTimeSec = 1.24,
+                                repCount = 5,
+                                underParCount = 5,
+                                repTimesSec = listOf(1.28, 1.24, 1.19, 1.15, 1.34),
+                                scoreOrNotes = "5 reps • Best 1.15s • Avg 1.24s • Par 1.40s (5/5 under) • Clean cover garment clear"
                             )
                         )
                     )
@@ -881,11 +885,45 @@ class DemoRangeRepository(
                         SessionType.LIVE_FIRE -> "Live-fire group & recoil control #$globalIdx ($brand ${grain}gr)"
                     }
                 }
+                val dryFireDrills = listOf("Draw to First Shot", "Reload Drill", "Presentation from Ready")
                 val drillName = when (sessionType) {
-                    SessionType.DRY_FIRE -> "1.5s Concealed Draw Par"
+                    SessionType.DRY_FIRE -> dryFireDrills[globalIdx % dryFireDrills.size]
                     SessionType.CLASS -> "Dot Torture @ 7yd"
                     SessionType.MATCH -> "Bill Drill (6 rds @ 7yd)"
                     SessionType.LIVE_FIRE -> "15-Yard Slow Fire Group"
+                }
+                val drillEntry = if (isDry) {
+                    // Show realistic multi-year dry-fire speed improvement (newer years faster!)
+                    val baseTime = when (globalIdx % dryFireDrills.size) {
+                        0 -> 1.18 + (yearOffset * 0.14) // Draw to First Shot: ~1.60s (2023) -> ~1.18s (2026)
+                        1 -> 1.75 + (yearOffset * 0.18) // Reload Drill: ~2.29s -> ~1.75s
+                        else -> 0.85 + (yearOffset * 0.10) // Presentation from Ready: ~1.15s -> ~0.85s
+                    }
+                    val parGoal = when (globalIdx % dryFireDrills.size) {
+                        0 -> 1.45
+                        1 -> 2.10
+                        else -> 1.05
+                    }
+                    val jitter = ((i % 5) - 2) * 0.03
+                    val reps = listOf(
+                        baseTime + jitter + 0.06,
+                        baseTime + jitter - 0.03,
+                        baseTime + jitter + 0.02,
+                        baseTime + jitter - 0.06,
+                        baseTime + jitter + 0.01
+                    ).map { ((it.coerceAtLeast(0.45)) * 100.0).toInt() / 100.0 }
+                    com.rangevault.domain.DryFireAnalyticsHelper.buildDrillEntry(
+                        drillName = drillName,
+                        repTimesSec = reps,
+                        parTimeSec = parGoal,
+                        notes = if (isNeedle) "Clean A-zone hits" else "Mic click stop"
+                    )
+                } else {
+                    DrillEntry(
+                        name = drillName,
+                        distanceYds = 15,
+                        scoreOrNotes = if (isNeedle) "Clean A-zone hits" else "Consistent cadence"
+                    )
                 }
 
                 // Attach 12 analyzed targets per year (48 total > 40-pt threshold for Monthly Avg chart bucketing)
@@ -943,13 +981,7 @@ class DemoRangeRepository(
                             ammoBrand = if (isDry) null else brand,
                             ammoGrain = if (isDry) null else grain,
                             ammoType = if (isDry) null else ammoType,
-                            drills = listOf(
-                                DrillEntry(
-                                    name = drillName,
-                                    distanceYds = if (isDry) 5 else 15,
-                                    scoreOrNotes = if (isNeedle) "Clean A-zone hits" else "Consistent cadence"
-                                )
-                            )
+                            drills = listOf(drillEntry)
                         )
                     ),
                     notes = notes,

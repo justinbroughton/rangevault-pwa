@@ -405,7 +405,85 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
 
     @Test
     @Order(11)
-    fun `11 multi-year 200-session history supports year filter, search, month collapse, paging, and analytics bucketing`() {
+    fun `11 dry fire timer supports outlier rep drop, discard string, multi-string save, and dry-fire analytics`() {
+        authPage.ensureSignedIn(config)
+        shellPage.openDashboard()
+        shellPage.openDryFireTimerFromDashboard()
+        dryFireTimerPage.waitOpen()
+
+        // Toggle mic OFF so the test is acoustics-independent
+        dryFireTimerPage.toggleMicDetection()
+
+        // 1. Run 1 rep, then drop that single outlier rep chip -> active reps clear cleanly
+        dryFireTimerPage.tapStart()
+        if (dryFireTimerPage.isSafetyDialogVisible()) {
+            dryFireTimerPage.confirmSafetyDialog()
+        }
+        dryFireTimerPage.waitForRunningAndStopRep()
+        dryFireTimerPage.tapEndString()
+        dryFireTimerPage.tapRepChip(0)
+        assertTrue(
+            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_SAVE_STRING_BTN, timeoutSec = 2),
+            "Expected Save String button to hide after removing the only rep chip."
+        )
+
+        // 2. Run a bad string and explicitly tap Discard -> timer stays open with zero saved strings
+        dryFireTimerPage.tapStart()
+        dryFireTimerPage.waitForRunningAndStopRep()
+        dryFireTimerPage.tapEndString()
+        dryFireTimerPage.tapDiscardString()
+        assertTrue(
+            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_SAVED_STRINGS_CARD, timeoutSec = 2),
+            "Expected Saved Strings card to remain absent after discarding a string."
+        )
+
+        // 3. Run String #1 -> Save String (stay in timer), then Run String #2 -> Save String -> Finish & Log 2 Strings
+        dryFireTimerPage.tapStart()
+        dryFireTimerPage.waitForRunningAndStopRep()
+        dryFireTimerPage.tapEndString()
+        dryFireTimerPage.tapSaveString()
+        assertTrue(
+            dryFireTimerPage.isSavedStringsCardVisible(),
+            "Expected Saved Strings (1) card after tapping Save String."
+        )
+
+        dryFireTimerPage.tapStart()
+        dryFireTimerPage.waitForRunningAndStopRep()
+        dryFireTimerPage.tapEndString()
+        dryFireTimerPage.tapSaveString()
+        assertTrue(
+            dryFireTimerPage.isTextVisible("Saved Strings (2)", timeoutSec = 5) ||
+                dryFireTimerPage.isTextVisible("Series guardadas (2)", timeoutSec = 2),
+            "Expected Saved Strings (2) after saving a second string in the same workout."
+        )
+
+        // Commit both saved strings to Home dry-fire session
+        dryFireTimerPage.tapSaveToSession()
+        assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+
+        // 4. Open Analytics -> Dry Fire toggle and verify KPIs, Speed Trend Chart, and Drill filter
+        shellPage.openAnalytics()
+        analyticsPage.waitOpen()
+        analyticsPage.selectDryFireMode()
+        assertTrue(
+            analyticsPage.isDryFireKpiStripVisible(),
+            "Expected Dry-Fire KPI strip in Analytics -> Dry Fire."
+        )
+        assertTrue(
+            analyticsPage.isDryFireChartVisible(),
+            "Expected Dry-Fire Speed Trend chart in Analytics -> Dry Fire."
+        )
+        analyticsPage.selectDryFireDrill("Draw to First Shot")
+        assertTrue(
+            analyticsPage.isDryFireKpiStripVisible(),
+            "Expected Dry-Fire KPI strip to remain populated when filtering by Draw to First Shot."
+        )
+        analyticsPage.selectTargetsMode()
+    }
+
+    @Test
+    @Order(12)
+    fun `12 multi-year 200-session history supports year filter, search, month collapse, paging, and analytics bucketing`() {
         authPage.ensureSignedIn(config)
         shellPage.openDataSettings()
 
@@ -499,6 +577,25 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
                 analyticsPage.isKpiStripVisible(),
                 "Expected Analytics KPI strip to remain populated when filtered to 2024."
             )
+
+            // 3. Analytics -> Dry Fire: verify multi-year Dry-Fire speed chart, Monthly Avg bucketing, and 2024 filter
+            analyticsPage.selectDryFireMode()
+            assertTrue(
+                analyticsPage.isDryFireKpiStripVisible(),
+                "Expected Dry-Fire KPI strip on 200-session multi-year dataset."
+            )
+            assertTrue(
+                analyticsPage.isDryFireMonthlyBucketToggleVisible(),
+                "Expected Monthly Avg toggle on multi-year Dry-Fire Speed Trend chart (>40 strings)."
+            )
+            analyticsPage.toggleDryFireMonthlyBucketing()
+            analyticsPage.toggleDryFireMonthlyBucketing()
+            analyticsPage.selectYear(2024)
+            assertTrue(
+                analyticsPage.isDryFireKpiStripVisible(),
+                "Expected Dry-Fire KPI strip to remain populated when filtered to 2024."
+            )
+            analyticsPage.selectTargetsMode()
         } finally {
             // If running on a live developer device (Sandbox was entered), exit Sandbox cleanly
             if (config.authMode != com.rangevault.e2e.config.AuthMode.DEMO) {

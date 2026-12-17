@@ -833,85 +833,71 @@ class RangeVaultViewModel(
         }
     }
 
-    fun saveDryFireTimerSession(
-        firearm: Firearm?,
-        drillName: String,
-        repTimesSec: List<Double>,
-        parTimeSec: Double?,
-        durationMinutes: Int,
-        notes: String?
+    fun saveDryFireTimerStrings(
+        strings: List<com.rangevault.ui.components.DryFireSavedString>,
+        durationMinutes: Int
     ) {
         val repo = repository ?: return
+        if (strings.isEmpty()) {
+            closeDryFireTimer(elapsedMinutes = durationMinutes)
+            return
+        }
         val safeMinutes = durationMinutes.coerceIn(0, com.rangevault.domain.DryFireTimerEngine.MAX_SESSION_DURATION_MINUTES)
         val today = PlatformBridge.todayIsoDate()
         val existingToday = _uiState.value.sessions
             .filter { it.sessionDate == today && it.sessionType == SessionType.DRY_FIRE }
             .maxByOrNull { it.updatedAt ?: it.createdAt ?: it.id }
 
-        val activeGun = firearm
-            ?: _uiState.value.firearms.firstOrNull { it.isActive && it.isDefault }
+        val fallbackGun = _uiState.value.firearms.firstOrNull { it.isActive && it.isDefault }
             ?: _uiState.value.firearms.firstOrNull { it.isActive }
 
-        val bestSec = repTimesSec.minOrNull()
-        val avgSec = if (repTimesSec.isNotEmpty()) repTimesSec.average() else null
-        val beatParCount = if (parTimeSec != null) repTimesSec.count { it <= parTimeSec } else null
+        val noteLines = mutableListOf<String>()
+        val updatedEntries = existingToday?.firearmEntries?.toMutableList() ?: mutableListOf()
 
-        val drillSummaryParts = buildList {
-            if (repTimesSec.isNotEmpty()) {
-                add("${repTimesSec.size} reps")
-                bestSec?.let { add("Best ${TargetAnalyzer.formatDecimal(it, 2)}s") }
-                avgSec?.let { add("Avg ${TargetAnalyzer.formatDecimal(it, 2)}s") }
-                if (parTimeSec != null && beatParCount != null) {
-                    add("Par ${TargetAnalyzer.formatDecimal(parTimeSec, 2)}s ($beatParCount/${repTimesSec.size} under)")
-                }
-            } else if (parTimeSec != null) {
-                add("Par ${TargetAnalyzer.formatDecimal(parTimeSec, 2)}s")
-            }
-            notes?.takeIf { it.isNotBlank() }?.let { add(it.trim()) }
-        }
-        val drillEntry = DrillEntry(
-            name = drillName.ifBlank { "Dry-Fire Par Timer" },
-            parTimeSec = parTimeSec,
-            firstShotSec = repTimesSec.firstOrNull()?.let { (it * 100.0).toInt() / 100.0 },
-            bestTimeSec = bestSec?.let { (it * 100.0).toInt() / 100.0 },
-            scoreOrNotes = drillSummaryParts.joinToString(" • ").ifBlank { null }
-        )
-
-        val sessionNotesLine = buildString {
-            append(drillName.ifBlank { "Dry-Fire Par Timer" })
-            if (repTimesSec.isNotEmpty()) {
-                append(": ")
-                append(repTimesSec.joinToString(", ") { "${TargetAnalyzer.formatDecimal(it, 2)}s" })
-            }
-            if (!notes.isNullOrBlank()) {
-                append(" (")
-                append(notes.trim())
-                append(")")
-            }
-        }
-
-        val session: Session
-        val undoRestore: Session?
-        val undoDeleteId: String?
-
-        if (existingToday != null) {
-            val updatedEntries = existingToday.firearmEntries.toMutableList()
-            if (activeGun != null) {
-                val idx = updatedEntries.indexOfFirst { it.firearmId == activeGun.id }
+        for (str in strings) {
+            val gun = str.firearm ?: fallbackGun
+            val drillEntry = com.rangevault.domain.DryFireAnalyticsHelper.buildDrillEntry(
+                drillName = str.drillName,
+                repTimesSec = str.repTimesSec,
+                parTimeSec = str.parTimeSec,
+                notes = str.notes
+            )
+            if (gun != null) {
+                val idx = updatedEntries.indexOfFirst { it.firearmId == gun.id }
                 if (idx >= 0) {
                     updatedEntries[idx] = updatedEntries[idx].copy(drills = updatedEntries[idx].drills + drillEntry)
                 } else {
                     updatedEntries.add(
                         FirearmEntry(
-                            firearmId = activeGun.id,
-                            firearmNameSnapshot = activeGun.name,
+                            firearmId = gun.id,
+                            firearmNameSnapshot = gun.name,
                             roundsFired = 0,
                             drills = listOf(drillEntry)
                         )
                     )
                 }
             }
-            val mergedNotes = listOfNotNull(existingToday.notes?.takeIf { it.isNotBlank() }, sessionNotesLine)
+            noteLines += buildString {
+                append(drillEntry.name)
+                if (drillEntry.repTimesSec.isNotEmpty()) {
+                    append(": ")
+                    append(drillEntry.repTimesSec.joinToString(", ") { "${TargetAnalyzer.formatDecimal(it, 2)}s" })
+                }
+                if (!str.notes.isNullOrBlank()) {
+                    append(" (")
+                    append(str.notes.trim())
+                    append(")")
+                }
+            }
+        }
+
+        val sessionNotesBlock = noteLines.joinToString("\n")
+        val session: Session
+        val undoRestore: Session?
+        val undoDeleteId: String?
+
+        if (existingToday != null) {
+            val mergedNotes = listOfNotNull(existingToday.notes?.takeIf { it.isNotBlank() }, sessionNotesBlock)
                 .joinToString("\n")
             session = existingToday.copy(
                 durationMinutes = (existingToday.durationMinutes ?: 0) + safeMinutes,
@@ -923,18 +909,6 @@ class RangeVaultViewModel(
             undoDeleteId = null
         } else {
             val newId = "sess-${PlatformBridge.generateUuid().take(12)}"
-            val entries = if (activeGun != null) {
-                listOf(
-                    FirearmEntry(
-                        firearmId = activeGun.id,
-                        firearmNameSnapshot = activeGun.name,
-                        roundsFired = 0,
-                        drills = listOf(drillEntry)
-                    )
-                )
-            } else {
-                emptyList()
-            }
             session = Session(
                 id = newId,
                 sessionDate = today,
@@ -943,9 +917,9 @@ class RangeVaultViewModel(
                 location = RangeLocation.HOME_RANGE_NAME,
                 durationMinutes = safeMinutes.coerceAtLeast(1),
                 totalRounds = 0,
-                firearmIds = activeGun?.let { listOf(it.id) } ?: emptyList(),
-                firearmEntries = entries,
-                notes = sessionNotesLine
+                firearmIds = updatedEntries.map { it.firearmId }.distinct(),
+                firearmEntries = updatedEntries,
+                notes = sessionNotesBlock
             )
             undoRestore = null
             undoDeleteId = newId

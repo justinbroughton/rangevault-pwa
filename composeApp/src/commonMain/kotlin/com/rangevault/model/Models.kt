@@ -89,6 +89,10 @@ data class DrillEntry(
     val parTimeSec: Double? = null,
     val firstShotSec: Double? = null,
     val bestTimeSec: Double? = null,
+    val avgTimeSec: Double? = null,
+    val repCount: Int? = null,
+    val underParCount: Int? = null,
+    val repTimesSec: List<Double> = emptyList(),
     val scoreOrNotes: String? = null
 )
 

@@ -498,6 +498,7 @@ fun RangeVaultApp(
                                 AppTab.ANALYTICS -> AnalyticsScreen(
                                     state = state,
                                     onOpenNewSession = viewModel::openNewSessionLogger,
+                                    onOpenDryFireTimer = viewModel::openDryFireTimer,
                                     onSelectHandedness = viewModel::setShooterHandedness,
                                     onLoadFullHistory = viewModel::loadFullSessionHistory,
                                     onLoadPhotoBlob = viewModel::loadPhotoBlob
@@ -609,13 +610,9 @@ fun RangeVaultApp(
                             )
                         },
                         onSaveResult = { res ->
-                            viewModel.saveDryFireTimerSession(
-                                firearm = res.firearm,
-                                drillName = res.drillName,
-                                repTimesSec = res.repTimesSec,
-                                parTimeSec = res.parTimeSec,
-                                durationMinutes = res.durationMinutes,
-                                notes = res.notes
+                            viewModel.saveDryFireTimerStrings(
+                                strings = res.strings,
+                                durationMinutes = res.durationMinutes
                             )
                         }
                     )

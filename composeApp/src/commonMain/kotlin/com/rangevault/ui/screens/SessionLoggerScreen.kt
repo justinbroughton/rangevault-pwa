@@ -986,43 +986,28 @@ fun SessionLoggerScreen(
                 applyDryFireElapsedMinutes(elapsedMinutes)
             },
             onSaveResult = { res ->
-                val bestSec = res.repTimesSec.minOrNull()
-                val avgSec = if (res.repTimesSec.isNotEmpty()) res.repTimesSec.average() else null
-                val summaryNotes = buildList {
-                    if (res.repTimesSec.isNotEmpty()) {
-                        add("${res.repTimesSec.size} reps")
-                        bestSec?.let { add("Best ${TargetAnalyzer.formatDecimal(it, 2)}s") }
-                        avgSec?.let { add("Avg ${TargetAnalyzer.formatDecimal(it, 2)}s") }
-                        res.parTimeSec?.let { p ->
-                            val under = res.repTimesSec.count { it <= p + 0.005 }
-                            add("Par ${TargetAnalyzer.formatDecimal(p, 2)}s ($under/${res.repTimesSec.size} under)")
-                        }
-                    }
-                    res.notes?.takeIf { it.isNotBlank() }?.let { add(it) }
-                }.joinToString(" • ").ifBlank { null }
-
-                val drill = DrillEntry(
-                    name = res.drillName,
-                    parTimeSec = res.parTimeSec,
-                    firstShotSec = res.repTimesSec.firstOrNull()?.let { (it * 100.0).toInt() / 100.0 },
-                    bestTimeSec = bestSec?.let { (it * 100.0).toInt() / 100.0 },
-                    scoreOrNotes = summaryNotes
-                )
-
-                val targetGunId = res.firearm?.id ?: entries.firstOrNull()?.firearmId
-                val existingIdx = entries.indexOfFirst { it.firearmId == targetGunId }
-                if (existingIdx >= 0) {
-                    val cur = entries[existingIdx]
-                    entries[existingIdx] = cur.copy(drills = cur.drills + drill)
-                } else if (res.firearm != null) {
-                    entries.add(
-                        FirearmEntry(
-                            firearmId = res.firearm.id,
-                            firearmNameSnapshot = res.firearm.name,
-                            roundsFired = 0,
-                            drills = listOf(drill)
-                        )
+                for (str in res.strings) {
+                    val drill = com.rangevault.domain.DryFireAnalyticsHelper.buildDrillEntry(
+                        drillName = str.drillName,
+                        repTimesSec = str.repTimesSec,
+                        parTimeSec = str.parTimeSec,
+                        notes = str.notes
                     )
+                    val targetGunId = str.firearm?.id ?: entries.firstOrNull()?.firearmId
+                    val existingIdx = entries.indexOfFirst { it.firearmId == targetGunId }
+                    if (existingIdx >= 0) {
+                        val cur = entries[existingIdx]
+                        entries[existingIdx] = cur.copy(drills = cur.drills + drill)
+                    } else if (str.firearm != null) {
+                        entries.add(
+                            FirearmEntry(
+                                firearmId = str.firearm.id,
+                                firearmNameSnapshot = str.firearm.name,
+                                roundsFired = 0,
+                                drills = listOf(drill)
+                            )
+                        )
+                    }
                 }
                 showDryFireTimer = false
                 applyDryFireElapsedMinutes(res.durationMinutes)

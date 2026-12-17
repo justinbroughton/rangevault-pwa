@@ -2,6 +2,7 @@ package com.rangevault.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,13 +89,18 @@ private enum class DryFirePhase {
     DONE
 }
 
-data class DryFireTimerCompletedResult(
+data class DryFireSavedString(
+    val id: String,
     val firearm: Firearm?,
     val drillName: String,
     val repTimesSec: List<Double>,
     val parTimeSec: Double?,
-    val durationMinutes: Int,
     val notes: String?
+)
+
+data class DryFireTimerCompletedResult(
+    val strings: List<DryFireSavedString>,
+    val durationMinutes: Int
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -149,6 +155,9 @@ fun DryFireTimerDialog(
     var repStartedMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
     var echoIgnoreUntilSec by remember { mutableStateOf(0.22) }
     val completedReps = remember { mutableStateListOf<DryFireRepResult>() }
+    val savedStrings = remember { mutableStateListOf<DryFireSavedString>() }
+    var lastStringFeedback by remember { mutableStateOf<String?>(null) }
+    var showUnsavedStringsCloseDialog by remember { mutableStateOf(false) }
     var runToken by remember { mutableIntStateOf(0) }
 
     // Entry-to-exit session duration clock (keeps running on screen dim/lock, capped at 1 hour)
@@ -175,9 +184,93 @@ fun DryFireTimerDialog(
         onDismiss(currentBillableMinutes(), gun)
     }
 
+    fun requestClose() {
+        if (savedStrings.isNotEmpty()) {
+            showUnsavedStringsCloseDialog = true
+        } else {
+            dismissWithElapsed()
+        }
+    }
+
     val parsedParSec = if (parTimeEnabled) parTimeText.toDoubleOrNull()?.coerceIn(0.2, 30.0) else null
     val summary = remember(completedReps.toList(), parsedParSec) {
         DryFireTimerEngine.summarizeReps(completedReps.toList(), parsedParSec)
+    }
+
+    fun buildActiveStringOrNull(): DryFireSavedString? {
+        if (completedReps.isEmpty()) return null
+        val gun = activeFirearms.firstOrNull { it.id == selectedFirearmId }
+        return DryFireSavedString(
+            id = "str-${PlatformBridge.generateUuid().take(8)}",
+            firearm = gun,
+            drillName = drillName.trim().ifBlank { tr(isEs, "Dry-Fire Par Timer", "Temporizador tiro en seco") },
+            repTimesSec = completedReps.map { it.elapsedSec },
+            parTimeSec = parsedParSec,
+            notes = if (micEnabled) tr(isEs, "Mic click stop", "Detección por micrófono") else tr(isEs, "Par-time-only mode", "Modo solo tiempo Par")
+        )
+    }
+
+    fun saveCurrentStringToWorkout() {
+        val activeStr = buildActiveStringOrNull() ?: return
+        savedStrings.add(activeStr)
+        completedReps.clear()
+        currentRep = 1
+        liveElapsedSec = 0.0
+        phase = DryFirePhase.IDLE
+        lastStringFeedback = tr(
+            isEs,
+            "Saved string #${savedStrings.size} (${activeStr.drillName}) — ready for next string.",
+            "Serie #${savedStrings.size} guardada (${activeStr.drillName}) — listo para la siguiente."
+        )
+    }
+
+    fun discardCurrentString() {
+        completedReps.clear()
+        currentRep = 1
+        liveElapsedSec = 0.0
+        phase = DryFirePhase.IDLE
+        lastStringFeedback = tr(
+            isEs,
+            "String discarded — ready for next string.",
+            "Serie descartada — listo para la siguiente."
+        )
+    }
+
+    fun removeCompletedRepAt(index: Int) {
+        if (index !in completedReps.indices) return
+        completedReps.removeAt(index)
+        // Renumber remaining reps cleanly (1..N)
+        val renumbered = completedReps.mapIndexed { i, rep -> rep.copy(repNumber = i + 1) }
+        completedReps.clear()
+        completedReps.addAll(renumbered)
+        if (completedReps.isEmpty()) {
+            currentRep = 1
+            liveElapsedSec = 0.0
+            phase = DryFirePhase.IDLE
+        }
+    }
+
+    fun commitStringsAndClose(includeActiveReps: Boolean) {
+        val toCommit = buildList {
+            addAll(savedStrings)
+            if (includeActiveReps) {
+                buildActiveStringOrNull()?.let { add(it) }
+            }
+        }
+        if (toCommit.isEmpty()) {
+            dismissWithElapsed()
+            return
+        }
+        if (exitCommitted) return
+        exitCommitted = true
+        PlatformBridge.stopDryFireMicListener()
+        PlatformBridge.stopTimerAudio()
+        onSaveResult(
+            DryFireTimerCompletedResult(
+                strings = toCommit,
+                durationMinutes = currentBillableMinutes()
+            )
+        )
     }
 
     // Keep the screen awake while Dry-Fire Timer is open; always clean up audio & wake lock on close
@@ -374,6 +467,7 @@ fun DryFireTimerDialog(
             PlatformBridge.prepareTimerAudio(micEnabled)
             micTestActive = false
             micError = null
+            lastStringFeedback = null
             completedReps.clear()
             currentRep = 1
             liveElapsedSec = 0.0
@@ -389,7 +483,7 @@ fun DryFireTimerDialog(
     }
 
     Dialog(
-        onDismissRequest = { dismissWithElapsed() },
+        onDismissRequest = { requestClose() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
@@ -453,7 +547,7 @@ fun DryFireTimerDialog(
                                 )
                             }
                             IconButton(
-                                onClick = { dismissWithElapsed() },
+                                onClick = { requestClose() },
                                 modifier = Modifier.testTag(TestTags.DRY_FIRE_CLOSE_BTN)
                             ) {
                                 Icon(RangeIcons.Close, contentDescription = tr("Close", "Cerrar"))
@@ -671,23 +765,55 @@ fun DryFireTimerDialog(
                         }
                     }
 
-                    // Completed Rep Chips & Save Button
+                    // Feedback strip after saving or discarding a string
+                    lastStringFeedback?.let { fb ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = RangeColors.SyncEmerald.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, RangeColors.SyncEmerald.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = fb,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = RangeColors.SyncEmerald,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
+                    // Completed Rep Chips & Per-String Save / Discard Controls
                     if (completedReps.isNotEmpty()) {
+                        val canEditReps = phase == DryFirePhase.DONE || phase == DryFirePhase.IDLE
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    text = tr("Completed Reps (${completedReps.size})", "Repeticiones completadas (${completedReps.size})"),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = tr("Completed Reps (${completedReps.size})", "Repeticiones completadas (${completedReps.size})"),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    if (canEditReps) {
+                                        Text(
+                                            text = tr("Tap rep to drop", "Toca para quitar"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    completedReps.forEach { rep ->
+                                    completedReps.forEachIndexed { idx, rep ->
                                         val chipColor = when (rep.beatPar) {
                                             true -> RangeColors.SyncEmerald
                                             false -> RangeColors.TacticalAmber
@@ -696,11 +822,21 @@ fun DryFireTimerDialog(
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
                                             color = chipColor.copy(alpha = 0.16f),
-                                            border = BorderStroke(1.dp, chipColor.copy(alpha = 0.45f))
+                                            border = BorderStroke(1.dp, chipColor.copy(alpha = 0.45f)),
+                                            modifier = Modifier
+                                                .testTag(TestTags.dryFireRepChip(idx))
+                                                .then(
+                                                    if (canEditReps) {
+                                                        Modifier.clickable { removeCompletedRepAt(idx) }
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
                                         ) {
                                             Text(
                                                 text = "#${rep.repNumber}  ${DryFireTimerEngine.formatSeconds(rep.elapsedSec)}s" +
-                                                    if (rep.beatPar == true) " ✓" else "",
+                                                    (if (rep.beatPar == true) " ✓" else "") +
+                                                    (if (canEditReps) "  ×" else ""),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 color = chipColor,
@@ -710,38 +846,127 @@ fun DryFireTimerDialog(
                                     }
                                 }
 
-                                if (phase == DryFirePhase.DONE || phase == DryFirePhase.IDLE) {
-                                    Button(
-                                        onClick = {
-                                            if (exitCommitted) return@Button
-                                            exitCommitted = true
-                                            PlatformBridge.stopDryFireMicListener()
-                                            PlatformBridge.stopTimerAudio()
-                                            val elapsedMins = currentBillableMinutes()
-                                            val gun = activeFirearms.firstOrNull { it.id == selectedFirearmId }
-                                            onSaveResult(
-                                                DryFireTimerCompletedResult(
-                                                    firearm = gun,
-                                                    drillName = drillName.trim().ifBlank { tr(isEs, "Dry-Fire Par Timer", "Temporizador tiro en seco") },
-                                                    repTimesSec = completedReps.map { it.elapsedSec },
-                                                    parTimeSec = parsedParSec,
-                                                    durationMinutes = elapsedMins,
-                                                    notes = if (micEnabled) tr(isEs, "Mic click stop", "Detección por micrófono") else tr(isEs, "Par-time-only mode", "Modo solo tiempo Par")
-                                                )
-                                            )
-                                        },
-                                        modifier = Modifier.fillMaxWidth().height(46.dp).testTag(TestTags.DRY_FIRE_SAVE_SESSION_BTN),
-                                        shape = RoundedCornerShape(10.dp)
+                                if (canEditReps) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Icon(RangeIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = saveButtonLabel ?: tr("Log Dry-Fire Session (Home)", "Guardar sesión en Casa"),
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                        Button(
+                                            onClick = { saveCurrentStringToWorkout() },
+                                            modifier = Modifier.weight(1f).height(44.dp).testTag(TestTags.DRY_FIRE_SAVE_STRING_BTN),
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = RangeColors.SyncEmerald,
+                                                contentColor = Color.White
+                                            )
+                                        ) {
+                                            Icon(RangeIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(tr("Save String", "Guardar serie"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { discardCurrentString() },
+                                            modifier = Modifier.height(44.dp).testTag(TestTags.DRY_FIRE_DISCARD_STRING_BTN),
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                        ) {
+                                            Text(tr("Discard", "Descartar"), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                        }
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    // Queued Saved Strings Card (for multi-string dry-fire workouts)
+                    if (savedStrings.isNotEmpty()) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().testTag(TestTags.DRY_FIRE_SAVED_STRINGS_CARD),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, RangeColors.SyncEmerald.copy(alpha = 0.45f))
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = tr(
+                                        "Saved Strings (${savedStrings.size})",
+                                        "Series guardadas (${savedStrings.size})"
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = RangeColors.SyncEmerald,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                savedStrings.forEachIndexed { idx, str ->
+                                    val best = str.repTimesSec.minOrNull()
+                                    val avg = if (str.repTimesSec.isNotEmpty()) str.repTimesSec.average() else null
+                                    val underPar = str.parTimeSec?.let { p -> str.repTimesSec.count { it <= p + 0.005 } }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "#${idx + 1} ${str.drillName}" + (str.firearm?.name?.let { " • $it" } ?: ""),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = buildString {
+                                                    append("${str.repTimesSec.size} reps")
+                                                    best?.let { append(" • Best ${DryFireTimerEngine.formatSeconds(it)}s") }
+                                                    avg?.let { append(" • Avg ${DryFireTimerEngine.formatSeconds(it)}s") }
+                                                    if (str.parTimeSec != null && underPar != null) {
+                                                        append(" • $underPar/${str.repTimesSec.size} < ${DryFireTimerEngine.formatSeconds(str.parTimeSec)}s")
+                                                    }
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { savedStrings.removeAt(idx) },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = RangeIcons.Close,
+                                                contentDescription = tr("Remove string", "Quitar serie"),
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    if (idx < savedStrings.lastIndex) {
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Finish & Commit Workout Button (commits all Saved Strings + any active completed string)
+                    val totalCommitCount = savedStrings.size + if (completedReps.isNotEmpty()) 1 else 0
+                    if (totalCommitCount > 0 && (phase == DryFirePhase.DONE || phase == DryFirePhase.IDLE)) {
+                        Button(
+                            onClick = { commitStringsAndClose(includeActiveReps = true) },
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag(TestTags.DRY_FIRE_SAVE_SESSION_BTN),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(RangeIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            val commitLabel = when {
+                                saveButtonLabel != null && totalCommitCount == 1 -> saveButtonLabel
+                                saveButtonLabel != null -> tr(
+                                    "Add $totalCommitCount Strings to This Session",
+                                    "Agregar $totalCommitCount series a esta sesión"
+                                )
+                                totalCommitCount == 1 -> tr("Log Dry-Fire Session (Home)", "Guardar sesión en Casa")
+                                else -> tr(
+                                    "Finish & Log $totalCommitCount Strings (Home)",
+                                    "Guardar $totalCommitCount series en Casa"
+                                )
+                            }
+                            Text(text = commitLabel, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -1052,6 +1277,58 @@ fun DryFireTimerDialog(
                 }
             }
         }
+    }
+
+    if (showUnsavedStringsCloseDialog) {
+        AlertDialog(
+            modifier = Modifier.enableTestTagsAsResourceId(),
+            onDismissRequest = { showUnsavedStringsCloseDialog = false },
+            title = {
+                Text(
+                    tr(
+                        "Save ${savedStrings.size} Saved ${if (savedStrings.size == 1) "String" else "Strings"}?",
+                        "¿Guardar ${savedStrings.size} ${if (savedStrings.size == 1) "serie guardada" else "series guardadas"}?"
+                    )
+                )
+            },
+            text = {
+                Text(
+                    tr(
+                        "You have ${savedStrings.size} saved dry-fire ${if (savedStrings.size == 1) "string" else "strings"} in this workout. Save them to your logbook before closing?",
+                        "Tienes ${savedStrings.size} ${if (savedStrings.size == 1) "serie guardada" else "series guardadas"} en esta práctica. ¿Guardarlas antes de cerrar?"
+                    )
+                )
+            },
+            confirmButton = {
+                Button(
+                    modifier = Modifier.testTag(TestTags.DRY_FIRE_CLOSE_SAVE_BTN),
+                    onClick = {
+                        showUnsavedStringsCloseDialog = false
+                        commitStringsAndClose(includeActiveReps = false)
+                    }
+                ) {
+                    Text(tr("Save & Close", "Guardar y cerrar"), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(
+                        modifier = Modifier.testTag(TestTags.DRY_FIRE_CLOSE_DISCARD_BTN),
+                        onClick = {
+                            showUnsavedStringsCloseDialog = false
+                            savedStrings.clear()
+                            dismissWithElapsed()
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text(tr("Discard All", "Descartar"))
+                    }
+                    TextButton(onClick = { showUnsavedStringsCloseDialog = false }) {
+                        Text(tr("Stay", "Quedarse"))
+                    }
+                }
+            }
+        )
     }
 
     if (showSafetyDialog) {

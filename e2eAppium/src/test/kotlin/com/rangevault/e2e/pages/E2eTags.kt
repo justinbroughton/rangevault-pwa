@@ -42,6 +42,8 @@ object E2eTags {
 
     // Analytics
     const val ANALYTICS_HEADER = "rv_analytics_header"
+    const val ANALYTICS_MODE_TARGETS = "rv_analytics_mode_targets"
+    const val ANALYTICS_MODE_DRY_FIRE = "rv_analytics_mode_dry_fire"
     const val ANALYTICS_METRIC_MOA = "rv_analytics_metric_moa"
     const val ANALYTICS_METRIC_INCHES = "rv_analytics_metric_inches"
     const val ANALYTICS_METRIC_SCORE = "rv_analytics_metric_score"
@@ -50,8 +52,14 @@ object E2eTags {
     const val ANALYTICS_BUCKET_TOGGLE = "rv_analytics_bucket_toggle"
     const val ANALYTICS_LOAD_MORE_BTN = "rv_analytics_load_more_btn"
     const val ANALYTICS_LOAD_FULL_HISTORY_BTN = "rv_analytics_load_full_history_btn"
+    const val ANALYTICS_DRY_FIRE_KPI_STRIP = "rv_analytics_dry_fire_kpi_strip"
+    const val ANALYTICS_DRY_FIRE_CHART = "rv_analytics_dry_fire_chart"
+    const val ANALYTICS_DRY_FIRE_BUCKET_TOGGLE = "rv_analytics_dry_fire_bucket_toggle"
+    const val ANALYTICS_DRY_FIRE_LOAD_MORE_BTN = "rv_analytics_dry_fire_load_more_btn"
 
     fun analyticsYearChip(year: Int): String = "rv_analytics_year_$year"
+    fun analyticsDryFireDrillChip(drillName: String): String =
+        "rv_analytics_df_drill_${drillName.filter { it.isLetterOrDigit() }.take(28)}"
 
     // Snackbar / Undo Toast
     const val SNACKBAR_MESSAGE = "rv_snackbar_message"
@@ -123,7 +131,14 @@ object E2eTags {
     const val DRY_FIRE_MIC_SWITCH = "rv_dry_fire_mic_switch"
     const val DRY_FIRE_SAFETY_CONFIRM_BTN = "rv_dry_fire_safety_confirm_btn"
     const val DRY_FIRE_SAFETY_CANCEL_BTN = "rv_dry_fire_safety_cancel_btn"
+    const val DRY_FIRE_SAVE_STRING_BTN = "rv_dry_fire_save_string_btn"
+    const val DRY_FIRE_DISCARD_STRING_BTN = "rv_dry_fire_discard_string_btn"
+    const val DRY_FIRE_SAVED_STRINGS_CARD = "rv_dry_fire_saved_strings_card"
     const val DRY_FIRE_SAVE_SESSION_BTN = "rv_dry_fire_save_session_btn"
+    const val DRY_FIRE_CLOSE_SAVE_BTN = "rv_dry_fire_close_save_btn"
+    const val DRY_FIRE_CLOSE_DISCARD_BTN = "rv_dry_fire_close_discard_btn"
+
+    fun dryFireRepChip(index: Int): String = "rv_dry_fire_rep_chip_$index"
 
     // Language & Handedness Selectors
     const val LANG_AUTO = "rv_lang_auto"

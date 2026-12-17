@@ -62,6 +62,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.AnalyticsChartBucket
 import com.rangevault.domain.AnalyzedTargetPoint
+import com.rangevault.domain.DryFireAnalyticsHelper
+import com.rangevault.domain.DryFireChartBucket
+import com.rangevault.domain.DryFireStringPoint
+import com.rangevault.domain.DryFireTimerEngine
 import com.rangevault.domain.SessionHistoryHelper
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
@@ -82,6 +86,11 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+private enum class AnalyticsSection {
+    TARGETS,
+    DRY_FIRE
+}
 
 private enum class ChartMetricMode {
     MOA,
@@ -114,13 +123,19 @@ private enum class TimeWindow(val days: Int?) {
 fun AnalyticsScreen(
     state: RangeVaultUiState,
     onOpenNewSession: () -> Unit,
+    onOpenDryFireTimer: () -> Unit = {},
     onSelectHandedness: (ShooterHandedness) -> Unit = {},
     onLoadFullHistory: () -> Unit = {},
     onLoadPhotoBlob: (photoId: String, onLoaded: (String?) -> Unit) -> Unit = { _, cb -> cb(null) }
 ) {
     val isEs = LocalIsSpanish.current
+    var activeSection by remember { mutableStateOf(AnalyticsSection.TARGETS) }
+
     val allPoints = remember(state.sessions, state.firearms) {
         TargetAnalyzer.extractAnalyticsPoints(state.sessions, state.firearms)
+    }
+    val allDryFirePoints = remember(state.sessions, state.firearms) {
+        DryFireAnalyticsHelper.extractDryFirePoints(state.sessions, state.firearms)
     }
 
     var selectedFirearmId by remember { mutableStateOf<String?>(null) }
@@ -133,21 +148,52 @@ fun AnalyticsScreen(
     var selectedPointIdx by remember { mutableStateOf<Int?>(null) }
     var inspectingPoint by remember { mutableStateOf<AnalyzedTargetPoint?>(null) }
 
+    // Dry-Fire Analytics filter & chart state
+    var dfSelectedFirearmId by remember { mutableStateOf<String?>(null) }
+    var dfSelectedDrill by remember { mutableStateOf<String?>(null) }
+    var dfTimeWindow by remember { mutableStateOf(TimeWindow.ALL) }
+    var dfSelectedYear by remember { mutableStateOf<Int?>(null) }
+    var dfBucketModeOverride by remember { mutableStateOf<Boolean?>(null) }
+    var dfVisibleLimit by remember { mutableStateOf(25) }
+    var dfSelectedPointIdx by remember { mutableStateOf<Int?>(null) }
+    var dfExpandedStringId by remember { mutableStateOf<String?>(null) }
+
     val distinctDistances = remember(allPoints) {
         allPoints.map { it.analysis.distanceYds }.distinct().sorted()
     }
     val distinctYears = remember(allPoints) {
         SessionHistoryHelper.extractDistinctAnalyticsYears(allPoints)
     }
+    val dfDistinctDrills = remember(allDryFirePoints) {
+        DryFireAnalyticsHelper.extractDistinctDrills(allDryFirePoints)
+    }
+    val dfDistinctYears = remember(allDryFirePoints) {
+        DryFireAnalyticsHelper.extractDistinctYears(allDryFirePoints)
+    }
     LaunchedEffect(distinctYears) {
         if (selectedYear != null && selectedYear !in distinctYears) {
             selectedYear = null
+        }
+    }
+    LaunchedEffect(dfDistinctYears) {
+        if (dfSelectedYear != null && dfSelectedYear !in dfDistinctYears) {
+            dfSelectedYear = null
+        }
+    }
+    LaunchedEffect(dfDistinctDrills) {
+        if (dfSelectedDrill != null && dfDistinctDrills.none { it.equals(dfSelectedDrill, ignoreCase = true) }) {
+            dfSelectedDrill = null
         }
     }
     LaunchedEffect(selectedFirearmId, selectedDistanceYds, timeWindow, selectedYear) {
         visibleTargetLimit = 25
         selectedPointIdx = null
         bucketModeOverride = null
+    }
+    LaunchedEffect(dfSelectedFirearmId, dfSelectedDrill, dfTimeWindow, dfSelectedYear) {
+        dfVisibleLimit = 25
+        dfSelectedPointIdx = null
+        dfBucketModeOverride = null
     }
 
     val filteredPoints = remember(allPoints, selectedFirearmId, selectedDistanceYds, timeWindow, selectedYear) {
@@ -173,6 +219,41 @@ fun AnalyticsScreen(
         }
     }
 
+    val filteredDryFirePoints = remember(allDryFirePoints, dfSelectedFirearmId, dfSelectedDrill, dfTimeWindow, dfSelectedYear) {
+        DryFireAnalyticsHelper.filterPoints(
+            points = allDryFirePoints,
+            firearmId = dfSelectedFirearmId,
+            drillName = dfSelectedDrill,
+            year = dfSelectedYear,
+            daysWindow = dfTimeWindow.days,
+            todayIso = PlatformBridge.todayIsoDate()
+        )
+    }
+    val filteredDryFireMinutes = remember(state.sessions, dfSelectedFirearmId, dfTimeWindow, dfSelectedYear) {
+        DryFireAnalyticsHelper.computeDryFireMinutes(
+            sessions = state.sessions,
+            firearmId = dfSelectedFirearmId,
+            year = dfSelectedYear,
+            daysWindow = dfTimeWindow.days,
+            todayIso = PlatformBridge.todayIsoDate()
+        )
+    }
+    val dryFireSummary = remember(filteredDryFirePoints, filteredDryFireMinutes) {
+        DryFireAnalyticsHelper.summarize(filteredDryFirePoints, filteredDryFireMinutes)
+    }
+    val dfAutoBucketMonthly = filteredDryFirePoints.size > 40
+    val dfUseMonthlyBuckets = dfBucketModeOverride ?: dfAutoBucketMonthly
+    val dryFireChartBuckets = remember(filteredDryFirePoints, dfUseMonthlyBuckets, isEs) {
+        DryFireAnalyticsHelper.buildChartBuckets(
+            points = filteredDryFirePoints,
+            bucketMonthly = dfUseMonthlyBuckets,
+            isEs = isEs
+        )
+    }
+    val pagedDryFireStrings = remember(filteredDryFirePoints, dfVisibleLimit) {
+        filteredDryFirePoints.reversed().take(dfVisibleLimit)
+    }
+
     val autoBucketMonthly = filteredPoints.size > 40
     val useMonthlyBuckets = bucketModeOverride ?: autoBucketMonthly
     val chartBuckets = remember(filteredPoints, useMonthlyBuckets, isEs) {
@@ -194,24 +275,449 @@ fun AnalyticsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = tr("Accuracy & Target Analytics", "Precisión y gráficas de blancos"),
+                    text = if (activeSection == AnalyticsSection.TARGETS) {
+                        tr("Accuracy & Target Analytics", "Precisión y gráficas de blancos")
+                    } else {
+                        tr("Dry-Fire Speed & Consistency", "Velocidad y constancia en tiro en seco")
+                    },
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.testTag(TestTags.ANALYTICS_HEADER)
                 )
                 Text(
-                    text = tr(
-                        "Track MOA, Mean Radius, Extreme Spread, Splatterburst & bullseye ring scores, and POI drift over time.",
-                        "Mide MOA, radio medio, dispersión máxima, puntaje de anillos y desviación del punto de impacto (POI) en el tiempo."
-                    ),
+                    text = if (activeSection == AnalyticsSection.TARGETS) {
+                        tr(
+                            "Track MOA, Mean Radius, Extreme Spread, Splatterburst & bullseye ring scores, and POI drift over time.",
+                            "Mide MOA, radio medio, dispersión máxima, puntaje de anillos y desviación del punto de impacto (POI) en el tiempo."
+                        )
+                    } else {
+                        tr(
+                            "Track Best & Average rep times, par-time hit rate, and drill progression over time.",
+                            "Mide tus mejores y promedios de tiempo por repetición, aciertos bajo tiempo Par y progreso por ejercicio."
+                        )
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                // Top Segmented Switch: Target Accuracy | Dry Fire
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val targetsSelected = activeSection == AnalyticsSection.TARGETS
+                        Surface(
+                            shape = RoundedCornerShape(9.dp),
+                            color = if (targetsSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { activeSection = AnalyticsSection.TARGETS }
+                                .testTag(TestTags.ANALYTICS_MODE_TARGETS)
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = tr("Target Accuracy", "Precisión"),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (targetsSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        val drySelected = activeSection == AnalyticsSection.DRY_FIRE
+                        Surface(
+                            shape = RoundedCornerShape(9.dp),
+                            color = if (drySelected) RangeColors.SkyInfo else Color.Transparent,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { activeSection = AnalyticsSection.DRY_FIRE }
+                                .testTag(TestTags.ANALYTICS_MODE_DRY_FIRE)
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = tr("Dry Fire", "Tiro en seco"),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (drySelected) Color(0xFF0A1016) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        // Filter Bar
+        if (activeSection == AnalyticsSection.DRY_FIRE) {
+            // Dry-Fire Filter Bar
+            item(key = "df-filters") {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Firearm chips
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = dfSelectedFirearmId == null,
+                                onClick = { dfSelectedFirearmId = null; dfSelectedPointIdx = null },
+                                label = { Text(tr("All Firearms", "Todas las armas")) }
+                            )
+                            state.firearms.forEach { gun ->
+                                FilterChip(
+                                    selected = dfSelectedFirearmId == gun.id,
+                                    onClick = {
+                                        dfSelectedFirearmId = if (dfSelectedFirearmId == gun.id) null else gun.id
+                                        dfSelectedPointIdx = null
+                                    },
+                                    label = { Text(gun.name) }
+                                )
+                            }
+                        }
+
+                        // Drill chips
+                        if (dfDistinctDrills.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                FilterChip(
+                                    selected = dfSelectedDrill == null,
+                                    onClick = { dfSelectedDrill = null; dfSelectedPointIdx = null },
+                                    label = { Text(tr("All Drills", "Todos los ejercicios")) }
+                                )
+                                dfDistinctDrills.forEach { drill ->
+                                    FilterChip(
+                                        selected = dfSelectedDrill.equals(drill, ignoreCase = true),
+                                        onClick = {
+                                            dfSelectedDrill = if (dfSelectedDrill.equals(drill, ignoreCase = true)) null else drill
+                                            dfSelectedPointIdx = null
+                                        },
+                                        label = { Text(drill) },
+                                        modifier = Modifier.testTag(TestTags.analyticsDryFireDrillChip(drill))
+                                    )
+                                }
+                            }
+                        }
+
+                        // Time window chips
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TimeWindow.entries.forEach { tw ->
+                                FilterChip(
+                                    selected = dfSelectedYear == null && dfTimeWindow == tw,
+                                    onClick = { dfSelectedYear = null; dfTimeWindow = tw; dfSelectedPointIdx = null },
+                                    label = { Text(tw.localizedLabel(isEs)) }
+                                )
+                            }
+                        }
+
+                        // Year chips (when dry-fire spans 2+ years)
+                        if (dfDistinctYears.size >= 2) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FilterChip(
+                                    selected = dfSelectedYear == null,
+                                    onClick = { dfSelectedYear = null; dfSelectedPointIdx = null },
+                                    label = { Text(tr("All Years", "Todos")) }
+                                )
+                                dfDistinctYears.forEach { yr ->
+                                    FilterChip(
+                                        selected = dfSelectedYear == yr,
+                                        onClick = {
+                                            dfSelectedYear = if (dfSelectedYear == yr) null else yr
+                                            dfSelectedPointIdx = null
+                                        },
+                                        label = { Text(yr.toString()) },
+                                        modifier = Modifier.testTag(TestTags.analyticsYearChip(yr))
+                                    )
+                                }
+                            }
+                        }
+
+                        if (state.hasMoreHistory) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = tr(
+                                        "Showing newest ${state.sessions.size} sessions",
+                                        "Mostrando las ${state.sessions.size} sesiones más recientes"
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = RangeColors.SkyInfo,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                OutlinedButton(
+                                    onClick = onLoadFullHistory,
+                                    enabled = !state.isLoadingFullHistory,
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.testTag(TestTags.ANALYTICS_LOAD_FULL_HISTORY_BTN)
+                                ) {
+                                    Text(
+                                        text = if (state.isLoadingFullHistory) {
+                                            tr("Loading...", "Cargando...")
+                                        } else {
+                                            tr("Load Full History", "Cargar historial")
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (filteredDryFirePoints.isEmpty()) {
+                item(key = "df-empty") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = tr("No Timed Dry-Fire Strings Yet", "Aún no hay series de tiro en seco registradas"),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = tr(
+                                    "Open the Dry-Fire Par Timer, run a string, tap Save String to keep your best strings, and watch your Best & Average times improve over time.",
+                                    "Abre el temporizador de tiro en seco, realiza una serie, toca Guardar serie y sigue la evolución de tus tiempos en el tiempo."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(onClick = onOpenDryFireTimer, shape = RoundedCornerShape(10.dp)) {
+                                Icon(RangeIcons.Timer, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(tr("Open Dry-Fire Par Timer", "Abrir temporizador"), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Dry-Fire KPI Strip
+                item(key = "df-kpi-strip") {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.ANALYTICS_DRY_FIRE_KPI_STRIP),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        KpiCard(
+                            title = tr("Best Time PR", "Mejor tiempo PR"),
+                            value = dryFireSummary.bestTimeSec?.let { "${DryFireTimerEngine.formatSeconds(it)}s" } ?: "—",
+                            sub = tr("fastest rep", "rep. más rápida"),
+                            accent = RangeColors.SyncEmerald
+                        )
+                        KpiCard(
+                            title = tr("Avg Rep Time", "Tiempo promedio"),
+                            value = dryFireSummary.averageTimeSec?.let { "${DryFireTimerEngine.formatSeconds(it)}s" } ?: "—",
+                            sub = tr("${dryFireSummary.totalReps} reps", "${dryFireSummary.totalReps} reps"),
+                            accent = RangeColors.SkyInfo
+                        )
+                        val underParPct = dryFireSummary.underParPercent
+                        if (underParPct != null) {
+                            KpiCard(
+                                title = tr("Under Par Rate", "Bajo tiempo Par"),
+                                value = "${TargetAnalyzer.formatDecimal(underParPct, 0)}%",
+                                sub = "${dryFireSummary.underParCount}/${dryFireSummary.parTrackedReps} reps",
+                                accent = RangeColors.TacticalOrange
+                            )
+                        } else {
+                            KpiCard(
+                                title = tr("Saved Strings", "Series guardadas"),
+                                value = dryFireSummary.stringCount.toString(),
+                                sub = tr("${dryFireSummary.totalReps} total reps", "${dryFireSummary.totalReps} reps totales"),
+                                accent = RangeColors.TacticalOrange
+                            )
+                        }
+                        val timeValue = if (dryFireSummary.totalMinutes >= 120) {
+                            "${TargetAnalyzer.formatDecimal(dryFireSummary.totalMinutes / 60.0, 1)}h"
+                        } else {
+                            "${dryFireSummary.totalMinutes}m"
+                        }
+                        KpiCard(
+                            title = tr("Dry-Fire Time", "Tiempo en seco"),
+                            value = timeValue,
+                            sub = tr("${dryFireSummary.stringCount} strings", "${dryFireSummary.stringCount} series"),
+                            accent = RangeColors.PurpleMatch
+                        )
+                    }
+                }
+
+                // Dry-Fire Best & Average Speed Trend Chart
+                item(key = "df-speed-chart") {
+                    DryFireSpeedTrendChartCard(
+                        buckets = dryFireChartBuckets,
+                        totalRawPoints = filteredDryFirePoints.size,
+                        isMonthlyBucketed = dfUseMonthlyBuckets,
+                        showBucketToggle = dfAutoBucketMonthly,
+                        onToggleBucketMode = {
+                            dfBucketModeOverride = !dfUseMonthlyBuckets
+                            dfSelectedPointIdx = null
+                        },
+                        selectedIndex = dfSelectedPointIdx,
+                        onSelectIndex = { dfSelectedPointIdx = it }
+                    )
+                }
+
+                // Recent Timed Dry-Fire Strings List
+                item(key = "df-list-header") {
+                    Text(
+                        text = tr(
+                            "Recorded Dry-Fire Strings (${filteredDryFirePoints.size})",
+                            "Series de tiro en seco (${filteredDryFirePoints.size})"
+                        ),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+
+                items(pagedDryFireStrings, key = { it.id }) { pt ->
+                    val expanded = dfExpandedStringId == pt.id
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { dfExpandedStringId = if (expanded) null else pt.id },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${pt.sessionDate} • ${pt.drillName}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "${pt.firearmName} • ${pt.repCount} reps",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = tr(
+                                            "Best ${DryFireTimerEngine.formatSeconds(pt.bestTimeSec)}s",
+                                            "Mejor ${DryFireTimerEngine.formatSeconds(pt.bestTimeSec)}s"
+                                        ),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = RangeColors.SyncEmerald
+                                    )
+                                    Text(
+                                        text = tr(
+                                            "Avg ${DryFireTimerEngine.formatSeconds(pt.avgTimeSec)}s",
+                                            "Prom. ${DryFireTimerEngine.formatSeconds(pt.avgTimeSec)}s"
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = RangeColors.SkyInfo
+                                    )
+                                }
+                            }
+                            if (pt.parTimeSec != null && pt.underParCount != null) {
+                                val hitColor = if (pt.underParCount == pt.repCount) RangeColors.SyncEmerald else RangeColors.TacticalAmber
+                                Text(
+                                    text = tr(
+                                        "Par ${DryFireTimerEngine.formatSeconds(pt.parTimeSec)}s • ${pt.underParCount}/${pt.repCount} under par",
+                                        "Par ${DryFireTimerEngine.formatSeconds(pt.parTimeSec)}s • ${pt.underParCount}/${pt.repCount} bajo par"
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = hitColor,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            if (expanded && pt.repTimesSec.isNotEmpty()) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    pt.repTimesSec.forEachIndexed { idx, sec ->
+                                        val under = pt.parTimeSec?.let { sec <= it + 0.005 }
+                                        val chipColor = when (under) {
+                                            true -> RangeColors.SyncEmerald
+                                            false -> RangeColors.TacticalAmber
+                                            null -> RangeColors.SkyInfo
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = chipColor.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, chipColor.copy(alpha = 0.4f))
+                                        ) {
+                                            Text(
+                                                text = "#${idx + 1} ${DryFireTimerEngine.formatSeconds(sec)}s" + if (under == true) " ✓" else "",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = chipColor,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (filteredDryFirePoints.size > dfVisibleLimit) {
+                    val remaining = filteredDryFirePoints.size - dfVisibleLimit
+                    val step = remaining.coerceAtMost(25)
+                    item(key = "df-load-more") {
+                        OutlinedButton(
+                            onClick = { dfVisibleLimit += 25 },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth().testTag(TestTags.ANALYTICS_DRY_FIRE_LOAD_MORE_BTN)
+                        ) {
+                            Text(
+                                tr(
+                                    "Load $step more strings ($remaining remaining)",
+                                    "Cargar $step series más ($remaining restantes)"
+                                ),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            // Target Accuracy Filter Bar (existing)
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
@@ -531,6 +1037,7 @@ fun AnalyticsScreen(
                     }
                 }
             }
+        }
         }
     }
 
@@ -952,6 +1459,230 @@ private fun CompositePoiBullseyeCard(
                             text = coaching.detail,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DryFireSpeedTrendChartCard(
+    buckets: List<DryFireChartBucket>,
+    totalRawPoints: Int,
+    isMonthlyBucketed: Boolean,
+    showBucketToggle: Boolean,
+    onToggleBucketMode: () -> Unit,
+    selectedIndex: Int?,
+    onSelectIndex: (Int) -> Unit
+) {
+    val bestValues = buckets.map { it.bestTimeSec }
+    val avgValues = buckets.map { it.avgTimeSec }
+    val rawMax = max(bestValues.maxOrNull() ?: 1.0, avgValues.maxOrNull() ?: 1.0)
+    val maxVal = max(0.5, rawMax * 1.15)
+    val minVal = 0.0
+    var chartSize by remember { mutableStateOf(IntSize(1, 1)) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth().testTag(TestTags.ANALYTICS_DRY_FIRE_CHART),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    tr("Rep Time Trend (seconds)", "Tendencia de tiempo (segundos)"),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = tr("Lower is faster", "Menor es más rápido"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LegendDot(RangeColors.SyncEmerald, tr("Best Rep (solid)", "Mejor (sólida)"))
+                    LegendDot(RangeColors.SkyInfo, tr("Avg Rep (dashed)", "Prom. (punteada)"))
+                }
+                if (showBucketToggle) {
+                    FilterChip(
+                        selected = isMonthlyBucketed,
+                        onClick = onToggleBucketMode,
+                        label = {
+                            Text(
+                                if (isMonthlyBucketed) {
+                                    tr("Monthly Avg (${buckets.size})", "Prom. mensual (${buckets.size})")
+                                } else {
+                                    tr("All Strings ($totalRawPoints)", "Todas ($totalRawPoints)")
+                                },
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        },
+                        modifier = Modifier.testTag(TestTags.ANALYTICS_DRY_FIRE_BUCKET_TOGGLE)
+                    )
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth().height(210.dp)) {
+                Column(
+                    modifier = Modifier.width(50.dp).fillMaxSize().padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.End
+                ) {
+                    val midVal = (maxVal + minVal) / 2.0
+                    Text("${DryFireTimerEngine.formatSeconds(maxVal)}s", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${DryFireTimerEngine.formatSeconds(midVal)}s", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${DryFireTimerEngine.formatSeconds(minVal)}s", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                Canvas(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .onSizeChanged { chartSize = it }
+                        .pointerInput(buckets) {
+                            detectTapGestures { tap ->
+                                val padX = 18f
+                                val usableW = (chartSize.width - padX * 2).coerceAtLeast(1f)
+                                var bestIdx = 0
+                                var bestDist = Float.MAX_VALUE
+                                buckets.indices.forEach { i ->
+                                    val x = if (buckets.size == 1) padX + usableW / 2f else padX + usableW * (i.toFloat() / (buckets.size - 1))
+                                    val d = abs(tap.x - x)
+                                    if (d < bestDist) { bestDist = d; bestIdx = i }
+                                }
+                                onSelectIndex(bestIdx)
+                            }
+                        }
+                ) {
+                    val padX = 18f
+                    val padY = 14f
+                    val usableW = (size.width - padX * 2).coerceAtLeast(1f)
+                    val usableH = (size.height - padY * 2).coerceAtLeast(1f)
+                    val range = (maxVal - minVal).coerceAtLeast(0.01)
+
+                    fun pointOffset(index: Int, value: Double): Offset {
+                        val x = if (buckets.size == 1) padX + usableW / 2f
+                        else padX + usableW * (index.toFloat() / (buckets.size - 1))
+                        val normY = ((value - minVal) / range).toFloat().coerceIn(0f, 1f)
+                        val y = padY + usableH * (1f - normY)
+                        return Offset(x, y)
+                    }
+
+                    // Horizontal gridlines
+                    listOf(0f, 0.5f, 1f).forEach { frac ->
+                        val gy = padY + usableH * frac
+                        drawLine(gridColor, Offset(padX, gy), Offset(size.width - padX, gy), strokeWidth = 1.2f)
+                    }
+
+                    // Average Rep Time line (SkyInfo dashed)
+                    if (buckets.size >= 2) {
+                        val avgPath = Path()
+                        avgValues.forEachIndexed { i, v ->
+                            val o = pointOffset(i, v)
+                            if (i == 0) avgPath.moveTo(o.x, o.y) else avgPath.lineTo(o.x, o.y)
+                        }
+                        drawPath(
+                            path = avgPath,
+                            color = RangeColors.SkyInfo,
+                            style = Stroke(
+                                width = 2.6f,
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))
+                            )
+                        )
+                    }
+
+                    // Best Rep Time line (SyncEmerald solid)
+                    if (buckets.size >= 2) {
+                        val bestPath = Path()
+                        bestValues.forEachIndexed { i, v ->
+                            val o = pointOffset(i, v)
+                            if (i == 0) bestPath.moveTo(o.x, o.y) else bestPath.lineTo(o.x, o.y)
+                        }
+                        drawPath(
+                            path = bestPath,
+                            color = RangeColors.SyncEmerald,
+                            style = Stroke(width = 3.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        )
+                    }
+
+                    // Data point nodes
+                    buckets.indices.forEach { i ->
+                        val isSel = selectedIndex == i
+                        val oAvg = pointOffset(i, avgValues[i])
+                        drawCircle(RangeColors.SkyInfo, radius = if (isSel) 6f else 3.5f, center = oAvg)
+                        val oBest = pointOffset(i, bestValues[i])
+                        drawCircle(RangeColors.SyncEmerald, radius = if (isSel) 7.5f else 4.5f, center = oBest)
+                        if (isSel) {
+                            drawCircle(Color.White, radius = 3.2f, center = oBest)
+                        }
+                    }
+                }
+            }
+
+            // X-axis endpoints
+            if (buckets.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 58.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(buckets.first().label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (buckets.size > 2) {
+                        Text(buckets[buckets.size / 2].label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (buckets.size > 1) {
+                        Text(buckets.last().label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
+            // Interactive callout on tap
+            val selBucket = selectedIndex?.let { buckets.getOrNull(it) }
+            if (selBucket != null) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = RangeColors.SkyInfo.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = if (selBucket.pointCount > 1) {
+                                tr(
+                                    "${selBucket.fullDateLabel} • ${selBucket.pointCount} strings",
+                                    "${selBucket.fullDateLabel} • ${selBucket.pointCount} series"
+                                )
+                            } else {
+                                "${selBucket.fullDateLabel} • ${selBucket.representative.drillName} (${selBucket.representative.firearmName})"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = tr(
+                                "Best ${DryFireTimerEngine.formatSeconds(selBucket.bestTimeSec)}s • Avg ${DryFireTimerEngine.formatSeconds(selBucket.avgTimeSec)}s",
+                                "Mejor ${DryFireTimerEngine.formatSeconds(selBucket.bestTimeSec)}s • Prom. ${DryFireTimerEngine.formatSeconds(selBucket.avgTimeSec)}s"
+                            ) + (selBucket.parTimeSec?.let { " • Par ${DryFireTimerEngine.formatSeconds(it)}s" } ?: ""),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = RangeColors.SyncEmerald
                         )
                     }
                 }
