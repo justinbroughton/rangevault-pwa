@@ -56,10 +56,10 @@ object DriverFactory {
             .amend("appium:autoAcceptAlerts", false)
             .amend("appium:isHeadless", isHeadlessCi)
             .amend("appium:simulatorStartupTimeout", 300_000)
-            .amend("appium:wdaLaunchTimeout", 240_000)
-            .amend("appium:wdaConnectionTimeout", 240_000)
+            .amend("appium:wdaLaunchTimeout", 180_000)
+            .amend("appium:wdaConnectionTimeout", 180_000)
             .amend("appium:wdaStartupRetries", 3)
-            .amend("appium:wdaStartupRetryInterval", 15_000)
+            .amend("appium:wdaStartupRetryInterval", 10_000)
 
         if (config.iosUdid.isNotBlank()) {
             options.setUdid(config.iosUdid)
@@ -77,7 +77,7 @@ object DriverFactory {
         val clientConfig = AppiumClientConfig.defaultConfig()
             .baseUrl(serverUrl)
             .connectionTimeout(Duration.ofMinutes(2))
-            .readTimeout(Duration.ofMinutes(8))
+            .readTimeout(Duration.ofMinutes(12))
         return IOSDriver(clientConfig, options)
     }
 }
