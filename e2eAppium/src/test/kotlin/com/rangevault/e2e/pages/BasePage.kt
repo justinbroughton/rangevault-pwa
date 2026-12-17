@@ -76,7 +76,7 @@ open class BasePage(
         waitTag(tag).click()
         Thread.sleep(250)
         var lastErr: Throwable? = null
-        repeat(2) {
+        for (attempt in 1..2) {
             val res = runCatching {
                 val el = waitTag(tag, timeoutSec = 6)
                 if (clearFirst) {
@@ -86,7 +86,7 @@ open class BasePage(
             }
             if (res.isSuccess) {
                 lastErr = null
-                return@repeat
+                break
             }
             lastErr = res.exceptionOrNull()
             Thread.sleep(300)
@@ -180,10 +180,15 @@ open class BasePage(
                     Thread.sleep(350)
                 }
                 is IOSDriver -> {
-                    runCatching { d.hideKeyboard("Done") }
-                        .onFailure { runCatching { d.hideKeyboard("Return") } }
-                        .onFailure { runCatching { d.hideKeyboard() } }
-                    Thread.sleep(250)
+                    if (runCatching { d.isKeyboardShown }.getOrDefault(false)) {
+                        runCatching { d.hideKeyboard("Done") }
+                        if (runCatching { d.isKeyboardShown }.getOrDefault(false)) {
+                            // Never tap "Return" (inserts newlines in multi-line fields); tap top header bar to clear focus
+                            val size = driver.manage().window().size
+                            tapAt((size.width * 0.45).toInt(), (size.height * 0.10).toInt())
+                        }
+                        Thread.sleep(250)
+                    }
                 }
             }
         }

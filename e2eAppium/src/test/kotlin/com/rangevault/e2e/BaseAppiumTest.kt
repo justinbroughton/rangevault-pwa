@@ -68,9 +68,20 @@ abstract class BaseAppiumTest {
     @BeforeEach
     fun recoverFromLeftoverModal() {
         if (!::shellPage.isInitialized) return
-        // If a prior test failed while an OS picker (e.g. Android Photo Picker) was open, navigate back first
         val android = driver as? io.appium.java_client.android.AndroidDriver
         if (android != null) {
+            // Dismiss Android system ANR / crash overlays (e.g. "Pixel Launcher isn't responding")
+            runCatching {
+                val closeAnr = android.findElements(org.openqa.selenium.By.id("android:id/aerr_close"))
+                    .firstOrNull { it.isDisplayed }
+                    ?: android.findElements(org.openqa.selenium.By.id("android:id/aerr_wait"))
+                        .firstOrNull { it.isDisplayed }
+                if (closeAnr != null) {
+                    closeAnr.click()
+                    Thread.sleep(400)
+                }
+            }
+            // If a prior test failed while an OS picker (e.g. Android Photo Picker) was open, navigate back first
             repeat(2) {
                 val pkg = runCatching { android.currentPackage }.getOrNull()
                 if (pkg != null && pkg != config.androidAppPackage) {

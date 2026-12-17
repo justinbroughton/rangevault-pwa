@@ -79,7 +79,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
-          script: bash -c 'adb shell mkdir -p /sdcard/DCIM/Camera && adb push e2eAppium/src/test/resources/sample_splatterburst_12in.png /sdcard/DCIM/Camera/rv_e2e_seed_target.png && adb shell content call --uri content://media/external_primary --method scan_file --arg /sdcard/DCIM/Camera/rv_e2e_seed_target.png || true; sleep 2; appium --port 4723 > appium-android.log 2>&1 & APPIUM_PID=$!; for i in $(seq 1 30); do curl -sf http://127.0.0.1:4723/status >/dev/null && break; sleep 1; done; set +e; ./gradlew :e2eAppium:test -Prv.platform=android -Prv.authMode=demo -Prv.noReset=false --rerun-tasks; TEST_EXIT=$?; kill $APPIUM_PID || true; exit $TEST_EXIT'
+          script: bash -c 'adb shell settings put global hide_error_dialogs 1 && adb shell settings put secure anr_show_background 0 || true; sleep 2; appium --port 4723 > appium-android.log 2>&1 & APPIUM_PID=$!; for i in $(seq 1 30); do curl -sf http://127.0.0.1:4723/status >/dev/null && break; sleep 1; done; set +e; ./gradlew :e2eAppium:test -Prv.platform=android -Prv.authMode=demo -Prv.noReset=false --rerun-tasks; TEST_EXIT=$?; kill $APPIUM_PID || true; exit $TEST_EXIT'
 
       - name: Upload Android E2E report & screenshots
         if: always()
