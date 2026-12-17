@@ -51,6 +51,9 @@ object DriverFactory {
             .setNoReset(config.noReset)
             .setNewCommandTimeout(Duration.ofSeconds(120))
             .amend("appium:autoAcceptAlerts", false)
+            .amend("appium:wdaLaunchTimeout", 180_000)
+            .amend("appium:wdaStartupRetries", 3)
+            .amend("appium:wdaStartupRetryInterval", 15_000)
 
         if (config.iosUdid.isNotBlank()) {
             options.setUdid(config.iosUdid)
