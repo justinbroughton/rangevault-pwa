@@ -15,6 +15,14 @@ on:
           - android
           - ios
           - both
+      ios_runner:
+        description: "GitHub macOS runner pool for iOS Simulator"
+        required: false
+        default: "macos-26"
+        type: choice
+        options:
+          - macos-26
+          - macos-15
 
 permissions:
   contents: read
@@ -71,7 +79,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
-          script: bash -c 'appium --port 4723 > appium-android.log 2>&1 & APPIUM_PID=$!; for i in $(seq 1 30); do curl -sf http://127.0.0.1:4723/status >/dev/null && break; sleep 1; done; set +e; ./gradlew :e2eAppium:test -Prv.platform=android -Prv.authMode=demo -Prv.noReset=false --rerun-tasks; TEST_EXIT=$?; kill $APPIUM_PID || true; exit $TEST_EXIT'
+          script: bash -c 'adb push e2eAppium/src/test/resources/sample_splatterburst_12in.png /sdcard/Pictures/rv_e2e_seed_target.png && adb shell content call --uri content://media --method scan_file --arg /sdcard/Pictures/rv_e2e_seed_target.png && adb shell content call --uri content://media --method scan_volume --arg external_primary || true; sleep 2; appium --port 4723 > appium-android.log 2>&1 & APPIUM_PID=$!; for i in $(seq 1 30); do curl -sf http://127.0.0.1:4723/status >/dev/null && break; sleep 1; done; set +e; ./gradlew :e2eAppium:test -Prv.platform=android -Prv.authMode=demo -Prv.noReset=false --rerun-tasks; TEST_EXIT=$?; kill $APPIUM_PID || true; exit $TEST_EXIT'
 
       - name: Upload Android E2E report & screenshots
         if: always()
@@ -88,7 +96,7 @@ jobs:
     name: iOS Simulator Appium E2E
     # Runs automatically on Sunday nights in cron (saves macOS CI minutes) or anytime manually via workflow_dispatch
     if: ${{ (github.event_name == 'schedule' && false) || inputs.platforms == 'ios' || inputs.platforms == 'both' }}
-    runs-on: macos-26
+    runs-on: ${{ inputs.ios_runner || 'macos-26' }}
     timeout-minutes: 60
 
     steps:
@@ -173,6 +181,7 @@ jobs:
         run: |
           xcrun simctl boot "$SIM_UDID" || true
           xcrun simctl bootstatus "$SIM_UDID" -b
+          xcrun simctl addmedia "$SIM_UDID" e2eAppium/src/test/resources/sample_splatterburst_12in.png || true
 
           appium --port 4723 > appium-ios.log 2>&1 &
           APPIUM_PID=$!

@@ -185,18 +185,8 @@ open class BasePage(
     }
 
     fun swipeUpSmall() {
-        val size = driver.manage().window().size
-        val cx = size.width / 2
-        val startY = (size.height * 0.65).toInt()
-        val endY = (size.height * 0.35).toInt()
-        val finger = PointerInput(PointerInput.Kind.TOUCH, "finger")
-        val swipe = Sequence(finger, 1).apply {
-            addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), cx, startY))
-            addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()))
-            addAction(finger.createPointerMove(Duration.ofMillis(300), PointerInput.Origin.viewport(), cx, endY))
-            addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()))
-        }
-        driver.perform(listOf(swipe))
+        // Gentle 15% non-flinging nudge so cards near the bottom FAB clear cleanly without flying off the top
+        swipeVertical(startRatio = 0.60, endRatio = 0.45, durationMs = 320)
     }
 
     fun scrollToTop() {

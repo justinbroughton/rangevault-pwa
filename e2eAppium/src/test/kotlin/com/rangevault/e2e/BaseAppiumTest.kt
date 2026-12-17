@@ -68,6 +68,17 @@ abstract class BaseAppiumTest {
     @BeforeEach
     fun recoverFromLeftoverModal() {
         if (!::shellPage.isInitialized) return
+        // If a prior test failed while an OS picker (e.g. Android Photo Picker) was open, navigate back first
+        val android = driver as? io.appium.java_client.android.AndroidDriver
+        if (android != null) {
+            repeat(2) {
+                val pkg = runCatching { android.currentPackage }.getOrNull()
+                if (pkg != null && pkg != config.androidAppPackage) {
+                    runCatching { android.navigate().back() }
+                    Thread.sleep(400)
+                }
+            }
+        }
         // If a prior test failed while a full-screen dialog or editor was open, dismiss it
         // cleanly back to the main shell so subsequent tests don't cascade-fail.
         repeat(3) {
