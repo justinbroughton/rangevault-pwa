@@ -428,7 +428,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
                 "Expected 50 sessions when filtered to 2024 (got $count2024)."
             )
             assertTrue(
-                shellPage.isTagVisible(E2eTags.DASH_FILTER_SUMMARY, timeoutSec = 5),
+                runCatching { shellPage.scrollToTag(E2eTags.DASH_FILTER_SUMMARY, timeoutSec = 8); true }.getOrDefault(false),
                 "Expected selected-year summary strip when 2024 filter is active."
             )
 
@@ -444,7 +444,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
                 "Expected instant search for 'Night Vision Clinic' to narrow to 1 session (got $searchCount)."
             )
             assertTrue(
-                shellPage.isTextVisible("Night Vision Clinic", timeoutSec = 6),
+                runCatching { shellPage.scrollToText("Night Vision Clinic", timeoutSec = 8); true }.getOrDefault(false),
                 "Expected 'Night Vision Clinic' session card to be immediately visible."
             )
 

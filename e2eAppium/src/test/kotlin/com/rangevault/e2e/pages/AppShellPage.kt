@@ -126,14 +126,25 @@ class AppShellPage(
     }
 
     fun searchDashboardSessions(query: String) {
-        scrollToTag(E2eTags.DASH_SEARCH_INPUT, timeoutSec = 10)
+        val el = scrollToTag(E2eTags.DASH_SEARCH_INPUT, timeoutSec = 10)
+        val winHeight = driver.manage().window().size.height
+        if (el.rect.y > (winHeight * 0.62).toInt()) {
+            swipeVertical(startRatio = 0.65, endRatio = 0.30, durationMs = 300)
+            Thread.sleep(250)
+        }
         typeIntoTag(E2eTags.DASH_SEARCH_INPUT, query)
         Thread.sleep(300)
     }
 
     fun clearDashboardSearch() {
-        if (isTagVisible(E2eTags.DASH_SEARCH_CLEAR_BTN, timeoutSec = 3)) {
-            tapTag(E2eTags.DASH_SEARCH_CLEAR_BTN)
+        val el = runCatching { scrollToTag(E2eTags.DASH_SEARCH_CLEAR_BTN, timeoutSec = 5) }.getOrNull()
+        if (el != null) {
+            val winHeight = driver.manage().window().size.height
+            if (el.rect.y > (winHeight * 0.68).toInt()) {
+                swipeUpSmall()
+                Thread.sleep(200)
+            }
+            waitTag(E2eTags.DASH_SEARCH_CLEAR_BTN, timeoutSec = 4).click()
             Thread.sleep(250)
         }
     }
