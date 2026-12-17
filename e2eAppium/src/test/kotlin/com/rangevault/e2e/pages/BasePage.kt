@@ -4,6 +4,7 @@ import com.rangevault.e2e.config.TargetPlatform
 import io.appium.java_client.AppiumBy
 import io.appium.java_client.AppiumDriver
 import io.appium.java_client.android.AndroidDriver
+import io.appium.java_client.ios.IOSDriver
 import org.openqa.selenium.By
 import org.openqa.selenium.WebElement
 import org.openqa.selenium.interactions.PointerInput
@@ -83,66 +84,44 @@ open class BasePage(
         }
     }
 
-    fun scrollToText(text: String, timeoutSec: Long = 12): WebElement {
-        val locator = byTextContains(text)
-        return scrollToLocator(locator, timeoutSec) {
-            val escaped = text.replace("\"", "\\\"")
-            runCatching {
-                driver.executeScript(
-                    "mobile: scroll",
-                    mapOf("direction" to "down", "predicateString" to "label CONTAINS[c] '$escaped'")
-                )
-            }
-        }
-    }
+    fun scrollToText(text: String, timeoutSec: Long = 12): WebElement =
+        scrollToLocator(byTextContains(text), timeoutSec)
 
-    fun scrollToTag(tag: String, timeoutSec: Long = 12): WebElement {
-        val locator = byTag(tag)
-        return scrollToLocator(locator, timeoutSec) {
-            runCatching {
-                driver.executeScript(
-                    "mobile: scroll",
-                    mapOf("direction" to "down", "name" to tag)
-                )
-            }
-        }
-    }
+    fun scrollToTag(tag: String, timeoutSec: Long = 12): WebElement =
+        scrollToLocator(byTag(tag), timeoutSec)
 
     private fun scrollToLocator(
         locator: By,
         timeoutSec: Long,
-        iosScrollAction: () -> Unit
+        xRatio: Double = 0.5
     ): WebElement {
         findVisibleNow(locator)?.let { return it }
-        return when (platform) {
-            TargetPlatform.ANDROID -> {
-                val deadline = System.currentTimeMillis() + (timeoutSec * 1000L).coerceAtLeast(30_000L)
-                // Sweep downward with smooth non-flinging drags (fast & deterministic even on 30+ item lists)
-                var swipesDown = 0
-                while (swipesDown < 22 && System.currentTimeMillis() < deadline) {
-                    swipeVertical(startRatio = 0.74, endRatio = 0.22, durationMs = 320)
-                    Thread.sleep(100)
-                    findVisibleNow(locator)?.let { return it }
-                    swipesDown++
-                }
-                // Sweep upward in case the element was scrolled above the viewport
-                var swipesUp = 0
-                while (swipesUp < 22 && System.currentTimeMillis() < deadline) {
-                    swipeVertical(startRatio = 0.24, endRatio = 0.76, durationMs = 320)
-                    Thread.sleep(100)
-                    findVisibleNow(locator)?.let { return it }
-                    swipesUp++
-                }
-                waitVisible(locator, timeoutSec = 3)
-            }
-            TargetPlatform.IOS -> {
-                iosScrollAction()
-                waitVisible(locator, timeoutSec)
-            }
+        // Compose Multiplatform renders into a Skiko canvas on iOS (not a native UIScrollView),
+        // so W3C pointer drags work reliably on BOTH Android and iOS.
+        val deadline = System.currentTimeMillis() + (timeoutSec * 1000L).coerceAtLeast(25_000L)
+        val maxSwipes = if (platform == TargetPlatform.ANDROID) 22 else 10
+        var swipesDown = 0
+        while (swipesDown < maxSwipes && System.currentTimeMillis() < deadline) {
+            swipeVertical(startRatio = 0.72, endRatio = 0.24, durationMs = 320, xRatio = xRatio)
+            Thread.sleep(120)
+            findVisibleNow(locator)?.let { return it }
+            swipesDown++
         }
+        var swipesUp = 0
+        while (swipesUp < maxSwipes && System.currentTimeMillis() < deadline) {
+            swipeVertical(startRatio = 0.26, endRatio = 0.76, durationMs = 320, xRatio = xRatio)
+            Thread.sleep(120)
+            findVisibleNow(locator)?.let { return it }
+            swipesUp++
+        }
+        return waitVisible(locator, timeoutSec = 3)
     }
 
-    /** Uses Android UiScrollable directly (ideal inside dialogs whose center is an interactive Canvas). */
+    /**
+     * Scrolls inside dialogs whose center is an interactive Canvas (e.g. TargetAnalyzerDialog):
+     * uses Android UiScrollable on Android and left-margin W3C drags (`xRatio = 0.04`) on iOS
+     * so scrolling never accidentally drags a shot on the canvas.
+     */
     fun scrollToTagNative(tag: String, timeoutSec: Long = 12): WebElement {
         findVisibleNow(byTag(tag))?.let { return it }
         return when (platform) {
@@ -154,7 +133,7 @@ open class BasePage(
                 waitVisible(uiScroll, timeoutSec)
                 waitTag(tag, timeoutSec = 5)
             }
-            TargetPlatform.IOS -> scrollToTag(tag, timeoutSec)
+            TargetPlatform.IOS -> scrollToLocator(byTag(tag), timeoutSec, xRatio = 0.04)
         }
     }
 
@@ -180,9 +159,17 @@ open class BasePage(
 
     fun hideKeyboardSafe() {
         runCatching {
-            if (driver is AndroidDriver) {
-                driver.hideKeyboard()
-                Thread.sleep(350)
+            when (val d = driver) {
+                is AndroidDriver -> {
+                    d.hideKeyboard()
+                    Thread.sleep(350)
+                }
+                is IOSDriver -> {
+                    runCatching { d.hideKeyboard("Done") }
+                        .onFailure { runCatching { d.hideKeyboard("Return") } }
+                        .onFailure { runCatching { d.hideKeyboard() } }
+                    Thread.sleep(250)
+                }
             }
         }
     }
@@ -224,10 +211,9 @@ open class BasePage(
                 }
             }
             TargetPlatform.IOS -> {
-                repeat(3) {
-                    runCatching {
-                        driver.executeScript("mobile: scroll", mapOf("direction" to "up"))
-                    }
+                repeat(4) {
+                    swipeVertical(startRatio = 0.26, endRatio = 0.78, durationMs = 240)
+                    Thread.sleep(100)
                 }
             }
         }

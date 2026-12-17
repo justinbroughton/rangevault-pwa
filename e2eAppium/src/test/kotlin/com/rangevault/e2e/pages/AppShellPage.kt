@@ -18,14 +18,11 @@ class AppShellPage(
     fun openDryFireTimerFromDashboard() {
         // Dry-Fire Par Timer card sits near the top of Dashboard — sweep upward directly if needed
         if (!isTagVisible(E2eTags.DASH_DRY_FIRE_TIMER_BTN, timeoutSec = 1)) {
-            if (platform == TargetPlatform.ANDROID) {
-                repeat(28) {
-                    if (isTagVisible(E2eTags.DASH_DRY_FIRE_TIMER_BTN, timeoutSec = 1)) return@repeat
-                    swipeVertical(startRatio = 0.24, endRatio = 0.80, durationMs = 260)
-                    Thread.sleep(90)
-                }
-            } else {
-                scrollToTop()
+            val maxSwipes = if (platform == TargetPlatform.ANDROID) 28 else 8
+            repeat(maxSwipes) {
+                if (isTagVisible(E2eTags.DASH_DRY_FIRE_TIMER_BTN, timeoutSec = 1)) return@repeat
+                swipeVertical(startRatio = 0.24, endRatio = 0.80, durationMs = 260)
+                Thread.sleep(90)
             }
         }
         waitTag(E2eTags.DASH_DRY_FIRE_TIMER_BTN, timeoutSec = 8).click()
