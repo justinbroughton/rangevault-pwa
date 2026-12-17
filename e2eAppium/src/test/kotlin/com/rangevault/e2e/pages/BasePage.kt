@@ -115,16 +115,22 @@ open class BasePage(
         // so W3C pointer drags work reliably on BOTH Android and iOS.
         val deadline = System.currentTimeMillis() + (timeoutSec * 1000L).coerceAtLeast(25_000L)
         val maxSwipes = if (platform == TargetPlatform.ANDROID) 22 else 10
+        val iosKeyboardUp = platform == TargetPlatform.IOS &&
+            runCatching { (driver as? IOSDriver)?.isKeyboardShown == true }.getOrDefault(false)
+        val downStart = if (iosKeyboardUp) 0.48 else 0.72
+        val downEnd = if (iosKeyboardUp) 0.20 else 0.24
+        val upStart = if (iosKeyboardUp) 0.22 else 0.26
+        val upEnd = if (iosKeyboardUp) 0.48 else 0.76
         var swipesDown = 0
         while (swipesDown < maxSwipes && System.currentTimeMillis() < deadline) {
-            swipeVertical(startRatio = 0.72, endRatio = 0.24, durationMs = 320, xRatio = xRatio)
+            swipeVertical(startRatio = downStart, endRatio = downEnd, durationMs = 320, xRatio = xRatio)
             Thread.sleep(120)
             findVisibleNow(locator)?.let { return it }
             swipesDown++
         }
         var swipesUp = 0
         while (swipesUp < maxSwipes && System.currentTimeMillis() < deadline) {
-            swipeVertical(startRatio = 0.26, endRatio = 0.76, durationMs = 320, xRatio = xRatio)
+            swipeVertical(startRatio = upStart, endRatio = upEnd, durationMs = 320, xRatio = xRatio)
             Thread.sleep(120)
             findVisibleNow(locator)?.let { return it }
             swipesUp++

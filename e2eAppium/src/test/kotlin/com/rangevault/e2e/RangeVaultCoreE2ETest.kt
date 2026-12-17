@@ -264,13 +264,13 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         sessionLoggerPage.attachSampleTargetPhoto(sampleFile)
         targetAnalyzerPage.waitOpen(timeoutSec = 25)
 
-        // Tap target canvas to place 3 shots (off-center low-left so POI coaching has real offset),
-        // ensuring live MOA/ES metrics populate even if a personal device gallery had a newer non-target photo
-        targetAnalyzerPage.tapCanvasRelative(0.40, 0.56)
+        // Tap 3 well-separated open points on the right half of the target (clear of the
+        // auto-detected low-left yellow splatters so taps always ADD shots rather than selecting an existing one)
+        targetAnalyzerPage.tapCanvasRelative(0.62, 0.36)
         Thread.sleep(250)
-        targetAnalyzerPage.tapCanvasRelative(0.45, 0.62)
+        targetAnalyzerPage.tapCanvasRelative(0.66, 0.52)
         Thread.sleep(250)
-        targetAnalyzerPage.tapCanvasRelative(0.36, 0.60)
+        targetAnalyzerPage.tapCanvasRelative(0.58, 0.66)
         Thread.sleep(300)
 
         // Scroll down to toolbar and verify shot count >= 3

@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -46,8 +48,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -633,6 +637,7 @@ private fun FirearmEditorDialog(
                 }
 
                 // 3. Nickname (below Manufacturer & Model, defaults to "<Manufacturer> <Model>")
+                val focusManager = LocalFocusManager.current
                 OutlinedTextField(
                     value = nickname,
                     onValueChange = {
@@ -645,6 +650,8 @@ private fun FirearmEditorDialog(
                         { Text(tr("Defaults to \"$defaultNick\"", "Por defecto: \"$defaultNick\"")) }
                     } else null,
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     modifier = Modifier.fillMaxWidth().testTag(TestTags.FIREARM_NICKNAME_INPUT)
                 )
 
@@ -658,6 +665,8 @@ private fun FirearmEditorDialog(
                         },
                         label = { Text(tr("Caliber", "Calibre")) },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                         modifier = Modifier.weight(1f).testTag(TestTags.FIREARM_CALIBER_INPUT)
                     )
                     if (!isBorrowedOrRented) {
@@ -862,11 +871,14 @@ private fun MaintenanceDrawerDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                val maintFocusManager = LocalFocusManager.current
                 OutlinedTextField(
                     value = productsUsed,
                     onValueChange = { productsUsed = it },
                     label = { Text(tr("Products Used (e.g. Slip 2000 725 + EWL)", "Productos usados (ej. Slip 2000)")) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { maintFocusManager.clearFocus() }),
                     modifier = Modifier.fillMaxWidth().testTag(TestTags.FIREARM_MAINT_PRODUCTS_INPUT)
                 )
                 OutlinedTextField(

@@ -201,9 +201,14 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
     }
 
     func pasteClipboardPhoto(onCapturedJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
-        DispatchQueue.main.async {
-            var resolvedImage = UIPasteboard.general.image
-            if resolvedImage == nil,
+        // Read UIPasteboard off the main thread so iOS 16+ "Allow Paste" permission alerts
+        // never block the UI run loop while awaiting user confirmation.
+        self.ioQueue.async {
+            var resolvedImage: UIImage? = nil
+            if UIPasteboard.general.hasImages {
+                resolvedImage = UIPasteboard.general.image
+            }
+            if resolvedImage == nil && UIPasteboard.general.hasStrings,
                let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
                text.hasPrefix("data:image/"),
                let commaIdx = text.firstIndex(of: ",") {
@@ -213,15 +218,15 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
                 }
             }
             guard let image = resolvedImage else {
-                onError("No image in clipboard. Copy a target photo first or tap Attach & Analyze Target Photo.")
+                DispatchQueue.main.async {
+                    onError("No image in clipboard. Copy a target photo first or tap Attach & Analyze Target Photo.")
+                }
                 return
             }
-            self.ioQueue.async {
-                if let json = IosTargetPhotoHelper.process(image: image) {
-                    DispatchQueue.main.async { onCapturedJson(json) }
-                } else {
-                    DispatchQueue.main.async { onError("Failed to analyze pasted target photo.") }
-                }
+            if let json = IosTargetPhotoHelper.process(image: image) {
+                DispatchQueue.main.async { onCapturedJson(json) }
+            } else {
+                DispatchQueue.main.async { onError("Failed to analyze pasted target photo.") }
             }
         }
     }

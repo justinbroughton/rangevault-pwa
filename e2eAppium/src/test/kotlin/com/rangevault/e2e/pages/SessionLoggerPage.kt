@@ -1,7 +1,6 @@
 package com.rangevault.e2e.pages
 
 import com.rangevault.e2e.config.TargetPlatform
-import io.appium.java_client.AppiumBy
 import io.appium.java_client.AppiumDriver
 import io.appium.java_client.android.AndroidDriver
 import io.appium.java_client.ios.IOSDriver
@@ -70,14 +69,20 @@ class SessionLoggerPage(
                 val ios = driver as IOSDriver
                 ios.setClipboardText("data:image/png;base64,$b64")
                 scrollToTag(E2eTags.SESSION_PASTE_PHOTO_BTN).click()
-                // Accept iOS 16+ "Allow Paste" system dialog if it appears
-                val allowPaste = runCatching {
-                    waitVisible(
-                        AppiumBy.iOSNsPredicateString("label CONTAINS[c] 'Allow Paste'"),
-                        timeoutSec = 3
-                    )
-                }.getOrNull()
-                allowPaste?.click()
+                // Accept iOS 16+ SpringBoard "Allow Paste" permission alert if it appears
+                val deadline = System.currentTimeMillis() + 6_000L
+                while (System.currentTimeMillis() < deadline) {
+                    if (isTagVisible(E2eTags.TARGET_SAVE_BTN, timeoutSec = 1)) break
+                    val accepted = runCatching {
+                        ios.executeScript(
+                            "mobile: alert",
+                            mapOf("action" to "accept", "buttonLabel" to "Allow Paste")
+                        )
+                        true
+                    }.getOrDefault(false)
+                    if (accepted) break
+                    Thread.sleep(350)
+                }
             }
         }
     }

@@ -90,6 +90,13 @@ abstract class BaseAppiumTest {
                 }
             }
         }
+        val ios = driver as? io.appium.java_client.ios.IOSDriver
+        if (ios != null) {
+            // Dismiss any leftover iOS SpringBoard system alert (e.g., Allow Paste) so it cannot stall subsequent tests
+            runCatching {
+                ios.executeScript("mobile: alert", mapOf("action" to "dismiss"))
+            }
+        }
         // If a prior test failed while a full-screen dialog or editor was open, dismiss it
         // cleanly back to the main shell so subsequent tests don't cascade-fail.
         repeat(3) {
