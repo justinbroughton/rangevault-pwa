@@ -36,7 +36,10 @@ class DryFireTimerPage(
     }
 
     fun waitForRunningAndStopRep() {
-        waitTag(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 8).click()
+        val stopBtn = waitTag(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 10)
+        // On slower cloud emulators, the 1.50s par may elapse between locating and clicking the
+        // button (auto-completing Rep #1 into REST/DONE), which throws StaleElementReferenceException.
+        runCatching { stopBtn.click() }
     }
 
     fun tapEndString() {

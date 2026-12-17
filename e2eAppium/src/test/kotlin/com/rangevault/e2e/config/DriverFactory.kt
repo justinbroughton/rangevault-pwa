@@ -1,5 +1,6 @@
 package com.rangevault.e2e.config
 
+import io.appium.java_client.AppiumClientConfig
 import io.appium.java_client.AppiumDriver
 import io.appium.java_client.android.AndroidDriver
 import io.appium.java_client.android.options.UiAutomator2Options
@@ -68,6 +69,10 @@ object DriverFactory {
             options.amend("appium:xcodeOrgId", config.iosXcodeOrgId)
             options.amend("appium:xcodeSigningId", config.iosXcodeSigningId)
         }
-        return IOSDriver(serverUrl, options)
+        val clientConfig = AppiumClientConfig.defaultConfig()
+            .baseUrl(serverUrl)
+            .connectionTimeout(Duration.ofMinutes(2))
+            .readTimeout(Duration.ofMinutes(8))
+        return IOSDriver(clientConfig, options)
     }
 }
