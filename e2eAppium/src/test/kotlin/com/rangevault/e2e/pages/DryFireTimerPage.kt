@@ -36,10 +36,30 @@ class DryFireTimerPage(
     }
 
     fun waitForRunningAndStopRep() {
-        val stopBtn = waitTag(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 10)
-        // On slower cloud emulators, the 1.50s par may elapse between locating and clicking the
-        // button (auto-completing Rep #1 into REST/DONE), which throws StaleElementReferenceException.
-        runCatching { stopBtn.click() }
+        val deadline = System.currentTimeMillis() + 12_000L
+        while (System.currentTimeMillis() < deadline) {
+            if (isTagVisible(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 1)) {
+                // On slower cloud emulators, the 1.50s par may elapse between locate and click
+                runCatching { waitTag(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 1).click() }
+                return
+            }
+            // If the 1.50s par already auto-completed Rep #1 while Appium was polling, we're done!
+            if (isTextVisible("Completed Reps (1)", timeoutSec = 1) ||
+                isTextVisible("Repeticiones completadas (1)", timeoutSec = 1)
+            ) {
+                return
+            }
+            Thread.sleep(200)
+        }
+        // Final attempt / clear failure if neither running nor completed
+        runCatching { waitTag(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 2).click() }
+            .onFailure {
+                if (!isTextVisible("Completed Reps (", timeoutSec = 1) &&
+                    !isTextVisible("Repeticiones completadas (", timeoutSec = 1)
+                ) {
+                    throw it
+                }
+            }
     }
 
     fun tapEndString() {

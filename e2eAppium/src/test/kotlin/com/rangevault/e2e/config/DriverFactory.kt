@@ -44,6 +44,8 @@ object DriverFactory {
     }
 
     private fun createIosDriver(serverUrl: java.net.URL, config: TestConfig): IOSDriver {
+        val isHeadlessCi = System.getProperty("rv.ios.headless")?.equals("true", ignoreCase = true) == true ||
+            System.getenv("CI")?.equals("true", ignoreCase = true) == true
         val options = XCUITestOptions()
             .setPlatformName("iOS")
             .setAutomationName("XCUITest")
@@ -52,7 +54,10 @@ object DriverFactory {
             .setNoReset(config.noReset)
             .setNewCommandTimeout(Duration.ofSeconds(120))
             .amend("appium:autoAcceptAlerts", false)
-            .amend("appium:wdaLaunchTimeout", 180_000)
+            .amend("appium:isHeadless", isHeadlessCi)
+            .amend("appium:simulatorStartupTimeout", 300_000)
+            .amend("appium:wdaLaunchTimeout", 240_000)
+            .amend("appium:wdaConnectionTimeout", 240_000)
             .amend("appium:wdaStartupRetries", 3)
             .amend("appium:wdaStartupRetryInterval", 15_000)
 

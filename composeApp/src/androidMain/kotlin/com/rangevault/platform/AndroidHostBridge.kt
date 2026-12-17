@@ -765,16 +765,36 @@ object AndroidHostBridge {
             onError("Clipboard is empty. Copy a target image first, or tap Attach & Analyze Target Photo.")
             return
         }
-        val uri = clip.getItemAt(0).uri
-        if (uri == null) {
-            onError("No image URI in clipboard. Tap Attach & Analyze Target Photo to pick directly from Google Photos.")
+        val item = clip.getItemAt(0)
+        val uri = item.uri
+        if (uri != null) {
+            ioExecutor.execute {
+                runCatching { AndroidTargetAnalyzer.processImageUri(ctx, uri) }
+                    .onSuccess { res -> runOnMain { onCaptured(res) } }
+                    .onFailure { err -> runOnMain { onError(err.message ?: "Could not paste image from clipboard.") } }
+            }
             return
         }
-        ioExecutor.execute {
-            runCatching { AndroidTargetAnalyzer.processImageUri(ctx, uri) }
-                .onSuccess { res -> runOnMain { onCaptured(res) } }
-                .onFailure { err -> runOnMain { onError(err.message ?: "Could not paste image from clipboard.") } }
+        val rawText = item.text?.toString()?.trim().orEmpty()
+        if (rawText.startsWith("data:image/", ignoreCase = true) && rawText.contains("base64,", ignoreCase = true)) {
+            val b64 = rawText.substringAfter("base64,").trim()
+            ioExecutor.execute {
+                runCatching {
+                    val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                    val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: throw IllegalArgumentException("Could not decode pasted image.")
+                    try {
+                        AndroidTargetAnalyzer.processBitmap(bmp)
+                    } finally {
+                        bmp.recycle()
+                    }
+                }
+                    .onSuccess { res -> runOnMain { onCaptured(res) } }
+                    .onFailure { err -> runOnMain { onError(err.message ?: "Could not paste image from clipboard.") } }
+            }
+            return
         }
+        onError("No image URI in clipboard. Tap Attach & Analyze Target Photo to pick directly from Google Photos.")
     }
 
     fun launchCsvPicker(

@@ -195,6 +195,7 @@ jobs:
             -Prv.platform=ios \
             -Prv.authMode=demo \
             -Prv.noReset=false \
+            -Prv.ios.headless=true \
             -Prv.ios.udid="$SIM_UDID" \
             -Prv.ios.appPath="$IOS_APP_PATH" \
             --rerun-tasks

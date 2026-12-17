@@ -73,12 +73,27 @@ open class BasePage(
         isVisible(byTextContains(text), timeoutSec)
 
     fun typeIntoTag(tag: String, value: String, clearFirst: Boolean = true, hideKeyboardAfter: Boolean = true) {
-        val el = waitTag(tag)
-        el.click()
-        if (clearFirst) {
-            runCatching { el.clear() }
+        waitTag(tag).click()
+        Thread.sleep(250)
+        var lastErr: Throwable? = null
+        repeat(2) {
+            val res = runCatching {
+                val el = waitTag(tag, timeoutSec = 6)
+                if (clearFirst) {
+                    runCatching { el.clear() }
+                }
+                el.sendKeys(value)
+            }
+            if (res.isSuccess) {
+                lastErr = null
+                return@repeat
+            }
+            lastErr = res.exceptionOrNull()
+            Thread.sleep(300)
+            runCatching { waitTag(tag, timeoutSec = 4).click() }
+            Thread.sleep(200)
         }
-        el.sendKeys(value)
+        lastErr?.let { throw it }
         if (hideKeyboardAfter) {
             hideKeyboardSafe()
         }

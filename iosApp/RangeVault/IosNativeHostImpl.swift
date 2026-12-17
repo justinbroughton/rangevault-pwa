@@ -202,7 +202,17 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PHPickerViewControllerDe
 
     func pasteClipboardPhoto(onCapturedJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
         DispatchQueue.main.async {
-            guard let image = UIPasteboard.general.image else {
+            var resolvedImage = UIPasteboard.general.image
+            if resolvedImage == nil,
+               let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+               text.hasPrefix("data:image/"),
+               let commaIdx = text.firstIndex(of: ",") {
+                let b64 = String(text[text.index(after: commaIdx)...])
+                if let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters) {
+                    resolvedImage = UIImage(data: data)
+                }
+            }
+            guard let image = resolvedImage else {
                 onError("No image in clipboard. Copy a target photo first or tap Attach & Analyze Target Photo.")
                 return
             }
