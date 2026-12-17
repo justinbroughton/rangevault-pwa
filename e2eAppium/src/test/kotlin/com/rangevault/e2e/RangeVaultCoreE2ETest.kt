@@ -103,8 +103,12 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         sessionLoggerPage.tapSave()
 
         assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+        val sessionVisible = runCatching {
+            shellPage.scrollToText(savedNote, timeoutSec = 10)
+            true
+        }.getOrDefault(false)
         assertTrue(
-            shellPage.isTextVisible(savedNote, timeoutSec = 8),
+            sessionVisible,
             "Expected newly saved session note '$savedNote' on Dashboard."
         )
     }

@@ -15,7 +15,9 @@ class AppShellPage(
     fun openDataSettings() = tapTag(E2eTags.NAV_DATA)
 
     fun openNewSessionLogger() = tapTag(E2eTags.FAB_LOG_SESSION)
-    fun openDryFireTimerFromDashboard() = tapTag(E2eTags.DASH_DRY_FIRE_TIMER_BTN)
+    fun openDryFireTimerFromDashboard() {
+        scrollToTag(E2eTags.DASH_DRY_FIRE_TIMER_BTN).click()
+    }
 
     fun signOut() {
         tapTag(E2eTags.TOP_SIGN_OUT_BTN)
