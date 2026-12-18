@@ -46,13 +46,13 @@ class FirearmsPage(
         }
         waitTag(E2eTags.FIREARM_ADD_BTN, timeoutSec = 12)
         Thread.sleep(300)
-        if (!isTextVisible(nickname, timeoutSec = 2)) {
-            scrollToText(nickname, timeoutSec = 12)
+        if (!isVisible(byExactText(nickname), timeoutSec = 2)) {
+            scrollToExactText(nickname, timeoutSec = 12)
         }
     }
 
     fun hasFirearm(nickname: String): Boolean =
-        runCatching { scrollToText(nickname, timeoutSec = 10); true }.getOrDefault(false)
+        runCatching { scrollToExactText(nickname, timeoutSec = 10); true }.getOrDefault(false)
 
     fun openMaintenanceFor(nickname: String) {
         val tag = E2eTags.firearmMaintButton(nickname)

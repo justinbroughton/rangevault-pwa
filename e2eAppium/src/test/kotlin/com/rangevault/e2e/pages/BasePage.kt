@@ -116,6 +116,9 @@ open class BasePage(
     fun scrollToText(text: String, timeoutSec: Long = 12): WebElement =
         scrollToLocator(byTextContains(text), timeoutSec)
 
+    fun scrollToExactText(text: String, timeoutSec: Long = 12): WebElement =
+        scrollToLocator(byExactText(text), timeoutSec)
+
     fun scrollToTag(tag: String, timeoutSec: Long = 12): WebElement =
         scrollToLocator(byTag(tag), timeoutSec)
 

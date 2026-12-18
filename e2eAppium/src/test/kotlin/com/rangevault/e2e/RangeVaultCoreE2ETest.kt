@@ -29,8 +29,9 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         authPage.ensureSignedIn(config)
         shellPage.openFirearms()
 
-        val ownedName = "A1 E2E Glock 19 $runTag"
-        val rentedName = "A1 E2E Rental P365 $runTag"
+        val revKey = (9_999_999_999L - (System.currentTimeMillis() / 1000L)).toString().padStart(10, '0')
+        val ownedName = "00-$revKey Glock 19"
+        val rentedName = "00-$revKey Rental P365"
 
         firearmsPage.addFirearm(nickname = ownedName, caliber = "9mm", borrowedOrRented = false)
         assertTrue(firearmsPage.hasFirearm(ownedName), "Expected newly added owned firearm '$ownedName' to appear.")
