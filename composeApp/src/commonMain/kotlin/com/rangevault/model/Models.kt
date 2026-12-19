@@ -73,6 +73,7 @@ data class DryFireClickProfile(
     val avgPeak: Double = 0.0,
     val noiseMaxAbs10k: Double? = null,
     val noiseMaxLinSim: Double? = null,
+    val noiseMaxPct10k: Double? = null,
     val sampleCount: Int = 0,
     val noiseSampleCount: Int = 0,
     val calibratedAt: String = ""

@@ -568,7 +568,7 @@ actual object PlatformBridge {
                         }
                         toneBlankingUntilMs = max(
                             toneBlankingUntilMs,
-                            System.currentTimeMillis() + outDelayMs + req.durationMs.toLong() + 450L
+                            System.currentTimeMillis() + outDelayMs + req.durationMs.toLong() + 100L
                         )
                         val pcm = req.pcm
                         var offset = 0
@@ -626,8 +626,8 @@ actual object PlatformBridge {
     actual fun playTimerTone(frequencyHz: Int, durationMs: Int, onStarted: () -> Unit) {
         val safeFreq = frequencyHz.coerceIn(300, 6000)
         val safeDurMs = durationMs.coerceIn(40, 1200)
-        // Blank mic click detection while our own speaker tone + OS output latency + room reverb rings out
-        toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 450L)
+        // Blank mic click detection briefly while our own speaker tone + OS output latency rings out
+        toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 100L)
 
         // Ensure warm stream is running (idempotent fast-path if already prepared during STANDBY)
         val needsStart = synchronized(toneEngineLock) { activeToneFlag?.get() != true }
@@ -754,8 +754,8 @@ actual object PlatformBridge {
                                 continue
                             }
 
-                            // Smooth 200ms peak-hold decay for meter visibility on short clicks
-                            val rawLvl = (chunkPeak / 0.45f).coerceIn(0f, 1f)
+                            // Smooth 200ms peak-hold decay for meter visibility on short/distant UNPROCESSED clicks
+                            val rawLvl = (chunkPeak / 0.28f).coerceIn(0f, 1f)
                             displayPeak = if (rawLvl >= displayPeak) rawLvl else max(rawLvl, displayPeak * 0.88f)
 
                             if (pendingSpike) {
@@ -783,8 +783,8 @@ actual object PlatformBridge {
                                 }
                             } else if (now - startedAt > 250L &&
                                 now - lastSpikeEmitAt >= 180L &&
-                                chunkPeak >= 0.045f &&
-                                crestFactor >= 2.6f
+                                chunkPeak >= 0.020f &&
+                                crestFactor >= 2.35f
                             ) {
                                 pendingSpike = true
                                 pendingPeakVal = chunkPeak

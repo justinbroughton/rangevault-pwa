@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,8 +32,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +61,7 @@ import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
@@ -177,11 +181,43 @@ fun TriggerCalibrationDialog(
     var lastStatus by remember { mutableStateOf<String?>(null) }
     var lastStatusAccepted by remember { mutableStateOf<Boolean?>(null) }
     var candidateProfile by remember { mutableStateOf<DryFireClickProfile?>(null) }
+    var isArmedListening by remember { mutableStateOf(false) }
+    var armCountdownSec by remember { mutableIntStateOf(0) }
+    var useGraceDelay by remember { mutableStateOf(true) }
 
     val latestStep by rememberUpdatedState(step)
     val latestIsEs by rememberUpdatedState(isEs)
     val latestSens by rememberUpdatedState(sensitivity)
     val latestCandidate by rememberUpdatedState(candidateProfile)
+    val latestArmed by rememberUpdatedState(isArmedListening)
+
+    LaunchedEffect(armCountdownSec) {
+        if (armCountdownSec > 0) {
+            delay(1000L)
+            if (armCountdownSec == 1) {
+                armCountdownSec = 0
+                PlatformBridge.playTimerTone(1900, 60) {}
+                isArmedListening = true
+            } else {
+                armCountdownSec -= 1
+            }
+        }
+    }
+
+    fun triggerArmToggle() {
+        if (armCountdownSec > 0 || isArmedListening) {
+            armCountdownSec = 0
+            isArmedListening = false
+        } else if (useGraceDelay) {
+            lastStatus = null
+            lastStatusAccepted = null
+            armCountdownSec = 2
+        } else {
+            lastStatus = null
+            lastStatusAccepted = null
+            isArmedListening = true
+        }
+    }
 
     fun rebuildCandidate(): DryFireClickProfile? {
         if (triggerSamples.isEmpty()) return null
@@ -198,22 +234,32 @@ fun TriggerCalibrationDialog(
         PlatformBridge.setKeepScreenOn(true)
         PlatformBridge.startDryFireMicListener(
             sensitivity = latestSens,
-            onLevel = { lvl -> micLevel = lvl },
+            onLevel = { lvl -> micLevel = if (latestArmed) lvl else 0f },
             onAcousticSpike = { spike ->
+                if (!latestArmed) return@startDryFireMicListener
                 when (latestStep) {
                     CalibrationStep.RECORD_TRIGGERS -> {
                         if (DryFireAcousticEngine.isValidCalibrationTriggerCandidate(spike)) {
                             if (triggerSamples.size < DryFireAcousticEngine.CALIBRATION_REQUIRED_CLICKS) {
                                 triggerSamples.add(spike)
+                                isArmedListening = false
+                                armCountdownSec = 0
+                                micLevel = 0f
                                 lastStatusAccepted = true
-                                lastStatus = tr(
-                                    latestIsEs,
-                                    "Captured Click ${triggerSamples.size}/${DryFireAcousticEngine.CALIBRATION_REQUIRED_CLICKS} (${formatKhz(spike.centroidHz)})",
-                                    "Clic ${triggerSamples.size}/${DryFireAcousticEngine.CALIBRATION_REQUIRED_CLICKS} capturado (${formatKhz(spike.centroidHz)})"
-                                )
-                                if (triggerSamples.size >= DryFireAcousticEngine.CALIBRATION_REQUIRED_CLICKS) {
+                                if (triggerSamples.size < DryFireAcousticEngine.CALIBRATION_REQUIRED_CLICKS) {
+                                    lastStatus = tr(
+                                        latestIsEs,
+                                        "✓ Click ${triggerSamples.size}/${DryFireAcousticEngine.CALIBRATION_REQUIRED_CLICKS} (${formatKhz(spike.centroidHz)}) — Reset firearm, then tap Arm for Click #${triggerSamples.size + 1}.",
+                                        "✓ Clic ${triggerSamples.size}/${DryFireAcousticEngine.CALIBRATION_REQUIRED_CLICKS} (${formatKhz(spike.centroidHz)}) — Reinicia el arma y pulsa Armar para el clic #${triggerSamples.size + 1}."
+                                    )
+                                } else {
                                     candidateProfile = rebuildCandidate()
                                     step = CalibrationStep.RECORD_NOISE
+                                    lastStatus = tr(
+                                        latestIsEs,
+                                        "✓ All 3 trigger clicks captured! Optionally teach false sounds below, or skip to Verify.",
+                                        "✓ ¡3 clics capturados! Opcionalmente enseña sonidos falsos abajo u omite para Verificar."
+                                    )
                                 }
                             }
                         } else {
@@ -231,6 +277,11 @@ fun TriggerCalibrationDialog(
                             noiseSamples.add(spike)
                             candidateProfile = rebuildCandidate()
                             lastStatusAccepted = false
+                            if (noiseSamples.size >= DryFireAcousticEngine.CALIBRATION_MAX_NOISE_CLICKS) {
+                                isArmedListening = false
+                                armCountdownSec = 0
+                                micLevel = 0f
+                            }
                             lastStatus = tr(
                                 latestIsEs,
                                 "Learned false sound ${noiseSamples.size}/${DryFireAcousticEngine.CALIBRATION_MAX_NOISE_CLICKS} (${formatKhz(spike.centroidHz)})",
@@ -254,6 +305,7 @@ fun TriggerCalibrationDialog(
         onDispose {
             PlatformBridge.setKeepScreenOn(false)
             PlatformBridge.stopDryFireMicListener()
+            PlatformBridge.stopTimerAudio()
         }
     }
 
@@ -429,8 +481,8 @@ fun TriggerCalibrationDialog(
                                     )
                                     Text(
                                         text = tr(
-                                            "Place your phone 2–4 ft away in a quiet room, rack/reset cleanly, and press the trigger 3 times so RangeVault learns ${firearm.name}'s metallic signature.",
-                                            "Coloca el teléfono a 1–1.5 m en un cuarto tranquilo y acciona el gatillo 3 veces para aprender la firma metálica de ${firearm.name}."
+                                            "Reset your firearm, tap Arm, set the phone 2–4 ft away, and press the trigger. Listening auto-pauses after each click so you can safely reset right where you are.",
+                                            "Reinicia el arma, pulsa Armar, coloca el teléfono a 1–1.5 m y acciona el gatillo. La escucha se pausa tras cada clic para que reinicies con seguridad."
                                         ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -474,14 +526,79 @@ fun TriggerCalibrationDialog(
                                             }
                                         }
                                     }
-                                    if (triggerSamples.isNotEmpty()) {
-                                        TextButton(
-                                            onClick = {
-                                                triggerSamples.clear()
-                                                lastStatus = null
+                                    Button(
+                                        onClick = { triggerArmToggle() },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag(TestTags.CALIBRATION_ARM_BTN),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = when {
+                                                isArmedListening -> RangeColors.SyncEmerald
+                                                armCountdownSec > 0 -> RangeColors.TacticalAmber
+                                                else -> MaterialTheme.colorScheme.primary
+                                            },
+                                            contentColor = Color.White
+                                        )
+                                    ) {
+                                        val nextNum = (triggerSamples.size + 1).coerceAtMost(DryFireAcousticEngine.CALIBRATION_REQUIRED_CLICKS)
+                                        Text(
+                                            text = when {
+                                                armCountdownSec > 0 -> tr(
+                                                    "Get ready… ${armCountdownSec}s (Tap to Cancel)",
+                                                    "Prepárate… ${armCountdownSec}s (Cancelar)"
+                                                )
+                                                isArmedListening -> tr(
+                                                    "Listening for Click #$nextNum… (Tap to Pause)",
+                                                    "Escuchando clic #$nextNum… (Pausar)"
+                                                )
+                                                else -> tr(
+                                                    "Arm for Click #$nextNum",
+                                                    "Armar para clic #$nextNum"
+                                                )
+                                            },
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        FilterChip(
+                                            selected = useGraceDelay,
+                                            onClick = { useGraceDelay = !useGraceDelay },
+                                            label = { Text(tr("2s Delay", "Espera 2s"), maxLines = 1) }
+                                        )
+                                        Spacer(Modifier.weight(1f))
+                                        if (triggerSamples.isNotEmpty()) {
+                                            TextButton(
+                                                onClick = {
+                                                    triggerSamples.removeAt(triggerSamples.lastIndex)
+                                                    armCountdownSec = 0
+                                                    isArmedListening = false
+                                                    lastStatus = null
+                                                    lastStatusAccepted = null
+                                                },
+                                                modifier = Modifier.testTag(TestTags.CALIBRATION_UNDO_BTN)
+                                            ) {
+                                                Text(tr("Undo Last", "Deshacer"), maxLines = 1)
                                             }
-                                        ) {
-                                            Text(tr("Reset Clicks", "Reiniciar clics"))
+                                        }
+                                        if (triggerSamples.size >= 2) {
+                                            TextButton(
+                                                onClick = {
+                                                    triggerSamples.clear()
+                                                    armCountdownSec = 0
+                                                    isArmedListening = false
+                                                    lastStatus = null
+                                                    lastStatusAccepted = null
+                                                }
+                                            ) {
+                                                Text(tr("Reset", "Reiniciar"), maxLines = 1)
+                                            }
                                         }
                                     }
                                 }
@@ -498,12 +615,74 @@ fun TriggerCalibrationDialog(
                                     )
                                     Text(
                                         text = tr(
-                                            "Flip the safety, unholster, or cock the hammer 1–3 times (do NOT pull the trigger). RangeVault sets a rejection margin between those sounds and your trigger click.",
-                                            "Activa el seguro, desenfunda o amartilla 1–3 veces (NO presiones el gatillo). RangeVault fijará un margen de rechazo entre esos sonidos y tu gatillo."
+                                            "Flip the safety, unholster, or cock the hammer 1–3 times (do NOT pull the trigger). Tap Listen when ready, and Pause when done.",
+                                            "Activa el seguro, desenfunda o amartilla 1–3 veces (NO presiones el gatillo). Pulsa Escuchar al iniciar y Pausar al terminar."
                                         ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    Button(
+                                        onClick = { triggerArmToggle() },
+                                        enabled = noiseSamples.size < DryFireAcousticEngine.CALIBRATION_MAX_NOISE_CLICKS || isArmedListening || armCountdownSec > 0,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(46.dp)
+                                            .testTag(TestTags.CALIBRATION_ARM_BTN),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = when {
+                                                isArmedListening -> RangeColors.TacticalAmber
+                                                armCountdownSec > 0 -> RangeColors.TacticalAmber.copy(alpha = 0.8f)
+                                                else -> MaterialTheme.colorScheme.primary
+                                            },
+                                            contentColor = Color.White
+                                        )
+                                    ) {
+                                        Text(
+                                            text = when {
+                                                armCountdownSec > 0 -> tr(
+                                                    "Get ready… ${armCountdownSec}s (Tap to Cancel)",
+                                                    "Prepárate… ${armCountdownSec}s (Cancelar)"
+                                                )
+                                                isArmedListening -> tr(
+                                                    "Listening for False Sounds… (Tap to Pause)",
+                                                    "Escuchando sonidos falsos… (Pausar)"
+                                                )
+                                                else -> tr(
+                                                    "Listen for False Sounds",
+                                                    "Escuchar sonidos falsos"
+                                                )
+                                            },
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        FilterChip(
+                                            selected = useGraceDelay,
+                                            onClick = { useGraceDelay = !useGraceDelay },
+                                            label = { Text(tr("2s Delay", "Espera 2s"), maxLines = 1) }
+                                        )
+                                        Spacer(Modifier.weight(1f))
+                                        if (noiseSamples.isNotEmpty()) {
+                                            TextButton(
+                                                onClick = {
+                                                    noiseSamples.removeAt(noiseSamples.lastIndex)
+                                                    candidateProfile = rebuildCandidate()
+                                                    armCountdownSec = 0
+                                                    isArmedListening = false
+                                                    lastStatus = null
+                                                },
+                                                modifier = Modifier.testTag(TestTags.CALIBRATION_UNDO_BTN)
+                                            ) {
+                                                Text(tr("Undo Last", "Deshacer"), maxLines = 1)
+                                            }
+                                        }
+                                    }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -511,6 +690,8 @@ fun TriggerCalibrationDialog(
                                         OutlinedButton(
                                             onClick = {
                                                 candidateProfile = rebuildCandidate()
+                                                armCountdownSec = 0
+                                                isArmedListening = true
                                                 lastStatus = null
                                                 step = CalibrationStep.VERIFY_SAVE
                                             },
@@ -528,6 +709,8 @@ fun TriggerCalibrationDialog(
                                             Button(
                                                 onClick = {
                                                     candidateProfile = rebuildCandidate()
+                                                    armCountdownSec = 0
+                                                    isArmedListening = true
                                                     lastStatus = null
                                                     step = CalibrationStep.VERIFY_SAVE
                                                 },
@@ -573,6 +756,27 @@ fun TriggerCalibrationDialog(
                                             )
                                         }
                                     }
+                                    OutlinedButton(
+                                        onClick = {
+                                            armCountdownSec = 0
+                                            isArmedListening = !isArmedListening
+                                            if (!isArmedListening) micLevel = 0f
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag(TestTags.CALIBRATION_ARM_BTN),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isArmedListening) {
+                                                tr("Pause Listening", "Pausar escucha")
+                                            } else {
+                                                tr("Resume Listening", "Reanudar escucha")
+                                            },
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -582,7 +786,10 @@ fun TriggerCalibrationDialog(
                                                 triggerSamples.clear()
                                                 noiseSamples.clear()
                                                 candidateProfile = null
+                                                armCountdownSec = 0
+                                                isArmedListening = false
                                                 lastStatus = null
+                                                lastStatusAccepted = null
                                                 step = CalibrationStep.RECORD_TRIGGERS
                                             },
                                             modifier = Modifier.weight(1f),
@@ -619,6 +826,26 @@ fun TriggerCalibrationDialog(
 
                             // Live Audio Meter
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = when {
+                                        armCountdownSec > 0 -> tr(
+                                            "GET READY… ${armCountdownSec}s",
+                                            "PREPÁRATE… ${armCountdownSec}s"
+                                        )
+                                        isArmedListening -> tr("LISTENING", "ESCUCHANDO")
+                                        else -> tr(
+                                            "PAUSED — Safe to reset firearm",
+                                            "PAUSADO — Seguro para reiniciar el arma"
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = when {
+                                        armCountdownSec > 0 -> RangeColors.TacticalAmber
+                                        isArmedListening -> RangeColors.SyncEmerald
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()

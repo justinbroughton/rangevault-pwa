@@ -1807,7 +1807,7 @@ export function playTimerTone(frequencyHz, durationMs, onStarted) {
         250,
         Math.max(0, Math.round(((dryFireToneCtx.baseLatency || 0) + (dryFireToneCtx.outputLatency || 0)) * 1000))
       );
-      dryFireToneBlankingUntilMs = Math.max(dryFireToneBlankingUntilMs, Date.now() + outLatencyMs + safeMs + 450);
+      dryFireToneBlankingUntilMs = Math.max(dryFireToneBlankingUntilMs, Date.now() + outLatencyMs + safeMs + 100);
       const now = dryFireToneCtx.currentTime;
       const osc = dryFireToneCtx.createOscillator();
       const gain = dryFireToneCtx.createGain();
@@ -1906,8 +1906,8 @@ export function startDryFireMicListener(sensitivity, onLevel, onSpikeJson, onErr
 
         if (now - startedAt > 250 &&
             now - lastSpikeAt > 180 &&
-            peak >= 0.045 &&
-            crestFactor >= 2.6) {
+            peak >= 0.020 &&
+            crestFactor >= 2.35) {
           lastSpikeAt = now;
           analyser.getFloatFrequencyData(freqBuf);
           const binHz = ctx.sampleRate / analyser.fftSize;

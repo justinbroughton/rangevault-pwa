@@ -291,6 +291,20 @@ object DryFireAcousticEngine {
         )
     }
 
+    private fun coarse4Spectrum(bandSpectrum: List<Double>): List<Double> {
+        val g = DoubleArray(4)
+        for (i in bandSpectrum.indices) {
+            val v = bandSpectrum[i]
+            when {
+                i < 3 -> g[0] += v
+                i < 6 -> g[1] += v
+                i < 10 -> g[2] += v
+                else -> g[3] += v
+            }
+        }
+        return normalizeL2(g.toList())
+    }
+
     fun evaluateWithProfile(
         spike: AcousticSpikeEvent,
         profile: DryFireClickProfile,
@@ -314,36 +328,38 @@ object DryFireAcousticEngine {
                 dur20Ms = spike.dur20Ms
             )
         }
-        val simLin = cosineSimilarity(spike.bandSpectrum, profile.bandSpectrum)
+        val simFine = cosineSimilarity(spike.bandSpectrum, profile.bandSpectrum)
+        val simCoarse = cosineSimilarity(coarse4Spectrum(spike.bandSpectrum), coarse4Spectrum(profile.bandSpectrum))
+        val sim = 0.45 * simFine + 0.55 * simCoarse
         val relAbs10k = spike.abs10k / profile.avgAbs10k.coerceAtLeast(0.5)
         val relPct10k = spike.pct10k / profile.avgPct10k.coerceAtLeast(0.10)
         val sens = sensitivity.coerceIn(0f, 1f).toDouble()
 
-        val minSim = (0.72 - (sens - 0.5) * 0.24).coerceIn(0.55, 0.82)
-        val minRelAbs10k = (0.62 - (sens - 0.5) * 0.35).coerceIn(0.38, 0.80)
-        val minRelPct10k = (0.66 - (sens - 0.5) * 0.22).coerceIn(0.50, 0.78)
+        val minSim = (0.74 - (sens - 0.5) * 0.28).coerceIn(0.55, 0.84)
+        val minRelPct10k = (0.72 - (sens - 0.5) * 0.24).coerceIn(0.58, 0.82)
+        val minRelAbs10k = (0.22 - (sens - 0.5) * 0.24).coerceIn(0.08, 0.45)
 
-        val noiseMaxAbs = profile.noiseMaxAbs10k
-        if (noiseMaxAbs != null) {
-            val noiseFloor = noiseMaxAbs + (profile.avgAbs10k - noiseMaxAbs).coerceAtLeast(0.0) * 0.35
-            if (spike.abs10k < noiseFloor) {
+        val noiseMaxPct = profile.noiseMaxPct10k
+        if (noiseMaxPct != null && profile.avgPct10k > noiseMaxPct + 0.06) {
+            val pctFloor = noiseMaxPct + (profile.avgPct10k - noiseMaxPct) * 0.35
+            if (spike.pct10k < pctFloor) {
                 return SpikeDecision(
                     accepted = false,
                     reason = SpikeRejectReason.BELOW_NOISE_MARGIN,
-                    score = relAbs10k,
+                    score = relPct10k,
                     centroidHz = spike.centroidHz,
-                    similarity = simLin,
+                    similarity = sim,
                     dur20Ms = spike.dur20Ms
                 )
             }
         }
-        if (simLin < minSim || relPct10k < minRelPct10k) {
+        if (sim < minSim || relPct10k < minRelPct10k) {
             return SpikeDecision(
                 accepted = false,
                 reason = SpikeRejectReason.SPECTRAL_MISMATCH,
-                score = simLin,
+                score = sim,
                 centroidHz = spike.centroidHz,
-                similarity = simLin,
+                similarity = sim,
                 dur20Ms = spike.dur20Ms
             )
         }
@@ -353,16 +369,16 @@ object DryFireAcousticEngine {
                 reason = SpikeRejectReason.TOO_QUIET,
                 score = relAbs10k,
                 centroidHz = spike.centroidHz,
-                similarity = simLin,
+                similarity = sim,
                 dur20Ms = spike.dur20Ms
             )
         }
         return SpikeDecision(
             accepted = true,
             reason = SpikeRejectReason.NONE,
-            score = simLin,
+            score = sim,
             centroidHz = spike.centroidHz,
-            similarity = simLin,
+            similarity = sim,
             dur20Ms = spike.dur20Ms
         )
     }
@@ -379,7 +395,7 @@ object DryFireAcousticEngine {
         }
 
     fun isValidCalibrationTriggerCandidate(spike: AcousticSpikeEvent): Boolean =
-        spike.peak >= 0.045 &&
+        spike.peak >= 0.020 &&
             spike.hiLoRatio >= 1.2 &&
             spike.centroidHz >= 3000.0 &&
             spike.dur20Ms <= 38
@@ -400,6 +416,7 @@ object DryFireAcousticEngine {
         val avgBands = normalizeL2(avgBandsRaw.map { it / triggerSpikes.size })
         val noiseMaxAbs10k = noiseSpikes.maxOfOrNull { it.abs10k }
         val noiseMaxLinSim = noiseSpikes.maxOfOrNull { cosineSimilarity(it.bandSpectrum, avgBands) }
+        val noiseMaxPct10k = noiseSpikes.maxOfOrNull { it.pct10k }
 
         return DryFireClickProfile(
             bandSpectrum = avgBands,
@@ -410,6 +427,7 @@ object DryFireAcousticEngine {
             avgPeak = triggerSpikes.map { it.peak }.average(),
             noiseMaxAbs10k = noiseMaxAbs10k,
             noiseMaxLinSim = noiseMaxLinSim,
+            noiseMaxPct10k = noiseMaxPct10k,
             sampleCount = triggerSpikes.size,
             noiseSampleCount = noiseSpikes.size,
             calibratedAt = calibratedAt

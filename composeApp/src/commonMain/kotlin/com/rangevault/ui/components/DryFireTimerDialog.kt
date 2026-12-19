@@ -345,12 +345,24 @@ fun DryFireTimerDialog(
                         testClickCount += 1
                         lastTestClickFlash = true
                     }
-                } else if (latestPhase == DryFirePhase.RUNNING && decision.accepted) {
+                } else if (latestPhase == DryFirePhase.RUNNING) {
                     val mark = latestRepStart
                     if (mark != null) {
                         val elapsed = mark.elapsedNow().inWholeMilliseconds / 1000.0
-                        if (elapsed >= latestEchoIgnore) {
-                            recordCurrentRep(elapsed, byMic = true)
+                        if (elapsed < latestEchoIgnore) {
+                            val secLabel = ((elapsed * 100.0).roundToInt() / 100.0).toString()
+                            lastDiagnosticAccepted = false
+                            lastDiagnosticText = tr(
+                                latestIsEs,
+                                "Ignored: Draw Lockout (${secLabel}s)",
+                                "Ignorado: Bloqueo (${secLabel}s)"
+                            )
+                        } else {
+                            lastDiagnosticAccepted = decision.accepted
+                            lastDiagnosticText = decision.diagnosticLabel(latestIsEs)
+                            if (decision.accepted) {
+                                recordCurrentRep(elapsed, byMic = true)
+                            }
                         }
                     }
                 }
@@ -413,6 +425,8 @@ fun DryFireTimerDialog(
             DryFirePhase.STANDBY -> {
                 liveElapsedSec = 0.0
                 parBeepedThisRep = false
+                lastDiagnosticText = null
+                lastDiagnosticAccepted = null
                 val waitMs = if (randomDelay) {
                     Random.nextLong(1500L, 3500L)
                 } else {

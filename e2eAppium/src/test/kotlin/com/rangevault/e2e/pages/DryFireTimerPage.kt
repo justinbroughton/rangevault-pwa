@@ -190,7 +190,8 @@ class DryFireTimerPage(
 
     fun isCalibrationDialogVisible(): Boolean =
         isTagVisible(E2eTags.CALIBRATION_DIALOG, timeoutSec = 6) &&
-            isTagVisible(E2eTags.CALIBRATION_STEP_TITLE, timeoutSec = 4)
+            isTagVisible(E2eTags.CALIBRATION_STEP_TITLE, timeoutSec = 4) &&
+            isTagVisible(E2eTags.CALIBRATION_ARM_BTN, timeoutSec = 4)
 
     fun closeCalibrationDialog() {
         acceptIosMicrophoneAlertIfPresent(maxWaitMs = 600)

@@ -27,6 +27,14 @@ class DryFireAcousticEngineTest {
     private val hammer2 = AcousticSpikeEvent(peak = 0.2799, crestFactor = 5.50, centroidHz = 8770.8, hiLoRatio = 24.34, pct10k = 0.1924, pct12k = 0.0275, abs10k = 3.546, abs12k = 1.341, dur20Ms = 10, bandSpectrum = listOf(0.0101, 0.0601, 0.0124, 0.0117, 0.0279, 0.0411, 0.1663, 0.0702, 0.3254, 0.8687, 0.3152, 0.0103, 0.0266, 0.016, 0.0067, 0.005))
     private val trigger2 = AcousticSpikeEvent(peak = 0.8808, crestFactor = 6.06, centroidHz = 10306.2, hiLoRatio = 28.36, pct10k = 0.5350, pct12k = 0.4318, abs10k = 18.435, abs12k = 16.562, dur20Ms = 18, bandSpectrum = listOf(0.0052, 0.0818, 0.0351, 0.1047, 0.1402, 0.2569, 0.3161, 0.2214, 0.2496, 0.1458, 0.1436, 0.2017, 0.2384, 0.5822, 0.2399, 0.3851))
 
+    // Exact acoustic fingerprints measured from 2nd real 44.1 kHz dry-fire recording (farther stance)
+    private val r2Trigger1 = AcousticSpikeEvent(peak = 0.2207, crestFactor = 4.30, centroidHz = 10835.4, hiLoRatio = 168.18, pct10k = 0.6854, pct12k = 0.3937, abs10k = 9.164, abs12k = 6.945, dur20Ms = 18, bandSpectrum = listOf(0.0002, 0.0139, 0.0047, 0.0143, 0.0275, 0.0922, 0.113, 0.0933, 0.1754, 0.285, 0.3622, 0.3974, 0.7304, 0.1305, 0.0397, 0.1249))
+    private val r2Hammer1 = AcousticSpikeEvent(peak = 0.1079, crestFactor = 4.87, centroidHz = 9340.5, hiLoRatio = 1415.22, pct10k = 0.2950, pct12k = 0.0783, abs10k = 2.494, abs12k = 1.285, dur20Ms = 35, bandSpectrum = listOf(0.0001, 0.0007, 0.0014, 0.0097, 0.0383, 0.0228, 0.1788, 0.2079, 0.5059, 0.7145, 0.1859, 0.3306, 0.0968, 0.0262, 0.0177, 0.0459))
+    private val r2Trigger2 = AcousticSpikeEvent(peak = 0.1728, crestFactor = 3.60, centroidHz = 10339.8, hiLoRatio = 220.93, pct10k = 0.5419, pct12k = 0.2786, abs10k = 8.277, abs12k = 5.935, dur20Ms = 24, bandSpectrum = listOf(0.0002, 0.01, 0.0044, 0.0042, 0.0416, 0.1258, 0.175, 0.1997, 0.2252, 0.5702, 0.475, 0.3045, 0.3698, 0.2343, 0.0828, 0.1381))
+    private val r2Hammer2 = AcousticSpikeEvent(peak = 0.0631, crestFactor = 4.20, centroidHz = 9308.2, hiLoRatio = 2493.81, pct10k = 0.2289, pct12k = 0.0791, abs10k = 1.757, abs12k = 1.033, dur20Ms = 41, bandSpectrum = listOf(0.0001, 0.0004, 0.0005, 0.0151, 0.0049, 0.1082, 0.1056, 0.086, 0.4681, 0.8312, 0.1911, 0.1236, 0.0563, 0.0287, 0.0552, 0.0259))
+    private val r2Trigger3 = AcousticSpikeEvent(peak = 0.1494, crestFactor = 3.69, centroidHz = 9995.6, hiLoRatio = 319.68, pct10k = 0.4924, pct12k = 0.2232, abs10k = 5.746, abs12k = 3.869, dur20Ms = 24, bandSpectrum = listOf(0.0003, 0.0051, 0.0063, 0.0291, 0.0325, 0.0274, 0.4711, 0.2493, 0.1843, 0.4802, 0.3342, 0.4539, 0.2844, 0.1459, 0.0678, 0.1553))
+    private val r2Hammer3 = AcousticSpikeEvent(peak = 0.1056, crestFactor = 5.42, centroidHz = 9120.8, hiLoRatio = 3340.85, pct10k = 0.2181, pct12k = 0.0312, abs10k = 1.452, abs12k = 0.549, dur20Ms = 16, bandSpectrum = listOf(0.0001, 0.0003, 0.0004, 0.0211, 0.0102, 0.055, 0.06, 0.2204, 0.5649, 0.7283, 0.2833, 0.1136, 0.0316, 0.0174, 0.0106, 0.0066))
+
     @Test
     fun fftExtractsAccurateCentroidForLowAndHighSines() {
         val sr = 44100
@@ -97,6 +105,7 @@ class DryFireAcousticEngineTest {
             calibratedAt = "2026-12-18T18:00:00Z"
         )
         assertNotNull(profile.noiseMaxAbs10k)
+        assertNotNull(profile.noiseMaxPct10k)
         assertEquals(1, profile.noiseSampleCount)
 
         val dFalse = DryFireAcousticEngine.evaluateWithProfile(unholster2, profile, sensitivity = 0.90f)
@@ -117,12 +126,65 @@ class DryFireAcousticEngineTest {
         val profile = DryFireAcousticEngine.buildProfile(listOf(trigger1, trigger2), listOf(safetyOff), "2026-12-18")
         val updated = legacy.copy(dryFireClickProfile = profile)
         val roundTripped = json.decodeFromString<Firearm>(json.encodeToString(updated))
-        assertNotNull(roundTripped.dryFireClickProfile)
-        assertEquals(2, roundTripped.dryFireClickProfile?.sampleCount)
-        assertEquals(1, roundTripped.dryFireClickProfile?.noiseSampleCount)
+        val savedProfile = assertNotNull(roundTripped.dryFireClickProfile)
+        assertEquals(2, savedProfile.sampleCount)
+        assertEquals(1, savedProfile.noiseSampleCount)
 
         assertTrue(DryFireAcousticEngine.isValidCalibrationTriggerCandidate(trigger1))
         assertFalse(DryFireAcousticEngine.isValidCalibrationTriggerCandidate(holster1))
         assertFalse(DryFireAcousticEngine.isValidCalibrationTriggerCandidate(holster2))
+    }
+
+    @Test
+    fun crossDistanceCalibrationAcceptsAllTriggersAndRejectsAllFalseSounds() {
+        val allTriggers = listOf(
+            "trigger1" to trigger1,
+            "trigger2" to trigger2,
+            "r2Trigger1" to r2Trigger1,
+            "r2Trigger2" to r2Trigger2,
+            "r2Trigger3" to r2Trigger3
+        )
+        val allFalse = listOf(
+            "safetyOff" to safetyOff,
+            "holster1" to holster1,
+            "holster2" to holster2,
+            "holster3" to holster3,
+            "unholster1" to unholster1,
+            "unholster2" to unholster2,
+            "hammer1" to hammer1,
+            "hammer2" to hammer2,
+            "r2Hammer1" to r2Hammer1,
+            "r2Hammer2" to r2Hammer2,
+            "r2Hammer3" to r2Hammer3
+        )
+
+        val scenarios = listOf(
+            "R1 close w/ noise" to DryFireAcousticEngine.buildProfile(
+                triggerSpikes = listOf(trigger1, trigger2),
+                noiseSpikes = listOf(safetyOff, unholster1, unholster2, hammer1),
+                calibratedAt = "2026-12-18T21:00:00Z"
+            ),
+            "R1 close no noise" to DryFireAcousticEngine.buildProfile(
+                triggerSpikes = listOf(trigger1, trigger2),
+                noiseSpikes = emptyList(),
+                calibratedAt = "2026-12-18T21:00:00Z"
+            ),
+            "R2 far no noise" to DryFireAcousticEngine.buildProfile(
+                triggerSpikes = listOf(r2Trigger1, r2Trigger2, r2Trigger3),
+                noiseSpikes = emptyList(),
+                calibratedAt = "2026-12-18T21:00:00Z"
+            )
+        )
+
+        for ((label, profile) in scenarios) {
+            for ((name, ev) in allTriggers) {
+                val d = DryFireAcousticEngine.evaluateWithProfile(ev, profile, sensitivity = 0.75f)
+                assertTrue(d.accepted, "[$label] expected trigger $name to be ACCEPTED, got $d")
+            }
+            for ((name, ev) in allFalse) {
+                val d = DryFireAcousticEngine.evaluateWithProfile(ev, profile, sensitivity = 0.75f)
+                assertFalse(d.accepted, "[$label] expected false sound $name to be REJECTED, got $d")
+            }
+        }
     }
 }

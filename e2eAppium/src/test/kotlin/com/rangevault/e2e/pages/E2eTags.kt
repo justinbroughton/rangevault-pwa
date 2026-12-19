@@ -149,6 +149,8 @@ object E2eTags {
     const val CALIBRATION_SKIP_NOISE_BTN = "rv_calibration_skip_noise_btn"
     const val CALIBRATION_SAVE_BTN = "rv_calibration_save_btn"
     const val CALIBRATION_CLEAR_BTN = "rv_calibration_clear_btn"
+    const val CALIBRATION_ARM_BTN = "rv_calibration_arm_btn"
+    const val CALIBRATION_UNDO_BTN = "rv_calibration_undo_btn"
     const val DRY_FIRE_SAVE_STRING_BTN = "rv_dry_fire_save_string_btn"
     const val DRY_FIRE_DISCARD_STRING_BTN = "rv_dry_fire_discard_string_btn"
     const val DRY_FIRE_SAVED_STRINGS_CARD = "rv_dry_fire_saved_strings_card"

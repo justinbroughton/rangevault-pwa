@@ -773,7 +773,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         let safeFreq = max(300, min(6000, Int(frequencyHz)))
         let safeDurMs = max(40, min(1200, Int(durationMs)))
         let safeDurSec = Double(safeDurMs) / 1000.0
-        toneBlankingUntil = max(toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.45)
+        toneBlankingUntil = max(toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.10)
         audioQueue.async {
             guard let (_, player, format) = self.ensureToneEngineReady(needsMic: self.micRunning),
                   let buffer = self.cachedToneBuffer(frequencyHz: safeFreq, durationMs: safeDurMs, format: format) else {
@@ -785,7 +785,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             let outLatency = max(0.0, min(0.35, session.outputLatency + session.ioBufferDuration))
             self.toneBlankingUntil = max(
                 self.toneBlankingUntil,
-                ProcessInfo.processInfo.systemUptime + outLatency + safeDurSec + 0.45
+                ProcessInfo.processInfo.systemUptime + outLatency + safeDurSec + 0.10
             )
             player.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
             if !player.isPlaying {
@@ -1059,8 +1059,8 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                         }
                     } else if (now - self.micStartedAt) > 0.25 &&
                         (now - self.micLastTriggerAt) >= 0.18 &&
-                        chunkPeak >= 0.045 &&
-                        crestFactor >= 2.6 {
+                        chunkPeak >= 0.020 &&
+                        crestFactor >= 2.35 {
                         self.micPendingSpike = true
                         self.micPendingPeakVal = chunkPeak
                         self.micPendingPeakPos = chunkStartPos + chunkPeakRel
