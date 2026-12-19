@@ -1,6 +1,7 @@
 package com.rangevault.e2e
 
 import com.rangevault.e2e.pages.E2eTags
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.MethodOrderer
@@ -794,6 +795,97 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         )
         dryFireTimerPage.closeCalibrationDialog()
         dryFireTimerPage.close()
+    }
+
+    @Test
+    @Order(15)
+    fun `15 session logger prevents adding or switching to duplicate firearms`() {
+        authPage.ensureSignedIn(config)
+        shellPage.openFirearms()
+
+        val dupA = "000-DupA-$runTag"
+        val dupB = "000-DupB-$runTag"
+        val dupC = "000-DupC-$runTag"
+
+        firearmsPage.addFirearm(nickname = dupA, caliber = "9mm", borrowedOrRented = false, setAsDefault = true)
+        assertTrue(firearmsPage.hasFirearm(dupA), "Expected '$dupA' to appear on Firearms tab.")
+        firearmsPage.addFirearm(nickname = dupB, caliber = "9mm", borrowedOrRented = false, setAsDefault = false)
+        assertTrue(firearmsPage.hasFirearm(dupB), "Expected '$dupB' to appear on Firearms tab.")
+        firearmsPage.addFirearm(nickname = dupC, caliber = ".45 ACP", borrowedOrRented = false, setAsDefault = false)
+        assertTrue(firearmsPage.hasFirearm(dupC), "Expected '$dupC' to appear on Firearms tab.")
+
+        shellPage.openNewSessionLogger()
+        sessionLoggerPage.waitOpen()
+        assertEquals(
+            1,
+            sessionLoggerPage.readFirearmsUsedCount(),
+            "Expected default firearm '$dupA' to be pre-selected once."
+        )
+
+        // Add Firearm dropdown must hide dupA (already in session) and offer dupB
+        sessionLoggerPage.openAddFirearmMenu()
+        assertFalse(
+            sessionLoggerPage.isAddFirearmOptionVisible(dupA, timeoutSec = 2),
+            "Expected already-added firearm '$dupA' to be excluded from Add Firearm menu."
+        )
+        assertTrue(
+            sessionLoggerPage.isAddFirearmOptionVisible(dupB, timeoutSec = 5),
+            "Expected unused firearm '$dupB' to be listed in Add Firearm menu."
+        )
+        sessionLoggerPage.tapAddFirearmOption(dupB)
+        assertEquals(
+            2,
+            sessionLoggerPage.readFirearmsUsedCount(),
+            "Expected Firearms Used count to become 2 after adding '$dupB'."
+        )
+
+        // Inline switcher on dupB must hide dupA (used on another card) and allow switching to dupC
+        sessionLoggerPage.openEntrySwitchMenu(dupB)
+        assertFalse(
+            sessionLoggerPage.isEntrySwitchOptionVisible(dupA, timeoutSec = 2),
+            "Expected firearm '$dupA' (already on another card) to be excluded from inline switcher."
+        )
+        assertTrue(
+            sessionLoggerPage.isEntrySwitchOptionVisible(dupC, timeoutSec = 5),
+            "Expected unused firearm '$dupC' to be available in inline switcher."
+        )
+        sessionLoggerPage.tapEntrySwitchOption(dupC)
+        assertEquals(
+            2,
+            sessionLoggerPage.readFirearmsUsedCount(),
+            "Expected Firearms Used count to remain 2 after switching '$dupB' to '$dupC'."
+        )
+
+        // After swapping dupB -> dupC, Add Firearm must hide dupA and dupC and offer dupB again
+        sessionLoggerPage.openAddFirearmMenu()
+        assertFalse(
+            sessionLoggerPage.isAddFirearmOptionVisible(dupA, timeoutSec = 2),
+            "Expected '$dupA' to remain excluded from Add Firearm menu."
+        )
+        assertFalse(
+            sessionLoggerPage.isAddFirearmOptionVisible(dupC, timeoutSec = 2),
+            "Expected '$dupC' to be excluded from Add Firearm menu after switch."
+        )
+        assertTrue(
+            sessionLoggerPage.isAddFirearmOptionVisible(dupB, timeoutSec = 5),
+            "Expected '$dupB' to reappear in Add Firearm menu after being switched out."
+        )
+        sessionLoggerPage.tapAddFirearmOption(dupB)
+        assertEquals(
+            3,
+            sessionLoggerPage.readFirearmsUsedCount(),
+            "Expected Firearms Used count to become 3 after adding '$dupB' back."
+        )
+
+        sessionLoggerPage.tapClose()
+        if (sessionLoggerPage.isUnsavedPromptVisible()) {
+            sessionLoggerPage.tapUnsavedDiscard()
+        }
+        assertTrue(
+            shellPage.isTagVisible(E2eTags.NAV_FIREARMS, timeoutSec = 10) ||
+                shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 2),
+            "Expected returning to main app shell after closing Session Logger."
+        )
     }
 
     private fun loadTestResource(name: String): java.io.File {

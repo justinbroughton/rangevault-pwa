@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.RangeLocationUtils
+import com.rangevault.domain.SessionFirearmSelectionHelper
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.i18n.LocalIsSpanish
@@ -265,6 +266,14 @@ fun SessionLoggerScreen(
         }
         if (entries.isEmpty()) {
             validationError = tr(isEs, "Add at least one firearm to this session.", "Agrega al menos un arma a esta sesión.")
+            return
+        }
+        if (SessionFirearmSelectionHelper.hasDuplicateFirearms(entries)) {
+            validationError = tr(
+                isEs,
+                "Each firearm can only be added once per session. Remove duplicate entries.",
+                "Cada arma solo se puede agregar una vez por sesión. Elimina las entradas duplicadas."
+            )
             return
         }
         validationError = null
@@ -579,27 +588,35 @@ fun SessionLoggerScreen(
 
             // Multi-Pistol Entry Cards Header
             item {
+                val availableToAdd = SessionFirearmSelectionHelper.availableToAdd(activeFirearms, entries)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(tr("Firearms Used (${entries.size})", "Armas usadas (${entries.size})"), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = tr("Firearms Used (${entries.size})", "Armas usadas (${entries.size})"),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.testTag(TestTags.SESSION_FIREARMS_HEADER)
+                    )
                     BoxDropdownAddPistol(
                         expanded = showAddPistolMenu,
                         onExpand = { showAddPistolMenu = true },
                         onDismiss = { showAddPistolMenu = false },
-                        firearms = activeFirearms,
+                        firearms = availableToAdd,
+                        hasAnyActiveFirearms = activeFirearms.isNotEmpty(),
                         onSelect = { firearm ->
-                            entries.add(
-                                FirearmEntry(
-                                    firearmId = firearm.id,
-                                    firearmNameSnapshot = firearm.name,
-                                    roundsFired = if (sessionType == SessionType.DRY_FIRE) 0 else 100,
-                                    ammoGrain = 124,
-                                    ammoType = "FMJ"
+                            if (entries.none { it.firearmId == firearm.id }) {
+                                entries.add(
+                                    FirearmEntry(
+                                        firearmId = firearm.id,
+                                        firearmNameSnapshot = firearm.name,
+                                        roundsFired = if (sessionType == SessionType.DRY_FIRE) 0 else 100,
+                                        ammoGrain = 124,
+                                        ammoType = "FMJ"
+                                    )
                                 )
-                            )
+                            }
                             showAddPistolMenu = false
                         }
                     )
@@ -609,15 +626,21 @@ fun SessionLoggerScreen(
             // Individual Pistol Entry Cards
             itemsIndexed(entries) { idx, entry ->
                 val matchedGun = state.firearms.firstOrNull { it.id == entry.firearmId }
+                val switchCandidates = SessionFirearmSelectionHelper.switchableForEntry(activeFirearms, entries, idx)
+                val otherUsedFirearmIds = entries.filterIndexed { i, _ -> i != idx }.mapTo(HashSet()) { it.firearmId }
                 PistolEntryEditorCard(
                     entry = entry,
                     isDryFire = sessionType == SessionType.DRY_FIRE,
                     canRemove = entries.size > 1,
                     isDefaultFirearm = matchedGun?.isDefault == true && matchedGun.isActive,
                     canSetDefault = matchedGun?.isActive == true && !matchedGun.isDefault,
-                    activeFirearms = activeFirearms,
+                    switchCandidates = switchCandidates,
                     autocomplete = state.autocomplete,
-                    onChange = { updated -> entries[idx] = updated },
+                    onChange = { updated ->
+                        if (updated.firearmId == entry.firearmId || updated.firearmId !in otherUsedFirearmIds) {
+                            entries[idx] = updated
+                        }
+                    },
                     onSetDefault = { onSetDefaultFirearm(entry.firearmId) },
                     onRemove = { entries.removeAt(idx) }
                 )
@@ -1068,24 +1091,46 @@ private fun BoxDropdownAddPistol(
     onExpand: () -> Unit,
     onDismiss: () -> Unit,
     firearms: List<Firearm>,
+    hasAnyActiveFirearms: Boolean = firearms.isNotEmpty(),
     onSelect: (Firearm) -> Unit
 ) {
     androidx.compose.foundation.layout.Box {
-        OutlinedButton(onClick = onExpand, shape = RoundedCornerShape(10.dp)) {
+        OutlinedButton(
+            onClick = onExpand,
+            enabled = firearms.isNotEmpty(),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.testTag(TestTags.SESSION_ADD_FIREARM_BTN)
+        ) {
             Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
             Text(tr("Add Firearm", "Agregar arma"))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = onDismiss,
+            modifier = Modifier.enableTestTagsAsResourceId()
+        ) {
             if (firearms.isEmpty()) {
-                DropdownMenuItem(text = { Text(tr("No active firearms", "Sin armas activas")) }, onClick = onDismiss)
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (hasAnyActiveFirearms) {
+                                tr("All active firearms added", "Todas las armas activas agregadas")
+                            } else {
+                                tr("No active firearms", "Sin armas activas")
+                            }
+                        )
+                    },
+                    onClick = onDismiss
+                )
             } else {
                 val defaultSuffix = tr(" • Default", " • Principal")
                 firearms.forEach { gun ->
                     val defaultTag = if (gun.isDefault) defaultSuffix else ""
                     DropdownMenuItem(
                         text = { Text("${gun.name} (${gun.caliber})$defaultTag") },
-                        onClick = { onSelect(gun) }
+                        onClick = { onSelect(gun) },
+                        modifier = Modifier.testTag(TestTags.sessionAddFirearmOption(gun.name))
                     )
                 }
             }
@@ -1101,7 +1146,7 @@ private fun PistolEntryEditorCard(
     canRemove: Boolean,
     isDefaultFirearm: Boolean,
     canSetDefault: Boolean,
-    activeFirearms: List<Firearm>,
+    switchCandidates: List<Firearm>,
     autocomplete: com.rangevault.domain.AutocompleteMemory,
     onChange: (FirearmEntry) -> Unit,
     onSetDefault: () -> Unit,
@@ -1127,10 +1172,11 @@ private fun PistolEntryEditorCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     androidx.compose.foundation.layout.Box {
-                        if (activeFirearms.size > 1) {
+                        if (switchCandidates.size > 1) {
                             TextButton(
                                 onClick = { switchMenuOpen = true },
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                                modifier = Modifier.testTag(TestTags.sessionEntrySwitchBtn(entry.firearmNameSnapshot))
                             ) {
                                 Text(
                                     text = "${entry.firearmNameSnapshot} ▾",
@@ -1139,9 +1185,13 @@ private fun PistolEntryEditorCard(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                            DropdownMenu(expanded = switchMenuOpen, onDismissRequest = { switchMenuOpen = false }) {
+                            DropdownMenu(
+                                expanded = switchMenuOpen,
+                                onDismissRequest = { switchMenuOpen = false },
+                                modifier = Modifier.enableTestTagsAsResourceId()
+                            ) {
                                 val defaultSuffix = tr(" • Default", " • Principal")
-                                activeFirearms.forEach { gun ->
+                                switchCandidates.forEach { gun ->
                                     val defaultTag = if (gun.isDefault) defaultSuffix else ""
                                     DropdownMenuItem(
                                         text = { Text("${gun.name} (${gun.caliber})$defaultTag") },
@@ -1153,7 +1203,8 @@ private fun PistolEntryEditorCard(
                                                 )
                                             )
                                             switchMenuOpen = false
-                                        }
+                                        },
+                                        modifier = Modifier.testTag(TestTags.sessionEntrySwitchOption(gun.name))
                                     )
                                 }
                             }

@@ -123,6 +123,17 @@ object TestTags {
     const val SESSION_UNSAVED_SAVE_BTN = "rv_session_unsaved_save_btn"
     const val SESSION_UNSAVED_DISCARD_BTN = "rv_session_unsaved_discard_btn"
     const val SESSION_UNSAVED_KEEP_BTN = "rv_session_unsaved_keep_btn"
+    const val SESSION_FIREARMS_HEADER = "rv_session_firearms_header"
+    const val SESSION_ADD_FIREARM_BTN = "rv_session_add_firearm_btn"
+
+    fun sessionAddFirearmOption(firearmName: String): String =
+        "rv_session_add_firearm_opt_${firearmName.filter { it.isLetterOrDigit() }.take(32)}"
+
+    fun sessionEntrySwitchBtn(firearmName: String): String =
+        "rv_session_entry_switch_${firearmName.filter { it.isLetterOrDigit() }.take(32)}"
+
+    fun sessionEntrySwitchOption(firearmName: String): String =
+        "rv_session_entry_switch_opt_${firearmName.filter { it.isLetterOrDigit() }.take(32)}"
 
     // Target Analyzer Dialog
     const val TARGET_CLOSE_BTN = "rv_target_close_btn"

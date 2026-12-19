@@ -87,6 +87,47 @@ class SessionLoggerPage(
         }
     }
 
+    fun readFirearmsUsedCount(): Int {
+        val el = scrollToTag(E2eTags.SESSION_FIREARMS_HEADER)
+        val raw = el.text.orEmpty().ifBlank { el.getAttribute("label").orEmpty() }
+        return Regex("\\((\\d+)\\)").find(raw)?.groupValues?.get(1)?.toIntOrNull() ?: -1
+    }
+
+    fun openAddFirearmMenu() {
+        val el = scrollToTag(E2eTags.SESSION_ADD_FIREARM_BTN)
+        val winHeight = driver.manage().window().size.height
+        if (el.rect.y > (winHeight * 0.72).toInt()) {
+            swipeUpSmall()
+            Thread.sleep(200)
+        }
+        waitTag(E2eTags.SESSION_ADD_FIREARM_BTN, timeoutSec = 8).click()
+    }
+
+    fun isAddFirearmOptionVisible(firearmName: String, timeoutSec: Long = 2): Boolean =
+        isTagVisible(E2eTags.sessionAddFirearmOption(firearmName), timeoutSec)
+
+    fun tapAddFirearmOption(firearmName: String) {
+        tapTag(E2eTags.sessionAddFirearmOption(firearmName), timeoutSec = 8)
+    }
+
+    fun openEntrySwitchMenu(firearmName: String) {
+        val tag = E2eTags.sessionEntrySwitchBtn(firearmName)
+        val el = scrollToTag(tag)
+        val winHeight = driver.manage().window().size.height
+        if (el.rect.y > (winHeight * 0.72).toInt()) {
+            swipeUpSmall()
+            Thread.sleep(200)
+        }
+        waitTag(tag, timeoutSec = 8).click()
+    }
+
+    fun isEntrySwitchOptionVisible(firearmName: String, timeoutSec: Long = 2): Boolean =
+        isTagVisible(E2eTags.sessionEntrySwitchOption(firearmName), timeoutSec)
+
+    fun tapEntrySwitchOption(firearmName: String) {
+        tapTag(E2eTags.sessionEntrySwitchOption(firearmName), timeoutSec = 8)
+    }
+
     fun tapClose() = tapTag(E2eTags.SESSION_CLOSE_BTN)
     fun tapSave() = tapTag(E2eTags.SESSION_SAVE_BTN)
 
