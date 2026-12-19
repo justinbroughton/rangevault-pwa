@@ -1,6 +1,7 @@
 package com.rangevault.platform
 
 import androidx.compose.ui.graphics.ImageBitmap
+import com.rangevault.domain.AcousticSpikeEvent
 import com.rangevault.domain.EntitlementSnapshot
 import com.rangevault.domain.PaywallPackage
 import com.rangevault.model.ShotMarker
@@ -130,7 +131,7 @@ expect object PlatformBridge {
     fun startDryFireMicListener(
         sensitivity: Float,
         onLevel: (Float) -> Unit,
-        onClickDetected: () -> Unit,
+        onAcousticSpike: (AcousticSpikeEvent) -> Unit,
         onError: (String) -> Unit
     )
     fun stopDryFireMicListener()

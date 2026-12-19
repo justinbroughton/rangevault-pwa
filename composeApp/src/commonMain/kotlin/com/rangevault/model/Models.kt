@@ -64,6 +64,21 @@ data class AttachmentsConfig(
 }
 
 @Serializable
+data class DryFireClickProfile(
+    val bandSpectrum: List<Double> = emptyList(),
+    val avgAbs10k: Double = 0.0,
+    val avgPct10k: Double = 0.0,
+    val avgPct12k: Double = 0.0,
+    val avgCentroidHz: Double = 0.0,
+    val avgPeak: Double = 0.0,
+    val noiseMaxAbs10k: Double? = null,
+    val noiseMaxLinSim: Double? = null,
+    val sampleCount: Int = 0,
+    val noiseSampleCount: Int = 0,
+    val calibratedAt: String = ""
+)
+
+@Serializable
 data class Firearm(
     val id: String = "",
     val name: String = "",
@@ -75,6 +90,7 @@ data class Firearm(
     val roundsSinceCleaning: Int = 0,
     val cleaningIntervalRounds: Int = 500,
     val attachmentsConfig: AttachmentsConfig = AttachmentsConfig(),
+    val dryFireClickProfile: DryFireClickProfile? = null,
     val isActive: Boolean = true,
     val isDefault: Boolean = false,
     val isBorrowedOrRented: Boolean = false,

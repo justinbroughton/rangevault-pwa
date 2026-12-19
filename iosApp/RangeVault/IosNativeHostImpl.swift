@@ -57,12 +57,20 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
     private var micRunning = false
     private var micDesired = false
     private var micSensitivity: Float = 0.65
-    private var micNoiseFloor: Float = 0.025
-    private var micPrevSample: Float = 0.0
+    private var micOnLevel: ((String) -> Void)?
+    private var micOnSpikeJson: ((String) -> Void)?
+    private var micOnError: ((String) -> Void)?
     private var micStartedAt: TimeInterval = 0
     private var micLastTriggerAt: TimeInterval = 0
     private var micLastLevelAt: TimeInterval = 0
+    private var micDisplayPeak: Float = 0.0
     private var toneBlankingUntil: TimeInterval = 0
+    private var micRing = [Float](repeating: 0.0, count: 8192)
+    private var micRingPos: Int = 0
+    private var micPendingSpike = false
+    private var micPendingPeakPos: Int = 0
+    private var micPendingPeakVal: Float = 0.0
+    private var micPendingChunksLeft: Int = 0
 
     private var pendingOpenSessionId: String?
     private var pendingOpenSessionListener: ((String) -> Void)?
@@ -805,13 +813,151 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         }
     }
 
+    private static func fftInPlace(_ re: inout [Double], _ im: inout [Double]) {
+        let n = re.count
+        var j = 0
+        for i in 1..<n {
+            var bit = n >> 1
+            while (j & bit) != 0 {
+                j ^= bit
+                bit >>= 1
+            }
+            j ^= bit
+            if i < j {
+                re.swapAt(i, j)
+                im.swapAt(i, j)
+            }
+        }
+        var len = 2
+        while len <= n {
+            let ang = -2.0 * Double.pi / Double(len)
+            let wLenRe = cos(ang)
+            let wLenIm = sin(ang)
+            let halfLen = len / 2
+            var i = 0
+            while i < n {
+                var wRe = 1.0
+                var wIm = 0.0
+                for k in 0..<halfLen {
+                    let uRe = re[i + k]
+                    let uIm = im[i + k]
+                    let vRe = re[i + k + halfLen] * wRe - im[i + k + halfLen] * wIm
+                    let vIm = re[i + k + halfLen] * wIm + im[i + k + halfLen] * wRe
+                    re[i + k] = uRe + vRe
+                    im[i + k] = uIm + vIm
+                    re[i + k + halfLen] = uRe - vRe
+                    im[i + k + halfLen] = uIm - vIm
+                    let nextRe = wRe * wLenRe - wIm * wLenIm
+                    wIm = wRe * wLenIm + wIm * wLenRe
+                    wRe = nextRe
+                }
+                i += len
+            }
+            len <<= 1
+        }
+    }
+
+    private static func extractAcousticSpikeJson(samples: [Float], sampleRate: Double, peakIndex: Int) -> String? {
+        let fftSize = 512
+        let bandCount = 16
+        guard !samples.isEmpty, sampleRate > 0 else { return nil }
+        let safePeakIdx = max(0, min(samples.count - 1, peakIndex))
+        let wStart = max(0, min(max(0, samples.count - fftSize), safePeakIdx - 64))
+        var re = [Double](repeating: 0.0, count: fftSize)
+        var im = [Double](repeating: 0.0, count: fftSize)
+
+        var peak = 0.0
+        var sumSq = 0.0
+        for i in 0..<fftSize {
+            let idx = wStart + i
+            let s = (idx >= 0 && idx < samples.count) ? Double(samples[idx]) : 0.0
+            let a = abs(s)
+            if a > peak { peak = a }
+            sumSq += s * s
+            let w = 0.5 * (1.0 - cos(2.0 * Double.pi * Double(i) / Double(fftSize - 1)))
+            re[i] = s * w
+        }
+        let rms = max(1e-5, sqrt(sumSq / Double(fftSize)))
+        let crestFactor = peak / rms
+
+        fftInPlace(&re, &im)
+
+        let binHz = sampleRate / Double(fftSize)
+        let half = fftSize / 2
+        var bands = [Double](repeating: 0.0, count: bandCount)
+        var totalE = 1e-12
+        var lowE = 0.0
+        var hi5E = 0.0
+        var hi10E = 0.0
+        var hi12E = 0.0
+        var centNum = 0.0
+
+        for k in 1..<half {
+            let f = Double(k) * binHz
+            let e = re[k] * re[k] + im[k] * im[k]
+            totalE += e
+            centNum += f * e
+            let b = max(0, min(bandCount - 1, Int(f / 1000.0)))
+            bands[b] += e
+            if f < 2500.0 { lowE += e }
+            if f >= 5000.0 { hi5E += e }
+            if f >= 10000.0 { hi10E += e }
+            if f >= 12000.0 { hi12E += e }
+        }
+
+        let relBands = bands.map { $0 / totalE }
+        let norm = sqrt(relBands.reduce(0.0) { $0 + $1 * $1 })
+        let bandSpectrum = norm > 1e-12 ? relBands.map { $0 / norm } : [Double](repeating: 0.0, count: bandCount)
+        let centroidHz = centNum / totalE
+        let hiLoRatio = hi5E / max(1e-9, lowE)
+
+        let binSamples = max(1, Int(sampleRate / 1000.0))
+        let thresh = peak * 0.20
+        var dur20Ms = 0
+        for ms in -60...30 {
+            let s0 = safePeakIdx + ms * binSamples
+            var localPeak = 0.0
+            for k in 0..<binSamples {
+                let idx = s0 + k
+                if idx >= 0 && idx < samples.count {
+                    let a = abs(Double(samples[idx]))
+                    if a > localPeak { localPeak = a }
+                }
+            }
+            if peak > 0.0 && localPeak >= thresh {
+                dur20Ms += 1
+            }
+        }
+
+        let dict: [String: Any] = [
+            "peak": peak,
+            "crestFactor": crestFactor,
+            "centroidHz": centroidHz,
+            "hiLoRatio": hiLoRatio,
+            "pct10k": hi10E / totalE,
+            "pct12k": hi12E / totalE,
+            "abs10k": sqrt(hi10E),
+            "abs12k": sqrt(hi12E),
+            "dur20Ms": dur20Ms,
+            "bandSpectrum": bandSpectrum
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: dict),
+              let str = String(data: data, encoding: .utf8) else {
+            return nil
+        }
+        return str
+    }
+
     func startDryFireMicListener(
         sensitivity: Double,
         onLevelText: @escaping (String) -> Void,
-        onClickDetected: @escaping () -> Void,
+        onSpikeJson: @escaping (String) -> Void,
         onError: @escaping (String) -> Void
     ) {
         micSensitivity = Float(max(0.0, min(1.0, sensitivity)))
+        micOnLevel = onLevelText
+        micOnSpikeJson = onSpikeJson
+        micOnError = onError
         micDesired = true
         if micRunning {
             return
@@ -822,7 +968,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             if !granted {
                 self.micDesired = false
                 DispatchQueue.main.async {
-                    onError("Microphone permission was denied. You can still use Par-Time-Only mode.")
+                    self.micOnError?("Microphone permission was denied. You can still use Par-Time-Only mode.")
                 }
                 return
             }
@@ -834,65 +980,100 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                 let input = engine.inputNode
                 let format = input.outputFormat(forBus: 0)
                 if format.sampleRate <= 0 || format.channelCount == 0 {
-                    DispatchQueue.main.async { onError("Microphone input format unavailable.") }
+                    DispatchQueue.main.async { self.micOnError?("Microphone input format unavailable.") }
                     return
                 }
 
+                let ringSize = self.micRing.count
                 self.micRunning = true
-                self.micNoiseFloor = 0.025
-                self.micPrevSample = 0.0
+                self.micRing = [Float](repeating: 0.0, count: ringSize)
+                self.micRingPos = 0
+                self.micPendingSpike = false
+                self.micPendingPeakPos = 0
+                self.micPendingPeakVal = 0.0
+                self.micPendingChunksLeft = 0
+                self.micDisplayPeak = 0.0
                 let nowStart = ProcessInfo.processInfo.systemUptime
                 self.micStartedAt = nowStart
                 self.micLastTriggerAt = 0
                 self.micLastLevelAt = 0
+                let hwSampleRate = format.sampleRate
 
-                input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+                input.installTap(onBus: 0, bufferSize: 512, format: format) { [weak self] buffer, _ in
                     guard let self, self.micRunning, let ch = buffer.floatChannelData?[0] else { return }
                     let n = Int(buffer.frameLength)
                     if n <= 0 { return }
 
-                    var peak: Float = 0
-                    var hfPeak: Float = 0
+                    var chunkPeak: Float = 0
+                    var chunkPeakRel = 0
                     var sumSq: Float = 0
-                    var prev = self.micPrevSample
+                    let chunkStartPos = self.micRingPos
                     for i in 0..<n {
                         let s = ch[i]
+                        self.micRing[(chunkStartPos + i) % ringSize] = s
                         let a = abs(s)
-                        if a > peak { peak = a }
+                        if a > chunkPeak {
+                            chunkPeak = a
+                            chunkPeakRel = i
+                        }
                         sumSq += s * s
-                        let d = abs(s - prev)
-                        if d > hfPeak { hfPeak = d }
-                        prev = s
                     }
-                    self.micPrevSample = prev
+                    self.micRingPos += n
 
                     let rms = max(1e-5, sqrt(sumSq / Float(n)))
-                    let crestFactor = peak / rms
-                    let signal = max(peak * 0.65, hfPeak * 0.85)
+                    let crestFactor = chunkPeak / rms
                     let now = ProcessInfo.processInfo.systemUptime
-                    if now < self.toneBlankingUntil { return }
-                    let sens = max(0.0, min(1.0, self.micSensitivity))
-                    let minAbs: Float = 0.025 + (1.0 - sens) * 0.22
-                    let minRatio: Float = 2.2 + (1.0 - sens) * 4.5
-
-                    // Impulsive click check rejects pure speaker tones & reverb (crest ~1.4-1.9)
-                    if (now - self.micStartedAt) > 0.25 &&
-                        (now - self.micLastTriggerAt) > 0.25 &&
-                        crestFactor >= 2.35 &&
-                        signal >= minAbs &&
-                        signal >= self.micNoiseFloor * minRatio {
-                        self.micLastTriggerAt = now
-                        DispatchQueue.main.async { onClickDetected() }
+                    if now < self.toneBlankingUntil {
+                        self.micPendingSpike = false
+                        return
                     }
 
-                    let alpha: Float = signal > self.micNoiseFloor ? 0.03 : 0.14
-                    self.micNoiseFloor = max(0.008, min(0.35, self.micNoiseFloor * (1.0 - alpha) + signal * alpha))
+                    // Smooth 200ms peak-hold decay for short clicks
+                    let rawLvl = max(0.0, min(1.0, chunkPeak / 0.45))
+                    self.micDisplayPeak = rawLvl >= self.micDisplayPeak ? rawLvl : max(rawLvl, self.micDisplayPeak * 0.88)
 
-                    if (now - self.micLastLevelAt) >= 0.05 {
+                    if self.micPendingSpike {
+                        if chunkPeak > self.micPendingPeakVal {
+                            self.micPendingPeakVal = chunkPeak
+                            self.micPendingPeakPos = chunkStartPos + chunkPeakRel
+                        }
+                        self.micPendingChunksLeft -= 1
+                        if self.micPendingChunksLeft <= 0 {
+                            self.micPendingSpike = false
+                            let available = min(ringSize, self.micRingPos)
+                            let linearStart = self.micRingPos - available
+                            var linear = [Float](repeating: 0.0, count: available)
+                            for i in 0..<available {
+                                linear[i] = self.micRing[(linearStart + i) % ringSize]
+                            }
+                            let localPeakIdx = max(0, min(available - 1, self.micPendingPeakPos - linearStart))
+                            if let payload = Self.extractAcousticSpikeJson(
+                                samples: linear,
+                                sampleRate: hwSampleRate,
+                                peakIndex: localPeakIdx
+                            ), self.micRunning {
+                                DispatchQueue.main.async {
+                                    self.micOnSpikeJson?(payload)
+                                }
+                            }
+                        }
+                    } else if (now - self.micStartedAt) > 0.25 &&
+                        (now - self.micLastTriggerAt) >= 0.18 &&
+                        chunkPeak >= 0.045 &&
+                        crestFactor >= 2.6 {
+                        self.micPendingSpike = true
+                        self.micPendingPeakVal = chunkPeak
+                        self.micPendingPeakPos = chunkStartPos + chunkPeakRel
+                        self.micPendingChunksLeft = 2
+                        self.micLastTriggerAt = now
+                    }
+
+                    if (now - self.micLastLevelAt) >= 0.04 {
                         self.micLastLevelAt = now
-                        let display = max(0.0, min(1.0, signal / (minAbs * 1.4)))
-                        let lvlStr = String(format: "%.3f", display)
-                        DispatchQueue.main.async { onLevelText(lvlStr) }
+                        let lvlStr = String(format: "%.3f", self.micDisplayPeak)
+                        DispatchQueue.main.async {
+                            self.micOnLevel?(lvlStr)
+                        }
                     }
                 }
 
@@ -907,7 +1088,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                     self.micRunning = false
                     input.removeTap(onBus: 0)
                     DispatchQueue.main.async {
-                        onError("Could not start microphone listener: \(error.localizedDescription)")
+                        self.micOnError?("Could not start microphone listener: \(error.localizedDescription)")
                     }
                 }
             }
@@ -1675,6 +1856,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                 "baselineRounds": map["baselineRounds"] ?? Int64(0),
                 "cleaningIntervalRounds": map["cleaningIntervalRounds"] ?? Int64(500),
                 "attachmentsConfig": map["attachmentsConfig"] ?? [String: Any](),
+                "dryFireClickProfile": map["dryFireClickProfile"] ?? NSNull(),
                 "isActive": isActive,
                 "isDefault": isDefault,
                 "isBorrowedOrRented": isBorrowedOrRented,

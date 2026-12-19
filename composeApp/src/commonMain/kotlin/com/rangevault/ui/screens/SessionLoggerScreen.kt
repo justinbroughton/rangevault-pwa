@@ -106,6 +106,7 @@ fun SessionLoggerScreen(
     onDismissPhotoStatus: () -> Unit = {},
     onCancelGooglePhotos: () -> Unit = {},
     onSetDefaultFirearm: (String) -> Unit = {},
+    onSaveFirearm: (Firearm) -> Unit = {},
     onFinishActiveVisit: (String) -> Unit = {},
     onSelectHandedness: (ShooterHandedness) -> Unit = {},
     onLoadPhotoBlob: (photoId: String, onLoaded: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
@@ -1055,7 +1056,8 @@ fun SessionLoggerScreen(
                 }
                 showDryFireTimer = false
                 applyDryFireElapsedMinutes(res.durationMinutes)
-            }
+            },
+            onSaveFirearm = onSaveFirearm
         )
     }
 }

@@ -171,4 +171,28 @@ class DryFireTimerPage(
     fun close() {
         tapTag(E2eTags.DRY_FIRE_CLOSE_BTN)
     }
+
+    fun isTopFirearmSelectorVisible(): Boolean =
+        isTagVisible(E2eTags.DRY_FIRE_FIREARM_SELECTOR, timeoutSec = 5)
+
+    fun tapCalibrateButton() {
+        val tag = E2eTags.DRY_FIRE_CALIBRATE_BTN
+        val el = if (isTagVisible(tag, timeoutSec = 2)) waitTag(tag, timeoutSec = 4) else scrollToTag(tag, timeoutSec = 6)
+        el.click()
+    }
+
+    fun selectLockoutChip(tag: String) {
+        val el = if (isTagVisible(tag, timeoutSec = 2)) waitTag(tag, timeoutSec = 4) else scrollToTag(tag, timeoutSec = 8)
+        el.click()
+        Thread.sleep(200)
+    }
+
+    fun isCalibrationDialogVisible(): Boolean =
+        isTagVisible(E2eTags.CALIBRATION_DIALOG, timeoutSec = 6) &&
+            isTagVisible(E2eTags.CALIBRATION_STEP_TITLE, timeoutSec = 4)
+
+    fun closeCalibrationDialog() {
+        tapTag(E2eTags.CALIBRATION_CLOSE_BTN)
+        Thread.sleep(250)
+    }
 }

@@ -1,0 +1,418 @@
+package com.rangevault.domain
+
+import com.rangevault.i18n.tr
+import com.rangevault.model.DryFireClickProfile
+import kotlinx.serialization.Serializable
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+const val PREF_DRY_FIRE_LOCKOUT_SEC = "dry_fire_lockout_sec"
+const val DRY_FIRE_DEFAULT_LOCKOUT_SEC = 0.45
+
+@Serializable
+data class AcousticSpikeEvent(
+    val peak: Double,
+    val crestFactor: Double,
+    val centroidHz: Double,
+    val hiLoRatio: Double,
+    val pct10k: Double,
+    val pct12k: Double,
+    val abs10k: Double,
+    val abs12k: Double,
+    val dur20Ms: Int,
+    val bandSpectrum: List<Double>
+)
+
+enum class SpikeRejectReason {
+    NONE,
+    TOO_QUIET,
+    LOW_FREQ_HOLSTER,
+    LONG_SCRAPE,
+    SPECTRAL_MISMATCH,
+    BELOW_NOISE_MARGIN
+}
+
+data class SpikeDecision(
+    val accepted: Boolean,
+    val reason: SpikeRejectReason,
+    val score: Double,
+    val centroidHz: Double,
+    val similarity: Double? = null,
+    val dur20Ms: Int = 0
+) {
+    fun diagnosticLabel(isEs: Boolean): String {
+        val khz = ((centroidHz / 100.0).roundToInt() / 10.0).toString()
+        val simPct = similarity?.let { (it * 100.0).roundToInt() }
+        return when (reason) {
+            SpikeRejectReason.NONE -> {
+                if (simPct != null) {
+                    tr(isEs, "Trigger Click ($khz kHz • $simPct%)", "Clic del gatillo ($khz kHz • $simPct%)")
+                } else {
+                    tr(isEs, "Trigger Click ($khz kHz)", "Clic del gatillo ($khz kHz)")
+                }
+            }
+            SpikeRejectReason.LOW_FREQ_HOLSTER ->
+                tr(isEs, "Ignored: Holster / Low-Freq ($khz kHz)", "Ignorado: Funda / Baja frec. ($khz kHz)")
+            SpikeRejectReason.LONG_SCRAPE ->
+                tr(isEs, "Ignored: Scrape (${dur20Ms}ms)", "Ignorado: Roce (${dur20Ms}ms)")
+            SpikeRejectReason.SPECTRAL_MISMATCH -> {
+                if (simPct != null) {
+                    tr(isEs, "Ignored: Non-Trigger ($khz kHz • $simPct%)", "Ignorado: No gatillo ($khz kHz • $simPct%)")
+                } else {
+                    tr(isEs, "Ignored: Non-Trigger ($khz kHz)", "Ignorado: No gatillo ($khz kHz)")
+                }
+            }
+            SpikeRejectReason.BELOW_NOISE_MARGIN ->
+                tr(isEs, "Ignored: False-Sound Margin ($khz kHz)", "Ignorado: Margen falso ($khz kHz)")
+            SpikeRejectReason.TOO_QUIET ->
+                tr(isEs, "Ignored: Soft Click ($khz kHz)", "Ignorado: Clic suave ($khz kHz)")
+        }
+    }
+}
+
+object DryFireAcousticEngine {
+
+    const val FFT_SIZE = 512
+    const val BAND_COUNT = 16
+    const val CALIBRATION_REQUIRED_CLICKS = 3
+    const val CALIBRATION_MAX_NOISE_CLICKS = 5
+
+    /**
+     * Extracts an [AcousticSpikeEvent] from mono float PCM samples centered around [peakIndex].
+     * Uses an unnormalized 512-sample Hann-windowed radix-2 FFT matching the iOS Swift extractor
+     * so spectral ratios and `abs10k`/`abs12k` energies are directly comparable across platforms.
+     */
+    fun extractSpikeFromPcm(samples: FloatArray, sampleRate: Int, peakIndex: Int): AcousticSpikeEvent {
+        if (samples.isEmpty() || sampleRate <= 0) {
+            return AcousticSpikeEvent(
+                peak = 0.0,
+                crestFactor = 0.0,
+                centroidHz = 0.0,
+                hiLoRatio = 0.0,
+                pct10k = 0.0,
+                pct12k = 0.0,
+                abs10k = 0.0,
+                abs12k = 0.0,
+                dur20Ms = 0,
+                bandSpectrum = List(BAND_COUNT) { 0.0 }
+            )
+        }
+
+        val safePeakIdx = peakIndex.coerceIn(0, samples.lastIndex)
+        val wStart = (safePeakIdx - 64).coerceIn(0, (samples.size - FFT_SIZE).coerceAtLeast(0))
+        val re = DoubleArray(FFT_SIZE)
+        val im = DoubleArray(FFT_SIZE)
+
+        var peak = 0.0
+        var sumSq = 0.0
+        for (i in 0 until FFT_SIZE) {
+            val idx = wStart + i
+            val s = if (idx in samples.indices) samples[idx].toDouble() else 0.0
+            val a = abs(s)
+            if (a > peak) peak = a
+            sumSq += s * s
+            val w = 0.5 * (1.0 - cos(2.0 * PI * i / (FFT_SIZE - 1)))
+            re[i] = s * w
+        }
+        val rms = sqrt(sumSq / FFT_SIZE).coerceAtLeast(1e-5)
+        val crestFactor = peak / rms
+
+        fftInPlace(re, im)
+
+        val binHz = sampleRate.toDouble() / FFT_SIZE.toDouble()
+        val half = FFT_SIZE / 2
+        val bands = DoubleArray(BAND_COUNT)
+        var totalE = 1e-12
+        var lowE = 0.0
+        var hi5E = 0.0
+        var hi10E = 0.0
+        var hi12E = 0.0
+        var centNum = 0.0
+
+        for (k in 1 until half) {
+            val f = k * binHz
+            val e = re[k] * re[k] + im[k] * im[k]
+            totalE += e
+            centNum += f * e
+            val b = (f / 1000.0).toInt().coerceIn(0, BAND_COUNT - 1)
+            bands[b] += e
+            if (f < 2500.0) lowE += e
+            if (f >= 5000.0) hi5E += e
+            if (f >= 10000.0) hi10E += e
+            if (f >= 12000.0) hi12E += e
+        }
+
+        val normBands = normalizeL2(bands.map { it / totalE })
+        val centroidHz = centNum / totalE
+        val hiLoRatio = hi5E / max(1e-9, lowE)
+
+        // Envelope duration: count 1ms bins in [-60ms, +30ms] with local peak >= 20% of spike peak
+        val binSamples = (sampleRate / 1000).coerceAtLeast(1)
+        val thresh = peak * 0.20
+        var dur20Ms = 0
+        for (ms in -60..30) {
+            val s0 = safePeakIdx + ms * binSamples
+            var localPeak = 0.0
+            for (k in 0 until binSamples) {
+                val idx = s0 + k
+                if (idx in samples.indices) {
+                    val a = abs(samples[idx].toDouble())
+                    if (a > localPeak) localPeak = a
+                }
+            }
+            if (peak > 0.0 && localPeak >= thresh) dur20Ms++
+        }
+
+        return AcousticSpikeEvent(
+            peak = peak,
+            crestFactor = crestFactor,
+            centroidHz = centroidHz,
+            hiLoRatio = hiLoRatio,
+            pct10k = hi10E / totalE,
+            pct12k = hi12E / totalE,
+            abs10k = sqrt(hi10E),
+            abs12k = sqrt(hi12E),
+            dur20Ms = dur20Ms,
+            bandSpectrum = normBands
+        )
+    }
+
+    /**
+     * In-place iterative Cooley-Tukey radix-2 FFT. [re] and [im] must have the same power-of-2 length.
+     */
+    fun fftInPlace(re: DoubleArray, im: DoubleArray) {
+        val n = re.size
+        var j = 0
+        for (i in 1 until n) {
+            var bit = n shr 1
+            while ((j and bit) != 0) {
+                j = j xor bit
+                bit = bit shr 1
+            }
+            j = j xor bit
+            if (i < j) {
+                val tr = re[i]; re[i] = re[j]; re[j] = tr
+                val ti = im[i]; im[i] = im[j]; im[j] = ti
+            }
+        }
+        var len = 2
+        while (len <= n) {
+            val ang = -2.0 * PI / len
+            val wLenRe = cos(ang)
+            val wLenIm = sin(ang)
+            val halfLen = len / 2
+            var i = 0
+            while (i < n) {
+                var wRe = 1.0
+                var wIm = 0.0
+                for (k in 0 until halfLen) {
+                    val uRe = re[i + k]
+                    val uIm = im[i + k]
+                    val vRe = re[i + k + halfLen] * wRe - im[i + k + halfLen] * wIm
+                    val vIm = re[i + k + halfLen] * wIm + im[i + k + halfLen] * wRe
+                    re[i + k] = uRe + vRe
+                    im[i + k] = uIm + vIm
+                    re[i + k + halfLen] = uRe - vRe
+                    im[i + k + halfLen] = uIm - vIm
+                    val nextRe = wRe * wLenRe - wIm * wLenIm
+                    wIm = wRe * wLenIm + wIm * wLenRe
+                    wRe = nextRe
+                }
+                i += len
+            }
+            len = len shl 1
+        }
+    }
+
+    fun normalizeL2(values: List<Double>): List<Double> {
+        var sumSq = 0.0
+        for (v in values) sumSq += v * v
+        val norm = sqrt(sumSq)
+        if (norm <= 1e-12) return values.map { 0.0 }
+        return values.map { it / norm }
+    }
+
+    fun cosineSimilarity(a: List<Double>, b: List<Double>): Double {
+        val len = minOf(a.size, b.size)
+        if (len == 0) return 0.0
+        var dot = 0.0
+        var na = 0.0
+        var nb = 0.0
+        for (i in 0 until len) {
+            dot += a[i] * b[i]
+            na += a[i] * a[i]
+            nb += b[i] * b[i]
+        }
+        val denom = sqrt(na * nb)
+        return if (denom <= 1e-12) 0.0 else (dot / denom).coerceIn(0.0, 1.0)
+    }
+
+    fun evaluateUniversal(spike: AcousticSpikeEvent, sensitivity: Float): SpikeDecision {
+        if (spike.hiLoRatio < 1.8 || spike.centroidHz < 4200.0) {
+            return SpikeDecision(
+                accepted = false,
+                reason = SpikeRejectReason.LOW_FREQ_HOLSTER,
+                score = 0.0,
+                centroidHz = spike.centroidHz,
+                dur20Ms = spike.dur20Ms
+            )
+        }
+        if (spike.dur20Ms > 30) {
+            return SpikeDecision(
+                accepted = false,
+                reason = SpikeRejectReason.LONG_SCRAPE,
+                score = 0.0,
+                centroidHz = spike.centroidHz,
+                dur20Ms = spike.dur20Ms
+            )
+        }
+        val metalScore = spike.abs10k * (0.4 + spike.pct10k)
+        val sens = sensitivity.coerceIn(0f, 1f).toDouble()
+        val minMetalScore = 1.4 + (1.0 - sens).pow(1.6) * 24.0
+        val minPct10k = (0.28 - sens * 0.14).coerceAtLeast(0.14)
+        val accepted = metalScore >= minMetalScore && spike.pct10k >= minPct10k
+        val reason = when {
+            accepted -> SpikeRejectReason.NONE
+            spike.pct10k < minPct10k -> SpikeRejectReason.SPECTRAL_MISMATCH
+            else -> SpikeRejectReason.TOO_QUIET
+        }
+        return SpikeDecision(
+            accepted = accepted,
+            reason = reason,
+            score = metalScore,
+            centroidHz = spike.centroidHz,
+            dur20Ms = spike.dur20Ms
+        )
+    }
+
+    fun evaluateWithProfile(
+        spike: AcousticSpikeEvent,
+        profile: DryFireClickProfile,
+        sensitivity: Float
+    ): SpikeDecision {
+        if (spike.hiLoRatio < 1.5 || spike.centroidHz < 3500.0) {
+            return SpikeDecision(
+                accepted = false,
+                reason = SpikeRejectReason.LOW_FREQ_HOLSTER,
+                score = 0.0,
+                centroidHz = spike.centroidHz,
+                dur20Ms = spike.dur20Ms
+            )
+        }
+        if (spike.dur20Ms > 32) {
+            return SpikeDecision(
+                accepted = false,
+                reason = SpikeRejectReason.LONG_SCRAPE,
+                score = 0.0,
+                centroidHz = spike.centroidHz,
+                dur20Ms = spike.dur20Ms
+            )
+        }
+        val simLin = cosineSimilarity(spike.bandSpectrum, profile.bandSpectrum)
+        val relAbs10k = spike.abs10k / profile.avgAbs10k.coerceAtLeast(0.5)
+        val relPct10k = spike.pct10k / profile.avgPct10k.coerceAtLeast(0.10)
+        val sens = sensitivity.coerceIn(0f, 1f).toDouble()
+
+        val minSim = (0.72 - (sens - 0.5) * 0.24).coerceIn(0.55, 0.82)
+        val minRelAbs10k = (0.62 - (sens - 0.5) * 0.35).coerceIn(0.38, 0.80)
+        val minRelPct10k = (0.66 - (sens - 0.5) * 0.22).coerceIn(0.50, 0.78)
+
+        val noiseMaxAbs = profile.noiseMaxAbs10k
+        if (noiseMaxAbs != null) {
+            val noiseFloor = noiseMaxAbs + (profile.avgAbs10k - noiseMaxAbs).coerceAtLeast(0.0) * 0.35
+            if (spike.abs10k < noiseFloor) {
+                return SpikeDecision(
+                    accepted = false,
+                    reason = SpikeRejectReason.BELOW_NOISE_MARGIN,
+                    score = relAbs10k,
+                    centroidHz = spike.centroidHz,
+                    similarity = simLin,
+                    dur20Ms = spike.dur20Ms
+                )
+            }
+        }
+        if (simLin < minSim || relPct10k < minRelPct10k) {
+            return SpikeDecision(
+                accepted = false,
+                reason = SpikeRejectReason.SPECTRAL_MISMATCH,
+                score = simLin,
+                centroidHz = spike.centroidHz,
+                similarity = simLin,
+                dur20Ms = spike.dur20Ms
+            )
+        }
+        if (relAbs10k < minRelAbs10k) {
+            return SpikeDecision(
+                accepted = false,
+                reason = SpikeRejectReason.TOO_QUIET,
+                score = relAbs10k,
+                centroidHz = spike.centroidHz,
+                similarity = simLin,
+                dur20Ms = spike.dur20Ms
+            )
+        }
+        return SpikeDecision(
+            accepted = true,
+            reason = SpikeRejectReason.NONE,
+            score = simLin,
+            centroidHz = spike.centroidHz,
+            similarity = simLin,
+            dur20Ms = spike.dur20Ms
+        )
+    }
+
+    fun evaluate(
+        spike: AcousticSpikeEvent,
+        profile: DryFireClickProfile?,
+        sensitivity: Float
+    ): SpikeDecision =
+        if (profile != null && profile.bandSpectrum.isNotEmpty()) {
+            evaluateWithProfile(spike, profile, sensitivity)
+        } else {
+            evaluateUniversal(spike, sensitivity)
+        }
+
+    fun isValidCalibrationTriggerCandidate(spike: AcousticSpikeEvent): Boolean =
+        spike.peak >= 0.045 &&
+            spike.hiLoRatio >= 1.2 &&
+            spike.centroidHz >= 3000.0 &&
+            spike.dur20Ms <= 38
+
+    fun buildProfile(
+        triggerSpikes: List<AcousticSpikeEvent>,
+        noiseSpikes: List<AcousticSpikeEvent>,
+        calibratedAt: String
+    ): DryFireClickProfile {
+        require(triggerSpikes.isNotEmpty()) { "At least one trigger spike is required." }
+        val maxBands = triggerSpikes.maxOfOrNull { it.bandSpectrum.size } ?: BAND_COUNT
+        val avgBandsRaw = MutableList(maxBands) { 0.0 }
+        for (spike in triggerSpikes) {
+            for (i in 0 until minOf(maxBands, spike.bandSpectrum.size)) {
+                avgBandsRaw[i] += spike.bandSpectrum[i]
+            }
+        }
+        val avgBands = normalizeL2(avgBandsRaw.map { it / triggerSpikes.size })
+        val noiseMaxAbs10k = noiseSpikes.maxOfOrNull { it.abs10k }
+        val noiseMaxLinSim = noiseSpikes.maxOfOrNull { cosineSimilarity(it.bandSpectrum, avgBands) }
+
+        return DryFireClickProfile(
+            bandSpectrum = avgBands,
+            avgAbs10k = triggerSpikes.map { it.abs10k }.average(),
+            avgPct10k = triggerSpikes.map { it.pct10k }.average(),
+            avgPct12k = triggerSpikes.map { it.pct12k }.average(),
+            avgCentroidHz = triggerSpikes.map { it.centroidHz }.average(),
+            avgPeak = triggerSpikes.map { it.peak }.average(),
+            noiseMaxAbs10k = noiseMaxAbs10k,
+            noiseMaxLinSim = noiseMaxLinSim,
+            sampleCount = triggerSpikes.size,
+            noiseSampleCount = noiseSpikes.size,
+            calibratedAt = calibratedAt
+        )
+    }
+}

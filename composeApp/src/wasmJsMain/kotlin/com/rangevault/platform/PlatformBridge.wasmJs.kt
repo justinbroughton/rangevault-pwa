@@ -4,6 +4,7 @@ package com.rangevault.platform
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import com.rangevault.domain.AcousticSpikeEvent
 import com.rangevault.domain.EntitlementSnapshot
 import com.rangevault.domain.PaywallPackage
 import kotlinx.serialization.json.Json
@@ -43,7 +44,7 @@ private external object NativeRangeBridge {
     fun prepareTimerAudio(micEnabled: Boolean)
     fun stopTimerAudio()
     fun playTimerTone(frequencyHz: Int, durationMs: Int, onStarted: () -> Unit)
-    fun startDryFireMicListener(sensitivity: Double, onLevel: (Double) -> Unit, onClickDetected: () -> Unit, onError: (String) -> Unit)
+    fun startDryFireMicListener(sensitivity: Double, onLevel: (Double) -> Unit, onSpikeJson: (String) -> Unit, onError: (String) -> Unit)
     fun stopDryFireMicListener()
     fun setKeepScreenOn(enabled: Boolean)
     fun subscribeFirearms(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
@@ -214,12 +215,15 @@ actual object PlatformBridge {
     actual fun startDryFireMicListener(
         sensitivity: Float,
         onLevel: (Float) -> Unit,
-        onClickDetected: () -> Unit,
+        onAcousticSpike: (AcousticSpikeEvent) -> Unit,
         onError: (String) -> Unit
     ) = NativeRangeBridge.startDryFireMicListener(
         sensitivity.toDouble(),
         { lvl -> onLevel(lvl.toFloat()) },
-        onClickDetected,
+        { rawJson ->
+            runCatching { json.decodeFromString<AcousticSpikeEvent>(rawJson) }
+                .onSuccess(onAcousticSpike)
+        },
         onError
     )
     actual fun stopDryFireMicListener() = NativeRangeBridge.stopDryFireMicListener()

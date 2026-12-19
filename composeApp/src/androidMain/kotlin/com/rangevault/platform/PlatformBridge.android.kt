@@ -35,6 +35,8 @@ import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import com.rangevault.domain.AcousticSpikeEvent
+import com.rangevault.domain.DryFireAcousticEngine
 import com.rangevault.domain.EntitlementSnapshot
 import com.rangevault.domain.PaywallPackage
 import com.rangevault.domain.PRODUCT_ID_ANNUAL
@@ -446,6 +448,12 @@ actual object PlatformBridge {
     @Volatile
     private var activeMicSensitivity: Float = 0.65f
     @Volatile
+    private var activeMicOnLevel: ((Float) -> Unit)? = null
+    @Volatile
+    private var activeMicOnSpike: ((AcousticSpikeEvent) -> Unit)? = null
+    @Volatile
+    private var activeMicOnError: ((String) -> Unit)? = null
+    @Volatile
     private var toneBlankingUntilMs: Long = 0L
     private var micThread: Thread? = null
 
@@ -640,17 +648,23 @@ actual object PlatformBridge {
     actual fun startDryFireMicListener(
         sensitivity: Float,
         onLevel: (Float) -> Unit,
-        onClickDetected: () -> Unit,
+        onAcousticSpike: (AcousticSpikeEvent) -> Unit,
         onError: (String) -> Unit
     ) {
         activeMicSensitivity = sensitivity.coerceIn(0f, 1f)
+        activeMicOnLevel = onLevel
+        activeMicOnSpike = onAcousticSpike
+        activeMicOnError = onError
         if (micRunning.get()) {
-            // Update sensitivity live without restarting AudioRecord
+            // Update sensitivity & callbacks live without restarting AudioRecord
             return
         }
         AndroidHostBridge.ensureMicrophonePermission(
             onGranted = {
                 stopDryFireMicListener()
+                activeMicOnLevel = onLevel
+                activeMicOnSpike = onAcousticSpike
+                activeMicOnError = onError
                 micRunning.set(true)
                 val t = Thread {
                     val sampleRate = 44100
@@ -659,31 +673,55 @@ actual object PlatformBridge {
                         AudioFormat.CHANNEL_IN_MONO,
                         AudioFormat.ENCODING_PCM_16BIT
                     ).coerceAtLeast(1024)
-                    val record = runCatching {
-                        AudioRecord(
-                            MediaRecorder.AudioSource.MIC,
-                            sampleRate,
-                            AudioFormat.CHANNEL_IN_MONO,
-                            AudioFormat.ENCODING_PCM_16BIT,
-                            minBuf * 2
-                        )
-                    }.getOrNull()
+                    // Prefer UNPROCESSED to bypass OS Automatic Gain Control so quiet safety/holster clicks
+                    // are not boosted up to full trigger-break loudness.
+                    val sources = listOf(
+                        MediaRecorder.AudioSource.UNPROCESSED,
+                        MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                        MediaRecorder.AudioSource.MIC
+                    )
+                    var record: AudioRecord? = null
+                    for (src in sources) {
+                        val candidate = runCatching {
+                            AudioRecord(
+                                src,
+                                sampleRate,
+                                AudioFormat.CHANNEL_IN_MONO,
+                                AudioFormat.ENCODING_PCM_16BIT,
+                                minBuf * 2
+                            )
+                        }.getOrNull()
+                        if (candidate != null && candidate.state == AudioRecord.STATE_INITIALIZED) {
+                            record = candidate
+                            break
+                        } else {
+                            runCatching { candidate?.release() }
+                        }
+                    }
 
-                    if (record == null || record.state != AudioRecord.STATE_INITIALIZED) {
+                    if (record == null) {
                         micRunning.set(false)
-                        runCatching { record?.release() }
                         AndroidHostBridge.runOnMain {
-                            onError("Could not initialize device microphone.")
+                            activeMicOnError?.invoke("Could not initialize device microphone.")
                         }
                         return@Thread
                     }
 
-                    val chunk = ShortArray(1024) // ~23.2 ms chunks at 44.1 kHz
-                    var noiseFloor = 0.025f
-                    var prevSample = 0f
+                    val chunkSize = 512 // ~11.6 ms chunks at 44.1 kHz
+                    val chunk = ShortArray(chunkSize)
+                    val ringSize = 8192
+                    val ring = FloatArray(ringSize)
+                    var ringPos = 0L
                     val startedAt = System.currentTimeMillis()
-                    var lastTriggerAt = 0L
+                    var lastSpikeEmitAt = 0L
                     var lastLevelAt = 0L
+                    var displayPeak = 0f
+
+                    // Deferred tail capture so post-peak decay is included in the 512-sample FFT window
+                    var pendingSpike = false
+                    var pendingPeakAbsPos = 0L
+                    var pendingPeakVal = 0f
+                    var pendingChunksLeft = 0
 
                     try {
                         record.startRecording()
@@ -691,55 +729,82 @@ actual object PlatformBridge {
                             val read = record.read(chunk, 0, chunk.size)
                             if (read <= 0) continue
 
-                            var peak = 0f
-                            var hfPeak = 0f
+                            var chunkPeak = 0f
+                            var chunkPeakRel = 0
                             var sumSq = 0.0
                             for (i in 0 until read) {
                                 val s = chunk[i] / 32768f
+                                val writeIdx = ((ringPos + i) % ringSize).toInt()
+                                ring[writeIdx] = s
                                 val a = abs(s)
-                                if (a > peak) peak = a
+                                if (a > chunkPeak) {
+                                    chunkPeak = a
+                                    chunkPeakRel = i
+                                }
                                 sumSq += (s * s).toDouble()
-                                val d = abs(s - prevSample)
-                                if (d > hfPeak) hfPeak = d
-                                prevSample = s
                             }
+                            val chunkStartPos = ringPos
+                            ringPos += read
+
                             val rms = sqrt(sumSq / read).toFloat().coerceAtLeast(1e-5f)
-                            val crestFactor = peak / rms
-                            val signal = max(peak * 0.65f, hfPeak * 0.85f)
+                            val crestFactor = chunkPeak / rms
                             val now = System.currentTimeMillis()
                             if (now < toneBlankingUntilMs) {
+                                pendingSpike = false
                                 continue
                             }
-                            val sens = activeMicSensitivity.coerceIn(0f, 1f)
-                            val minAbs = 0.025f + (1f - sens) * 0.22f
-                            val minRatio = 2.2f + (1f - sens) * 4.5f
 
-                            // Impulsive click check: pure speaker tones & room reverb have crestFactor ~1.4-1.9,
-                            // whereas a dry-fire striker/hammer click has a sharp spike (crestFactor >= 2.35).
-                            if (now - startedAt > 250L &&
-                                now - lastTriggerAt > 250L &&
-                                crestFactor >= 2.35f &&
-                                signal >= minAbs &&
-                                signal >= noiseFloor * minRatio
+                            // Smooth 200ms peak-hold decay for meter visibility on short clicks
+                            val rawLvl = (chunkPeak / 0.45f).coerceIn(0f, 1f)
+                            displayPeak = if (rawLvl >= displayPeak) rawLvl else max(rawLvl, displayPeak * 0.88f)
+
+                            if (pendingSpike) {
+                                if (chunkPeak > pendingPeakVal) {
+                                    pendingPeakVal = chunkPeak
+                                    pendingPeakAbsPos = chunkStartPos + chunkPeakRel
+                                }
+                                pendingChunksLeft--
+                                if (pendingChunksLeft <= 0) {
+                                    pendingSpike = false
+                                    val available = minOf(ringSize.toLong(), ringPos).toInt()
+                                    val linearStartPos = ringPos - available
+                                    val linear = FloatArray(available)
+                                    for (i in 0 until available) {
+                                        val idx = ((linearStartPos + i) % ringSize).toInt()
+                                        linear[i] = ring[idx]
+                                    }
+                                    val localPeakIdx = (pendingPeakAbsPos - linearStartPos).toInt().coerceIn(0, available - 1)
+                                    val spike = DryFireAcousticEngine.extractSpikeFromPcm(linear, sampleRate, localPeakIdx)
+                                    if (micRunning.get()) {
+                                        AndroidHostBridge.runOnMain {
+                                            activeMicOnSpike?.invoke(spike)
+                                        }
+                                    }
+                                }
+                            } else if (now - startedAt > 250L &&
+                                now - lastSpikeEmitAt >= 180L &&
+                                chunkPeak >= 0.045f &&
+                                crestFactor >= 2.6f
                             ) {
-                                lastTriggerAt = now
-                                AndroidHostBridge.runOnMain { onClickDetected() }
+                                pendingSpike = true
+                                pendingPeakVal = chunkPeak
+                                pendingPeakAbsPos = chunkStartPos + chunkPeakRel
+                                pendingChunksLeft = 2 // ~23ms post-peak tail
+                                lastSpikeEmitAt = now
                             }
 
-                            // Track ambient floor slowly upward, quicker downward
-                            val alpha = if (signal > noiseFloor) 0.03f else 0.14f
-                            noiseFloor = (noiseFloor * (1f - alpha) + signal * alpha).coerceIn(0.008f, 0.35f)
-
-                            if (now - lastLevelAt >= 50L) {
+                            if (now - lastLevelAt >= 40L) {
                                 lastLevelAt = now
-                                val displayLevel = (signal / (minAbs * 1.4f)).coerceIn(0f, 1f)
-                                AndroidHostBridge.runOnMain { onLevel(displayLevel) }
+                                val lvl = displayPeak
+                                AndroidHostBridge.runOnMain {
+                                    activeMicOnLevel?.invoke(lvl)
+                                }
                             }
                         }
                     } catch (err: Exception) {
                         if (micRunning.get()) {
                             AndroidHostBridge.runOnMain {
-                                onError(err.localizedMessage ?: "Microphone listener error.")
+                                activeMicOnError?.invoke(err.localizedMessage ?: "Microphone listener error.")
                             }
                         }
                     } finally {
@@ -752,7 +817,7 @@ actual object PlatformBridge {
                 t.start()
             },
             onDenied = { msg ->
-                AndroidHostBridge.runOnMain { onError(msg) }
+                AndroidHostBridge.runOnMain { activeMicOnError?.invoke(msg) }
             }
         )
     }
@@ -1326,6 +1391,7 @@ actual object PlatformBridge {
                     "baselineRounds" to map["baselineRounds"],
                     "cleaningIntervalRounds" to map["cleaningIntervalRounds"],
                     "attachmentsConfig" to (map["attachmentsConfig"] ?: emptyMap<String, Any?>()),
+                    "dryFireClickProfile" to map["dryFireClickProfile"],
                     "isActive" to isActive,
                     "isDefault" to isDefault,
                     "isBorrowedOrRented" to isBorrowedOrRented,

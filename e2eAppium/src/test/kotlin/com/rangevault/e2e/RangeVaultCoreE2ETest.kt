@@ -730,6 +730,70 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         )
     }
 
+    @Test
+    @Order(14)
+    fun `14 firearm trigger click calibration enforces safety gate from firearms tab and dry fire timer`() {
+        authPage.ensureSignedIn(config)
+        shellPage.openFirearms()
+
+        val calGun = "00-CalTest-$runTag"
+        firearmsPage.addFirearm(nickname = calGun, caliber = "9mm", borrowedOrRented = false)
+        assertTrue(firearmsPage.hasFirearm(calGun), "Expected calibration test firearm '$calGun' to appear.")
+
+        // 1. Firearms tab: tapping Calibrate Click MUST enforce the Dry-Fire Safety Check dialog first
+        firearmsPage.tapCalibrateFor(calGun)
+        assertTrue(
+            dryFireTimerPage.isSafetyDialogVisible(),
+            "Expected Dry-Fire Safety Confirmation dialog when calibrating from Firearms tab."
+        )
+        dryFireTimerPage.cancelSafetyDialog()
+        assertFalse(
+            dryFireTimerPage.isTagVisible(E2eTags.CALIBRATION_DIALOG, timeoutSec = 2),
+            "Expected canceling safety check to block entering TriggerCalibrationDialog."
+        )
+
+        // Confirm safety check -> opens TriggerCalibrationDialog with safety banner & Step 1
+        firearmsPage.tapCalibrateFor(calGun)
+        assertTrue(dryFireTimerPage.isSafetyDialogVisible(), "Expected safety check dialog again before confirming.")
+        dryFireTimerPage.confirmSafetyDialog()
+        assertTrue(
+            dryFireTimerPage.isCalibrationDialogVisible(),
+            "Expected TriggerCalibrationDialog to open after confirming dry-fire safety."
+        )
+        assertTrue(
+            dryFireTimerPage.isSafetyBannerVisible(),
+            "Expected compact DRY-FIRE SAFETY CHECK banner inside TriggerCalibrationDialog."
+        )
+        assertTrue(
+            dryFireTimerPage.isTextVisible(calGun, timeoutSec = 4),
+            "Expected firearm name '$calGun' inside TriggerCalibrationDialog header."
+        )
+        dryFireTimerPage.closeCalibrationDialog()
+
+        // 2. Dry-Fire Par Timer: top Firearm selector, Draw Lockout chip, and safety-gated Calibrate button
+        shellPage.openDashboard()
+        shellPage.openDryFireTimerFromDashboard()
+        dryFireTimerPage.waitOpen()
+        assertTrue(
+            dryFireTimerPage.isTopFirearmSelectorVisible(),
+            "Expected active Firearm selector at the top of Dry-Fire Par Timer."
+        )
+        dryFireTimerPage.selectLockoutChip(E2eTags.DRY_FIRE_LOCKOUT_CHIP_60)
+        dryFireTimerPage.scrollToTop()
+        dryFireTimerPage.tapCalibrateButton()
+        assertTrue(
+            dryFireTimerPage.isSafetyDialogVisible(),
+            "Expected Dry-Fire Safety Check gate when tapping Calibrate inside Dry-Fire Par Timer."
+        )
+        dryFireTimerPage.confirmSafetyDialog()
+        assertTrue(
+            dryFireTimerPage.isCalibrationDialogVisible(),
+            "Expected TriggerCalibrationDialog to open from Dry-Fire Par Timer after safety confirm."
+        )
+        dryFireTimerPage.closeCalibrationDialog()
+        dryFireTimerPage.close()
+    }
+
     private fun loadTestResource(name: String): java.io.File {
         val stream = javaClass.classLoader.getResourceAsStream(name)
             ?: error("Missing test resource '$name' on classpath.")

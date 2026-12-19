@@ -165,6 +165,7 @@ fun RangeVaultApp(
                         onDismissPhotoStatus = viewModel::dismissPhotoStatus,
                         onCancelGooglePhotos = viewModel::cancelGooglePhotosPicker,
                         onSetDefaultFirearm = viewModel::setDefaultFirearm,
+                        onSaveFirearm = viewModel::saveFirearm,
                         onFinishActiveVisit = viewModel::finishActiveVisit,
                         onSelectHandedness = viewModel::setShooterHandedness,
                         onLoadPhotoBlob = viewModel::loadPhotoBlob,
@@ -633,7 +634,8 @@ fun RangeVaultApp(
                                 strings = res.strings,
                                 durationMinutes = res.durationMinutes
                             )
-                        }
+                        },
+                        onSaveFirearm = viewModel::saveFirearm
                     )
                 }
 

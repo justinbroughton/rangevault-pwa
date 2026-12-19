@@ -37,7 +37,7 @@ interface IosNativeHost {
     fun startDryFireMicListener(
         sensitivity: Double,
         onLevelText: (String) -> Unit,
-        onClickDetected: () -> Unit,
+        onSpikeJson: (String) -> Unit,
         onError: (String) -> Unit
     )
     fun stopDryFireMicListener()

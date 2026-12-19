@@ -71,6 +71,8 @@ import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.CoachArrowDirection
 import com.rangevault.ui.components.CoachmarkBubble
+import com.rangevault.ui.components.DryFireSafetyCheckDialog
+import com.rangevault.ui.components.TriggerCalibrationDialog
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
 
@@ -86,6 +88,8 @@ fun FirearmsScreen(
     var editingFirearm by remember { mutableStateOf<Firearm?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var maintenanceDrawerFirearm by remember { mutableStateOf<Firearm?>(null) }
+    var pendingCalibrateFirearm by remember { mutableStateOf<Firearm?>(null) }
+    var calibratingFirearm by remember { mutableStateOf<Firearm?>(null) }
 
     val displayed = state.firearms.filter { showRetired || it.isActive }
 
@@ -217,6 +221,21 @@ fun FirearmsScreen(
                                         )
                                     }
                                 }
+                                if (firearm.dryFireClickProfile != null && firearm.isActive) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = RangeColors.SyncEmerald.copy(alpha = 0.16f),
+                                        border = BorderStroke(1.dp, RangeColors.SyncEmerald.copy(alpha = 0.55f))
+                                    ) {
+                                        Text(
+                                            text = tr("✓ CLICK CALIBRATED", "✓ CLIC CALIBRADO"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = RangeColors.SyncEmerald,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                                 if (!firearm.isActive) {
                                     Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                                         Text(tr("RETIRED", "RETIRADA"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
@@ -329,15 +348,51 @@ fun FirearmsScreen(
                         }
                     }
 
-                    if (firearm.isActive && !firearm.isDefault) {
-                        TextButton(
-                            onClick = { onSetDefaultFirearm(firearm.id) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            modifier = Modifier.testTag(TestTags.firearmSetDefaultButton(firearm.name))
+                    if (firearm.isActive) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(RangeIcons.Target, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(tr("Set as Default Firearm for New Sessions", "Marcar como arma principal"), style = MaterialTheme.typography.labelMedium)
+                            OutlinedButton(
+                                onClick = { pendingCalibrateFirearm = firearm },
+                                modifier = Modifier.testTag(TestTags.firearmCalibrateButton(firearm.name)),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(RangeIcons.Mic, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = if (firearm.dryFireClickProfile != null) {
+                                        tr("Re-calibrate Click", "Recalibrar clic")
+                                    } else {
+                                        tr("Calibrate Click", "Calibrar clic")
+                                    },
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (!firearm.isDefault) {
+                                TextButton(
+                                    onClick = { onSetDefaultFirearm(firearm.id) },
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag(TestTags.firearmSetDefaultButton(firearm.name))
+                                ) {
+                                    Icon(RangeIcons.Target, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = tr("Set Default", "Principal"),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -375,6 +430,34 @@ fun FirearmsScreen(
             logs = gunLogs,
             onDismiss = { maintenanceDrawerFirearm = null },
             onLogService = onLogMaintenance
+        )
+    }
+
+    pendingCalibrateFirearm?.let { gun ->
+        DryFireSafetyCheckDialog(
+            onConfirm = {
+                val target = gun
+                pendingCalibrateFirearm = null
+                calibratingFirearm = target
+            },
+            onCancel = { pendingCalibrateFirearm = null }
+        )
+    }
+
+    calibratingFirearm?.let { gun ->
+        val liveGun = state.firearms.find { it.id == gun.id } ?: gun
+        val savedSens = remember {
+            PlatformBridge.getLocalStringPref(com.rangevault.domain.PREF_DRY_FIRE_SENSITIVITY, "0.65")
+                .toFloatOrNull() ?: 0.65f
+        }
+        TriggerCalibrationDialog(
+            firearm = liveGun,
+            sensitivity = savedSens.coerceIn(0f, 1f),
+            onSaveProfile = { profile ->
+                onSaveFirearm(liveGun.copy(dryFireClickProfile = profile))
+                calibratingFirearm = null
+            },
+            onDismiss = { calibratingFirearm = null }
         )
     }
 }

@@ -1133,6 +1133,7 @@ export function saveFirearm(userId, firearmJson, baselineDelta, isNew, onSuccess
         baselineRounds: firearm.baselineRounds,
         cleaningIntervalRounds: firearm.cleaningIntervalRounds,
         attachmentsConfig: firearm.attachmentsConfig || {},
+        dryFireClickProfile: firearm.dryFireClickProfile ?? null,
         isActive: firearm.isActive,
         isDefault: resolvedDefault,
         isBorrowedOrRented,
@@ -1836,10 +1837,17 @@ export function playTimerTone(frequencyHz, durationMs, onStarted) {
   }
 }
 
-export function startDryFireMicListener(sensitivity, onLevel, onClickDetected, onError) {
+let dryFireMicOnLevel = null;
+let dryFireMicOnSpikeJson = null;
+let dryFireMicOnError = null;
+
+export function startDryFireMicListener(sensitivity, onLevel, onSpikeJson, onError) {
   dryFireMicSensitivity = Math.max(0, Math.min(1, Number(sensitivity) || 0.65));
+  dryFireMicOnLevel = onLevel;
+  dryFireMicOnSpikeJson = onSpikeJson;
+  dryFireMicOnError = onError;
   if (dryFireMicInterval) {
-    // Already running — sensitivity updated live
+    // Already running — sensitivity & callbacks updated live
     return;
   }
   if (typeof navigator === "undefined" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1856,6 +1864,9 @@ export function startDryFireMicListener(sensitivity, onLevel, onClickDetected, o
         }
       });
       stopDryFireMicListener();
+      dryFireMicOnLevel = onLevel;
+      dryFireMicOnSpikeJson = onSpikeJson;
+      dryFireMicOnError = onError;
       dryFireMicStream = stream;
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       const ctx = new AudioCtx();
@@ -1863,61 +1874,87 @@ export function startDryFireMicListener(sensitivity, onLevel, onClickDetected, o
       const src = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.0;
       src.connect(analyser);
 
       const buf = new Float32Array(analyser.fftSize);
-      let noiseFloor = 0.025;
+      const freqBuf = new Float32Array(analyser.frequencyBinCount);
       const startedAt = Date.now();
-      let lastTriggerAt = 0;
+      let lastSpikeAt = 0;
       let lastLevelAt = 0;
+      let displayPeak = 0;
 
       dryFireMicInterval = setInterval(() => {
         if (!dryFireMicStream) return;
         analyser.getFloatTimeDomainData(buf);
         let peak = 0;
-        let hfPeak = 0;
         let sumSq = 0;
-        let prev = buf[0] || 0;
         for (let i = 0; i < buf.length; i++) {
           const s = buf[i];
           const a = Math.abs(s);
           if (a > peak) peak = a;
           sumSq += s * s;
-          const d = Math.abs(s - prev);
-          if (d > hfPeak) hfPeak = d;
-          prev = s;
         }
         const rms = Math.max(1e-5, Math.sqrt(sumSq / buf.length));
         const crestFactor = peak / rms;
-        const signal = Math.max(peak * 0.65, hfPeak * 0.85);
         const now = Date.now();
         if (now < dryFireToneBlankingUntilMs) return;
-        const sens = dryFireMicSensitivity;
-        const minAbs = 0.025 + (1 - sens) * 0.22;
-        const minRatio = 2.2 + (1 - sens) * 4.5;
 
-        // Impulsive click check rejects pure speaker tones & room reverb (crest ~1.4-1.9)
+        // Smooth 200ms peak-hold decay for meter visibility
+        const rawLvl = Math.max(0, Math.min(1, peak / 0.45));
+        displayPeak = rawLvl >= displayPeak ? rawLvl : Math.max(rawLvl, displayPeak * 0.90);
+
         if (now - startedAt > 250 &&
-            now - lastTriggerAt > 250 &&
-            crestFactor >= 2.35 &&
-            signal >= minAbs &&
-            signal >= noiseFloor * minRatio) {
-          lastTriggerAt = now;
-          try { onClickDetected(); } catch (_) {}
+            now - lastSpikeAt > 180 &&
+            peak >= 0.045 &&
+            crestFactor >= 2.6) {
+          lastSpikeAt = now;
+          analyser.getFloatFrequencyData(freqBuf);
+          const binHz = ctx.sampleRate / analyser.fftSize;
+          const bands = new Array(16).fill(0);
+          let totalE = 1e-12, lowE = 0, hi5E = 0, hi10E = 0, hi12E = 0, centNum = 0;
+          // Scale Web Audio dBFS bins to approximate 512-sample FFT energy scale
+          const scale = 512 * 0.5;
+          for (let k = 1; k < freqBuf.length; k++) {
+            const f = k * binHz;
+            const db = freqBuf[k];
+            const mag = Number.isFinite(db) ? Math.pow(10, db / 20) * scale : 0;
+            const e = mag * mag;
+            totalE += e;
+            centNum += f * e;
+            const b = Math.min(15, Math.floor(f / 1000));
+            bands[b] += e;
+            if (f < 2500) lowE += e;
+            if (f >= 5000) hi5E += e;
+            if (f >= 10000) hi10E += e;
+            if (f >= 12000) hi12E += e;
+          }
+          const rawNorm = bands.map(v => v / totalE);
+          const l2 = Math.sqrt(rawNorm.reduce((a, b) => a + b * b, 1e-12));
+          const bandSpectrum = rawNorm.map(v => v / l2);
+          const spike = {
+            peak,
+            crestFactor,
+            centroidHz: centNum / totalE,
+            hiLoRatio: hi5E / Math.max(1e-9, lowE),
+            pct10k: hi10E / totalE,
+            pct12k: hi12E / totalE,
+            abs10k: Math.sqrt(hi10E),
+            abs12k: Math.sqrt(hi12E),
+            dur20Ms: 12,
+            bandSpectrum
+          };
+          try { dryFireMicOnSpikeJson?.(JSON.stringify(spike)); } catch (_) {}
         }
 
-        const alpha = signal > noiseFloor ? 0.03 : 0.14;
-        noiseFloor = Math.max(0.008, Math.min(0.35, noiseFloor * (1 - alpha) + signal * alpha));
-
-        if (now - lastLevelAt >= 50) {
+        if (now - lastLevelAt >= 40) {
           lastLevelAt = now;
-          const displayLevel = Math.max(0, Math.min(1, signal / (minAbs * 1.4)));
-          try { onLevel(displayLevel); } catch (_) {}
+          try { dryFireMicOnLevel?.(displayPeak); } catch (_) {}
         }
       }, 12);
     } catch (err) {
       stopDryFireMicListener();
-      onError(err?.message || "Microphone permission denied. You can still use Par-Time-Only mode.");
+      dryFireMicOnError?.(err?.message || "Microphone permission denied. You can still use Par-Time-Only mode.");
     }
   })();
 }

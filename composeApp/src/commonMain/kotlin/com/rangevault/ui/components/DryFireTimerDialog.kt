@@ -62,8 +62,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.rangevault.domain.DRY_FIRE_DEFAULT_LOCKOUT_SEC
+import com.rangevault.domain.DryFireAcousticEngine
 import com.rangevault.domain.DryFireRepResult
 import com.rangevault.domain.DryFireTimerEngine
+import com.rangevault.domain.PREF_DRY_FIRE_LOCKOUT_SEC
 import com.rangevault.domain.PREF_DRY_FIRE_SENSITIVITY
 import com.rangevault.i18n.LocalIsSpanish
 import com.rangevault.i18n.tr
@@ -110,7 +113,8 @@ fun DryFireTimerDialog(
     initialFirearmId: String? = null,
     saveButtonLabel: String? = null,
     onDismiss: (elapsedMinutes: Int, firearm: Firearm?) -> Unit,
-    onSaveResult: (DryFireTimerCompletedResult) -> Unit
+    onSaveResult: (DryFireTimerCompletedResult) -> Unit,
+    onSaveFirearm: (Firearm) -> Unit = {}
 ) {
     val isEs = LocalIsSpanish.current
     val activeFirearms = remember(firearms) { firearms.filter { it.isActive } }
@@ -137,11 +141,19 @@ fun DryFireTimerDialog(
         val saved = PlatformBridge.getLocalStringPref(PREF_DRY_FIRE_SENSITIVITY, "0.65").toFloatOrNull() ?: 0.65f
         mutableFloatStateOf(saved.coerceIn(0f, 1f))
     }
+    var drawLockoutSec by remember {
+        val saved = PlatformBridge.getLocalStringPref(PREF_DRY_FIRE_LOCKOUT_SEC, DRY_FIRE_DEFAULT_LOCKOUT_SEC.toString())
+            .toDoubleOrNull() ?: DRY_FIRE_DEFAULT_LOCKOUT_SEC
+        mutableStateOf(saved.coerceIn(0.25, 1.2))
+    }
     var micTestActive by remember { mutableStateOf(false) }
     var micLevel by remember { mutableFloatStateOf(0f) }
     var micError by remember { mutableStateOf<String?>(null) }
     var lastTestClickFlash by remember { mutableStateOf(false) }
+    var lastDiagnosticText by remember { mutableStateOf<String?>(null) }
+    var lastDiagnosticAccepted by remember { mutableStateOf<Boolean?>(null) }
     var testClickCount by remember { mutableIntStateOf(0) }
+    var showCalibrationDialog by remember { mutableStateOf(false) }
     var safetyConfirmed by remember { mutableStateOf(false) }
     var showSafetyDialog by remember { mutableStateOf(false) }
     var pendingAfterSafety by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -309,18 +321,31 @@ fun DryFireTimerDialog(
     val latestRepStart by rememberUpdatedState(repStartedMark)
     val latestEchoIgnore by rememberUpdatedState(echoIgnoreUntilSec)
     val latestMicTest by rememberUpdatedState(micTestActive)
+    val latestIsEs by rememberUpdatedState(isEs)
+    val latestMicSensitivity by rememberUpdatedState(micSensitivity)
+    val selectedFirearm = activeFirearms.firstOrNull { it.id == selectedFirearmId }
+    val latestSelectedProfile by rememberUpdatedState(selectedFirearm?.dryFireClickProfile)
 
     fun startMicStream(sensitivity: Float) {
         micError = null
         PlatformBridge.startDryFireMicListener(
             sensitivity = sensitivity,
             onLevel = { lvl -> micLevel = lvl },
-            onClickDetected = {
+            onAcousticSpike = { spike ->
+                val decision = DryFireAcousticEngine.evaluate(
+                    spike = spike,
+                    profile = latestSelectedProfile,
+                    sensitivity = latestMicSensitivity
+                )
                 if (latestMicTest && latestPhase == DryFirePhase.IDLE) {
                     // Silent visual confirmation only so the speaker never loops back into the mic
-                    testClickCount += 1
-                    lastTestClickFlash = true
-                } else if (latestPhase == DryFirePhase.RUNNING) {
+                    lastDiagnosticAccepted = decision.accepted
+                    lastDiagnosticText = decision.diagnosticLabel(latestIsEs)
+                    if (decision.accepted) {
+                        testClickCount += 1
+                        lastTestClickFlash = true
+                    }
+                } else if (latestPhase == DryFirePhase.RUNNING && decision.accepted) {
                     val mark = latestRepStart
                     if (mark != null) {
                         val elapsed = mark.elapsedNow().inWholeMilliseconds / 1000.0
@@ -350,7 +375,11 @@ fun DryFireTimerDialog(
     }
 
     // Keep sensitivity synced live to native mic detector & local prefs
-    LaunchedEffect(micSensitivity, micTestActive, phase, micEnabled) {
+    LaunchedEffect(micSensitivity, micTestActive, phase, micEnabled, showCalibrationDialog, selectedFirearmId) {
+        if (showCalibrationDialog) {
+            micLevel = 0f
+            return@LaunchedEffect
+        }
         val shouldListen = (micTestActive && phase == DryFirePhase.IDLE) ||
             (micEnabled && (phase == DryFirePhase.STANDBY || phase == DryFirePhase.RUNNING || phase == DryFirePhase.REST))
         if (shouldListen) {
@@ -394,7 +423,7 @@ fun DryFireTimerDialog(
                     // Start tone (2400 Hz crisp high shot-timer beep) + generous blanking window.
                     // Wait for the native audio engine to commit playback (+ output latency) before
                     // starting the visible/measured clock so 0.00s aligns tightly with the speaker beep.
-                    echoIgnoreUntilSec = 0.45
+                    echoIgnoreUntilSec = drawLockoutSec
                     val startedSignal = CompletableDeferred<Unit>()
                     PlatformBridge.playTimerTone(2400, 120) {
                         startedSignal.complete(Unit)
@@ -596,6 +625,95 @@ fun DryFireTimerDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
+                            }
+                        }
+                    }
+
+                    // Top Active Firearm Selector & Click-Calibration Status Strip
+                    val editableTop = phase == DryFirePhase.IDLE || phase == DryFirePhase.DONE
+                    if (activeFirearms.isNotEmpty()) {
+                        val gunName = selectedFirearm?.name ?: tr("Select Firearm", "Elegir arma")
+                        val isCalibrated = selectedFirearm?.dryFireClickProfile != null
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isCalibrated) RangeColors.SyncEmerald.copy(alpha = 0.5f)
+                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    OutlinedButton(
+                                        onClick = { if (editableTop) firearmMenuOpen = true },
+                                        enabled = editableTop,
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag(TestTags.DRY_FIRE_FIREARM_SELECTOR)
+                                    ) {
+                                        Text(
+                                            text = gunName,
+                                            maxLines = 1,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Icon(RangeIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
+                                    DropdownMenu(expanded = firearmMenuOpen, onDismissRequest = { firearmMenuOpen = false }) {
+                                        activeFirearms.forEach { gun ->
+                                            val tagLabel = if (gun.dryFireClickProfile != null) " • ✓" else ""
+                                            DropdownMenuItem(
+                                                text = { Text("${gun.name} (${gun.caliber})$tagLabel") },
+                                                onClick = {
+                                                    selectedFirearmId = gun.id
+                                                    firearmMenuOpen = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                if (selectedFirearm != null) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (editableTop) {
+                                                val target = selectedFirearm
+                                                runAfterSafetyCheck {
+                                                    micTestActive = false
+                                                    PlatformBridge.stopDryFireMicListener()
+                                                    selectedFirearmId = target.id
+                                                    showCalibrationDialog = true
+                                                }
+                                            }
+                                        },
+                                        enabled = editableTop,
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.testTag(TestTags.DRY_FIRE_CALIBRATE_BTN),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isCalibrated) RangeColors.SyncEmerald.copy(alpha = 0.7f)
+                                            else RangeColors.TacticalAmber.copy(alpha = 0.8f)
+                                        )
+                                    ) {
+                                        Icon(RangeIcons.Mic, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = if (isCalibrated) tr("✓ Calibrated", "✓ Calibrada") else tr("Calibrate", "Calibrar"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isCalibrated) RangeColors.SyncEmerald else RangeColors.TacticalAmber,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1092,6 +1210,47 @@ fun DryFireTimerDialog(
                                         )
                                     }
                                 }
+                                lastDiagnosticText?.let { diag ->
+                                    Text(
+                                        text = diag,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (lastDiagnosticAccepted == true) RangeColors.SyncEmerald else RangeColors.TacticalAmber
+                                    )
+                                }
+                                // Draw / Echo Lockout control
+                                val editableLockout = phase == DryFirePhase.IDLE || phase == DryFirePhase.DONE
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = tr("Draw Lockout:", "Bloqueo:"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    val lockouts = listOf(
+                                        0.35 to TestTags.DRY_FIRE_LOCKOUT_CHIP_35,
+                                        0.45 to TestTags.DRY_FIRE_LOCKOUT_CHIP_45,
+                                        0.60 to TestTags.DRY_FIRE_LOCKOUT_CHIP_60,
+                                        0.80 to TestTags.DRY_FIRE_LOCKOUT_CHIP_80
+                                    )
+                                    lockouts.forEach { (sec, chipTag) ->
+                                        val selected = kotlin.math.abs(drawLockoutSec - sec) < 0.02
+                                        val label = if (sec == 0.60) "0.60s" else if (sec == 0.80) "0.80s" else "${sec}s"
+                                        FilterChip(
+                                            selected = selected,
+                                            enabled = editableLockout,
+                                            onClick = {
+                                                drawLockoutSec = sec
+                                                PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_LOCKOUT_SEC, sec.toString())
+                                            },
+                                            label = { Text(label, maxLines = 1) },
+                                            modifier = Modifier.testTag(chipTag)
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = tr(
                                         "Tip: Place phone 2–4 ft away in a quiet room, tap Test Click, and dry-fire to dial sensitivity.",
@@ -1153,33 +1312,6 @@ fun DryFireTimerDialog(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-
-                            if (activeFirearms.isNotEmpty()) {
-                                val gunName = activeFirearms.firstOrNull { it.id == selectedFirearmId }?.name
-                                    ?: tr("Select Firearm", "Elegir arma")
-                                Box {
-                                    OutlinedButton(
-                                        onClick = { if (editable) firearmMenuOpen = true },
-                                        enabled = editable,
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Text(tr("Firearm: $gunName", "Arma: $gunName"))
-                                        Spacer(Modifier.width(4.dp))
-                                        Icon(RangeIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    }
-                                    DropdownMenu(expanded = firearmMenuOpen, onDismissRequest = { firearmMenuOpen = false }) {
-                                        activeFirearms.forEach { gun ->
-                                            DropdownMenuItem(
-                                                text = { Text("${gun.name} (${gun.caliber})") },
-                                                onClick = {
-                                                    selectedFirearmId = gun.id
-                                                    firearmMenuOpen = false
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
 
                             HorizontalDivider()
 
@@ -1335,95 +1467,30 @@ fun DryFireTimerDialog(
         )
     }
 
+    if (showCalibrationDialog && selectedFirearm != null) {
+        TriggerCalibrationDialog(
+            firearm = selectedFirearm,
+            sensitivity = micSensitivity,
+            onSaveProfile = { profile ->
+                onSaveFirearm(selectedFirearm.copy(dryFireClickProfile = profile))
+                showCalibrationDialog = false
+            },
+            onDismiss = { showCalibrationDialog = false }
+        )
+    }
+
     if (showSafetyDialog) {
-        AlertDialog(
-            modifier = Modifier.enableTestTagsAsResourceId(),
-            onDismissRequest = {
+        DryFireSafetyCheckDialog(
+            onConfirm = {
+                safetyConfirmed = true
+                showSafetyDialog = false
+                val next = pendingAfterSafety
+                pendingAfterSafety = null
+                next?.invoke()
+            },
+            onCancel = {
                 showSafetyDialog = false
                 pendingAfterSafety = null
-            },
-            title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = RangeIcons.Warning,
-                        contentDescription = null,
-                        tint = RangeColors.AlertCrimson,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Text(
-                        text = tr("Dry-Fire Safety Confirmation", "Confirmación de seguridad"),
-                        color = RangeColors.AlertCrimson,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = tr(
-                            "Before starting dry-fire practice, confirm all three rules:",
-                            "Antes de iniciar el tiro en seco, confirma las tres reglas:"
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = tr(
-                            "1. Chamber is visually & physically verified EMPTY, and any magazine inserted (e.g., for magazine-disconnect firearms) is verified completely EMPTY.",
-                            "1. La recámara está verificada visual y físicamente VACÍA, y cualquier cargador insertado está completamente VACÍO."
-                        ),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        text = tr(
-                            "2. ALL live ammunition and loaded magazines are completely out of the room.",
-                            "2. TODA munición real y cargadores abastecidos están fuera de la habitación."
-                        ),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        text = tr(
-                            "3. Muzzle will remain pointed strictly at a safe backstop at all times.",
-                            "3. El cañón apuntará siempre únicamente hacia un respaldo seguro."
-                        ),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    modifier = Modifier.testTag(TestTags.DRY_FIRE_SAFETY_CONFIRM_BTN),
-                    onClick = {
-                        safetyConfirmed = true
-                        showSafetyDialog = false
-                        val next = pendingAfterSafety
-                        pendingAfterSafety = null
-                        next?.invoke()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RangeColors.SyncEmerald,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text(
-                        text = tr("I Confirm — Firearm & Room Clear", "Confirmo — Arma y sala seguras"),
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    modifier = Modifier.testTag(TestTags.DRY_FIRE_SAFETY_CANCEL_BTN),
-                    onClick = {
-                        showSafetyDialog = false
-                        pendingAfterSafety = null
-                    }
-                ) {
-                    Text(tr("Cancel", "Cancelar"))
-                }
             }
         )
     }
