@@ -756,6 +756,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         firearmsPage.tapCalibrateFor(calGun)
         assertTrue(dryFireTimerPage.isSafetyDialogVisible(), "Expected safety check dialog again before confirming.")
         dryFireTimerPage.confirmSafetyDialog()
+        dryFireTimerPage.acceptIosMicrophoneAlertIfPresent()
         assertTrue(
             dryFireTimerPage.isCalibrationDialogVisible(),
             "Expected TriggerCalibrationDialog to open after confirming dry-fire safety."
@@ -786,6 +787,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             "Expected Dry-Fire Safety Check gate when tapping Calibrate inside Dry-Fire Par Timer."
         )
         dryFireTimerPage.confirmSafetyDialog()
+        dryFireTimerPage.acceptIosMicrophoneAlertIfPresent()
         assertTrue(
             dryFireTimerPage.isCalibrationDialogVisible(),
             "Expected TriggerCalibrationDialog to open from Dry-Fire Par Timer after safety confirm."

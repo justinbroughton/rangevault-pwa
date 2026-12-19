@@ -31,6 +31,11 @@ class AuthPage(
 
     fun signInDemoMode() {
         tapTag(E2eTags.AUTH_DEMO_BTN)
+        if (!isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 8)) {
+            if (isTagVisible(E2eTags.AUTH_DEMO_BTN, timeoutSec = 2)) {
+                tapTag(E2eTags.AUTH_DEMO_BTN)
+            }
+        }
         waitTag(E2eTags.NAV_DASHBOARD, timeoutSec = 15)
     }
 

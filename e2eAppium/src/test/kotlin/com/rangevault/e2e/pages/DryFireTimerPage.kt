@@ -2,6 +2,7 @@ package com.rangevault.e2e.pages
 
 import com.rangevault.e2e.config.TargetPlatform
 import io.appium.java_client.AppiumDriver
+import io.appium.java_client.ios.IOSDriver
 
 class DryFireTimerPage(
     driver: AppiumDriver,
@@ -192,7 +193,35 @@ class DryFireTimerPage(
             isTagVisible(E2eTags.CALIBRATION_STEP_TITLE, timeoutSec = 4)
 
     fun closeCalibrationDialog() {
+        acceptIosMicrophoneAlertIfPresent(maxWaitMs = 600)
         tapTag(E2eTags.CALIBRATION_CLOSE_BTN)
-        Thread.sleep(250)
+        Thread.sleep(300)
+        acceptIosMicrophoneAlertIfPresent(maxWaitMs = 1500)
+    }
+
+    /**
+     * On iOS, opening TriggerCalibrationDialog requests Microphone permission asynchronously via
+     * AVAudioEngine/AVAudioSession. With autoAcceptAlerts=false in CI, accept the SpringBoard
+     * prompt so it cannot block subsequent taps on the calibration modal or bottom navigation bar.
+     */
+    fun acceptIosMicrophoneAlertIfPresent(maxWaitMs: Long = 1500) {
+        if (platform != TargetPlatform.IOS) return
+        val ios = driver as? IOSDriver ?: return
+        val deadline = System.currentTimeMillis() + maxWaitMs
+        do {
+            val accepted = runCatching {
+                ios.executeScript("mobile: alert", mapOf("action" to "accept"))
+                true
+            }.getOrDefault(false)
+            if (accepted) {
+                Thread.sleep(250)
+                return
+            }
+            if (System.currentTimeMillis() + 250 < deadline) {
+                Thread.sleep(250)
+            } else {
+                break
+            }
+        } while (System.currentTimeMillis() < deadline)
     }
 }
