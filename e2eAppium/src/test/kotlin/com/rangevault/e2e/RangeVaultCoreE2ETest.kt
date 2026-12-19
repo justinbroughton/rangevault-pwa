@@ -733,67 +733,66 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
 
     @Test
     @Order(14)
-    fun `14 firearm trigger click calibration enforces safety gate from firearms tab and dry fire timer`() {
+    fun `14 dry fire timer auto categorizes firearms into standard vs quiet striker and enforces safety gate`() {
         authPage.ensureSignedIn(config)
         shellPage.openFirearms()
 
-        val calGun = "00-CalTest-$runTag"
-        firearmsPage.addFirearm(nickname = calGun, caliber = "9mm", borrowedOrRented = false)
-        assertTrue(firearmsPage.hasFirearm(calGun), "Expected calibration test firearm '$calGun' to appear.")
+        val vp9 = "000-HK VP9-$runTag"
+        val p365 = "000-Sig P365-$runTag"
+        firearmsPage.addFirearm(nickname = vp9, caliber = "9mm", borrowedOrRented = false)
+        assertTrue(firearmsPage.hasFirearm(vp9), "Expected '$vp9' to appear on Firearms tab.")
+        firearmsPage.addFirearm(nickname = p365, caliber = "9mm", borrowedOrRented = false)
+        assertTrue(firearmsPage.hasFirearm(p365), "Expected '$p365' to appear on Firearms tab.")
 
-        // 1. Firearms tab: tapping Calibrate Click MUST enforce the Dry-Fire Safety Check dialog first
-        firearmsPage.tapCalibrateFor(calGun)
-        assertTrue(
-            dryFireTimerPage.isSafetyDialogVisible(),
-            "Expected Dry-Fire Safety Confirmation dialog when calibrating from Firearms tab."
-        )
-        dryFireTimerPage.cancelSafetyDialog()
-        assertFalse(
-            dryFireTimerPage.isTagVisible(E2eTags.CALIBRATION_DIALOG, timeoutSec = 2),
-            "Expected canceling safety check to block entering TriggerCalibrationDialog."
-        )
-
-        // Confirm safety check -> opens TriggerCalibrationDialog with safety banner & Step 1
-        firearmsPage.tapCalibrateFor(calGun)
-        assertTrue(dryFireTimerPage.isSafetyDialogVisible(), "Expected safety check dialog again before confirming.")
-        dryFireTimerPage.confirmSafetyDialog()
-        dryFireTimerPage.acceptIosMicrophoneAlertIfPresent()
-        assertTrue(
-            dryFireTimerPage.isCalibrationDialogVisible(),
-            "Expected TriggerCalibrationDialog to open after confirming dry-fire safety."
-        )
-        assertTrue(
-            dryFireTimerPage.isSafetyBannerVisible(),
-            "Expected compact DRY-FIRE SAFETY CHECK banner inside TriggerCalibrationDialog."
-        )
-        assertTrue(
-            dryFireTimerPage.isTextVisible(calGun, timeoutSec = 4),
-            "Expected firearm name '$calGun' inside TriggerCalibrationDialog header."
-        )
-        dryFireTimerPage.closeCalibrationDialog()
-
-        // 2. Dry-Fire Par Timer: top Firearm selector, Draw Lockout chip, and safety-gated Calibrate button
         shellPage.openDashboard()
         shellPage.openDryFireTimerFromDashboard()
         dryFireTimerPage.waitOpen()
+
         assertTrue(
             dryFireTimerPage.isTopFirearmSelectorVisible(),
             "Expected active Firearm selector at the top of Dry-Fire Par Timer."
         )
+        assertTrue(
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MODE_STANDARD, timeoutSec = 5),
+            "Expected Standard mode pill in Dry-Fire Par Timer."
+        )
+        assertTrue(
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MODE_QUIET, timeoutSec = 5),
+            "Expected Quiet Striker mode pill in Dry-Fire Par Timer."
+        )
+
+        // HK VP9 must auto-categorize as Standard
+        dryFireTimerPage.selectTopFirearm(vp9)
+        val vp9Label = dryFireTimerPage.readAutoModeLabel()
+        assertTrue(
+            vp9Label.contains("Std", ignoreCase = true) || vp9Label.contains("Est", ignoreCase = true),
+            "Expected HK VP9 auto-label to indicate Standard, got '$vp9Label'."
+        )
+
+        // Sig Sauer P365 must auto-categorize as Quiet Striker
+        dryFireTimerPage.selectTopFirearm(p365)
+        val p365Label = dryFireTimerPage.readAutoModeLabel()
+        assertTrue(
+            p365Label.contains("Quiet", ignoreCase = true) || p365Label.contains("Suave", ignoreCase = true),
+            "Expected Sig Sauer P365 auto-label to indicate Quiet Striker, got '$p365Label'."
+        )
+
+        // Manual override pill and Draw Lockout chip work cleanly
+        dryFireTimerPage.selectModeStandard()
         dryFireTimerPage.selectLockoutChip(E2eTags.DRY_FIRE_LOCKOUT_CHIP_60)
         dryFireTimerPage.scrollToTop()
-        dryFireTimerPage.tapCalibrateButton()
+
+        // Starting Dry-Fire Timer MUST enforce the Dry-Fire Safety Check dialog first
+        dryFireTimerPage.scrollToTag(E2eTags.DRY_FIRE_START_BTN).click()
         assertTrue(
             dryFireTimerPage.isSafetyDialogVisible(),
-            "Expected Dry-Fire Safety Check gate when tapping Calibrate inside Dry-Fire Par Timer."
+            "Expected Dry-Fire Safety Check gate when starting Dry-Fire Par Timer."
         )
-        dryFireTimerPage.confirmSafetyDialog()
-        dryFireTimerPage.acceptIosMicrophoneAlertIfPresent()
+        dryFireTimerPage.cancelSafetyDialog()
         assertTrue(
-            dryFireTimerPage.isCalibrationDialogVisible(),
-            "Expected TriggerCalibrationDialog to open from Dry-Fire Par Timer after safety confirm."
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_START_BTN, timeoutSec = 4),
+            "Expected canceling safety check to keep Dry-Fire Par Timer in IDLE."
         )
-        dryFireTimerPage.closeCalibrationDialog()
         dryFireTimerPage.close()
     }
 

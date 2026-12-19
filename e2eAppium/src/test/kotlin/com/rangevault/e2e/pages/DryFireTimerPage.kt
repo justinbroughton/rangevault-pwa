@@ -176,10 +176,25 @@ class DryFireTimerPage(
     fun isTopFirearmSelectorVisible(): Boolean =
         isTagVisible(E2eTags.DRY_FIRE_FIREARM_SELECTOR, timeoutSec = 5)
 
-    fun tapCalibrateButton() {
-        val tag = E2eTags.DRY_FIRE_CALIBRATE_BTN
-        val el = if (isTagVisible(tag, timeoutSec = 2)) waitTag(tag, timeoutSec = 4) else scrollToTag(tag, timeoutSec = 6)
-        el.click()
+    fun selectTopFirearm(firearmName: String) {
+        tapTag(E2eTags.DRY_FIRE_FIREARM_SELECTOR, timeoutSec = 8)
+        tapTag(E2eTags.dryFireFirearmOption(firearmName), timeoutSec = 8)
+        Thread.sleep(200)
+    }
+
+    fun readAutoModeLabel(): String {
+        val el = waitTag(E2eTags.DRY_FIRE_MODE_AUTO_LABEL, timeoutSec = 6)
+        return el.text.orEmpty().ifBlank { el.getAttribute("label").orEmpty() }
+    }
+
+    fun selectModeStandard() {
+        tapTag(E2eTags.DRY_FIRE_MODE_STANDARD, timeoutSec = 6)
+        Thread.sleep(150)
+    }
+
+    fun selectModeQuiet() {
+        tapTag(E2eTags.DRY_FIRE_MODE_QUIET, timeoutSec = 6)
+        Thread.sleep(150)
     }
 
     fun selectLockoutChip(tag: String) {
@@ -188,22 +203,10 @@ class DryFireTimerPage(
         Thread.sleep(200)
     }
 
-    fun isCalibrationDialogVisible(): Boolean =
-        isTagVisible(E2eTags.CALIBRATION_DIALOG, timeoutSec = 6) &&
-            isTagVisible(E2eTags.CALIBRATION_STEP_TITLE, timeoutSec = 4) &&
-            isTagVisible(E2eTags.CALIBRATION_ARM_BTN, timeoutSec = 4)
-
-    fun closeCalibrationDialog() {
-        acceptIosMicrophoneAlertIfPresent(maxWaitMs = 600)
-        tapTag(E2eTags.CALIBRATION_CLOSE_BTN)
-        Thread.sleep(300)
-        acceptIosMicrophoneAlertIfPresent(maxWaitMs = 1500)
-    }
-
     /**
-     * On iOS, opening TriggerCalibrationDialog requests Microphone permission asynchronously via
+     * On iOS, starting the Dry-Fire mic listener requests Microphone permission asynchronously via
      * AVAudioEngine/AVAudioSession. With autoAcceptAlerts=false in CI, accept the SpringBoard
-     * prompt so it cannot block subsequent taps on the calibration modal or bottom navigation bar.
+     * prompt so it cannot block subsequent taps.
      */
     fun acceptIosMicrophoneAlertIfPresent(maxWaitMs: Long = 1500) {
         if (platform != TargetPlatform.IOS) return

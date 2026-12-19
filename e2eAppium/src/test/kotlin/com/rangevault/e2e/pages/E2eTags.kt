@@ -86,9 +86,6 @@ object E2eTags {
     fun firearmSetDefaultButton(firearmName: String): String =
         "rv_firearm_default_${firearmName.filter { it.isLetterOrDigit() }.take(32)}"
 
-    fun firearmCalibrateButton(firearmName: String): String =
-        "rv_firearm_calibrate_${firearmName.filter { it.isLetterOrDigit() }.take(32)}"
-
     // Ranges
     const val RANGE_ADD_BTN = "rv_range_add_btn"
     const val RANGE_NAME_INPUT = "rv_range_name_input"
@@ -147,21 +144,15 @@ object E2eTags {
     const val DRY_FIRE_END_BTN = "rv_dry_fire_end_btn"
     const val DRY_FIRE_MIC_SWITCH = "rv_dry_fire_mic_switch"
     const val DRY_FIRE_FIREARM_SELECTOR = "rv_dry_fire_firearm_selector"
-    const val DRY_FIRE_CALIBRATE_BTN = "rv_dry_fire_calibrate_btn"
+    const val DRY_FIRE_MODE_STANDARD = "rv_dry_fire_mode_standard"
+    const val DRY_FIRE_MODE_QUIET = "rv_dry_fire_mode_quiet"
+    const val DRY_FIRE_MODE_AUTO_LABEL = "rv_dry_fire_mode_auto_label"
     const val DRY_FIRE_LOCKOUT_CHIP_35 = "rv_dry_fire_lockout_35"
     const val DRY_FIRE_LOCKOUT_CHIP_45 = "rv_dry_fire_lockout_45"
     const val DRY_FIRE_LOCKOUT_CHIP_60 = "rv_dry_fire_lockout_60"
     const val DRY_FIRE_LOCKOUT_CHIP_80 = "rv_dry_fire_lockout_80"
     const val DRY_FIRE_SAFETY_CONFIRM_BTN = "rv_dry_fire_safety_confirm_btn"
     const val DRY_FIRE_SAFETY_CANCEL_BTN = "rv_dry_fire_safety_cancel_btn"
-    const val CALIBRATION_DIALOG = "rv_calibration_dialog"
-    const val CALIBRATION_CLOSE_BTN = "rv_calibration_close_btn"
-    const val CALIBRATION_STEP_TITLE = "rv_calibration_step_title"
-    const val CALIBRATION_SKIP_NOISE_BTN = "rv_calibration_skip_noise_btn"
-    const val CALIBRATION_SAVE_BTN = "rv_calibration_save_btn"
-    const val CALIBRATION_CLEAR_BTN = "rv_calibration_clear_btn"
-    const val CALIBRATION_ARM_BTN = "rv_calibration_arm_btn"
-    const val CALIBRATION_UNDO_BTN = "rv_calibration_undo_btn"
     const val DRY_FIRE_SAVE_STRING_BTN = "rv_dry_fire_save_string_btn"
     const val DRY_FIRE_DISCARD_STRING_BTN = "rv_dry_fire_discard_string_btn"
     const val DRY_FIRE_SAVED_STRINGS_CARD = "rv_dry_fire_saved_strings_card"
@@ -169,6 +160,9 @@ object E2eTags {
     const val DRY_FIRE_CLOSE_SAVE_BTN = "rv_dry_fire_close_save_btn"
     const val DRY_FIRE_CLOSE_DISCARD_BTN = "rv_dry_fire_close_discard_btn"
     const val DRY_FIRE_CLOSE_STAY_BTN = "rv_dry_fire_close_stay_btn"
+
+    fun dryFireFirearmOption(firearmName: String): String =
+        "rv_dry_fire_firearm_opt_${firearmName.filter { it.isLetterOrDigit() }.take(32)}"
 
     fun dryFireRepChip(index: Int): String = "rv_dry_fire_rep_chip_$index"
     fun dryFireSavedStringRemove(index: Int): String = "rv_dry_fire_saved_remove_$index"

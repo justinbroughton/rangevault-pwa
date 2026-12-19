@@ -187,4 +187,107 @@ class DryFireAcousticEngineTest {
             }
         }
     }
+
+    @Test
+    fun classifyFirearmMapsStandardAndQuietStrikers() {
+        assertEquals(
+            FirearmClickClass.STANDARD,
+            DryFireAcousticEngine.classifyFirearm(Firearm(id = "1", name = "Staccato HD P4"))
+        )
+        assertEquals(
+            FirearmClickClass.STANDARD,
+            DryFireAcousticEngine.classifyFirearm(Firearm(id = "2", name = "HK VP9", manufacturer = "HK", model = "VP9"))
+        )
+        assertEquals(
+            FirearmClickClass.QUIET_STRIKER,
+            DryFireAcousticEngine.classifyFirearm(Firearm(id = "3", name = "Sig Sauer P365", manufacturer = "Sig Sauer", model = "P365"))
+        )
+        assertEquals(
+            FirearmClickClass.QUIET_STRIKER,
+            DryFireAcousticEngine.classifyFirearm(Firearm(id = "4", name = "Glock 43X MOS", manufacturer = "Glock", model = "G43X"))
+        )
+        assertEquals(
+            FirearmClickClass.STANDARD,
+            DryFireAcousticEngine.classifyFirearm(null)
+        )
+    }
+
+    @Test
+    fun standardModeAcceptsVp9LowPct10kTriggerAndRejectsHolsterDraw() {
+        val vp9Rep9Trigger = AcousticSpikeEvent(
+            peak = 0.0723,
+            crestFactor = 3.57,
+            centroidHz = 10800.0,
+            hiLoRatio = 15000.0,
+            pct10k = 0.33,
+            pct12k = 0.25,
+            abs10k = 2.593,
+            abs12k = 2.25,
+            dur20Ms = 26,
+            bandSpectrum = List(16) { 0.0 },
+            impulseEnergy20Ms = 0.522,
+            tailEnergyMs = 0.405,
+            earlyEnergy6Ms = 0.34
+        )
+        val triggerDecision = DryFireAcousticEngine.evaluateUniversal(
+            spike = vp9Rep9Trigger,
+            sensitivity = 0.75f,
+            clickClass = FirearmClickClass.STANDARD
+        )
+        assertTrue(triggerDecision.accepted, "Expected VP9 rep 9 trigger to be ACCEPTED in STANDARD mode, got $triggerDecision")
+
+        val vp9Rep3Draw = AcousticSpikeEvent(
+            peak = 0.0242,
+            crestFactor = 3.90,
+            centroidHz = 10900.0,
+            hiLoRatio = 12000.0,
+            pct10k = 0.53,
+            pct12k = 0.16,
+            abs10k = 1.019,
+            abs12k = 0.56,
+            dur20Ms = 28,
+            bandSpectrum = List(16) { 0.0 },
+            impulseEnergy20Ms = 0.171,
+            tailEnergyMs = 0.151,
+            earlyEnergy6Ms = 0.078
+        )
+        val drawDecision = DryFireAcousticEngine.evaluateUniversal(
+            spike = vp9Rep3Draw,
+            sensitivity = 0.75f,
+            clickClass = FirearmClickClass.STANDARD
+        )
+        assertFalse(drawDecision.accepted, "Expected VP9 rep 3 holster draw to be REJECTED in STANDARD mode, got $drawDecision")
+    }
+
+    @Test
+    fun quietStrikerModeAcceptsP365Room2Trigger() {
+        val p365Rep1 = AcousticSpikeEvent(
+            peak = 0.0134,
+            crestFactor = 4.35,
+            centroidHz = 11718.8,
+            hiLoRatio = 15036.53,
+            pct10k = 0.8051,
+            pct12k = 0.5129,
+            abs10k = 0.499,
+            abs12k = 0.398,
+            dur20Ms = 22,
+            bandSpectrum = List(16) { 0.0 },
+            impulseEnergy20Ms = 0.085,
+            tailEnergyMs = 0.069,
+            earlyEnergy6Ms = 0.058
+        )
+        val quietDecision = DryFireAcousticEngine.evaluateUniversal(
+            spike = p365Rep1,
+            sensitivity = 0.75f,
+            clickClass = FirearmClickClass.QUIET_STRIKER
+        )
+        assertTrue(quietDecision.accepted, "Expected P365 rep 1 trigger to be ACCEPTED in QUIET_STRIKER mode, got $quietDecision")
+
+        val standardDecision = DryFireAcousticEngine.evaluateUniversal(
+            spike = p365Rep1,
+            sensitivity = 0.75f,
+            clickClass = FirearmClickClass.STANDARD
+        )
+        assertFalse(standardDecision.accepted, "Expected quiet P365 rep 1 to be REJECTED in STANDARD mode, got $standardDecision")
+    }
 }

@@ -71,6 +71,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
     private var micPendingPeakPos: Int = 0
     private var micPendingPeakVal: Float = 0.0
     private var micPendingChunksLeft: Int = 0
+    private var micPendingTotalChunks: Int = 0
 
     private var pendingOpenSessionId: String?
     private var pendingOpenSessionListener: ((String) -> Void)?
@@ -773,7 +774,9 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         let safeFreq = max(300, min(6000, Int(frequencyHz)))
         let safeDurMs = max(40, min(1200, Int(durationMs)))
         let safeDurSec = Double(safeDurMs) / 1000.0
-        toneBlankingUntil = max(toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.10)
+        if safeFreq >= 2000 {
+            toneBlankingUntil = max(toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.10)
+        }
         audioQueue.async {
             guard let (_, player, format) = self.ensureToneEngineReady(needsMic: self.micRunning),
                   let buffer = self.cachedToneBuffer(frequencyHz: safeFreq, durationMs: safeDurMs, format: format) else {
@@ -783,10 +786,12 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
 
             let session = AVAudioSession.sharedInstance()
             let outLatency = max(0.0, min(0.35, session.outputLatency + session.ioBufferDuration))
-            self.toneBlankingUntil = max(
-                self.toneBlankingUntil,
-                ProcessInfo.processInfo.systemUptime + outLatency + safeDurSec + 0.10
-            )
+            if safeFreq >= 2000 {
+                self.toneBlankingUntil = max(
+                    self.toneBlankingUntil,
+                    ProcessInfo.processInfo.systemUptime + outLatency + safeDurSec + 0.10
+                )
+            }
             player.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
             if !player.isPlaying {
                 player.play()
@@ -929,6 +934,41 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             }
         }
 
+        // Mechanical impulse energy: early [-2ms, +4ms], full [-2ms, +18ms], and steel ring-down tail [+5ms, +25ms]
+        let earlyStart = safePeakIdx - Int(sampleRate * 0.002)
+        let earlyEnd = safePeakIdx + Int(sampleRate * 0.004)
+        var earlySq = 0.0
+        if earlyEnd > earlyStart {
+            for idx in earlyStart..<earlyEnd {
+                if idx >= 0 && idx < samples.count {
+                    let v = Double(samples[idx])
+                    earlySq += v * v
+                }
+            }
+        }
+        let e20Start = safePeakIdx - Int(sampleRate * 0.002)
+        let e20End = safePeakIdx + Int(sampleRate * 0.018)
+        var e20Sq = 0.0
+        if e20End > e20Start {
+            for idx in e20Start..<e20End {
+                if idx >= 0 && idx < samples.count {
+                    let v = Double(samples[idx])
+                    e20Sq += v * v
+                }
+            }
+        }
+        let tailStart = safePeakIdx + Int(sampleRate * 0.005)
+        let tailEnd = safePeakIdx + Int(sampleRate * 0.025)
+        var tailSq = 0.0
+        if tailEnd > tailStart {
+            for idx in tailStart..<tailEnd {
+                if idx >= 0 && idx < samples.count {
+                    let v = Double(samples[idx])
+                    tailSq += v * v
+                }
+            }
+        }
+
         let dict: [String: Any] = [
             "peak": peak,
             "crestFactor": crestFactor,
@@ -939,7 +979,10 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             "abs10k": sqrt(hi10E),
             "abs12k": sqrt(hi12E),
             "dur20Ms": dur20Ms,
-            "bandSpectrum": bandSpectrum
+            "bandSpectrum": bandSpectrum,
+            "impulseEnergy20Ms": sqrt(e20Sq),
+            "tailEnergyMs": sqrt(tailSq),
+            "earlyEnergy6Ms": sqrt(earlySq)
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: dict),
               let str = String(data: data, encoding: .utf8) else {
@@ -992,12 +1035,34 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                 self.micPendingPeakPos = 0
                 self.micPendingPeakVal = 0.0
                 self.micPendingChunksLeft = 0
+                self.micPendingTotalChunks = 0
                 self.micDisplayPeak = 0.0
                 let nowStart = ProcessInfo.processInfo.systemUptime
                 self.micStartedAt = nowStart
                 self.micLastTriggerAt = 0
                 self.micLastLevelAt = 0
                 let hwSampleRate = format.sampleRate
+
+                // 4th-order (two cascaded 2nd-order sections) Butterworth 6.5 kHz high-pass filter
+                let hpfFc = 6500.0
+                let hpfQ = 0.70710678
+                let hpfW0 = 2.0 * Double.pi * hpfFc / hwSampleRate
+                let hpfCosW = cos(hpfW0)
+                let hpfAlpha = sin(hpfW0) / (2.0 * hpfQ)
+                let hpfA0 = 1.0 + hpfAlpha
+                let hpfB0 = ((1.0 + hpfCosW) / 2.0) / hpfA0
+                let hpfB1 = -(1.0 + hpfCosW) / hpfA0
+                let hpfB2 = ((1.0 + hpfCosW) / 2.0) / hpfA0
+                let hpfA1 = (-2.0 * hpfCosW) / hpfA0
+                let hpfA2 = (1.0 - hpfAlpha) / hpfA0
+                var hpf1X1 = 0.0
+                var hpf1X2 = 0.0
+                var hpf1Y1 = 0.0
+                var hpf1Y2 = 0.0
+                var hpf2X1 = 0.0
+                var hpf2X2 = 0.0
+                var hpf2Y1 = 0.0
+                var hpf2Y2 = 0.0
 
                 input.installTap(onBus: 0, bufferSize: 512, format: format) { [weak self] buffer, _ in
                     guard let self, self.micRunning, let ch = buffer.floatChannelData?[0] else { return }
@@ -1006,21 +1071,32 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
 
                     var chunkPeak: Float = 0
                     var chunkPeakRel = 0
-                    var sumSq: Float = 0
+                    var sumSq = 0.0
                     let chunkStartPos = self.micRingPos
                     for i in 0..<n {
-                        let s = ch[i]
-                        self.micRing[(chunkStartPos + i) % ringSize] = s
-                        let a = abs(s)
+                        let s = Double(ch[i])
+                        let stage1 = hpfB0 * s + hpfB1 * hpf1X1 + hpfB2 * hpf1X2 - hpfA1 * hpf1Y1 - hpfA2 * hpf1Y2
+                        hpf1X2 = hpf1X1
+                        hpf1X1 = s
+                        hpf1Y2 = hpf1Y1
+                        hpf1Y1 = stage1
+                        let hpDouble = hpfB0 * stage1 + hpfB1 * hpf2X1 + hpfB2 * hpf2X2 - hpfA1 * hpf2Y1 - hpfA2 * hpf2Y2
+                        hpf2X2 = hpf2X1
+                        hpf2X1 = stage1
+                        hpf2Y2 = hpf2Y1
+                        hpf2Y1 = hpDouble
+                        let hp = Float(hpDouble)
+                        self.micRing[(chunkStartPos + i) % ringSize] = hp
+                        let a = abs(hp)
                         if a > chunkPeak {
                             chunkPeak = a
                             chunkPeakRel = i
                         }
-                        sumSq += s * s
+                        sumSq += hpDouble * hpDouble
                     }
                     self.micRingPos += n
 
-                    let rms = max(1e-5, sqrt(sumSq / Float(n)))
+                    let rms = max(1e-5, Float(sqrt(sumSq / Double(n))))
                     let crestFactor = chunkPeak / rms
                     let now = ProcessInfo.processInfo.systemUptime
                     if now < self.toneBlankingUntil {
@@ -1029,13 +1105,17 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                     }
 
                     // Smooth 200ms peak-hold decay for short clicks
-                    let rawLvl = max(0.0, min(1.0, chunkPeak / 0.45))
+                    let rawLvl = max(0.0, min(1.0, chunkPeak / 0.28))
                     self.micDisplayPeak = rawLvl >= self.micDisplayPeak ? rawLvl : max(rawLvl, self.micDisplayPeak * 0.88)
 
                     if self.micPendingSpike {
+                        self.micPendingTotalChunks += 1
                         if chunkPeak > self.micPendingPeakVal {
                             self.micPendingPeakVal = chunkPeak
                             self.micPendingPeakPos = chunkStartPos + chunkPeakRel
+                            if self.micPendingTotalChunks < 6 {
+                                self.micPendingChunksLeft = max(self.micPendingChunksLeft, 3)
+                            }
                         }
                         self.micPendingChunksLeft -= 1
                         if self.micPendingChunksLeft <= 0 {
@@ -1057,14 +1137,15 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                                 }
                             }
                         }
-                    } else if (now - self.micStartedAt) > 0.25 &&
-                        (now - self.micLastTriggerAt) >= 0.18 &&
-                        chunkPeak >= 0.020 &&
-                        crestFactor >= 2.35 {
+                    } else if (now - self.micStartedAt) > 0.20 &&
+                        (now - self.micLastTriggerAt) >= 0.14 &&
+                        chunkPeak >= 0.012 &&
+                        crestFactor >= 2.5 {
                         self.micPendingSpike = true
                         self.micPendingPeakVal = chunkPeak
                         self.micPendingPeakPos = chunkStartPos + chunkPeakRel
-                        self.micPendingChunksLeft = 2
+                        self.micPendingChunksLeft = 3
+                        self.micPendingTotalChunks = 0
                         self.micLastTriggerAt = now
                     }
 

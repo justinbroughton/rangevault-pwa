@@ -78,6 +78,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -626,8 +627,10 @@ actual object PlatformBridge {
     actual fun playTimerTone(frequencyHz: Int, durationMs: Int, onStarted: () -> Unit) {
         val safeFreq = frequencyHz.coerceIn(300, 6000)
         val safeDurMs = durationMs.coerceIn(40, 1200)
-        // Blank mic click detection briefly while our own speaker tone + OS output latency rings out
-        toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 100L)
+        // Only blank briefly on high-frequency GO beeps (>=2000 Hz); the 1350 Hz Par beep is erased by the 6.5 kHz HPF
+        if (safeFreq >= 2000) {
+            toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 100L)
+        }
 
         // Ensure warm stream is running (idempotent fast-path if already prepared during STANDBY)
         val needsStart = synchronized(toneEngineLock) { activeToneFlag?.get() != true }
@@ -722,6 +725,30 @@ actual object PlatformBridge {
                     var pendingPeakAbsPos = 0L
                     var pendingPeakVal = 0f
                     var pendingChunksLeft = 0
+                    var pendingTotalChunks = 0
+
+                    // 4th-order (two cascaded 2nd-order sections) Butterworth 6.5 kHz high-pass filter so
+                    // 1350 Hz Par beep + 4050 Hz 3rd harmonic, 2400 Hz GO beep, room rumble, and holster thumps
+                    // are completely erased before crest gating and FFT.
+                    val hpfFc = 6500.0
+                    val hpfQ = 0.70710678
+                    val hpfW0 = 2.0 * PI * hpfFc / sampleRate.toDouble()
+                    val hpfCosW = cos(hpfW0)
+                    val hpfAlpha = sin(hpfW0) / (2.0 * hpfQ)
+                    val hpfA0 = 1.0 + hpfAlpha
+                    val hpfB0 = ((1.0 + hpfCosW) / 2.0) / hpfA0
+                    val hpfB1 = -(1.0 + hpfCosW) / hpfA0
+                    val hpfB2 = ((1.0 + hpfCosW) / 2.0) / hpfA0
+                    val hpfA1 = (-2.0 * hpfCosW) / hpfA0
+                    val hpfA2 = (1.0 - hpfAlpha) / hpfA0
+                    var hpf1X1 = 0.0
+                    var hpf1X2 = 0.0
+                    var hpf1Y1 = 0.0
+                    var hpf1Y2 = 0.0
+                    var hpf2X1 = 0.0
+                    var hpf2X2 = 0.0
+                    var hpf2Y1 = 0.0
+                    var hpf2Y2 = 0.0
 
                     try {
                         record.startRecording()
@@ -733,15 +760,26 @@ actual object PlatformBridge {
                             var chunkPeakRel = 0
                             var sumSq = 0.0
                             for (i in 0 until read) {
-                                val s = chunk[i] / 32768f
+                                val s = chunk[i] / 32768.0
+                                val stage1 = hpfB0 * s + hpfB1 * hpf1X1 + hpfB2 * hpf1X2 - hpfA1 * hpf1Y1 - hpfA2 * hpf1Y2
+                                hpf1X2 = hpf1X1
+                                hpf1X1 = s
+                                hpf1Y2 = hpf1Y1
+                                hpf1Y1 = stage1
+                                val hpDouble = hpfB0 * stage1 + hpfB1 * hpf2X1 + hpfB2 * hpf2X2 - hpfA1 * hpf2Y1 - hpfA2 * hpf2Y2
+                                hpf2X2 = hpf2X1
+                                hpf2X1 = stage1
+                                hpf2Y2 = hpf2Y1
+                                hpf2Y1 = hpDouble
+                                val hp = hpDouble.toFloat()
                                 val writeIdx = ((ringPos + i) % ringSize).toInt()
-                                ring[writeIdx] = s
-                                val a = abs(s)
+                                ring[writeIdx] = hp
+                                val a = abs(hp)
                                 if (a > chunkPeak) {
                                     chunkPeak = a
                                     chunkPeakRel = i
                                 }
-                                sumSq += (s * s).toDouble()
+                                sumSq += hpDouble * hpDouble
                             }
                             val chunkStartPos = ringPos
                             ringPos += read
@@ -759,9 +797,13 @@ actual object PlatformBridge {
                             displayPeak = if (rawLvl >= displayPeak) rawLvl else max(rawLvl, displayPeak * 0.88f)
 
                             if (pendingSpike) {
+                                pendingTotalChunks++
                                 if (chunkPeak > pendingPeakVal) {
                                     pendingPeakVal = chunkPeak
                                     pendingPeakAbsPos = chunkStartPos + chunkPeakRel
+                                    if (pendingTotalChunks < 6) {
+                                        pendingChunksLeft = maxOf(pendingChunksLeft, 3)
+                                    }
                                 }
                                 pendingChunksLeft--
                                 if (pendingChunksLeft <= 0) {
@@ -781,15 +823,16 @@ actual object PlatformBridge {
                                         }
                                     }
                                 }
-                            } else if (now - startedAt > 250L &&
-                                now - lastSpikeEmitAt >= 180L &&
-                                chunkPeak >= 0.020f &&
-                                crestFactor >= 2.35f
+                            } else if (now - startedAt > 200L &&
+                                now - lastSpikeEmitAt >= 140L &&
+                                chunkPeak >= 0.012f &&
+                                crestFactor >= 2.5f
                             ) {
                                 pendingSpike = true
                                 pendingPeakVal = chunkPeak
                                 pendingPeakAbsPos = chunkStartPos + chunkPeakRel
-                                pendingChunksLeft = 2 // ~23ms post-peak tail
+                                pendingChunksLeft = 3 // ~35ms post-peak tail covering [+5ms, +25ms]
+                                pendingTotalChunks = 0
                                 lastSpikeEmitAt = now
                             }
 

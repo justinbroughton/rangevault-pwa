@@ -78,16 +78,4 @@ class FirearmsPage(
         scrollToText(productsUsed, timeoutSec = 10)
         tapTag(E2eTags.FIREARM_MAINT_DONE_BTN)
     }
-
-    fun tapCalibrateFor(nickname: String) {
-        val tag = E2eTags.firearmCalibrateButton(nickname)
-        val el = if (isTagVisible(tag, timeoutSec = 2)) waitTag(tag, timeoutSec = 4) else scrollToTag(tag, timeoutSec = 12)
-        Thread.sleep(200)
-        val winHeight = driver.manage().window().size.height
-        if (el.rect.y > (winHeight * 0.72).toInt()) {
-            swipeUpSmall()
-            Thread.sleep(200)
-        }
-        waitTag(tag, timeoutSec = 8).click()
-    }
 }
