@@ -303,4 +303,15 @@ class DryFireAcousticEngineTest {
         assertEquals(0.45, DryFireTimerEngine.defaultLockoutSecForDrill("Presentación desde guardia"))
         assertEquals(0.25, DryFireTimerEngine.defaultLockoutSecForDrill("Control de gatillo (pared)"))
     }
+
+    @Test
+    fun drawLockoutBlocksOnlyInitialDrawWindowAndNeverPostParShots() {
+        assertTrue(DryFireTimerEngine.isWithinDrawLockout(0.79, 0.80))
+        assertFalse(DryFireTimerEngine.isWithinDrawLockout(0.80, 0.80))
+        assertFalse(DryFireTimerEngine.isWithinDrawLockout(1.50, 0.80))
+        assertFalse(DryFireTimerEngine.isWithinDrawLockout(1.76, 0.80))
+        assertFalse(DryFireTimerEngine.isWithinDrawLockout(2.05, 0.80))
+        assertTrue(DryFireTimerEngine.isWithinDrawLockout(0.24, 0.25))
+        assertFalse(DryFireTimerEngine.isWithinDrawLockout(0.26, 0.25))
+    }
 }

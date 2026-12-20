@@ -165,7 +165,6 @@ fun DryFireTimerDialog(
     var parBeepedThisRep by remember { mutableStateOf(false) }
     var runStartedMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
     var repStartedMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
-    var echoIgnoreUntilSec by remember { mutableStateOf(0.22) }
     val completedReps = remember { mutableStateListOf<DryFireRepResult>() }
     val savedStrings = remember { mutableStateListOf<DryFireSavedString>() }
     var lastStringFeedback by remember { mutableStateOf<String?>(null) }
@@ -319,7 +318,7 @@ fun DryFireTimerDialog(
 
     val latestPhase by rememberUpdatedState(phase)
     val latestRepStart by rememberUpdatedState(repStartedMark)
-    val latestEchoIgnore by rememberUpdatedState(echoIgnoreUntilSec)
+    val latestDrawLockoutSec by rememberUpdatedState(drawLockoutSec)
     val latestMicTest by rememberUpdatedState(micTestActive)
     val latestIsEs by rememberUpdatedState(isEs)
     val latestMicSensitivity by rememberUpdatedState(micSensitivity)
@@ -364,7 +363,7 @@ fun DryFireTimerDialog(
                     val mark = latestRepStart
                     if (mark != null) {
                         val elapsed = mark.elapsedNow().inWholeMilliseconds / 1000.0
-                        if (elapsed < latestEchoIgnore) {
+                        if (DryFireTimerEngine.isWithinDrawLockout(elapsed, latestDrawLockoutSec)) {
                             val secLabel = ((elapsed * 100.0).roundToInt() / 100.0).toString()
                             lastDiagnosticAccepted = false
                             lastDiagnosticText = tr(
@@ -448,7 +447,6 @@ fun DryFireTimerDialog(
                     // Start tone (2400 Hz crisp high shot-timer beep) + generous blanking window.
                     // Wait for the native audio engine to commit playback (+ output latency) before
                     // starting the visible/measured clock so 0.00s aligns tightly with the speaker beep.
-                    echoIgnoreUntilSec = drawLockoutSec
                     val startedSignal = CompletableDeferred<Unit>()
                     PlatformBridge.playTimerTone(2400, 120) {
                         startedSignal.complete(Unit)

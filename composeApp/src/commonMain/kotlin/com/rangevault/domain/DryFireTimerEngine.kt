@@ -45,6 +45,10 @@ object DryFireTimerEngine {
         }
     }
 
+    /** True only during the initial draw lockout window after the GO beep; never after the Par beep. */
+    fun isWithinDrawLockout(elapsedSec: Double, drawLockoutSec: Double): Boolean =
+        elapsedSec < drawLockoutSec
+
     fun summarizeReps(reps: List<DryFireRepResult>, parTimeSec: Double?): DryFireRunSummary {
         if (reps.isEmpty()) return DryFireRunSummary()
         val times = reps.map { it.elapsedSec }
