@@ -31,9 +31,11 @@ class FirearmsPage(
         typeIntoTag(E2eTags.FIREARM_NICKNAME_INPUT, nickname)
         typeIntoTag(E2eTags.FIREARM_CALIBER_INPUT, caliber)
         if (borrowedOrRented) {
+            hideKeyboardSafe()
             scrollToTag(E2eTags.FIREARM_BORROWED_SWITCH).click()
         }
         if (setAsDefault) {
+            hideKeyboardSafe()
             scrollToTag(E2eTags.FIREARM_DEFAULT_SWITCH).click()
             hideKeyboardSafe()
         }
@@ -53,6 +55,29 @@ class FirearmsPage(
 
     fun hasFirearm(nickname: String): Boolean =
         runCatching { scrollToExactText(nickname, timeoutSec = 10); true }.getOrDefault(false)
+
+    fun ensureDefault(nickname: String) {
+        val tag = E2eTags.firearmSetDefaultButton(nickname)
+        if (!isTagVisible(tag, timeoutSec = 2)) {
+            swipeUpSmall()
+            Thread.sleep(200)
+            if (!isTagVisible(tag, timeoutSec = 2)) return
+        }
+        val el = waitTag(tag, timeoutSec = 6)
+        val winHeight = driver.manage().window().size.height
+        if (el.rect.y > (winHeight * 0.72).toInt()) {
+            swipeUpSmall()
+            Thread.sleep(200)
+        }
+        if (isTagVisible(tag, timeoutSec = 2)) {
+            waitTag(tag, timeoutSec = 6).click()
+            // Wait until Set Default disappears (meaning firearm is now marked DEFAULT)
+            val deadline = System.currentTimeMillis() + 5_000L
+            while (System.currentTimeMillis() < deadline && isTagVisible(tag, timeoutSec = 1)) {
+                Thread.sleep(200)
+            }
+        }
+    }
 
     fun openMaintenanceFor(nickname: String) {
         val tag = E2eTags.firearmMaintButton(nickname)

@@ -808,6 +808,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
 
         firearmsPage.addFirearm(nickname = dupA, caliber = "9mm", borrowedOrRented = false, setAsDefault = true)
         assertTrue(firearmsPage.hasFirearm(dupA), "Expected '$dupA' to appear on Firearms tab.")
+        firearmsPage.ensureDefault(dupA)
         firearmsPage.addFirearm(nickname = dupB, caliber = "9mm", borrowedOrRented = false, setAsDefault = false)
         assertTrue(firearmsPage.hasFirearm(dupB), "Expected '$dupB' to appear on Firearms tab.")
         firearmsPage.addFirearm(nickname = dupC, caliber = ".45 ACP", borrowedOrRented = false, setAsDefault = false)
