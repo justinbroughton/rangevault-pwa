@@ -290,4 +290,17 @@ class DryFireAcousticEngineTest {
         )
         assertFalse(standardDecision.accepted, "Expected quiet P365 rep 1 to be REJECTED in STANDARD mode, got $standardDecision")
     }
+
+    @Test
+    fun defaultLockoutSecMatchesDrillPreset() {
+        assertEquals(0.80, DRY_FIRE_DEFAULT_LOCKOUT_SEC)
+        assertEquals(0.80, DryFireTimerEngine.defaultLockoutSecForDrill("Draw to First Shot"))
+        assertEquals(0.80, DryFireTimerEngine.defaultLockoutSecForDrill("Reload Drill"))
+        assertEquals(0.45, DryFireTimerEngine.defaultLockoutSecForDrill("Presentation from Ready"))
+        assertEquals(0.45, DryFireTimerEngine.defaultLockoutSecForDrill("Target Transition"))
+        assertEquals(0.25, DryFireTimerEngine.defaultLockoutSecForDrill("Trigger Press (Wall Drill)"))
+        assertEquals(0.80, DryFireTimerEngine.defaultLockoutSecForDrill("Desenfunde al primer tiro"))
+        assertEquals(0.45, DryFireTimerEngine.defaultLockoutSecForDrill("Presentación desde guardia"))
+        assertEquals(0.25, DryFireTimerEngine.defaultLockoutSecForDrill("Control de gatillo (pared)"))
+    }
 }

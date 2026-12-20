@@ -155,6 +155,7 @@ object TestTags {
     const val DRY_FIRE_MODE_STANDARD = "rv_dry_fire_mode_standard"
     const val DRY_FIRE_MODE_QUIET = "rv_dry_fire_mode_quiet"
     const val DRY_FIRE_MODE_AUTO_LABEL = "rv_dry_fire_mode_auto_label"
+    const val DRY_FIRE_LOCKOUT_CHIP_25 = "rv_dry_fire_lockout_25"
     const val DRY_FIRE_LOCKOUT_CHIP_35 = "rv_dry_fire_lockout_35"
     const val DRY_FIRE_LOCKOUT_CHIP_45 = "rv_dry_fire_lockout_45"
     const val DRY_FIRE_LOCKOUT_CHIP_60 = "rv_dry_fire_lockout_60"

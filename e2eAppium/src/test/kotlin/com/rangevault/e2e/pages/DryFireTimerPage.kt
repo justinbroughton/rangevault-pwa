@@ -82,8 +82,24 @@ class DryFireTimerPage(
     }
 
     fun tapEndString() {
-        if (isTagVisible(E2eTags.DRY_FIRE_END_BTN, timeoutSec = 5)) {
-            tapTag(E2eTags.DRY_FIRE_END_BTN)
+        val deadline = System.currentTimeMillis() + 10_000L
+        while (System.currentTimeMillis() < deadline) {
+            if (isTagVisible(E2eTags.DRY_FIRE_START_BTN, timeoutSec = 1)) {
+                return
+            }
+            if (isTagVisible(E2eTags.DRY_FIRE_END_BTN, timeoutSec = 2)) {
+                runCatching { waitTag(E2eTags.DRY_FIRE_END_BTN, timeoutSec = 1).click() }
+                Thread.sleep(350)
+                if (isTagVisible(E2eTags.DRY_FIRE_START_BTN, timeoutSec = 2)) {
+                    return
+                }
+            } else {
+                Thread.sleep(200)
+            }
+        }
+        // Final check: ensure timer actually exited RUNNING/REST/STANDBY
+        if (!isTagVisible(E2eTags.DRY_FIRE_START_BTN, timeoutSec = 2)) {
+            tapTag(E2eTags.DRY_FIRE_END_BTN, timeoutSec = 3)
             Thread.sleep(300)
         }
     }

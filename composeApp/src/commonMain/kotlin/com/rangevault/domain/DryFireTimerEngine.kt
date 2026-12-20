@@ -36,6 +36,15 @@ object DryFireTimerEngine {
         "Transición de blancos"
     )
 
+    fun defaultLockoutSecForDrill(drillName: String): Double {
+        val lower = drillName.lowercase()
+        return when {
+            "wall" in lower || "pared" in lower || "trigger press" in lower || "control de gatillo" in lower -> 0.25
+            "ready" in lower || "guardia" in lower || "transition" in lower || "transición" in lower || "transicion" in lower -> 0.45
+            else -> DRY_FIRE_DEFAULT_LOCKOUT_SEC // 0.80s for Draw to First Shot, Reload Drill, custom drills
+        }
+    }
+
     fun summarizeReps(reps: List<DryFireRepResult>, parTimeSec: Double?): DryFireRunSummary {
         if (reps.isEmpty()) return DryFireRunSummary()
         val times = reps.map { it.elapsedSec }

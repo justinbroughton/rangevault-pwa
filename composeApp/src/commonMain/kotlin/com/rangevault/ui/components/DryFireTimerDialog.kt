@@ -887,7 +887,7 @@ fun DryFireTimerDialog(
                                     DryFirePhase.STANDBY -> {
                                         OutlinedButton(
                                             onClick = { stopRun() },
-                                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag(TestTags.DRY_FIRE_END_BTN),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
                                             Text(tr("Cancel", "Cancelar"), fontWeight = FontWeight.Bold)
@@ -1262,14 +1262,19 @@ fun DryFireTimerDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     val lockouts = listOf(
-                                        0.35 to TestTags.DRY_FIRE_LOCKOUT_CHIP_35,
+                                        0.25 to TestTags.DRY_FIRE_LOCKOUT_CHIP_25,
                                         0.45 to TestTags.DRY_FIRE_LOCKOUT_CHIP_45,
                                         0.60 to TestTags.DRY_FIRE_LOCKOUT_CHIP_60,
                                         0.80 to TestTags.DRY_FIRE_LOCKOUT_CHIP_80
                                     )
                                     lockouts.forEach { (sec, chipTag) ->
                                         val selected = kotlin.math.abs(drawLockoutSec - sec) < 0.02
-                                        val label = if (sec == 0.60) "0.60s" else if (sec == 0.80) "0.80s" else "${sec}s"
+                                        val label = when (sec) {
+                                            0.25 -> "0.25s"
+                                            0.45 -> "0.45s"
+                                            0.60 -> "0.60s"
+                                            else -> "0.80s"
+                                        }
                                         FilterChip(
                                             selected = selected,
                                             enabled = editableLockout,
@@ -1328,7 +1333,10 @@ fun DryFireTimerDialog(
                                     FilterChip(
                                         selected = drillName == presetLabel,
                                         enabled = editable,
-                                        onClick = { drillName = presetLabel },
+                                        onClick = {
+                                            drillName = presetLabel
+                                            drawLockoutSec = DryFireTimerEngine.defaultLockoutSecForDrill(presetLabel)
+                                        },
                                         label = { Text(presetLabel, maxLines = 1) },
                                         modifier = Modifier.testTag(TestTags.dryFireDrillPreset(idx))
                                     )

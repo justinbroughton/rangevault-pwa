@@ -14,7 +14,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 const val PREF_DRY_FIRE_LOCKOUT_SEC = "dry_fire_lockout_sec"
-const val DRY_FIRE_DEFAULT_LOCKOUT_SEC = 0.45
+const val DRY_FIRE_DEFAULT_LOCKOUT_SEC = 0.80
 
 @Serializable
 data class AcousticSpikeEvent(
