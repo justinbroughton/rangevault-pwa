@@ -476,7 +476,7 @@ fun DryFireTimerDialog(
                     liveElapsedSec = elapsed
                     if (par != null && !parBeepedThisRep && elapsed >= par) {
                         parBeepedThisRep = true
-                        echoIgnoreUntilSec = elapsed + 0.55
+                        // 4th-order 6.5 kHz HPF erases the 1350 Hz Par beep, so no mid-rep lockout is needed
                         PlatformBridge.playTimerTone(1350, 220)
                         if (!micEnabled) {
                             recordCurrentRep(par, byMic = false)
