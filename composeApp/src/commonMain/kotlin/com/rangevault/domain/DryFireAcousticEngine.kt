@@ -344,8 +344,8 @@ object DryFireAcousticEngine {
                 dur20Ms = spike.dur20Ms
             )
         }
-        // Lowered from 0.40 -> 0.30 so HK VP9's strong b9 striker energy (0.33-0.46) passes to Path A
-        if (spike.pct10k < 0.30 || spike.pct12k < 0.12) {
+        // Lowered from 0.30 -> 0.25 so iPhone bottom-port 10-12 kHz notch passes to Quiet Striker Branch B2
+        if (spike.pct10k < 0.25 || spike.pct12k < 0.12) {
             return SpikeDecision(
                 accepted = false,
                 reason = SpikeRejectReason.SPECTRAL_MISMATCH,
@@ -390,9 +390,10 @@ object DryFireAcousticEngine {
         // Path B: Quiet micro-compact polymer strikers (Sig P365, etc.) — enabled ONLY for QUIET_STRIKER
         val tailOverE20 = spike.tailEnergyMs / spike.impulseEnergy20Ms.coerceAtLeast(1e-5)
         val tailOverEarly = spike.tailEnergyMs / spike.earlyEnergy6Ms.coerceAtLeast(1e-5)
-        val quietSpectralOk = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.50 && spike.pct12k >= 0.14
-        val sustainedStriker = clickClass == FirearmClickClass.QUIET_STRIKER &&
-            quietSpectralOk &&
+        // Branch B1: Flat high-freq mics (Pixel 9 UNPROCESSED, etc.)
+        val quietSpectralFlat = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.50 && spike.pct12k >= 0.14
+        val sustainedStrikerFlat = clickClass == FirearmClickClass.QUIET_STRIKER &&
+            quietSpectralFlat &&
             spike.peak >= 0.013 * ampScale &&
             spike.abs10k >= 0.40 * ampScale &&
             spike.impulseEnergy20Ms >= 0.075 * ampScale &&
@@ -400,6 +401,19 @@ object DryFireAcousticEngine {
             tailOverE20 >= 0.71 &&
             tailOverEarly >= 0.96 &&
             spike.dur20Ms >= 14
+        // Branch B2: Notched bottom-port mics (iPhone Measurement mode: 10-12 kHz dip with strong >=12 kHz steel ring)
+        val quietSpectralNotch = spike.centroidHz >= 8900.0 && spike.pct10k >= 0.26 && spike.pct12k >= 0.20
+        val sustainedStrikerNotch = clickClass == FirearmClickClass.QUIET_STRIKER &&
+            quietSpectralNotch &&
+            spike.peak >= 0.018 * ampScale &&
+            spike.abs10k >= 0.34 * ampScale &&
+            spike.impulseEnergy20Ms >= 0.100 * ampScale &&
+            spike.tailEnergyMs >= 0.078 * ampScale &&
+            tailOverE20 >= 0.67 &&
+            tailOverEarly >= 0.86 &&
+            spike.dur20Ms >= 12
+        val quietSpectralOk = quietSpectralFlat || quietSpectralNotch
+        val sustainedStriker = sustainedStrikerFlat || sustainedStrikerNotch
         val accepted = loudSteel || sustainedStriker
         val reason = when {
             accepted -> SpikeRejectReason.NONE

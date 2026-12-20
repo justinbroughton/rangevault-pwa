@@ -368,4 +368,79 @@ class DryFireAcousticEngineTest {
         assertTrue(fullLine.contains("bands=["))
         assertTrue(fullLine.contains("1.00"))
     }
+
+    @Test
+    fun quietStrikerModeAcceptsIphoneNotchedMicP365ClicksAndRejectsHolster() {
+        val iphoneTriggers = listOf(
+            "IMG_0022" to AcousticSpikeEvent(
+                peak = 0.039, crestFactor = 6.79, centroidHz = 8981.0, hiLoRatio = 19494.8,
+                pct10k = 0.29, pct12k = 0.23, abs10k = 0.49, abs12k = 0.43, dur20Ms = 13,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.146, tailEnergyMs = 0.100, earlyEnergy6Ms = 0.113
+            ),
+            "IMG_0023" to AcousticSpikeEvent(
+                peak = 0.021, crestFactor = 3.98, centroidHz = 9041.0, hiLoRatio = 5627.1,
+                pct10k = 0.29, pct12k = 0.24, abs10k = 0.46, abs12k = 0.41, dur20Ms = 20,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.136, tailEnergyMs = 0.097, earlyEnergy6Ms = 0.099
+            ),
+            "IMG_0024" to AcousticSpikeEvent(
+                peak = 0.028, crestFactor = 5.53, centroidHz = 9467.0, hiLoRatio = 6640.4,
+                pct10k = 0.35, pct12k = 0.28, abs10k = 0.48, abs12k = 0.42, dur20Ms = 18,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.129, tailEnergyMs = 0.089, earlyEnergy6Ms = 0.099
+            ),
+            "IMG_0026" to AcousticSpikeEvent(
+                peak = 0.023, crestFactor = 5.57, centroidHz = 9704.0, hiLoRatio = 2452.0,
+                pct10k = 0.35, pct12k = 0.30, abs10k = 0.37, abs12k = 0.34, dur20Ms = 22,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.109, tailEnergyMs = 0.085, earlyEnergy6Ms = 0.076
+            )
+        )
+
+        for ((label, spike) in iphoneTriggers) {
+            val quietDecision = DryFireAcousticEngine.evaluateUniversal(
+                spike = spike,
+                sensitivity = 0.65f,
+                clickClass = FirearmClickClass.QUIET_STRIKER
+            )
+            assertTrue(quietDecision.accepted, "Expected $label accepted in QUIET_STRIKER at 0.65, got $quietDecision")
+
+            val stdDecision = DryFireAcousticEngine.evaluateUniversal(
+                spike = spike,
+                sensitivity = 0.65f,
+                clickClass = FirearmClickClass.STANDARD
+            )
+            assertFalse(stdDecision.accepted, "Expected $label rejected in STANDARD at 0.65, got $stdDecision")
+        }
+
+        val iphoneHolster = AcousticSpikeEvent(
+            peak = 0.016, crestFactor = 3.94, centroidHz = 8664.0, hiLoRatio = 7690.5,
+            pct10k = 0.28, pct12k = 0.18, abs10k = 0.39, abs12k = 0.31, dur20Ms = 30,
+            bandSpectrum = List(16) { 0.0 },
+            impulseEnergy20Ms = 0.107, tailEnergyMs = 0.083, earlyEnergy6Ms = 0.074
+        )
+        for (sens in listOf(0.65f, 0.75f)) {
+            val d = DryFireAcousticEngine.evaluateUniversal(
+                spike = iphoneHolster,
+                sensitivity = sens,
+                clickClass = FirearmClickClass.QUIET_STRIKER
+            )
+            assertFalse(d.accepted, "Expected iPhone holster rejected at $sens, got $d")
+            assertEquals(SpikeRejectReason.SPECTRAL_MISMATCH, d.reason)
+        }
+
+        val androidPreShotBump = AcousticSpikeEvent(
+            peak = 0.0137, crestFactor = 3.97, centroidHz = 11015.3, hiLoRatio = 1741.5,
+            pct10k = 0.7463, pct12k = 0.3018, abs10k = 0.606, abs12k = 0.38, dur20Ms = 36,
+            bandSpectrum = List(16) { 0.0 },
+            impulseEnergy20Ms = 0.086, tailEnergyMs = 0.061, earlyEnergy6Ms = 0.060
+        )
+        val bumpDecision = DryFireAcousticEngine.evaluateUniversal(
+            spike = androidPreShotBump,
+            sensitivity = 0.65f,
+            clickClass = FirearmClickClass.QUIET_STRIKER
+        )
+        assertFalse(bumpDecision.accepted, "Expected Android P365 rep-5 pre-shot bump rejected at 0.65, got $bumpDecision")
+    }
 }
