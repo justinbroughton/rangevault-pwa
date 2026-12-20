@@ -314,4 +314,58 @@ class DryFireAcousticEngineTest {
         assertTrue(DryFireTimerEngine.isWithinDrawLockout(0.24, 0.25))
         assertFalse(DryFireTimerEngine.isWithinDrawLockout(0.26, 0.25))
     }
+
+    @Test
+    fun sensitivitySliderScalesAmplitudeThresholdsInEvaluateUniversal() {
+        val softerSteelClick = AcousticSpikeEvent(
+            peak = 0.055,
+            crestFactor = 4.2,
+            centroidHz = 11200.0,
+            hiLoRatio = 12000.0,
+            pct10k = 0.58,
+            pct12k = 0.32,
+            abs10k = 1.40,
+            abs12k = 1.05,
+            dur20Ms = 18,
+            bandSpectrum = List(16) { if (it == 11) 1.0 else 0.0 },
+            impulseEnergy20Ms = 0.22,
+            tailEnergyMs = 0.13,
+            earlyEnergy6Ms = 0.16,
+            debugMeta = "ios sr=48000 buf=4800"
+        )
+
+        val defaultDecision = DryFireAcousticEngine.evaluateUniversal(
+            spike = softerSteelClick,
+            sensitivity = 0.65f,
+            clickClass = FirearmClickClass.STANDARD
+        )
+        assertFalse(defaultDecision.accepted, "Expected softer click rejected at 0.65, got $defaultDecision")
+        assertEquals(SpikeRejectReason.TOO_QUIET, defaultDecision.reason)
+
+        val highSensDecision = DryFireAcousticEngine.evaluateUniversal(
+            spike = softerSteelClick,
+            sensitivity = 0.95f,
+            clickClass = FirearmClickClass.STANDARD
+        )
+        assertTrue(highSensDecision.accepted, "Expected softer click accepted at 0.95, got $highSensDecision")
+        assertEquals(SpikeRejectReason.NONE, highSensDecision.reason)
+
+        val holsterAtMax = DryFireAcousticEngine.evaluateUniversal(
+            spike = holster1,
+            sensitivity = 1.00f,
+            clickClass = FirearmClickClass.STANDARD
+        )
+        assertFalse(holsterAtMax.accepted, "Expected holster rejected even at max sensitivity")
+        assertEquals(SpikeRejectReason.LOW_FREQ_HOLSTER, holsterAtMax.reason)
+
+        val compactLine = DryFireAcousticEngine.formatDebugLine(softerSteelClick, highSensDecision, includeBands = false)
+        assertTrue(compactLine.contains("OK "))
+        assertTrue(compactLine.contains("pk=0.055"))
+        assertTrue(compactLine.contains("ios sr=48000 buf=4800"))
+        assertFalse(compactLine.contains("bands=["))
+
+        val fullLine = DryFireAcousticEngine.formatDebugLine(softerSteelClick, highSensDecision, includeBands = true)
+        assertTrue(fullLine.contains("bands=["))
+        assertTrue(fullLine.contains("1.00"))
+    }
 }

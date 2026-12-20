@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -153,6 +154,8 @@ fun DryFireTimerDialog(
     var lastTestClickFlash by remember { mutableStateOf(false) }
     var lastDiagnosticText by remember { mutableStateOf<String?>(null) }
     var lastDiagnosticAccepted by remember { mutableStateOf<Boolean?>(null) }
+    var lastSpikeDebugLine by remember { mutableStateOf<String?>(null) }
+    val testClickDebugLog = remember { mutableStateListOf<String>() }
     var testClickCount by remember { mutableIntStateOf(0) }
     var safetyConfirmed by remember { mutableStateOf(false) }
     var showSafetyDialog by remember { mutableStateOf(false) }
@@ -355,6 +358,16 @@ fun DryFireTimerDialog(
                     // Silent visual confirmation only so the speaker never loops back into the mic
                     lastDiagnosticAccepted = decision.accepted
                     lastDiagnosticText = decision.diagnosticLabel(latestIsEs)
+                    lastSpikeDebugLine = DryFireAcousticEngine.formatDebugLine(spike, decision, includeBands = false)
+                    if (testClickDebugLog.size >= 30) {
+                        testClickDebugLog.removeAt(0)
+                    }
+                    val entryIdx = testClickDebugLog.size + 1
+                    val sensPct = (latestMicSensitivity * 100f).roundToInt()
+                    testClickDebugLog.add(
+                        "#$entryIdx [${latestClickClass.name} s=$sensPct%] " +
+                            DryFireAcousticEngine.formatDebugLine(spike, decision, includeBands = true)
+                    )
                     if (decision.accepted) {
                         testClickCount += 1
                         lastTestClickFlash = true
@@ -1182,6 +1195,8 @@ fun DryFireTimerDialog(
                                                 } else {
                                                     runAfterSafetyCheck {
                                                         testClickCount = 0
+                                                        testClickDebugLog.clear()
+                                                        lastSpikeDebugLine = null
                                                         micTestActive = true
                                                     }
                                                 }
@@ -1246,6 +1261,37 @@ fun DryFireTimerDialog(
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (lastDiagnosticAccepted == true) RangeColors.SyncEmerald else RangeColors.TacticalAmber
                                     )
+                                }
+                                if (micTestActive && phase == DryFirePhase.IDLE) {
+                                    lastSpikeDebugLine?.let { dbg ->
+                                        Text(
+                                            text = dbg,
+                                            fontSize = 10.sp,
+                                            lineHeight = 13.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (testClickDebugLog.isNotEmpty()) {
+                                        TextButton(
+                                            onClick = {
+                                                PlatformBridge.triggerTextDownload(
+                                                    filename = "rangevault-dryfire-debug.txt",
+                                                    mimeType = "text/plain",
+                                                    content = testClickDebugLog.joinToString("\n")
+                                                )
+                                            }
+                                        ) {
+                                            Text(
+                                                text = tr(
+                                                    "Share Debug Log (${testClickDebugLog.size})",
+                                                    "Compartir log (${testClickDebugLog.size})"
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
                                 // Draw / Echo Lockout control
                                 val editableLockout = phase == DryFirePhase.IDLE || phase == DryFirePhase.DONE

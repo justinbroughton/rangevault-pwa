@@ -816,7 +816,12 @@ actual object PlatformBridge {
                                         linear[i] = ring[idx]
                                     }
                                     val localPeakIdx = (pendingPeakAbsPos - linearStartPos).toInt().coerceIn(0, available - 1)
-                                    val spike = DryFireAcousticEngine.extractSpikeFromPcm(linear, sampleRate, localPeakIdx)
+                                    val spike = DryFireAcousticEngine.extractSpikeFromPcm(
+                                        linear,
+                                        sampleRate,
+                                        localPeakIdx,
+                                        debugMeta = "and sr=$sampleRate"
+                                    )
                                     if (micRunning.get()) {
                                         AndroidHostBridge.runOnMain {
                                             activeMicOnSpike?.invoke(spike)
