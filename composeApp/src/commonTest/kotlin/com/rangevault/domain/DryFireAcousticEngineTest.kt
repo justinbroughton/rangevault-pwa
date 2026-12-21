@@ -443,4 +443,51 @@ class DryFireAcousticEngineTest {
         )
         assertFalse(bumpDecision.accepted, "Expected Android P365 rep-5 pre-shot bump rejected at 0.65, got $bumpDecision")
     }
+
+    @Test
+    fun quietStrikerModeAcceptsStrongCrispIphoneP365Clicks() {
+        val crispClicks = listOf(
+            Triple("IMG_0029", 0.50f, AcousticSpikeEvent(
+                peak = 0.113, crestFactor = 8.02, centroidHz = 10585.0, hiLoRatio = 5056.4,
+                pct10k = 0.46, pct12k = 0.39, abs10k = 1.17, abs12k = 1.07, dur20Ms = 6,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.352, tailEnergyMs = 0.207, earlyEnergy6Ms = 0.294
+            )),
+            Triple("IMG_0035", 0.47f, AcousticSpikeEvent(
+                peak = 0.063, crestFactor = 6.11, centroidHz = 9789.0, hiLoRatio = 17097.9,
+                pct10k = 0.38, pct12k = 0.28, abs10k = 0.91, abs12k = 0.78, dur20Ms = 11,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.272, tailEnergyMs = 0.195, earlyEnergy6Ms = 0.208
+            )),
+            Triple("IMG_0036", 0.47f, AcousticSpikeEvent(
+                peak = 0.088, crestFactor = 7.51, centroidHz = 9703.0, hiLoRatio = 14986.2,
+                pct10k = 0.35, pct12k = 0.30, abs10k = 0.86, abs12k = 0.79, dur20Ms = 7,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.296, tailEnergyMs = 0.189, earlyEnergy6Ms = 0.239
+            )),
+            Triple("IMG_0037", 0.73f, AcousticSpikeEvent(
+                peak = 0.087, crestFactor = 7.56, centroidHz = 10465.0, hiLoRatio = 36290.0,
+                pct10k = 0.45, pct12k = 0.38, abs10k = 1.04, abs12k = 0.96, dur20Ms = 7,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.289, tailEnergyMs = 0.187, earlyEnergy6Ms = 0.233
+            ))
+        )
+
+        for ((label, sens, spike) in crispClicks) {
+            val d = DryFireAcousticEngine.evaluateUniversal(
+                spike = spike,
+                sensitivity = sens,
+                clickClass = FirearmClickClass.QUIET_STRIKER
+            )
+            assertTrue(d.accepted, "Expected $label accepted in QUIET_STRIKER at $sens, got $d")
+        }
+
+        val img0037 = crispClicks.last().third
+        val stdDecision = DryFireAcousticEngine.evaluateUniversal(
+            spike = img0037,
+            sensitivity = 0.65f,
+            clickClass = FirearmClickClass.STANDARD
+        )
+        assertFalse(stdDecision.accepted, "Expected IMG_0037 rejected in STANDARD at 0.65, got $stdDecision")
+    }
 }

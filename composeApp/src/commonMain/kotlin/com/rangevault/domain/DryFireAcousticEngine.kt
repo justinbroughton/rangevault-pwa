@@ -413,7 +413,15 @@ object DryFireAcousticEngine {
             tailOverEarly >= 0.86 &&
             spike.dur20Ms >= 12
         val quietSpectralOk = quietSpectralFlat || quietSpectralNotch
-        val sustainedStriker = sustainedStrikerFlat || sustainedStrikerNotch
+        // Branch B3: Strong/crisp quiet-striker breaks (close or on-axis) where sharp initial snap
+        // lowers dur20Ms / tail ratios while absolute energy is 2.5-3x above any false sound
+        val strongStriker = clickClass == FirearmClickClass.QUIET_STRIKER &&
+            quietSpectralOk &&
+            spike.abs10k >= 0.65 * ampScale &&
+            spike.impulseEnergy20Ms >= 0.20 * ampScale &&
+            spike.tailEnergyMs >= 0.13 * ampScale &&
+            spike.dur20Ms <= 45
+        val sustainedStriker = sustainedStrikerFlat || sustainedStrikerNotch || strongStriker
         val accepted = loudSteel || sustainedStriker
         val reason = when {
             accepted -> SpikeRejectReason.NONE
