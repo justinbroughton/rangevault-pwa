@@ -199,9 +199,105 @@ class DryFireTimerPage(
         Thread.sleep(200)
     }
 
-    fun readAutoModeLabel(): String {
-        val el = waitTag(E2eTags.DRY_FIRE_MODE_AUTO_LABEL, timeoutSec = 6)
-        return el.text.orEmpty().ifBlank { el.getAttribute("label").orEmpty() }
+    private fun readElementLabel(el: org.openqa.selenium.WebElement): String {
+        val primary = runCatching { el.text }.getOrNull().orEmpty().trim()
+        if (primary.isNotBlank() && primary != "null") return primary
+        if (platform == TargetPlatform.IOS) {
+            val lbl = runCatching { el.getAttribute("label") }.getOrNull().orEmpty().trim()
+            if (lbl.isNotBlank() && lbl != "null") return lbl
+            val valAttr = runCatching { el.getAttribute("value") }.getOrNull().orEmpty().trim()
+            if (valAttr.isNotBlank() && valAttr != "null") return valAttr
+            return ""
+        }
+        val desc = runCatching { el.getAttribute("content-desc") }.getOrNull().orEmpty().trim()
+        if (desc.isNotBlank() && desc != "null") return desc
+        return runCatching {
+            el.findElements(org.openqa.selenium.By.xpath(".//android.widget.TextView"))
+                .mapNotNull { runCatching { it.text }.getOrNull()?.trim() }
+                .filter { it.isNotBlank() && it != "null" }
+                .joinToString(" ")
+        }.getOrDefault("")
+    }
+
+    fun readAutoModeLabel(): String =
+        readElementLabel(waitTag(E2eTags.DRY_FIRE_MODE_AUTO_LABEL, timeoutSec = 6))
+
+    fun readDiagnosticText(timeoutSec: Long = 5): String =
+        readElementLabel(waitTag(E2eTags.DRY_FIRE_DIAGNOSTIC_TEXT, timeoutSec = timeoutSec))
+
+    fun waitForDiagnosticContaining(substrings: List<String>, timeoutSec: Long = 6): String {
+        val deadline = System.currentTimeMillis() + (timeoutSec * 1000L)
+        var last = ""
+        while (System.currentTimeMillis() < deadline) {
+            if (isTagVisible(E2eTags.DRY_FIRE_DIAGNOSTIC_TEXT, timeoutSec = 1)) {
+                last = runCatching {
+                    readElementLabel(waitTag(E2eTags.DRY_FIRE_DIAGNOSTIC_TEXT, timeoutSec = 1))
+                }.getOrDefault("")
+                if (substrings.any { last.contains(it, ignoreCase = true) }) {
+                    return last
+                }
+            }
+            Thread.sleep(150)
+        }
+        return last
+    }
+
+    fun waitForRunning(timeoutSec: Long = 10): Boolean =
+        isTagVisible(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = timeoutSec)
+
+    fun readFirstRepChipText(timeoutSec: Long = 5): String =
+        readElementLabel(waitTag(E2eTags.dryFireRepChip(0), timeoutSec = timeoutSec))
+
+    fun enableDebugAudioReplay(androidPackage: String, iosBundleId: String) {
+        if (platform == TargetPlatform.ANDROID) {
+            val android = driver as? io.appium.java_client.android.AndroidDriver ?: return
+            val markerB64 = java.util.Base64.getEncoder().encode("1".toByteArray(Charsets.UTF_8))
+            android.pushFile(
+                "/sdcard/Android/data/$androidPackage/files/rv_debug_replay_mode",
+                markerB64
+            )
+            Thread.sleep(150)
+        }
+        // iOS enables replay mode via `-rvDebugAudioReplay` process argument in DriverFactory.
+    }
+
+    fun disableDebugAudioReplay(androidPackage: String) {
+        if (platform == TargetPlatform.ANDROID) {
+            val android = driver as? io.appium.java_client.android.AndroidDriver ?: return
+            runCatching {
+                val markerB64 = java.util.Base64.getEncoder().encode("1".toByteArray(Charsets.UTF_8))
+                android.pushFile(
+                    "/sdcard/Android/data/$androidPackage/files/rv_debug_replay_off",
+                    markerB64
+                )
+            }
+        }
+    }
+
+    fun injectAudioClip(
+        resourceName: String,
+        androidPackage: String,
+        iosBundleId: String,
+        onNextParBeep: Boolean = false
+    ) {
+        val stream = javaClass.classLoader.getResourceAsStream("dryfire_audio/$resourceName")
+            ?: error("Missing dryfire_audio/$resourceName in test resources")
+        val bytes = stream.use { it.readBytes() }
+        // Appium java-client pushFile(String, ByteArray) expects Base64-encoded bytes.
+        val b64Bytes = java.util.Base64.getEncoder().encode(bytes)
+        val targetName = if (onNextParBeep) "rv_debug_inject_par.pcm" else "rv_debug_inject.pcm"
+        when (platform) {
+            TargetPlatform.ANDROID -> {
+                val android = driver as? io.appium.java_client.android.AndroidDriver
+                    ?: error("Expected AndroidDriver for Android audio injection")
+                android.pushFile("/sdcard/Android/data/$androidPackage/files/$targetName", b64Bytes)
+            }
+            TargetPlatform.IOS -> {
+                val ios = driver as? IOSDriver
+                    ?: error("Expected IOSDriver for iOS audio injection")
+                ios.pushFile("@$iosBundleId:documents/$targetName", b64Bytes)
+            }
+        }
     }
 
     fun selectModeStandard() {

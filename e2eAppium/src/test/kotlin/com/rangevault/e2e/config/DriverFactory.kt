@@ -60,6 +60,7 @@ object DriverFactory {
             .amend("appium:wdaConnectionTimeout", 180_000)
             .amend("appium:wdaStartupRetries", 3)
             .amend("appium:wdaStartupRetryInterval", 10_000)
+            .amend("appium:processArguments", mapOf("args" to listOf("-rvDebugAudioReplay")))
 
         if (config.iosUdid.isNotBlank()) {
             options.setUdid(config.iosUdid)

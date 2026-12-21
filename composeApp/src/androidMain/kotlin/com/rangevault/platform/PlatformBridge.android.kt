@@ -37,6 +37,7 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.rangevault.domain.AcousticSpikeEvent
 import com.rangevault.domain.DryFireAcousticEngine
+import com.rangevault.domain.DryFireAudioChunkProcessor
 import com.rangevault.domain.DryFireTimerEngine
 import com.rangevault.domain.EntitlementSnapshot
 import com.rangevault.domain.PaywallPackage
@@ -459,7 +460,59 @@ actual object PlatformBridge {
     private var activeMicOnError: ((String) -> Unit)? = null
     @Volatile
     private var toneBlankingUntilMs: Long = 0L
+    @Volatile
+    private var activeMicProcessor: DryFireAudioChunkProcessor? = null
+    private val micProcessorLock = Any()
+    @Volatile
+    private var debugReplayMode: Boolean = false
+    @Volatile
+    private var debugOnParBeepCallback: (() -> Unit)? = null
     private var micThread: Thread? = null
+
+    internal fun setDebugReplayMode(enabled: Boolean) {
+        debugReplayMode = enabled
+    }
+
+    internal fun setDebugOnParBeep(callback: (() -> Unit)?) {
+        debugOnParBeepCallback = callback
+    }
+
+    internal fun injectDryFirePcmForDebug(pcm: ShortArray, sampleRate: Int, startOffsetMs: Int = 0) {
+        val sr = if (sampleRate > 0) sampleRate else 44100
+        val startSample = ((startOffsetMs.toLong() * sr) / 1000L).toInt().coerceIn(0, pcm.size)
+        val chunkSize = 512
+        val chunkMs = ((chunkSize * 1000L) / sr).coerceAtLeast(1L)
+        val chunk = ShortArray(chunkSize)
+        var offset = startSample
+        val fallbackProcessor by lazy {
+            DryFireAudioChunkProcessor(
+                sampleRate = sr,
+                startedAtMs = System.currentTimeMillis() - 1000L,
+                onLevel = { lvl -> AndroidHostBridge.runOnMain { activeMicOnLevel?.invoke(lvl) } },
+                onSpike = { spike ->
+                    if (micRunning.get()) {
+                        AndroidHostBridge.runOnMain { activeMicOnSpike?.invoke(spike) }
+                    }
+                }
+            )
+        }
+        while (offset < pcm.size) {
+            val count = minOf(chunkSize, pcm.size - offset)
+            System.arraycopy(pcm, offset, chunk, 0, count)
+            val now = System.currentTimeMillis()
+            val blankUntil = toneBlankingUntilMs
+            synchronized(micProcessorLock) {
+                val proc = activeMicProcessor ?: fallbackProcessor
+                proc.processChunk(chunk, count, now, blankUntil)
+            }
+            offset += count
+            try {
+                Thread.sleep(chunkMs)
+            } catch (_: InterruptedException) {
+                break
+            }
+        }
+    }
 
     private fun getOrBuildTonePcm(frequencyHz: Int, durationMs: Int, sampleRate: Int): ShortArray {
         val key = (frequencyHz.toLong() shl 32) or (durationMs.toLong() shl 16) or (sampleRate.toLong() and 0xFFFFL)
@@ -651,6 +704,13 @@ actual object PlatformBridge {
         if (previous != null) {
             AndroidHostBridge.runOnMain { previous.onStarted() }
         }
+        if (safeFreq < 2000) {
+            val cb = debugOnParBeepCallback
+            if (cb != null) {
+                debugOnParBeepCallback = null
+                cb()
+            }
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -666,6 +726,23 @@ actual object PlatformBridge {
         activeMicOnError = onError
         if (micRunning.get()) {
             // Update sensitivity & callbacks live without restarting AudioRecord
+            return
+        }
+        if (debugReplayMode) {
+            if (!micRunning.getAndSet(true)) {
+                synchronized(micProcessorLock) {
+                    activeMicProcessor = DryFireAudioChunkProcessor(
+                        sampleRate = 44100,
+                        startedAtMs = System.currentTimeMillis() - 1000L,
+                        onLevel = { lvl -> AndroidHostBridge.runOnMain { activeMicOnLevel?.invoke(lvl) } },
+                        onSpike = { spike ->
+                            if (micRunning.get()) {
+                                AndroidHostBridge.runOnMain { activeMicOnSpike?.invoke(spike) }
+                            }
+                        }
+                    )
+                }
+            }
             return
         }
         AndroidHostBridge.ensureMicrophonePermission(
@@ -718,138 +795,35 @@ actual object PlatformBridge {
 
                     val chunkSize = 512 // ~11.6 ms chunks at 44.1 kHz
                     val chunk = ShortArray(chunkSize)
-                    val ringSize = 8192
-                    val ring = FloatArray(ringSize)
-                    var ringPos = 0L
-                    val startedAt = System.currentTimeMillis()
-                    var lastSpikeEmitAt = 0L
-                    var lastLevelAt = 0L
-                    var displayPeak = 0f
-
-                    // Deferred tail capture so post-peak decay is included in the 512-sample FFT window
-                    var pendingSpike = false
-                    var pendingPeakAbsPos = 0L
-                    var pendingPeakVal = 0f
-                    var pendingChunksLeft = 0
-                    var pendingTotalChunks = 0
-
-                    // 4th-order (two cascaded 2nd-order sections) Butterworth 6.5 kHz high-pass filter so
-                    // 1350 Hz Par beep + 4050 Hz 3rd harmonic, 2400 Hz GO beep, room rumble, and holster thumps
-                    // are completely erased before crest gating and FFT.
-                    val hpfFc = 6500.0
-                    val hpfQ = 0.70710678
-                    val hpfW0 = 2.0 * PI * hpfFc / sampleRate.toDouble()
-                    val hpfCosW = cos(hpfW0)
-                    val hpfAlpha = sin(hpfW0) / (2.0 * hpfQ)
-                    val hpfA0 = 1.0 + hpfAlpha
-                    val hpfB0 = ((1.0 + hpfCosW) / 2.0) / hpfA0
-                    val hpfB1 = -(1.0 + hpfCosW) / hpfA0
-                    val hpfB2 = ((1.0 + hpfCosW) / 2.0) / hpfA0
-                    val hpfA1 = (-2.0 * hpfCosW) / hpfA0
-                    val hpfA2 = (1.0 - hpfAlpha) / hpfA0
-                    var hpf1X1 = 0.0
-                    var hpf1X2 = 0.0
-                    var hpf1Y1 = 0.0
-                    var hpf1Y2 = 0.0
-                    var hpf2X1 = 0.0
-                    var hpf2X2 = 0.0
-                    var hpf2Y1 = 0.0
-                    var hpf2Y2 = 0.0
+                    val processor = DryFireAudioChunkProcessor(
+                        sampleRate = sampleRate,
+                        startedAtMs = System.currentTimeMillis(),
+                        onLevel = { lvl ->
+                            AndroidHostBridge.runOnMain {
+                                activeMicOnLevel?.invoke(lvl)
+                            }
+                        },
+                        onSpike = { spike ->
+                            if (micRunning.get()) {
+                                AndroidHostBridge.runOnMain {
+                                    activeMicOnSpike?.invoke(spike)
+                                }
+                            }
+                        }
+                    )
+                    synchronized(micProcessorLock) {
+                        activeMicProcessor = processor
+                    }
 
                     try {
                         record.startRecording()
                         while (micRunning.get()) {
                             val read = record.read(chunk, 0, chunk.size)
                             if (read <= 0) continue
-
-                            var chunkPeak = 0f
-                            var chunkPeakRel = 0
-                            var sumSq = 0.0
-                            for (i in 0 until read) {
-                                val s = chunk[i] / 32768.0
-                                val stage1 = hpfB0 * s + hpfB1 * hpf1X1 + hpfB2 * hpf1X2 - hpfA1 * hpf1Y1 - hpfA2 * hpf1Y2
-                                hpf1X2 = hpf1X1
-                                hpf1X1 = s
-                                hpf1Y2 = hpf1Y1
-                                hpf1Y1 = stage1
-                                val hpDouble = hpfB0 * stage1 + hpfB1 * hpf2X1 + hpfB2 * hpf2X2 - hpfA1 * hpf2Y1 - hpfA2 * hpf2Y2
-                                hpf2X2 = hpf2X1
-                                hpf2X1 = stage1
-                                hpf2Y2 = hpf2Y1
-                                hpf2Y1 = hpDouble
-                                val hp = hpDouble.toFloat()
-                                val writeIdx = ((ringPos + i) % ringSize).toInt()
-                                ring[writeIdx] = hp
-                                val a = abs(hp)
-                                if (a > chunkPeak) {
-                                    chunkPeak = a
-                                    chunkPeakRel = i
-                                }
-                                sumSq += hpDouble * hpDouble
-                            }
-                            val chunkStartPos = ringPos
-                            ringPos += read
-
-                            val rms = sqrt(sumSq / read).toFloat().coerceAtLeast(1e-5f)
-                            val crestFactor = chunkPeak / rms
                             val now = System.currentTimeMillis()
-                            if (now < toneBlankingUntilMs) {
-                                pendingSpike = false
-                                continue
-                            }
-
-                            // Smooth 200ms peak-hold decay for meter visibility on short/distant UNPROCESSED clicks
-                            val rawLvl = (chunkPeak / 0.28f).coerceIn(0f, 1f)
-                            displayPeak = if (rawLvl >= displayPeak) rawLvl else max(rawLvl, displayPeak * 0.88f)
-
-                            if (pendingSpike) {
-                                pendingTotalChunks++
-                                if (chunkPeak > pendingPeakVal) {
-                                    pendingPeakVal = chunkPeak
-                                    pendingPeakAbsPos = chunkStartPos + chunkPeakRel
-                                    if (pendingTotalChunks < 6) {
-                                        pendingChunksLeft = maxOf(pendingChunksLeft, 3)
-                                    }
-                                }
-                                pendingChunksLeft--
-                                if (pendingChunksLeft <= 0) {
-                                    pendingSpike = false
-                                    val available = minOf(ringSize.toLong(), ringPos).toInt()
-                                    val linearStartPos = ringPos - available
-                                    val linear = FloatArray(available)
-                                    for (i in 0 until available) {
-                                        val idx = ((linearStartPos + i) % ringSize).toInt()
-                                        linear[i] = ring[idx]
-                                    }
-                                    val localPeakIdx = (pendingPeakAbsPos - linearStartPos).toInt().coerceIn(0, available - 1)
-                                    val spike = DryFireAcousticEngine.extractSpikeFromPcm(linear, sampleRate, localPeakIdx)
-                                    if (spike.crestFactor >= 2.8) {
-                                        lastSpikeEmitAt = now
-                                        if (micRunning.get()) {
-                                            AndroidHostBridge.runOnMain {
-                                                activeMicOnSpike?.invoke(spike)
-                                            }
-                                        }
-                                    }
-                                }
-                            } else if (now - startedAt > 200L &&
-                                now - lastSpikeEmitAt >= 105L &&
-                                chunkPeak >= 0.012f &&
-                                crestFactor >= 2.5f
-                            ) {
-                                pendingSpike = true
-                                pendingPeakVal = chunkPeak
-                                pendingPeakAbsPos = chunkStartPos + chunkPeakRel
-                                pendingChunksLeft = 3 // ~35ms post-peak tail covering [+5ms, +25ms]
-                                pendingTotalChunks = 0
-                            }
-
-                            if (now - lastLevelAt >= 40L) {
-                                lastLevelAt = now
-                                val lvl = displayPeak
-                                AndroidHostBridge.runOnMain {
-                                    activeMicOnLevel?.invoke(lvl)
-                                }
+                            val blankUntil = toneBlankingUntilMs
+                            synchronized(micProcessorLock) {
+                                processor.processChunk(chunk, read, now, blankUntil)
                             }
                         }
                     } catch (err: Exception) {
@@ -860,6 +834,9 @@ actual object PlatformBridge {
                         }
                     } finally {
                         micRunning.set(false)
+                        synchronized(micProcessorLock) {
+                            if (activeMicProcessor === processor) activeMicProcessor = null
+                        }
                         runCatching { record.stop() }
                         runCatching { record.release() }
                     }
@@ -876,6 +853,9 @@ actual object PlatformBridge {
     actual fun stopDryFireMicListener() {
         micRunning.set(false)
         micThread = null
+        synchronized(micProcessorLock) {
+            activeMicProcessor = null
+        }
     }
 
     actual fun setKeepScreenOn(enabled: Boolean) {

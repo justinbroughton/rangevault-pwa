@@ -1242,6 +1242,7 @@ fun DryFireTimerDialog(
                                 lastDiagnosticText?.let { diag ->
                                     Text(
                                         text = diag,
+                                        modifier = Modifier.testTag(TestTags.DRY_FIRE_DIAGNOSTIC_TEXT),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (lastDiagnosticAccepted == true) RangeColors.SyncEmerald else RangeColors.TacticalAmber

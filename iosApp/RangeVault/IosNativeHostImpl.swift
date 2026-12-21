@@ -65,13 +65,186 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
     private var micLastLevelAt: TimeInterval = 0
     private var micDisplayPeak: Float = 0.0
     private var toneBlankingUntil: TimeInterval = 0
-    private var micRing = [Float](repeating: 0.0, count: 16384)
-    private var micRingPos: Int = 0
-    private var micPendingSpike = false
-    private var micPendingPeakPos: Int = 0
-    private var micPendingStartPos: Int = 0
-    private var micPendingPeakVal: Float = 0.0
-    private var micLastEmitPos: Int = -100000
+    private var micProcessor: DryFireSwiftChunkProcessor?
+    private let micProcessorLock = NSLock()
+    #if DEBUG
+    private var debugReplayTimer: DispatchSourceTimer?
+    private let debugReplayQueue = DispatchQueue(label: "com.rangevault.dryfire.debugreplay", qos: .userInitiated)
+    private var debugArmedParSamples: [Float]?
+    private var debugArmedParSampleRate: Double = 44100.0
+    private var debugArmedParOffsetMs: Int = 150
+    private var debugReplayEnabled: Bool {
+        ProcessInfo.processInfo.arguments.contains("-rvDebugAudioReplay")
+    }
+    #endif
+
+    /// Stateful 4th-order 6.5 kHz Butterworth HPF + deferred-tail spike detector shared by live
+    /// AVAudioEngine microphone input and `#if DEBUG` Appium PCM replay.
+    private final class DryFireSwiftChunkProcessor {
+        let sampleRate: Double
+        private let ringSize = 16384
+        private var ring: [Float]
+        private var ringPos: Int = 0
+        private var pendingSpike = false
+        private var pendingPeakPos: Int = 0
+        private var pendingStartPos: Int = 0
+        private var pendingPeakVal: Float = 0.0
+        private var lastEmitPos: Int
+        private var displayPeak: Float = 0.0
+        private var lastLevelAt: TimeInterval = 0
+        private let subChunkSize = 512
+        private let postPeakSamplesNeeded: Int
+        private let maxPendingWindowSamples: Int
+        private let cooldownSamples: Int
+        private let warmupSamples: Int
+
+        private let hpfB0: Double
+        private let hpfB1: Double
+        private let hpfB2: Double
+        private let hpfA1: Double
+        private let hpfA2: Double
+        private var hpf1X1 = 0.0
+        private var hpf1X2 = 0.0
+        private var hpf1Y1 = 0.0
+        private var hpf1Y2 = 0.0
+        private var hpf2X1 = 0.0
+        private var hpf2X2 = 0.0
+        private var hpf2Y1 = 0.0
+        private var hpf2Y2 = 0.0
+
+        private let onLevel: (String) -> Void
+        private let onSpikeJson: (String) -> Void
+
+        init(sampleRate: Double, skipWarmup: Bool = false, onLevel: @escaping (String) -> Void, onSpikeJson: @escaping (String) -> Void) {
+            self.sampleRate = sampleRate
+            self.ring = [Float](repeating: 0.0, count: ringSize)
+            self.lastEmitPos = -Int(sampleRate)
+            self.postPeakSamplesNeeded = Int(sampleRate * 0.032)
+            self.maxPendingWindowSamples = Int(sampleRate * 0.070)
+            self.cooldownSamples = Int(sampleRate * 0.140)
+            self.warmupSamples = skipWarmup ? 0 : Int(sampleRate * 0.200)
+            self.onLevel = onLevel
+            self.onSpikeJson = onSpikeJson
+
+            let hpfFc = 6500.0
+            let hpfQ = 0.70710678
+            let hpfW0 = 2.0 * Double.pi * hpfFc / sampleRate
+            let hpfCosW = cos(hpfW0)
+            let hpfAlpha = sin(hpfW0) / (2.0 * hpfQ)
+            let hpfA0 = 1.0 + hpfAlpha
+            self.hpfB0 = ((1.0 + hpfCosW) / 2.0) / hpfA0
+            self.hpfB1 = -(1.0 + hpfCosW) / hpfA0
+            self.hpfB2 = ((1.0 + hpfCosW) / 2.0) / hpfA0
+            self.hpfA1 = (-2.0 * hpfCosW) / hpfA0
+            self.hpfA2 = (1.0 - hpfAlpha) / hpfA0
+        }
+
+        func processSamples(_ ch: UnsafePointer<Float>, count n: Int, now: TimeInterval, blankingUntil: TimeInterval) {
+            if n <= 0 { return }
+            if now < blankingUntil {
+                // Keep HPF state continuous across tone blanking so there is no filter pop when resuming
+                let blankStart = ringPos
+                for i in 0..<n {
+                    let s = Double(ch[i])
+                    let stage1 = hpfB0 * s + hpfB1 * hpf1X1 + hpfB2 * hpf1X2 - hpfA1 * hpf1Y1 - hpfA2 * hpf1Y2
+                    hpf1X2 = hpf1X1
+                    hpf1X1 = s
+                    hpf1Y2 = hpf1Y1
+                    hpf1Y1 = stage1
+                    let hpDouble = hpfB0 * stage1 + hpfB1 * hpf2X1 + hpfB2 * hpf2X2 - hpfA1 * hpf2Y1 - hpfA2 * hpf2Y2
+                    hpf2X2 = hpf2X1
+                    hpf2X1 = stage1
+                    hpf2Y2 = hpf2Y1
+                    hpf2Y1 = hpDouble
+                    ring[(blankStart + i) % ringSize] = Float(hpDouble)
+                }
+                ringPos += n
+                pendingSpike = false
+                return
+            }
+
+            var maxBufferPeak: Float = 0
+            var offset = 0
+            while offset < n {
+                let subLen = min(subChunkSize, n - offset)
+                let subStartPos = ringPos
+                var subPeak: Float = 0
+                var subPeakRel = 0
+                var subSumSq = 0.0
+                for i in 0..<subLen {
+                    let s = Double(ch[offset + i])
+                    let stage1 = hpfB0 * s + hpfB1 * hpf1X1 + hpfB2 * hpf1X2 - hpfA1 * hpf1Y1 - hpfA2 * hpf1Y2
+                    hpf1X2 = hpf1X1
+                    hpf1X1 = s
+                    hpf1Y2 = hpf1Y1
+                    hpf1Y1 = stage1
+                    let hpDouble = hpfB0 * stage1 + hpfB1 * hpf2X1 + hpfB2 * hpf2X2 - hpfA1 * hpf2Y1 - hpfA2 * hpf2Y2
+                    hpf2X2 = hpf2X1
+                    hpf2X1 = stage1
+                    hpf2Y2 = hpf2Y1
+                    hpf2Y1 = hpDouble
+                    let hp = Float(hpDouble)
+                    ring[(subStartPos + i) % ringSize] = hp
+                    let a = abs(hp)
+                    if a > subPeak {
+                        subPeak = a
+                        subPeakRel = i
+                    }
+                    subSumSq += hpDouble * hpDouble
+                }
+                ringPos += subLen
+                offset += subLen
+
+                if subPeak > maxBufferPeak {
+                    maxBufferPeak = subPeak
+                }
+                let subRms = max(1e-5, Float(sqrt(subSumSq / Double(subLen))))
+                let subCrest = subPeak / subRms
+
+                if pendingSpike {
+                    if subPeak > pendingPeakVal && (subStartPos - pendingStartPos) < maxPendingWindowSamples {
+                        pendingPeakVal = subPeak
+                        pendingPeakPos = subStartPos + subPeakRel
+                    }
+                    if (ringPos - pendingPeakPos) >= postPeakSamplesNeeded {
+                        pendingSpike = false
+                        lastEmitPos = ringPos
+                        let available = min(ringSize, ringPos)
+                        let linearStart = ringPos - available
+                        var linear = [Float](repeating: 0.0, count: available)
+                        for i in 0..<available {
+                            linear[i] = ring[(linearStart + i) % ringSize]
+                        }
+                        let localPeakIdx = max(0, min(available - 1, pendingPeakPos - linearStart))
+                        if let payload = IosNativeHostImpl.extractAcousticSpikeJson(
+                            samples: linear,
+                            sampleRate: sampleRate,
+                            peakIndex: localPeakIdx
+                        ) {
+                            onSpikeJson(payload)
+                        }
+                    }
+                } else if subLen >= 128 &&
+                    ringPos > warmupSamples &&
+                    (ringPos - lastEmitPos) >= cooldownSamples &&
+                    subPeak >= 0.012 &&
+                    subCrest >= 2.5 {
+                    pendingSpike = true
+                    pendingPeakVal = subPeak
+                    pendingPeakPos = subStartPos + subPeakRel
+                    pendingStartPos = subStartPos
+                }
+            }
+
+            let rawLvl = max(0.0, min(1.0, maxBufferPeak / 0.28))
+            displayPeak = rawLvl >= displayPeak ? rawLvl : max(rawLvl, displayPeak * 0.88)
+
+            if (now - lastLevelAt) >= 0.04 {
+                lastLevelAt = now
+                onLevel(String(format: "%.3f", displayPeak))
+            }
+        }
+    }
 
     private var pendingOpenSessionId: String?
     private var pendingOpenSessionListener: ((String) -> Void)?
@@ -88,6 +261,11 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             }
         }
         networkMonitor.start(queue: networkQueue)
+        #if DEBUG
+        if debugReplayEnabled {
+            startDebugAudioReplayWatcher()
+        }
+        #endif
     }
 
     // MARK: - Firebase Configuration & Connectivity
@@ -778,6 +956,16 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         if safeFreq >= 2000 {
             toneBlankingUntil = max(toneBlankingUntil, ProcessInfo.processInfo.systemUptime + safeDurSec + 0.10)
         }
+        #if DEBUG
+        if safeFreq < 2000, let armed = debugArmedParSamples {
+            let sr = debugArmedParSampleRate
+            let offsetMs = debugArmedParOffsetMs
+            debugArmedParSamples = nil
+            debugReplayQueue.asyncAfter(deadline: .now() + 0.015) { [weak self] in
+                self?.replayDebugSamples(armed, sampleRate: sr, startOffsetMs: offsetMs)
+            }
+        }
+        #endif
         audioQueue.async {
             guard let (_, player, format) = self.ensureToneEngineReady(needsMic: self.micRunning),
                   let buffer = self.cachedToneBuffer(frequencyHz: safeFreq, durationMs: safeDurMs, format: format) else {
@@ -1006,6 +1194,27 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         if micRunning {
             return
         }
+        #if DEBUG
+        if debugReplayEnabled {
+            micRunning = true
+            let processor = DryFireSwiftChunkProcessor(
+                sampleRate: 44100.0,
+                skipWarmup: true,
+                onLevel: { [weak self] lvlStr in
+                    guard let self, self.micRunning else { return }
+                    DispatchQueue.main.async { self.micOnLevel?(lvlStr) }
+                },
+                onSpikeJson: { [weak self] payload in
+                    guard let self, self.micRunning else { return }
+                    DispatchQueue.main.async { self.micOnSpikeJson?(payload) }
+                }
+            )
+            micProcessorLock.lock()
+            micProcessor = processor
+            micProcessorLock.unlock()
+            return
+        }
+        #endif
         let session = AVAudioSession.sharedInstance()
         session.requestRecordPermission { [weak self] granted in
             guard let self else { return }
@@ -1028,164 +1237,33 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                     return
                 }
 
-                let ringSize = self.micRing.count
                 let hwSampleRate = format.sampleRate
                 self.micRunning = true
-                self.micRing = [Float](repeating: 0.0, count: ringSize)
-                self.micRingPos = 0
-                self.micPendingSpike = false
-                self.micPendingPeakPos = 0
-                self.micPendingStartPos = 0
-                self.micPendingPeakVal = 0.0
-                self.micLastEmitPos = -Int(hwSampleRate)
-                self.micDisplayPeak = 0.0
-                let nowStart = ProcessInfo.processInfo.systemUptime
-                self.micStartedAt = nowStart
-                self.micLastTriggerAt = 0
-                self.micLastLevelAt = 0
-                let subChunkSize = 512
-                let postPeakSamplesNeeded = Int(hwSampleRate * 0.032)
-                let maxPendingWindowSamples = Int(hwSampleRate * 0.070)
-                let cooldownSamples = Int(hwSampleRate * 0.140)
-                let warmupSamples = Int(hwSampleRate * 0.200)
-
-                // 4th-order (two cascaded 2nd-order sections) Butterworth 6.5 kHz high-pass filter
-                let hpfFc = 6500.0
-                let hpfQ = 0.70710678
-                let hpfW0 = 2.0 * Double.pi * hpfFc / hwSampleRate
-                let hpfCosW = cos(hpfW0)
-                let hpfAlpha = sin(hpfW0) / (2.0 * hpfQ)
-                let hpfA0 = 1.0 + hpfAlpha
-                let hpfB0 = ((1.0 + hpfCosW) / 2.0) / hpfA0
-                let hpfB1 = -(1.0 + hpfCosW) / hpfA0
-                let hpfB2 = ((1.0 + hpfCosW) / 2.0) / hpfA0
-                let hpfA1 = (-2.0 * hpfCosW) / hpfA0
-                let hpfA2 = (1.0 - hpfAlpha) / hpfA0
-                var hpf1X1 = 0.0
-                var hpf1X2 = 0.0
-                var hpf1Y1 = 0.0
-                var hpf1Y2 = 0.0
-                var hpf2X1 = 0.0
-                var hpf2X2 = 0.0
-                var hpf2Y1 = 0.0
-                var hpf2Y2 = 0.0
+                let processor = DryFireSwiftChunkProcessor(
+                    sampleRate: hwSampleRate,
+                    skipWarmup: false,
+                    onLevel: { [weak self] lvlStr in
+                        guard let self, self.micRunning else { return }
+                        DispatchQueue.main.async { self.micOnLevel?(lvlStr) }
+                    },
+                    onSpikeJson: { [weak self] payload in
+                        guard let self, self.micRunning else { return }
+                        DispatchQueue.main.async { self.micOnSpikeJson?(payload) }
+                    }
+                )
+                self.micProcessorLock.lock()
+                self.micProcessor = processor
+                self.micProcessorLock.unlock()
 
                 input.installTap(onBus: 0, bufferSize: 512, format: format) { [weak self] buffer, _ in
                     guard let self, self.micRunning, let ch = buffer.floatChannelData?[0] else { return }
                     let n = Int(buffer.frameLength)
                     if n <= 0 { return }
-
                     let now = ProcessInfo.processInfo.systemUptime
-                    if now < self.toneBlankingUntil {
-                        // Keep HPF state continuous across tone blanking so there is no filter pop when resuming
-                        let blankStart = self.micRingPos
-                        for i in 0..<n {
-                            let s = Double(ch[i])
-                            let stage1 = hpfB0 * s + hpfB1 * hpf1X1 + hpfB2 * hpf1X2 - hpfA1 * hpf1Y1 - hpfA2 * hpf1Y2
-                            hpf1X2 = hpf1X1
-                            hpf1X1 = s
-                            hpf1Y2 = hpf1Y1
-                            hpf1Y1 = stage1
-                            let hpDouble = hpfB0 * stage1 + hpfB1 * hpf2X1 + hpfB2 * hpf2X2 - hpfA1 * hpf2Y1 - hpfA2 * hpf2Y2
-                            hpf2X2 = hpf2X1
-                            hpf2X1 = stage1
-                            hpf2Y2 = hpf2Y1
-                            hpf2Y1 = hpDouble
-                            self.micRing[(blankStart + i) % ringSize] = Float(hpDouble)
-                        }
-                        self.micRingPos += n
-                        self.micPendingSpike = false
-                        return
-                    }
-
-                    // Slice arbitrary iOS CoreAudio tap buffers (~4800 samples / 100ms) into exact 512-sample
-                    // sub-chunks (~10.7ms) matching Android's AudioRecord cadence and preventing ring wraparound.
-                    var maxBufferPeak: Float = 0
-                    var offset = 0
-                    while offset < n {
-                        let subLen = min(subChunkSize, n - offset)
-                        let subStartPos = self.micRingPos
-                        var subPeak: Float = 0
-                        var subPeakRel = 0
-                        var subSumSq = 0.0
-                        for i in 0..<subLen {
-                            let s = Double(ch[offset + i])
-                            let stage1 = hpfB0 * s + hpfB1 * hpf1X1 + hpfB2 * hpf1X2 - hpfA1 * hpf1Y1 - hpfA2 * hpf1Y2
-                            hpf1X2 = hpf1X1
-                            hpf1X1 = s
-                            hpf1Y2 = hpf1Y1
-                            hpf1Y1 = stage1
-                            let hpDouble = hpfB0 * stage1 + hpfB1 * hpf2X1 + hpfB2 * hpf2X2 - hpfA1 * hpf2Y1 - hpfA2 * hpf2Y2
-                            hpf2X2 = hpf2X1
-                            hpf2X1 = stage1
-                            hpf2Y2 = hpf2Y1
-                            hpf2Y1 = hpDouble
-                            let hp = Float(hpDouble)
-                            self.micRing[(subStartPos + i) % ringSize] = hp
-                            let a = abs(hp)
-                            if a > subPeak {
-                                subPeak = a
-                                subPeakRel = i
-                            }
-                            subSumSq += hpDouble * hpDouble
-                        }
-                        self.micRingPos += subLen
-                        offset += subLen
-
-                        if subPeak > maxBufferPeak {
-                            maxBufferPeak = subPeak
-                        }
-                        let subRms = max(1e-5, Float(sqrt(subSumSq / Double(subLen))))
-                        let subCrest = subPeak / subRms
-
-                        if self.micPendingSpike {
-                            if subPeak > self.micPendingPeakVal && (subStartPos - self.micPendingStartPos) < maxPendingWindowSamples {
-                                self.micPendingPeakVal = subPeak
-                                self.micPendingPeakPos = subStartPos + subPeakRel
-                            }
-                            if (self.micRingPos - self.micPendingPeakPos) >= postPeakSamplesNeeded {
-                                self.micPendingSpike = false
-                                self.micLastEmitPos = self.micRingPos
-                                let available = min(ringSize, self.micRingPos)
-                                let linearStart = self.micRingPos - available
-                                var linear = [Float](repeating: 0.0, count: available)
-                                for i in 0..<available {
-                                    linear[i] = self.micRing[(linearStart + i) % ringSize]
-                                }
-                                let localPeakIdx = max(0, min(available - 1, self.micPendingPeakPos - linearStart))
-                                if let payload = Self.extractAcousticSpikeJson(
-                                    samples: linear,
-                                    sampleRate: hwSampleRate,
-                                    peakIndex: localPeakIdx
-                                ), self.micRunning {
-                                    DispatchQueue.main.async {
-                                        self.micOnSpikeJson?(payload)
-                                    }
-                                }
-                            }
-                        } else if subLen >= 128 &&
-                            self.micRingPos > warmupSamples &&
-                            (self.micRingPos - self.micLastEmitPos) >= cooldownSamples &&
-                            subPeak >= 0.012 &&
-                            subCrest >= 2.5 {
-                            self.micPendingSpike = true
-                            self.micPendingPeakVal = subPeak
-                            self.micPendingPeakPos = subStartPos + subPeakRel
-                            self.micPendingStartPos = subStartPos
-                        }
-                    }
-
-                    // Smooth 200ms peak-hold decay for short clicks
-                    let rawLvl = max(0.0, min(1.0, maxBufferPeak / 0.28))
-                    self.micDisplayPeak = rawLvl >= self.micDisplayPeak ? rawLvl : max(rawLvl, self.micDisplayPeak * 0.88)
-
-                    if (now - self.micLastLevelAt) >= 0.04 {
-                        self.micLastLevelAt = now
-                        let lvlStr = String(format: "%.3f", self.micDisplayPeak)
-                        DispatchQueue.main.async {
-                            self.micOnLevel?(lvlStr)
-                        }
-                    }
+                    let blankUntil = self.toneBlankingUntil
+                    self.micProcessorLock.lock()
+                    self.micProcessor?.processSamples(ch, count: n, now: now, blankingUntil: blankUntil)
+                    self.micProcessorLock.unlock()
                 }
 
                 do {
@@ -1209,6 +1287,12 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
     func stopDryFireMicListener() {
         micDesired = false
         micRunning = false
+        micProcessorLock.lock()
+        micProcessor = nil
+        micProcessorLock.unlock()
+        #if DEBUG
+        debugArmedParSamples = nil
+        #endif
         audioQueue.async {
             self.stopMicEngineLocked()
             if self.toneEngine == nil && self.dryFireSessionActive {
@@ -1218,6 +1302,67 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             }
         }
     }
+
+    #if DEBUG
+    private func startDebugAudioReplayWatcher() {
+        guard let docsUrl = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let immediateUrl = docsUrl.appendingPathComponent("rv_debug_inject.pcm")
+        let parUrl = docsUrl.appendingPathComponent("rv_debug_inject_par.pcm")
+        let timer = DispatchSource.makeTimerSource(queue: debugReplayQueue)
+        timer.schedule(deadline: .now() + 0.05, repeating: 0.025)
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            let fm = FileManager.default
+            if fm.fileExists(atPath: parUrl.path), let samples = Self.readDebugPcm16(url: parUrl) {
+                try? fm.removeItem(at: parUrl)
+                self.debugArmedParSamples = samples
+                self.debugArmedParSampleRate = 44100.0
+                self.debugArmedParOffsetMs = 150
+            }
+            if fm.fileExists(atPath: immediateUrl.path), let samples = Self.readDebugPcm16(url: immediateUrl) {
+                try? fm.removeItem(at: immediateUrl)
+                self.replayDebugSamples(samples, sampleRate: 44100.0, startOffsetMs: 0)
+            }
+        }
+        debugReplayTimer = timer
+        timer.resume()
+    }
+
+    private static func readDebugPcm16(url: URL) -> [Float]? {
+        guard let data = try? Data(contentsOf: url), data.count >= 1024 else { return nil }
+        let count = data.count / 2
+        var samples = [Float](repeating: 0.0, count: count)
+        data.withUnsafeBytes { raw in
+            let ptr = raw.bindMemory(to: Int16.self)
+            for i in 0..<count {
+                samples[i] = Float(Int16(littleEndian: ptr[i])) / 32768.0
+            }
+        }
+        return samples
+    }
+
+    private func replayDebugSamples(_ samples: [Float], sampleRate: Double, startOffsetMs: Int) {
+        let startIdx = max(0, min(samples.count, Int(sampleRate * Double(startOffsetMs) / 1000.0)))
+        let chunkSize = 512
+        let chunkDelaySec = Double(chunkSize) / max(8000.0, sampleRate)
+        var offset = startIdx
+        while offset < samples.count {
+            let count = min(chunkSize, samples.count - offset)
+            let now = ProcessInfo.processInfo.systemUptime
+            let blankUntil = toneBlankingUntil
+            micProcessorLock.lock()
+            let proc = micProcessor
+            samples.withUnsafeBufferPointer { buf in
+                if let base = buf.baseAddress {
+                    proc?.processSamples(base.advanced(by: offset), count: count, now: now, blankingUntil: blankUntil)
+                }
+            }
+            micProcessorLock.unlock()
+            offset += count
+            Thread.sleep(forTimeInterval: chunkDelaySec)
+        }
+    }
+    #endif
 
     func updateKeepScreenOn(enabled: Bool) {
         DispatchQueue.main.async {
