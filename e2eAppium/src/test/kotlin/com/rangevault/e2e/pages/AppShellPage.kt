@@ -55,42 +55,52 @@ class AppShellPage(
     }
     fun tapDetailClose() = tapTag(E2eTags.SESSION_DETAIL_CLOSE_BTN)
 
+    private fun readElementTextFast(el: org.openqa.selenium.WebElement): String {
+        runCatching { el.text }.getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
+        runCatching { el.getAttribute("label") }.getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
+        return runCatching { el.getAttribute("value") }.getOrNull().orEmpty()
+    }
+
     fun waitSnackbarMessage(timeoutSec: Long = 5): String {
         val deadline = System.currentTimeMillis() + (timeoutSec * 1000L)
-        val locators = listOf(
-            byTag(E2eTags.SNACKBAR_MESSAGE),
+        val tagLoc = byTag(E2eTags.SNACKBAR_MESSAGE)
+        val fallbacks = listOf(
             byTextContains("dry fire time"),
             byTextContains("tiro en seco")
         )
         while (System.currentTimeMillis() < deadline) {
-            for (loc in locators) {
-                val el = runCatching { driver.findElements(loc).firstOrNull { it.isDisplayed } }.getOrNull()
+            val tagEl = runCatching { driver.findElements(tagLoc).firstOrNull() }.getOrNull()
+            if (tagEl != null) {
+                val txt = readElementTextFast(tagEl)
+                if (txt.isNotBlank()) return txt
+            }
+            for (loc in fallbacks) {
+                val el = runCatching { driver.findElements(loc).firstOrNull() }.getOrNull()
                 if (el != null) {
-                    val txt = listOfNotNull(
-                        runCatching { el.text }.getOrNull(),
-                        runCatching { el.getAttribute("label") }.getOrNull(),
-                        runCatching { el.getAttribute("value") }.getOrNull()
-                    ).firstOrNull { it.isNotBlank() }.orEmpty()
+                    val txt = readElementTextFast(el)
                     if (txt.isNotBlank()) return txt
                 }
             }
-            Thread.sleep(120)
+            Thread.sleep(100)
         }
         return waitVisible(byTextContains("dry fire time"), timeoutSec = 2).text.orEmpty()
     }
 
     fun tapSnackbarAction(timeoutSec: Long = 4) {
         val deadline = System.currentTimeMillis() + (timeoutSec * 1000L)
-        val locators = listOf(
-            byTag(E2eTags.SNACKBAR_ACTION_BTN),
+        val tagLoc = byTag(E2eTags.SNACKBAR_ACTION_BTN)
+        val fallbacks = listOf(
             byExactText("Undo"),
             byExactText("Deshacer")
         )
         while (System.currentTimeMillis() < deadline) {
-            for (loc in locators) {
+            val tagEl = runCatching { driver.findElements(tagLoc).firstOrNull() }.getOrNull()
+            if (tagEl != null && runCatching { tagEl.click(); true }.getOrDefault(false)) {
+                return
+            }
+            for (loc in fallbacks) {
                 val el = runCatching { driver.findElements(loc).firstOrNull { it.isDisplayed } }.getOrNull()
-                if (el != null) {
-                    el.click()
+                if (el != null && runCatching { el.click(); true }.getOrDefault(false)) {
                     return
                 }
             }

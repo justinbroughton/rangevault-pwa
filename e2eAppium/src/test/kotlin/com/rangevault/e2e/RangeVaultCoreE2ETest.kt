@@ -380,6 +380,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             "Expected dry-fire time toast to mention 1 minute, got: '$snackMsg'"
         )
         shellPage.tapSnackbarAction(timeoutSec = 3)
+        Thread.sleep(300)
 
         // Verify Undo reverted duration back from 11 -> 10 while keeping the attached drill
         sessionLoggerPage.waitOpen()
