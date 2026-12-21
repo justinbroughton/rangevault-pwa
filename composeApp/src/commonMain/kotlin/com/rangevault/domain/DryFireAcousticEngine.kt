@@ -344,8 +344,8 @@ object DryFireAcousticEngine {
                 dur20Ms = spike.dur20Ms
             )
         }
-        // Lowered from 0.30 -> 0.25 so iPhone bottom-port 10-12 kHz notch passes to Quiet Striker Branch B2
-        if (spike.pct10k < 0.25 || spike.pct12k < 0.12) {
+        // Lowered from 0.25 -> 0.23 so iPhone bottom-port 10-12 kHz notch passes to Quiet Striker Branch B2
+        if (spike.pct10k < 0.23 || spike.pct12k < 0.12) {
             return SpikeDecision(
                 accepted = false,
                 reason = SpikeRejectReason.SPECTRAL_MISMATCH,
@@ -355,11 +355,11 @@ object DryFireAcousticEngine {
             )
         }
         val sens = sensitivity.coerceIn(0f, 1f).toDouble()
-        // Default 0.65 -> 1.00x (exact Pixel 9 calibration); 1.00 -> 0.45x (+7 dB); 0.00 -> 1.80x (-5 dB)
+        // Default 0.65 -> 1.00x (exact Pixel 9 calibration); 1.00 -> 0.45x (+7 dB); 0.00 -> 1.45x (-3.2 dB)
         val ampScale = if (sens >= 0.65) {
             1.0 - ((sens - 0.65) / 0.35) * 0.55
         } else {
-            1.0 + ((0.65 - sens) / 0.65) * 0.80
+            1.0 + ((0.65 - sens) / 0.65) * 0.45
         }
         // Synthetic unit-test vectors without PCM ring-down energy
         if (spike.impulseEnergy20Ms <= 0.0) {
@@ -402,7 +402,7 @@ object DryFireAcousticEngine {
             tailOverEarly >= 0.96 &&
             spike.dur20Ms >= 14
         // Branch B2: Notched bottom-port mics (iPhone Measurement mode: 10-12 kHz dip with strong >=12 kHz steel ring)
-        val quietSpectralNotch = spike.centroidHz >= 8900.0 && spike.pct10k >= 0.26 && spike.pct12k >= 0.20
+        val quietSpectralNotch = spike.centroidHz >= 8750.0 && spike.pct10k >= 0.24 && spike.pct12k >= 0.20
         val sustainedStrikerNotch = clickClass == FirearmClickClass.QUIET_STRIKER &&
             quietSpectralNotch &&
             spike.peak >= 0.018 * ampScale &&

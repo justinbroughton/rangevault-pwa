@@ -490,4 +490,54 @@ class DryFireAcousticEngineTest {
         )
         assertFalse(stdDecision.accepted, "Expected IMG_0037 rejected in STANDARD at 0.65, got $stdDecision")
     }
+
+    @Test
+    fun quietStrikerModeAcceptsLowCentroidIphoneP365ClicksAndStaccatoRespectsLowSensitivity() {
+        val lowCentroidP365 = listOf(
+            "IMG_0038" to AcousticSpikeEvent(
+                peak = 0.024, crestFactor = 4.34, centroidHz = 8812.0, hiLoRatio = 19014.7,
+                pct10k = 0.25, pct12k = 0.21, abs10k = 0.52, abs12k = 0.46, dur20Ms = 29,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.148, tailEnergyMs = 0.120, earlyEnergy6Ms = 0.098
+            ),
+            "IMG_0039" to AcousticSpikeEvent(
+                peak = 0.025, crestFactor = 4.11, centroidHz = 8853.0, hiLoRatio = 23891.6,
+                pct10k = 0.25, pct12k = 0.21, abs10k = 0.51, abs12k = 0.45, dur20Ms = 26,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.158, tailEnergyMs = 0.122, earlyEnergy6Ms = 0.106
+            )
+        )
+        for ((label, spike) in lowCentroidP365) {
+            for (sens in listOf(0.40f, 0.65f)) {
+                val d = DryFireAcousticEngine.evaluateUniversal(
+                    spike = spike,
+                    sensitivity = sens,
+                    clickClass = FirearmClickClass.QUIET_STRIKER
+                )
+                assertTrue(d.accepted, "Expected $label accepted in QUIET_STRIKER at $sens, got $d")
+            }
+        }
+
+        val staccatoImg0040 = AcousticSpikeEvent(
+            peak = 0.090, crestFactor = 4.38, centroidHz = 10383.0, hiLoRatio = 217129.8,
+            pct10k = 0.40, pct12k = 0.35, abs10k = 2.40, abs12k = 2.25, dur20Ms = 19,
+            bandSpectrum = List(16) { 0.0 },
+            impulseEnergy20Ms = 0.541, tailEnergyMs = 0.331, earlyEnergy6Ms = 0.425
+        )
+        assertTrue(
+            DryFireAcousticEngine.evaluateUniversal(
+                spike = staccatoImg0040,
+                sensitivity = 0.65f,
+                clickClass = FirearmClickClass.STANDARD
+            ).accepted,
+            "Expected IMG_0040 Staccato accepted in STANDARD at 0.65"
+        )
+        val staccatoLowSens = DryFireAcousticEngine.evaluateUniversal(
+            spike = staccatoImg0040,
+            sensitivity = 0.42f,
+            clickClass = FirearmClickClass.STANDARD
+        )
+        assertFalse(staccatoLowSens.accepted, "Expected IMG_0040 Staccato rejected at 0.42, got $staccatoLowSens")
+        assertEquals(SpikeRejectReason.TOO_QUIET, staccatoLowSens.reason)
+    }
 }
