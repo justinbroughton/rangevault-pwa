@@ -50,6 +50,7 @@ import com.revenuecat.purchases.PackageType
 import com.revenuecat.purchases.PurchaseParams
 import com.revenuecat.purchases.Purchases
 import com.revenuecat.purchases.PurchasesConfiguration
+import com.revenuecat.purchases.getCustomerInfoWith
 import com.revenuecat.purchases.getOfferingsWith
 import com.revenuecat.purchases.interfaces.UpdatedCustomerInfoListener
 import com.revenuecat.purchases.logInWith
@@ -1108,34 +1109,56 @@ actual object PlatformBridge {
 
     actual fun syncBillingUser(userId: String?, onEntitlementChanged: (EntitlementSnapshot) -> Unit) {
         rcEntitlementCallback = onEntitlementChanged
-        if (!ensureRevenueCatConfigured()) {
-            AndroidHostBridge.runOnMain { onEntitlementChanged(EntitlementSnapshot()) }
-            return
-        }
         val cleanUid = userId?.trim()?.takeIf { it.isNotEmpty() }
-        if (cleanUid == null) {
-            rcLastUserId = null
-            if (!Purchases.sharedInstance.isAnonymous) {
-                Purchases.sharedInstance.logOutWith(
+        // Always defer onto a subsequent main-looper tick so startup composition/splash never blocks
+        // on RevenueCat configure() or IdentityManager/PurchasesOrchestrator locks.
+        AndroidHostBridge.postToMain {
+            val wasConfigured = rcConfigured
+            if (!ensureRevenueCatConfigured()) {
+                AndroidHostBridge.runOnMain { onEntitlementChanged(EntitlementSnapshot()) }
+                return@postToMain
+            }
+            if (cleanUid == null) {
+                rcLastUserId = null
+                if (!Purchases.sharedInstance.isAnonymous) {
+                    val delayMs = if (wasConfigured) 0L else 500L
+                    AndroidHostBridge.runOnMainDelayed(delayMs) {
+                        if (rcLastUserId != null) return@runOnMainDelayed
+                        if (!Purchases.sharedInstance.isAnonymous) {
+                            Purchases.sharedInstance.logOutWith(
+                                onError = { AndroidHostBridge.runOnMain { onEntitlementChanged(EntitlementSnapshot()) } },
+                                onSuccess = { info ->
+                                    AndroidHostBridge.runOnMain { onEntitlementChanged(mapCustomerInfoToSnapshot(info)) }
+                                }
+                            )
+                        } else {
+                            AndroidHostBridge.runOnMain { onEntitlementChanged(EntitlementSnapshot()) }
+                        }
+                    }
+                } else {
+                    AndroidHostBridge.runOnMain { onEntitlementChanged(EntitlementSnapshot()) }
+                }
+                return@postToMain
+            }
+            if (rcLastUserId == cleanUid) return@postToMain
+            rcLastUserId = cleanUid
+            if (Purchases.sharedInstance.appUserID == cleanUid) {
+                Purchases.sharedInstance.getCustomerInfoWith(
                     onError = { AndroidHostBridge.runOnMain { onEntitlementChanged(EntitlementSnapshot()) } },
                     onSuccess = { info ->
                         AndroidHostBridge.runOnMain { onEntitlementChanged(mapCustomerInfoToSnapshot(info)) }
                     }
                 )
             } else {
-                AndroidHostBridge.runOnMain { onEntitlementChanged(EntitlementSnapshot()) }
+                Purchases.sharedInstance.logInWith(
+                    appUserID = cleanUid,
+                    onError = { AndroidHostBridge.runOnMain { onEntitlementChanged(EntitlementSnapshot()) } },
+                    onSuccess = { info, _ ->
+                        AndroidHostBridge.runOnMain { onEntitlementChanged(mapCustomerInfoToSnapshot(info)) }
+                    }
+                )
             }
-            return
         }
-        if (rcLastUserId == cleanUid) return
-        rcLastUserId = cleanUid
-        Purchases.sharedInstance.logInWith(
-            appUserID = cleanUid,
-            onError = { AndroidHostBridge.runOnMain { onEntitlementChanged(EntitlementSnapshot()) } },
-            onSuccess = { info, _ ->
-                AndroidHostBridge.runOnMain { onEntitlementChanged(mapCustomerInfoToSnapshot(info)) }
-            }
-        )
     }
 
     actual fun fetchPaywallPackages(

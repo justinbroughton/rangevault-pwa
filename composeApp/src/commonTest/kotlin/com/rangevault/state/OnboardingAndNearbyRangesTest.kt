@@ -4,6 +4,7 @@ import com.rangevault.data.DemoRangeRepository
 import com.rangevault.domain.DeveloperAccess
 import com.rangevault.model.Firearm
 import com.rangevault.model.RangeLocation
+import com.rangevault.model.UserProfile
 import com.rangevault.platform.PlatformBridge
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -127,5 +128,20 @@ class OnboardingAndNearbyRangesTest {
         assertEquals(initialCount + 2, vm.uiState.value.shootingRanges.size)
         assertFalse(vm.uiState.value.nearbyRangesVisible)
         assertTrue(vm.uiState.value.nearbyRangesDismissed)
+    }
+
+    @Test
+    fun billingSyncSkipsColdStartNullAndSyncsSignInAndSignOut() {
+        val demoUser = UserProfile(uid = "demo-user", displayName = "Demo", isDemoMode = true)
+        val liveUser1 = UserProfile(uid = "u1", displayName = "User 1", isDemoMode = false)
+        val liveUser2 = UserProfile(uid = "u2", displayName = "User 2", isDemoMode = false)
+
+        assertEquals(false to null, resolveBillingUidToSync(null, null))
+        assertEquals(false to null, resolveBillingUidToSync(null, demoUser))
+        assertEquals(true to "u1", resolveBillingUidToSync(null, liveUser1))
+        assertEquals(false to "u1", resolveBillingUidToSync("u1", liveUser1))
+        assertEquals(true to null, resolveBillingUidToSync("u1", null))
+        assertEquals(true to null, resolveBillingUidToSync("u1", demoUser))
+        assertEquals(true to "u2", resolveBillingUidToSync("u1", liveUser2))
     }
 }

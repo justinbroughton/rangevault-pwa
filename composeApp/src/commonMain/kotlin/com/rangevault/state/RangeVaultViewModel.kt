@@ -162,6 +162,11 @@ data class RangeVaultUiState(
 private const val PREF_DONT_ASK_LOCATION = "onboarding_dont_ask_location"
 private const val PREF_DISMISSED_RANGES_TAB = "onboarding_dismissed_ranges_tab"
 
+internal fun resolveBillingUidToSync(previousSyncedUid: String?, user: UserProfile?): Pair<Boolean, String?> {
+    val nextUid = if (user != null && !user.isDemoMode) user.uid else null
+    return (nextUid != previousSyncedUid) to nextUid
+}
+
 class RangeVaultViewModel(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 ) {
@@ -178,7 +183,7 @@ class RangeVaultViewModel(
     private var lastSyncedGeofenceKey: String? = null
     private var pendingDeepLinkSessionId: String? = null
     private var lastSyncedUnfilledNotifJson: String? = null
-    private var lastSyncedBillingUid: String? = "__INIT__"
+    private var lastSyncedBillingUid: String? = null
     private var pendingBannerAction: (() -> Unit)? = null
 
     init {
@@ -469,8 +474,8 @@ class RangeVaultViewModel(
                 val analyzedTargetCount = ProFeatureGate.countAnalyzedTargets(sessions)
 
                 // Sync RevenueCat billing identity when live Firebase user changes
-                val billingUid = if (user != null && !user.isDemoMode) user.uid else null
-                if (billingUid != lastSyncedBillingUid) {
+                val (shouldSyncBilling, billingUid) = resolveBillingUidToSync(lastSyncedBillingUid, user)
+                if (shouldSyncBilling) {
                     lastSyncedBillingUid = billingUid
                     PlatformBridge.syncBillingUser(billingUid) { snap ->
                         _uiState.update { st ->

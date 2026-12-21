@@ -72,6 +72,10 @@ object AndroidHostBridge {
         }
     }
 
+    fun postToMain(block: () -> Unit) {
+        mainHandler.post(block)
+    }
+
     fun runOnMainDelayed(delayMs: Long, block: () -> Unit) {
         if (delayMs <= 0L) {
             runOnMain(block)
