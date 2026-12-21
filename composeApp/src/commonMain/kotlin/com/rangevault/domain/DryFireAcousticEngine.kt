@@ -30,8 +30,7 @@ data class AcousticSpikeEvent(
     val bandSpectrum: List<Double>,
     val impulseEnergy20Ms: Double = 0.0,
     val tailEnergyMs: Double = 0.0,
-    val earlyEnergy6Ms: Double = 0.0,
-    val debugMeta: String = ""
+    val earlyEnergy6Ms: Double = 0.0
 )
 
 enum class FirearmClickClass {
@@ -98,12 +97,7 @@ object DryFireAcousticEngine {
      * Uses an unnormalized 512-sample Hann-windowed radix-2 FFT matching the iOS Swift extractor
      * so spectral ratios and `abs10k`/`abs12k` energies are directly comparable across platforms.
      */
-    fun extractSpikeFromPcm(
-        samples: FloatArray,
-        sampleRate: Int,
-        peakIndex: Int,
-        debugMeta: String = ""
-    ): AcousticSpikeEvent {
+    fun extractSpikeFromPcm(samples: FloatArray, sampleRate: Int, peakIndex: Int): AcousticSpikeEvent {
         if (samples.isEmpty() || sampleRate <= 0) {
             return AcousticSpikeEvent(
                 peak = 0.0,
@@ -115,8 +109,7 @@ object DryFireAcousticEngine {
                 abs10k = 0.0,
                 abs12k = 0.0,
                 dur20Ms = 0,
-                bandSpectrum = List(BAND_COUNT) { 0.0 },
-                debugMeta = debugMeta
+                bandSpectrum = List(BAND_COUNT) { 0.0 }
             )
         }
 
@@ -227,8 +220,7 @@ object DryFireAcousticEngine {
             bandSpectrum = normBands,
             impulseEnergy20Ms = sqrt(e20Sq),
             tailEnergyMs = sqrt(tailSq),
-            earlyEnergy6Ms = sqrt(earlySq),
-            debugMeta = debugMeta
+            earlyEnergy6Ms = sqrt(earlySq)
         )
     }
 
@@ -402,10 +394,10 @@ object DryFireAcousticEngine {
             tailOverEarly >= 0.96 &&
             spike.dur20Ms >= 14
         // Branch B2: Notched bottom-port mics (iPhone Measurement mode: 10-12 kHz dip with strong >=12 kHz steel ring)
-        val quietSpectralNotch = spike.centroidHz >= 8750.0 && spike.pct10k >= 0.24 && spike.pct12k >= 0.20
+        val quietSpectralNotch = spike.centroidHz >= 8750.0 && spike.pct10k >= 0.24 && spike.pct12k >= 0.185
         val sustainedStrikerNotch = clickClass == FirearmClickClass.QUIET_STRIKER &&
             quietSpectralNotch &&
-            spike.peak >= 0.018 * ampScale &&
+            spike.peak >= 0.015 * ampScale &&
             spike.abs10k >= 0.34 * ampScale &&
             spike.impulseEnergy20Ms >= 0.100 * ampScale &&
             spike.tailEnergyMs >= 0.078 * ampScale &&
@@ -578,48 +570,5 @@ object DryFireAcousticEngine {
             noiseSampleCount = noiseSpikes.size,
             calibratedAt = calibratedAt
         )
-    }
-
-    private fun fmtDec(v: Double, decimals: Int): String {
-        val safe = if (v.isFinite()) v else 0.0
-        val factor = 10.0.pow(decimals).roundToInt()
-        val scaled = (safe * factor).roundToInt()
-        val sign = if (scaled < 0) "-" else ""
-        val absScaled = abs(scaled)
-        val whole = absScaled / factor
-        val frac = (absScaled % factor).toString().padStart(decimals, '0')
-        return "$sign$whole.$frac"
-    }
-
-    /** KMP-safe single-line telemetry formatter for Test-Click diagnostics. */
-    fun formatDebugLine(
-        spike: AcousticSpikeEvent,
-        decision: SpikeDecision,
-        includeBands: Boolean = false
-    ): String {
-        val status = if (decision.accepted) "OK" else decision.reason.name
-        val base = buildString {
-            append(status)
-            append(" pk=").append(fmtDec(spike.peak, 3))
-            append(" cr=").append(fmtDec(spike.crestFactor, 2))
-            append(" c=").append(spike.centroidHz.roundToInt())
-            append(" hiLo=").append(fmtDec(spike.hiLoRatio, 1))
-            append(" p10=").append(fmtDec(spike.pct10k, 2))
-            append(" p12=").append(fmtDec(spike.pct12k, 2))
-            append(" a10=").append(fmtDec(spike.abs10k, 2))
-            append(" e20=").append(fmtDec(spike.impulseEnergy20Ms, 3))
-            append(" tail=").append(fmtDec(spike.tailEnergyMs, 3))
-            append(" early=").append(fmtDec(spike.earlyEnergy6Ms, 3))
-            append(" dur=").append(spike.dur20Ms)
-            if (spike.debugMeta.isNotBlank()) {
-                append(" | ").append(spike.debugMeta)
-            }
-            if (includeBands) {
-                append(" bands=[")
-                append(spike.bandSpectrum.joinToString(",") { fmtDec(it, 2) })
-                append(']')
-            }
-        }
-        return base
     }
 }

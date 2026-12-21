@@ -330,8 +330,7 @@ class DryFireAcousticEngineTest {
             bandSpectrum = List(16) { if (it == 11) 1.0 else 0.0 },
             impulseEnergy20Ms = 0.22,
             tailEnergyMs = 0.13,
-            earlyEnergy6Ms = 0.16,
-            debugMeta = "ios sr=48000 buf=4800"
+            earlyEnergy6Ms = 0.16
         )
 
         val defaultDecision = DryFireAcousticEngine.evaluateUniversal(
@@ -357,16 +356,6 @@ class DryFireAcousticEngineTest {
         )
         assertFalse(holsterAtMax.accepted, "Expected holster rejected even at max sensitivity")
         assertEquals(SpikeRejectReason.LOW_FREQ_HOLSTER, holsterAtMax.reason)
-
-        val compactLine = DryFireAcousticEngine.formatDebugLine(softerSteelClick, highSensDecision, includeBands = false)
-        assertTrue(compactLine.contains("OK "))
-        assertTrue(compactLine.contains("pk=0.055"))
-        assertTrue(compactLine.contains("ios sr=48000 buf=4800"))
-        assertFalse(compactLine.contains("bands=["))
-
-        val fullLine = DryFireAcousticEngine.formatDebugLine(softerSteelClick, highSensDecision, includeBands = true)
-        assertTrue(fullLine.contains("bands=["))
-        assertTrue(fullLine.contains("1.00"))
     }
 
     @Test
@@ -539,5 +528,44 @@ class DryFireAcousticEngineTest {
         )
         assertFalse(staccatoLowSens.accepted, "Expected IMG_0040 Staccato rejected at 0.42, got $staccatoLowSens")
         assertEquals(SpikeRejectReason.TOO_QUIET, staccatoLowSens.reason)
+
+        val p365Img0041 = AcousticSpikeEvent(
+            peak = 0.017, crestFactor = 4.00, centroidHz = 9321.0, hiLoRatio = 11786.1,
+            pct10k = 0.34, pct12k = 0.27, abs10k = 0.55, abs12k = 0.49, dur20Ms = 27,
+            bandSpectrum = List(16) { 0.0 },
+            impulseEnergy20Ms = 0.127, tailEnergyMs = 0.091, earlyEnergy6Ms = 0.087
+        )
+        assertTrue(
+            DryFireAcousticEngine.evaluateUniversal(
+                spike = p365Img0041,
+                sensitivity = 0.65f,
+                clickClass = FirearmClickClass.QUIET_STRIKER
+            ).accepted,
+            "Expected IMG_0041 P365 accepted in QUIET_STRIKER at 0.65"
+        )
+        val p365Img0041Low = DryFireAcousticEngine.evaluateUniversal(
+            spike = p365Img0041,
+            sensitivity = 0.42f,
+            clickClass = FirearmClickClass.QUIET_STRIKER
+        )
+        assertFalse(p365Img0041Low.accepted, "Expected IMG_0041 P365 rejected at 0.42, got $p365Img0041Low")
+        assertEquals(SpikeRejectReason.TOO_QUIET, p365Img0041Low.reason)
+
+        val p365Img0042 = AcousticSpikeEvent(
+            peak = 0.021, crestFactor = 4.09, centroidHz = 8798.0, hiLoRatio = 6121.4,
+            pct10k = 0.25, pct12k = 0.19, abs10k = 0.45, abs12k = 0.39, dur20Ms = 28,
+            bandSpectrum = List(16) { 0.0 },
+            impulseEnergy20Ms = 0.138, tailEnergyMs = 0.110, earlyEnergy6Ms = 0.091
+        )
+        for (sens in listOf(0.64f, 0.65f)) {
+            assertTrue(
+                DryFireAcousticEngine.evaluateUniversal(
+                    spike = p365Img0042,
+                    sensitivity = sens,
+                    clickClass = FirearmClickClass.QUIET_STRIKER
+                ).accepted,
+                "Expected IMG_0042 P365 accepted in QUIET_STRIKER at $sens"
+            )
+        }
     }
 }

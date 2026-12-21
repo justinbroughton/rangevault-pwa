@@ -863,7 +863,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         }
     }
 
-    private static func extractAcousticSpikeJson(samples: [Float], sampleRate: Double, peakIndex: Int, debugMeta: String = "") -> String? {
+    private static func extractAcousticSpikeJson(samples: [Float], sampleRate: Double, peakIndex: Int) -> String? {
         let fftSize = 512
         let bandCount = 16
         guard !samples.isEmpty, sampleRate > 0 else { return nil }
@@ -983,8 +983,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             "bandSpectrum": bandSpectrum,
             "impulseEnergy20Ms": sqrt(e20Sq),
             "tailEnergyMs": sqrt(tailSq),
-            "earlyEnergy6Ms": sqrt(earlySq),
-            "debugMeta": debugMeta
+            "earlyEnergy6Ms": sqrt(earlySq)
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: dict),
               let str = String(data: data, encoding: .utf8) else {
@@ -1154,19 +1153,10 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                                     linear[i] = self.micRing[(linearStart + i) % ringSize]
                                 }
                                 let localPeakIdx = max(0, min(available - 1, self.micPendingPeakPos - linearStart))
-                                let sesh = AVAudioSession.sharedInstance()
-                                let curIn = sesh.currentRoute.inputs.first
-                                let portName = curIn?.portType.rawValue ?? "none"
-                                let srcName = curIn?.selectedDataSource?.dataSourceName ?? "default"
-                                let oriName = curIn?.selectedDataSource?.orientation?.rawValue ?? "none"
-                                let gainStr = String(format: "%.2f", sesh.inputGain)
-                                let settableFlag = sesh.isInputGainSettable ? "1" : "0"
-                                let metaStr = "ios sr=\(Int(hwSampleRate)) buf=\(n) port=\(portName) src=\(srcName) ori=\(oriName) gain=\(gainStr)(\(settableFlag)) mode=\(sesh.mode.rawValue)"
                                 if let payload = Self.extractAcousticSpikeJson(
                                     samples: linear,
                                     sampleRate: hwSampleRate,
-                                    peakIndex: localPeakIdx,
-                                    debugMeta: metaStr
+                                    peakIndex: localPeakIdx
                                 ), self.micRunning {
                                     DispatchQueue.main.async {
                                         self.micOnSpikeJson?(payload)
