@@ -620,7 +620,7 @@ fun DryFireTimerDialog(
                         shape = RoundedCornerShape(12.dp),
                         color = RangeColors.AlertCrimson.copy(alpha = 0.14f),
                         border = BorderStroke(1.dp, RangeColors.AlertCrimson.copy(alpha = 0.55f)),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.DRY_FIRE_SAFETY_BANNER)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

@@ -14,7 +14,8 @@ class DryFireTimerPage(
     }
 
     fun isSafetyBannerVisible(): Boolean =
-        isTextVisible("DRY-FIRE SAFETY CHECK", timeoutSec = 4) ||
+        isTagVisible(E2eTags.DRY_FIRE_SAFETY_BANNER, timeoutSec = 8) ||
+            isTextVisible("DRY-FIRE SAFETY CHECK", timeoutSec = 6) ||
             isTextVisible("SEGURIDAD EN TIRO EN SECO", timeoutSec = 2)
 
     fun toggleMicDetection() {

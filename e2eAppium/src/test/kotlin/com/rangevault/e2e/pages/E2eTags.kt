@@ -152,6 +152,7 @@ object E2eTags {
     const val DRY_FIRE_LOCKOUT_CHIP_45 = "rv_dry_fire_lockout_45"
     const val DRY_FIRE_LOCKOUT_CHIP_60 = "rv_dry_fire_lockout_60"
     const val DRY_FIRE_LOCKOUT_CHIP_80 = "rv_dry_fire_lockout_80"
+    const val DRY_FIRE_SAFETY_BANNER = "rv_dry_fire_safety_banner"
     const val DRY_FIRE_SAFETY_CONFIRM_BTN = "rv_dry_fire_safety_confirm_btn"
     const val DRY_FIRE_SAFETY_CANCEL_BTN = "rv_dry_fire_safety_cancel_btn"
     const val DRY_FIRE_SAVE_STRING_BTN = "rv_dry_fire_save_string_btn"
