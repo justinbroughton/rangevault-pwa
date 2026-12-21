@@ -49,6 +49,10 @@ object DryFireTimerEngine {
     fun isWithinDrawLockout(elapsedSec: Double, drawLockoutSec: Double): Boolean =
         elapsedSec < drawLockoutSec
 
+    /** Only high-frequency GO beeps (>= 2000 Hz) need brief mic blanking; 1350 Hz Par beeps are removed by the 6.5 kHz HPF. */
+    fun shouldBlankMicForTimerTone(frequencyHz: Int): Boolean =
+        frequencyHz >= 2000
+
     fun summarizeReps(reps: List<DryFireRepResult>, parTimeSec: Double?): DryFireRunSummary {
         if (reps.isEmpty()) return DryFireRunSummary()
         val times = reps.map { it.elapsedSec }

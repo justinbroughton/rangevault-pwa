@@ -37,6 +37,7 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.rangevault.domain.AcousticSpikeEvent
 import com.rangevault.domain.DryFireAcousticEngine
+import com.rangevault.domain.DryFireTimerEngine
 import com.rangevault.domain.EntitlementSnapshot
 import com.rangevault.domain.PaywallPackage
 import com.rangevault.domain.PRODUCT_ID_ANNUAL
@@ -436,6 +437,7 @@ actual object PlatformBridge {
     private class TonePlaybackRequest(
         val pcm: ShortArray,
         val durationMs: Int,
+        val shouldBlankMic: Boolean,
         val onStarted: () -> Unit
     )
 
@@ -470,8 +472,8 @@ actual object PlatformBridge {
         val omega = 2.0 * PI * frequencyHz / sampleRate
         for (i in 0 until sampleCount) {
             val env = when {
-                i < fadeSamples -> i.toDouble() / fadeSamples
-                i > sampleCount - fadeSamples -> (sampleCount - i).toDouble() / fadeSamples
+                i < fadeSamples -> 0.5 * (1.0 - cos(PI * i.toDouble() / fadeSamples))
+                i > sampleCount - fadeSamples -> 0.5 * (1.0 - cos(PI * (sampleCount - i).toDouble() / fadeSamples))
                 else -> 1.0
             }.coerceIn(0.0, 1.0)
             pcm[i] = (sin(omega * i) * env * 28000.0).toInt().toShort()
@@ -568,10 +570,12 @@ actual object PlatformBridge {
                         } else {
                             20L
                         }
-                        toneBlankingUntilMs = max(
-                            toneBlankingUntilMs,
-                            System.currentTimeMillis() + outDelayMs + req.durationMs.toLong() + 100L
-                        )
+                        if (req.shouldBlankMic) {
+                            toneBlankingUntilMs = max(
+                                toneBlankingUntilMs,
+                                System.currentTimeMillis() + outDelayMs + req.durationMs.toLong() + 100L
+                            )
+                        }
                         val pcm = req.pcm
                         var offset = 0
                         var notified = false
@@ -628,8 +632,9 @@ actual object PlatformBridge {
     actual fun playTimerTone(frequencyHz: Int, durationMs: Int, onStarted: () -> Unit) {
         val safeFreq = frequencyHz.coerceIn(300, 6000)
         val safeDurMs = durationMs.coerceIn(40, 1200)
+        val shouldBlankMic = DryFireTimerEngine.shouldBlankMicForTimerTone(safeFreq)
         // Only blank briefly on high-frequency GO beeps (>=2000 Hz); the 1350 Hz Par beep is erased by the 6.5 kHz HPF
-        if (safeFreq >= 2000) {
+        if (shouldBlankMic) {
             toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 100L)
         }
 
@@ -642,7 +647,7 @@ actual object PlatformBridge {
             toneSampleRate
         }
         val pcm = getOrBuildTonePcm(safeFreq, safeDurMs, sampleRate)
-        val previous = pendingToneRequest.getAndSet(TonePlaybackRequest(pcm, safeDurMs, onStarted))
+        val previous = pendingToneRequest.getAndSet(TonePlaybackRequest(pcm, safeDurMs, shouldBlankMic, onStarted))
         if (previous != null) {
             AndroidHostBridge.runOnMain { previous.onStarted() }
         }
@@ -818,14 +823,17 @@ actual object PlatformBridge {
                                     }
                                     val localPeakIdx = (pendingPeakAbsPos - linearStartPos).toInt().coerceIn(0, available - 1)
                                     val spike = DryFireAcousticEngine.extractSpikeFromPcm(linear, sampleRate, localPeakIdx)
-                                    if (micRunning.get()) {
-                                        AndroidHostBridge.runOnMain {
-                                            activeMicOnSpike?.invoke(spike)
+                                    if (spike.crestFactor >= 2.8) {
+                                        lastSpikeEmitAt = now
+                                        if (micRunning.get()) {
+                                            AndroidHostBridge.runOnMain {
+                                                activeMicOnSpike?.invoke(spike)
+                                            }
                                         }
                                     }
                                 }
                             } else if (now - startedAt > 200L &&
-                                now - lastSpikeEmitAt >= 140L &&
+                                now - lastSpikeEmitAt >= 105L &&
                                 chunkPeak >= 0.012f &&
                                 crestFactor >= 2.5f
                             ) {
@@ -834,7 +842,6 @@ actual object PlatformBridge {
                                 pendingPeakAbsPos = chunkStartPos + chunkPeakRel
                                 pendingChunksLeft = 3 // ~35ms post-peak tail covering [+5ms, +25ms]
                                 pendingTotalChunks = 0
-                                lastSpikeEmitAt = now
                             }
 
                             if (now - lastLevelAt >= 40L) {

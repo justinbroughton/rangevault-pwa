@@ -568,4 +568,12 @@ class DryFireAcousticEngineTest {
             )
         }
     }
+
+    @Test
+    fun parBeepDoesNotBlankMicWhileGoBeepDoes() {
+        assertTrue(DryFireTimerEngine.shouldBlankMicForTimerTone(2400))
+        assertFalse(DryFireTimerEngine.shouldBlankMicForTimerTone(1350))
+        assertTrue(DryFireTimerEngine.shouldBlankMicForTimerTone(2000))
+        assertFalse(DryFireTimerEngine.shouldBlankMicForTimerTone(1999))
+    }
 }
