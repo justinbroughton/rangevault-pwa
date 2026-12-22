@@ -227,7 +227,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                 } else if subLen >= 128 &&
                     ringPos > warmupSamples &&
                     (ringPos - lastEmitPos) >= cooldownSamples &&
-                    subPeak >= 0.012 &&
+                    subPeak >= 0.006 &&
                     subCrest >= 2.5 {
                     pendingSpike = true
                     pendingPeakVal = subPeak

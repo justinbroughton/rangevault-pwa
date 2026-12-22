@@ -141,7 +141,7 @@ class DryFireAudioChunkProcessor(
             }
         } else if (nowMs - startedAtMs > 200L &&
             nowMs - lastSpikeEmitAtMs >= 105L &&
-            chunkPeak >= 0.012f &&
+            chunkPeak >= 0.006f &&
             crestFactor >= 2.5f
         ) {
             pendingSpike = true

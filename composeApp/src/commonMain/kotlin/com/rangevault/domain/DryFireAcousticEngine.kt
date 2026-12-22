@@ -390,7 +390,7 @@ object DryFireAcousticEngine {
         val quietSpectralFlat = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.50 && spike.pct12k >= 0.14
         val sustainedStrikerFlat = clickClass == FirearmClickClass.QUIET_STRIKER &&
             quietSpectralFlat &&
-            spike.peak >= 0.013 * ampScale &&
+            spike.peak >= 0.008 * ampScale &&
             spike.abs10k >= 0.40 * ampScale &&
             spike.impulseEnergy20Ms >= 0.075 * ampScale &&
             spike.tailEnergyMs >= 0.058 * ampScale &&
@@ -402,22 +402,22 @@ object DryFireAcousticEngine {
         val quietSpectralFlatMid = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.48 && spike.pct12k >= 0.14
         val sustainedStrikerFlatMid = clickClass == FirearmClickClass.QUIET_STRIKER &&
             quietSpectralFlatMid &&
-            spike.peak >= 0.013 * ampScale &&
-            spike.abs10k >= 0.40 * ampScale &&
-            spike.impulseEnergy20Ms >= 0.075 * ampScale &&
-            spike.tailEnergyMs >= 0.052 * ampScale &&
-            tailOverE20 >= 0.58 &&
-            tailOverEarly >= 0.72 &&
+            spike.peak >= 0.008 * ampScale &&
+            spike.abs10k >= 0.32 * ampScale &&
+            spike.impulseEnergy20Ms >= 0.062 * ampScale &&
+            spike.tailEnergyMs >= 0.042 * ampScale &&
+            tailOverE20 >= 0.54 &&
+            tailOverEarly >= 0.65 &&
             spike.dur20Ms in 16..32
         // Branch B1c: Sustained high-tail mid-duration P365 rings (16-32ms) where p10k dips
         // into 0.38-0.48 while >=12kHz steel energy and tail ratios stay clearly above holster noise.
         val quietSpectralFlatRing = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.38 && spike.pct12k >= 0.175
         val sustainedStrikerFlatRing = clickClass == FirearmClickClass.QUIET_STRIKER &&
             quietSpectralFlatRing &&
-            spike.peak >= 0.013 * ampScale &&
-            spike.abs10k >= 0.35 * ampScale &&
-            spike.impulseEnergy20Ms >= 0.075 * ampScale &&
-            spike.tailEnergyMs >= 0.055 * ampScale &&
+            spike.peak >= 0.008 * ampScale &&
+            spike.abs10k >= 0.32 * ampScale &&
+            spike.impulseEnergy20Ms >= 0.062 * ampScale &&
+            spike.tailEnergyMs >= 0.045 * ampScale &&
             tailOverE20 >= 0.70 &&
             tailOverEarly >= 0.95 &&
             spike.dur20Ms in 16..32
@@ -521,13 +521,13 @@ object DryFireAcousticEngine {
                     val qFlatRing = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.38 && spike.pct12k >= 0.175
                     val qNotch = spike.centroidHz >= 8750.0 && spike.pct10k >= 0.24 && spike.pct12k >= 0.185
                     val b1Max = if (qFlat && tOverE20 >= 0.71 && tOverEarly >= 0.96 && spike.dur20Ms >= 14) {
-                        minOf(spike.peak / 0.013, spike.abs10k / 0.40, spike.impulseEnergy20Ms / 0.075, spike.tailEnergyMs / 0.058)
+                        minOf(spike.peak / 0.008, spike.abs10k / 0.40, spike.impulseEnergy20Ms / 0.075, spike.tailEnergyMs / 0.058)
                     } else 0.0
-                    val b1bMax = if (qFlatMid && tOverE20 >= 0.58 && tOverEarly >= 0.72 && spike.dur20Ms in 16..32) {
-                        minOf(spike.peak / 0.013, spike.abs10k / 0.40, spike.impulseEnergy20Ms / 0.075, spike.tailEnergyMs / 0.052)
+                    val b1bMax = if (qFlatMid && tOverE20 >= 0.54 && tOverEarly >= 0.65 && spike.dur20Ms in 16..32) {
+                        minOf(spike.peak / 0.008, spike.abs10k / 0.32, spike.impulseEnergy20Ms / 0.062, spike.tailEnergyMs / 0.042)
                     } else 0.0
                     val b1cMax = if (qFlatRing && tOverE20 >= 0.70 && tOverEarly >= 0.95 && spike.dur20Ms in 16..32) {
-                        minOf(spike.peak / 0.013, spike.abs10k / 0.35, spike.impulseEnergy20Ms / 0.075, spike.tailEnergyMs / 0.055)
+                        minOf(spike.peak / 0.008, spike.abs10k / 0.32, spike.impulseEnergy20Ms / 0.062, spike.tailEnergyMs / 0.045)
                     } else 0.0
                     val tailRatioOkNotch = tOverE20 >= 0.67 || (tOverE20 >= 0.62 && spike.dur20Ms >= 16)
                     val b2Max = if (qNotch && tailRatioOkNotch && tOverEarly >= 0.86 && spike.dur20Ms >= 12) {
