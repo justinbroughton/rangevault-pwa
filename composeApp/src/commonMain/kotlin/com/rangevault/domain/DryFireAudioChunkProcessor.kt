@@ -132,7 +132,7 @@ class DryFireAudioChunkProcessor(
                 }
                 val localPeakIdx = (pendingPeakAbsPos - linearStartPos).toInt().coerceIn(0, available - 1)
                 val spike = DryFireAcousticEngine.extractSpikeFromPcm(linear, sampleRate, localPeakIdx)
-                val passedCrestGate = spike.crestFactor >= 2.8
+                val passedCrestGate = spike.crestFactor >= 3.1
                 onDebugSpike?.invoke(spike, passedCrestGate)
                 if (passedCrestGate) {
                     lastSpikeEmitAtMs = nowMs

@@ -730,5 +730,16 @@ class DryFireAcousticEngineTest {
             val d = DryFireAcousticEngine.evaluateUniversal(spike, 0.85f, FirearmClickClass.QUIET_STRIKER)
             assertFalse(d.accepted, "Expected Pixel 11 Pro Fold holster draw $label rejected even at 0.85, got $d")
         }
+
+        // Report #7 (v2.12.18, sens=73%): 3 real P365 shots with p10k=0.40-0.46 and strong tail ratios
+        val r7MissedClicks = listOf(
+            "R7_+1920" to AcousticSpikeEvent(0.0190, 5.45, 9760.0, 5000.0, 0.400, 0.180, 0.437, 0.290, 19, List(16) { 0.0 }, 0.087, 0.064, 0.062),
+            "R7_+2147" to AcousticSpikeEvent(0.0149, 4.49, 10324.0, 5000.0, 0.462, 0.264, 0.464, 0.340, 23, List(16) { 0.0 }, 0.084, 0.064, 0.056),
+            "R7_+2065" to AcousticSpikeEvent(0.0134, 4.16, 10195.0, 5000.0, 0.426, 0.249, 0.483, 0.350, 26, List(16) { 0.0 }, 0.082, 0.068, 0.050)
+        )
+        for ((label, spike) in r7MissedClicks) {
+            val d = DryFireAcousticEngine.evaluateUniversal(spike, 0.73f, FirearmClickClass.QUIET_STRIKER)
+            assertTrue(d.accepted, "Expected Report #7 P365 click $label accepted at 0.73, got $d")
+        }
     }
 }

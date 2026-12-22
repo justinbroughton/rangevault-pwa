@@ -409,6 +409,18 @@ object DryFireAcousticEngine {
             tailOverE20 >= 0.58 &&
             tailOverEarly >= 0.72 &&
             spike.dur20Ms in 16..32
+        // Branch B1c: Sustained high-tail mid-duration P365 rings (16-32ms) where p10k dips
+        // into 0.38-0.48 while >=12kHz steel energy and tail ratios stay clearly above holster noise.
+        val quietSpectralFlatRing = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.38 && spike.pct12k >= 0.175
+        val sustainedStrikerFlatRing = clickClass == FirearmClickClass.QUIET_STRIKER &&
+            quietSpectralFlatRing &&
+            spike.peak >= 0.013 * ampScale &&
+            spike.abs10k >= 0.35 * ampScale &&
+            spike.impulseEnergy20Ms >= 0.075 * ampScale &&
+            spike.tailEnergyMs >= 0.055 * ampScale &&
+            tailOverE20 >= 0.70 &&
+            tailOverEarly >= 0.95 &&
+            spike.dur20Ms in 16..32
         // Branch B2: Notched bottom-port mics (iPhone Measurement mode: 10-12 kHz dip with strong >=12 kHz steel ring)
         val quietSpectralNotch = spike.centroidHz >= 8750.0 && spike.pct10k >= 0.24 && spike.pct12k >= 0.185
         val tailRatioOkNotch = tailOverE20 >= 0.67 || (tailOverE20 >= 0.62 && spike.dur20Ms >= 16)
@@ -421,7 +433,7 @@ object DryFireAcousticEngine {
             tailRatioOkNotch &&
             tailOverEarly >= 0.86 &&
             spike.dur20Ms >= 12
-        val quietSpectralOk = quietSpectralFlat || quietSpectralFlatMid || quietSpectralNotch
+        val quietSpectralOk = quietSpectralFlat || quietSpectralFlatMid || quietSpectralFlatRing || quietSpectralNotch
         // Branch B3: Strong/crisp quiet-striker breaks (close or on-axis) where sharp initial snap
         // lowers dur20Ms / tail ratios while absolute energy is 2.5-3x above any false sound
         val strongStriker = clickClass == FirearmClickClass.QUIET_STRIKER &&
@@ -430,7 +442,7 @@ object DryFireAcousticEngine {
             spike.impulseEnergy20Ms >= 0.20 * ampScale &&
             spike.tailEnergyMs >= 0.13 * ampScale &&
             spike.dur20Ms <= 45
-        val sustainedStriker = sustainedStrikerFlat || sustainedStrikerFlatMid || sustainedStrikerNotch || strongStriker
+        val sustainedStriker = sustainedStrikerFlat || sustainedStrikerFlatMid || sustainedStrikerFlatRing || sustainedStrikerNotch || strongStriker
         val accepted = loudSteel || sustainedStriker
         val reason = when {
             accepted -> SpikeRejectReason.NONE
@@ -506,6 +518,7 @@ object DryFireAcousticEngine {
                     val tOverEarly = spike.tailEnergyMs / spike.earlyEnergy6Ms.coerceAtLeast(1e-5)
                     val qFlat = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.50 && spike.pct12k >= 0.14
                     val qFlatMid = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.48 && spike.pct12k >= 0.14
+                    val qFlatRing = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.38 && spike.pct12k >= 0.175
                     val qNotch = spike.centroidHz >= 8750.0 && spike.pct10k >= 0.24 && spike.pct12k >= 0.185
                     val b1Max = if (qFlat && tOverE20 >= 0.71 && tOverEarly >= 0.96 && spike.dur20Ms >= 14) {
                         minOf(spike.peak / 0.013, spike.abs10k / 0.40, spike.impulseEnergy20Ms / 0.075, spike.tailEnergyMs / 0.058)
@@ -513,14 +526,17 @@ object DryFireAcousticEngine {
                     val b1bMax = if (qFlatMid && tOverE20 >= 0.58 && tOverEarly >= 0.72 && spike.dur20Ms in 16..32) {
                         minOf(spike.peak / 0.013, spike.abs10k / 0.40, spike.impulseEnergy20Ms / 0.075, spike.tailEnergyMs / 0.052)
                     } else 0.0
+                    val b1cMax = if (qFlatRing && tOverE20 >= 0.70 && tOverEarly >= 0.95 && spike.dur20Ms in 16..32) {
+                        minOf(spike.peak / 0.013, spike.abs10k / 0.35, spike.impulseEnergy20Ms / 0.075, spike.tailEnergyMs / 0.055)
+                    } else 0.0
                     val tailRatioOkNotch = tOverE20 >= 0.67 || (tOverE20 >= 0.62 && spike.dur20Ms >= 16)
                     val b2Max = if (qNotch && tailRatioOkNotch && tOverEarly >= 0.86 && spike.dur20Ms >= 12) {
                         minOf(spike.peak / 0.015, spike.abs10k / 0.34, spike.impulseEnergy20Ms / 0.100, spike.tailEnergyMs / 0.078)
                     } else 0.0
-                    val b3Max = if ((qFlat || qFlatMid || qNotch) && spike.dur20Ms <= 45) {
+                    val b3Max = if ((qFlat || qFlatMid || qFlatRing || qNotch) && spike.dur20Ms <= 45) {
                         minOf(spike.abs10k / 0.65, spike.impulseEnergy20Ms / 0.20, spike.tailEnergyMs / 0.13)
                     } else 0.0
-                    maxOf(loudMax, b1Max, b1bMax, b2Max, b3Max)
+                    maxOf(loudMax, b1Max, b1bMax, b1cMax, b2Max, b3Max)
                 }
             }
         }
