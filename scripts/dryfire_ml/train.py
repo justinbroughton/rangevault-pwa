@@ -220,12 +220,18 @@ def main():
     classic_fpr = float(((classic == 1) & (y == 0)).sum() / max(1, (y == 0).sum()))
     print(f"\nClassic Rules baseline: Recall={classic_rec:.1%} | False-Positive={classic_fpr:.1%}")
 
-    # Only include 16-bin bandSpectrum once >= 50% of labeled spikes have real spectral bands
-    band_coverage = float((np.abs(X[:, 15:]).sum(axis=1) > 1e-6).mean())
+    # Only include 16-bin bandSpectrum once >= 50% of labeled spikes across >= 2 devices
+    # have real spectral bands (otherwise non-zero bands act as a single-device proxy).
+    has_bands = np.abs(X[:, 15:]).sum(axis=1) > 1e-6
+    band_coverage = float(has_bands.mean())
+    band_device_count = int(len(np.unique(devices[has_bands]))) if has_bands.any() else 0
     active_mask = np.ones(X.shape[1], dtype=bool)
-    if band_coverage < 0.50:
+    if band_coverage < 0.50 or band_device_count < 2:
         active_mask[15:] = False
-        print(f"Note: bandSpectrum coverage is {band_coverage:.0%} (< 50%); masking bands during training until more guided reports arrive.")
+        print(
+            f"Note: bandSpectrum coverage is {band_coverage:.0%} across {band_device_count} device(s); "
+            "masking bands until >= 50% coverage across >= 2 devices."
+        )
     X_fit = np.where(active_mask, X, 0.0)
 
     print("\nHonest hide-one-out validation:")

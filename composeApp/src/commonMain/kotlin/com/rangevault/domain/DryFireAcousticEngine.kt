@@ -421,9 +421,9 @@ object DryFireAcousticEngine {
             tailOverE20 >= 0.71 &&
             tailOverEarly >= 0.96 &&
             spike.dur20Ms >= 14
-        // Branch B1b: Mid-duration flat-mic P365 rings (16-32ms) where mic decays slightly faster
-        // while staying cleanly separated from holster snaps (<=11ms) and pre-shot bumps (36ms+).
-        val quietSpectralFlatMid = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.48 && spike.pct12k >= 0.14
+        // Branch B1b: Mid-duration flat-mic P365 rings (15-34ms) where mic decays slightly faster
+        // while staying cleanly separated from holster snaps (<=10ms, t/e20<=0.47, t/e6<=0.54) and 36ms+ bumps.
+        val quietSpectralFlatMid = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.28 && spike.pct12k >= 0.12
         val sustainedStrikerFlatMid = clickClass == FirearmClickClass.QUIET_STRIKER &&
             quietSpectralFlatMid &&
             spike.peak >= 0.008 * ampScale &&
@@ -432,7 +432,7 @@ object DryFireAcousticEngine {
             spike.tailEnergyMs >= 0.042 * ampScale &&
             tailOverE20 >= 0.54 &&
             tailOverEarly >= 0.65 &&
-            spike.dur20Ms in 16..32
+            spike.dur20Ms in 15..34
         // Branch B1c: Sustained high-tail mid-duration P365 rings (16-32ms) where p10k dips
         // into 0.38-0.48 while >=12kHz steel energy and tail ratios stay clearly above holster noise.
         val quietSpectralFlatRing = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.38 && spike.pct12k >= 0.175
@@ -541,13 +541,13 @@ object DryFireAcousticEngine {
                     val tOverE20 = spike.tailEnergyMs / spike.impulseEnergy20Ms.coerceAtLeast(1e-5)
                     val tOverEarly = spike.tailEnergyMs / spike.earlyEnergy6Ms.coerceAtLeast(1e-5)
                     val qFlat = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.50 && spike.pct12k >= 0.14
-                    val qFlatMid = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.48 && spike.pct12k >= 0.14
+                    val qFlatMid = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.28 && spike.pct12k >= 0.12
                     val qFlatRing = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.38 && spike.pct12k >= 0.175
                     val qNotch = spike.centroidHz >= 8750.0 && spike.pct10k >= 0.24 && spike.pct12k >= 0.185
                     val b1Max = if (qFlat && tOverE20 >= 0.71 && tOverEarly >= 0.96 && spike.dur20Ms >= 14) {
                         minOf(spike.peak / 0.008, spike.abs10k / 0.40, spike.impulseEnergy20Ms / 0.075, spike.tailEnergyMs / 0.058)
                     } else 0.0
-                    val b1bMax = if (qFlatMid && tOverE20 >= 0.54 && tOverEarly >= 0.65 && spike.dur20Ms in 16..32) {
+                    val b1bMax = if (qFlatMid && tOverE20 >= 0.54 && tOverEarly >= 0.65 && spike.dur20Ms in 15..34) {
                         minOf(spike.peak / 0.008, spike.abs10k / 0.32, spike.impulseEnergy20Ms / 0.062, spike.tailEnergyMs / 0.042)
                     } else 0.0
                     val b1cMax = if (qFlatRing && tOverE20 >= 0.70 && tOverEarly >= 0.95 && spike.dur20Ms in 16..32) {
