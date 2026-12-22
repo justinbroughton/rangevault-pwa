@@ -15,7 +15,8 @@ class DryFireAudioChunkProcessor(
     val sampleRate: Int,
     private val startedAtMs: Long,
     private val onLevel: (Float) -> Unit,
-    private val onSpike: (AcousticSpikeEvent) -> Unit
+    private val onSpike: (AcousticSpikeEvent) -> Unit,
+    private val onDebugSpike: ((spike: AcousticSpikeEvent, passedCrestGate: Boolean) -> Unit)? = null
 ) {
     private val ringSize = 8192
     private val ring = FloatArray(ringSize)
@@ -131,7 +132,9 @@ class DryFireAudioChunkProcessor(
                 }
                 val localPeakIdx = (pendingPeakAbsPos - linearStartPos).toInt().coerceIn(0, available - 1)
                 val spike = DryFireAcousticEngine.extractSpikeFromPcm(linear, sampleRate, localPeakIdx)
-                if (spike.crestFactor >= 2.8) {
+                val passedCrestGate = spike.crestFactor >= 2.8
+                onDebugSpike?.invoke(spike, passedCrestGate)
+                if (passedCrestGate) {
                     lastSpikeEmitAtMs = nowMs
                     onSpike(spike)
                 }

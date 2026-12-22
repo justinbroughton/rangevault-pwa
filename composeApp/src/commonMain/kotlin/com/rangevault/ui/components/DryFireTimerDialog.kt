@@ -56,7 +56,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,9 +66,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rangevault.domain.DRY_FIRE_DEFAULT_LOCKOUT_SEC
 import com.rangevault.domain.DryFireAcousticEngine
+import com.rangevault.domain.DryFireDiagnosticsBuffer
 import com.rangevault.domain.DryFireRepResult
 import com.rangevault.domain.DryFireTimerEngine
 import com.rangevault.domain.FirearmClickClass
+import com.rangevault.domain.PREF_DRY_FIRE_DIAG_UNLOCKED
 import com.rangevault.domain.PREF_DRY_FIRE_LOCKOUT_SEC
 import com.rangevault.domain.PREF_DRY_FIRE_SENSITIVITY
 import com.rangevault.i18n.LocalIsSpanish
@@ -153,6 +157,14 @@ fun DryFireTimerDialog(
     var lastTestClickFlash by remember { mutableStateOf(false) }
     var lastDiagnosticText by remember { mutableStateOf<String?>(null) }
     var lastDiagnosticAccepted by remember { mutableStateOf<Boolean?>(null) }
+    var diagUnlocked by remember {
+        mutableStateOf(PlatformBridge.getLocalStringPref(PREF_DRY_FIRE_DIAG_UNLOCKED, "false") == "true")
+    }
+    var diagEventCount by remember { mutableIntStateOf(DryFireDiagnosticsBuffer.eventCount) }
+    var diagCopiedFlash by remember { mutableStateOf(false) }
+    var titleTapCount by remember { mutableIntStateOf(0) }
+    var titleLastTapMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
+    val clipboardManager = LocalClipboardManager.current
     var testClickCount by remember { mutableIntStateOf(0) }
     var safetyConfirmed by remember { mutableStateOf(false) }
     var showSafetyDialog by remember { mutableStateOf(false) }
@@ -353,6 +365,7 @@ fun DryFireTimerDialog(
                 )
                 if (latestMicTest && latestPhase == DryFirePhase.IDLE) {
                     // Silent visual confirmation only so the speaker never loops back into the mic
+                    DryFireDiagnosticsBuffer.recordSpike(spike, decision, blockedByLockout = false)
                     lastDiagnosticAccepted = decision.accepted
                     lastDiagnosticText = decision.diagnosticLabel(latestIsEs)
                     if (decision.accepted) {
@@ -364,6 +377,7 @@ fun DryFireTimerDialog(
                     if (mark != null) {
                         val elapsed = mark.elapsedNow().inWholeMilliseconds / 1000.0
                         if (DryFireTimerEngine.isWithinDrawLockout(elapsed, latestDrawLockoutSec)) {
+                            DryFireDiagnosticsBuffer.recordSpike(spike, decision, blockedByLockout = true)
                             val secLabel = ((elapsed * 100.0).roundToInt() / 100.0).toString()
                             lastDiagnosticAccepted = false
                             lastDiagnosticText = tr(
@@ -372,6 +386,7 @@ fun DryFireTimerDialog(
                                 "Ignorado: Bloqueo (${secLabel}s)"
                             )
                         } else {
+                            DryFireDiagnosticsBuffer.recordSpike(spike, decision, blockedByLockout = false)
                             lastDiagnosticAccepted = decision.accepted
                             lastDiagnosticText = decision.diagnosticLabel(latestIsEs)
                             if (decision.accepted) {
@@ -390,6 +405,26 @@ fun DryFireTimerDialog(
                 }
             }
         )
+    }
+
+    // Sync hidden developer diagnostics buffer with unlock state
+    LaunchedEffect(diagUnlocked) {
+        DryFireDiagnosticsBuffer.setEnabled(diagUnlocked)
+        diagEventCount = DryFireDiagnosticsBuffer.eventCount
+    }
+    DisposableEffect(Unit) {
+        DryFireDiagnosticsBuffer.setChangeListener {
+            diagEventCount = DryFireDiagnosticsBuffer.eventCount
+        }
+        onDispose {
+            DryFireDiagnosticsBuffer.setChangeListener(null)
+        }
+    }
+    LaunchedEffect(diagCopiedFlash) {
+        if (diagCopiedFlash) {
+            delay(1500L)
+            diagCopiedFlash = false
+        }
     }
 
     // Auto-clear test click flash badge
@@ -448,6 +483,7 @@ fun DryFireTimerDialog(
                     // Wait for the native audio engine to commit playback (+ output latency) before
                     // starting the visible/measured clock so 0.00s aligns tightly with the speaker beep.
                     val startedSignal = CompletableDeferred<Unit>()
+                    DryFireDiagnosticsBuffer.recordGoBeep(2400, 120, DryFireTimerEngine.shouldBlankMicForTimerTone(2400))
                     PlatformBridge.playTimerTone(2400, 120) {
                         startedSignal.complete(Unit)
                     }
@@ -475,6 +511,7 @@ fun DryFireTimerDialog(
                     if (par != null && !parBeepedThisRep && elapsed >= par) {
                         parBeepedThisRep = true
                         // 4th-order 6.5 kHz HPF erases the 1350 Hz Par beep, so no mid-rep lockout is needed
+                        DryFireDiagnosticsBuffer.recordParBeep(1350, 220, DryFireTimerEngine.shouldBlankMicForTimerTone(1350))
                         PlatformBridge.playTimerTone(1350, 220)
                         if (!micEnabled) {
                             recordCurrentRep(par, byMic = false)
@@ -555,7 +592,25 @@ fun DryFireTimerDialog(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(
+                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    val nowMark = TimeSource.Monotonic.markNow()
+                                    val prev = titleLastTapMark
+                                    val resetWindow = prev == null || prev.elapsedNow().inWholeMilliseconds > 2500L
+                                    titleTapCount = if (resetWindow) 1 else titleTapCount + 1
+                                    titleLastTapMark = nowMark
+                                    if (titleTapCount >= 7) {
+                                        titleTapCount = 0
+                                        val next = !diagUnlocked
+                                        diagUnlocked = next
+                                        PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_DIAG_UNLOCKED, next.toString())
+                                        if (!next) DryFireDiagnosticsBuffer.clear()
+                                    }
+                                }
                         ) {
                             Icon(RangeIcons.Timer, contentDescription = null, tint = RangeColors.SkyInfo, modifier = Modifier.size(22.dp))
                             Column {
@@ -1247,6 +1302,70 @@ fun DryFireTimerDialog(
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (lastDiagnosticAccepted == true) RangeColors.SyncEmerald else RangeColors.TacticalAmber
                                     )
+                                }
+                                if (diagUnlocked) {
+                                    val defaultFirearmLabel = tr("Default", "Predeterminada")
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                val report = DryFireDiagnosticsBuffer.formatReport(
+                                                    firearmName = selectedFirearm?.name ?: defaultFirearmLabel,
+                                                    clickClass = selectedClickClass,
+                                                    sensitivity = micSensitivity,
+                                                    drawLockoutSec = drawLockoutSec
+                                                )
+                                                clipboardManager.setText(AnnotatedString(report))
+                                                diagCopiedFlash = true
+                                            },
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier.height(30.dp),
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = if (diagCopiedFlash) {
+                                                    tr("Copied ✓", "Copiado ✓")
+                                                } else {
+                                                    tr("Copy Diagnostics ($diagEventCount)", "Copiar diag. ($diagEventCount)")
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                        TextButton(
+                                            onClick = { DryFireDiagnosticsBuffer.clear() },
+                                            modifier = Modifier.height(30.dp),
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = tr("Clear", "Limpiar"),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                diagUnlocked = false
+                                                DryFireDiagnosticsBuffer.setEnabled(false)
+                                                DryFireDiagnosticsBuffer.clear()
+                                                PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_DIAG_UNLOCKED, "false")
+                                            },
+                                            modifier = Modifier.height(30.dp),
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = tr("Hide", "Ocultar"),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
                                 }
                                 // Draw / Echo Lockout control
                                 val editableLockout = phase == DryFirePhase.IDLE || phase == DryFirePhase.DONE

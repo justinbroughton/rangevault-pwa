@@ -27,8 +27,15 @@ class DebugAudioInitProvider : ContentProvider() {
         val dir = ctx.getExternalFilesDir(null) ?: return true
         val modeOnFile = File(dir, "rv_debug_replay_mode")
         val modeOffFile = File(dir, "rv_debug_replay_off")
+        val captureOnFile = File(dir, "rv_debug_capture_on")
+        val captureOffFile = File(dir, "rv_debug_capture_off")
         val immediateFile = File(dir, "rv_debug_inject.pcm")
         val parFile = File(dir, "rv_debug_inject_par.pcm")
+
+        // Auto-enable 30-clip FIFO rotating PCM capture if marker file was placed before process launch
+        if (captureOnFile.exists()) {
+            enableFifoCapture(File(dir, "capture"))
+        }
 
         val exec = Executors.newSingleThreadScheduledExecutor { r ->
             Thread(r, "DryFireDebugFileWatcher").apply { isDaemon = true }
@@ -45,6 +52,12 @@ class DebugAudioInitProvider : ContentProvider() {
                     DryFireDebugAudio.setReplayMode(false)
                     DryFireDebugAudio.clearParBeepHook()
                     Log.i(TAG, "Debug replay mode DISABLED via marker file")
+                }
+                if (captureOffFile.exists()) {
+                    captureOffFile.delete()
+                    captureOnFile.delete()
+                    DryFireDebugAudio.setCaptureCallback(null)
+                    Log.i(TAG, "Debug FIFO PCM capture DISABLED")
                 }
                 if (parFile.exists() && parFile.length() >= 1024L) {
                     val pcm = readAndDeletePcm(parFile)
@@ -69,6 +82,43 @@ class DebugAudioInitProvider : ContentProvider() {
         return true
     }
 
+    private fun enableFifoCapture(dir: File) {
+        dir.mkdirs()
+        var seq = 0
+        val fifo = ArrayDeque<File>(MAX_FIFO_CLIPS)
+        Log.i(TAG, "Debug FIFO PCM capture ENABLED dir=${dir.absolutePath} maxClips=$MAX_FIFO_CLIPS")
+        DryFireDebugAudio.setCaptureCallback { spike, passedCrestGate, sinceGoMs, sinceParMs, rawPcm ->
+            val currentSeq = ++seq
+            Log.i(
+                TAG,
+                String.format(
+                    java.util.Locale.US,
+                    "SPIKE seq=%d sinceGoMs=%d sinceParMs=%d gate=%s pk=%.4f cr=%.2f cent=%.0f p10=%.3f p12=%.3f a10=%.2f e20=%.3f tail=%.3f dur=%d",
+                    currentSeq, sinceGoMs, sinceParMs, if (passedCrestGate) "PASS" else "DROP_CREST",
+                    spike.peak, spike.crestFactor, spike.centroidHz,
+                    spike.pct10k, spike.pct12k, spike.abs10k,
+                    spike.impulseEnergy20Ms, spike.tailEnergyMs, spike.dur20Ms
+                )
+            )
+            if (rawPcm != null && rawPcm.isNotEmpty()) {
+                Thread({
+                    runCatching {
+                        val out = File(dir, String.format(java.util.Locale.US, "spike_%04d_go%d_par%d.pcm", currentSeq, sinceGoMs, sinceParMs))
+                        val bb = ByteBuffer.allocate(rawPcm.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+                        bb.asShortBuffer().put(rawPcm)
+                        out.writeBytes(bb.array())
+                        synchronized(fifo) {
+                            fifo.addLast(out)
+                            while (fifo.size > MAX_FIFO_CLIPS) {
+                                runCatching { fifo.removeFirst().delete() }
+                            }
+                        }
+                    }
+                }, "DryFireDebugFifoWrite").start()
+            }
+        }
+    }
+
     private fun readAndDeletePcm(file: File): ShortArray? {
         val bytes = runCatching { file.readBytes() }.getOrNull()
         runCatching { file.delete() }
@@ -90,5 +140,6 @@ class DebugAudioInitProvider : ContentProvider() {
 
     companion object {
         private const val TAG = "DryFireDebugAudio"
+        private const val MAX_FIFO_CLIPS = 30
     }
 }

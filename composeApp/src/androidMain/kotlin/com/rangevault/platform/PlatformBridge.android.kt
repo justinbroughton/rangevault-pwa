@@ -38,6 +38,7 @@ import com.google.firebase.firestore.SetOptions
 import com.rangevault.domain.AcousticSpikeEvent
 import com.rangevault.domain.DryFireAcousticEngine
 import com.rangevault.domain.DryFireAudioChunkProcessor
+import com.rangevault.domain.DryFireDiagnosticsBuffer
 import com.rangevault.domain.DryFireTimerEngine
 import com.rangevault.domain.EntitlementSnapshot
 import com.rangevault.domain.PaywallPackage
@@ -466,8 +467,47 @@ actual object PlatformBridge {
     @Volatile
     private var debugReplayMode: Boolean = false
     @Volatile
+    private var debugCaptureCallback: ((spike: AcousticSpikeEvent, passedCrestGate: Boolean, sinceGoMs: Long, sinceParMs: Long, rawPcm: ShortArray?) -> Unit)? = null
+    @Volatile
+    private var debugLastGoBeepMs: Long = 0L
+    @Volatile
+    private var debugLastParBeepMs: Long = 0L
+    @Volatile
     private var debugOnParBeepCallback: (() -> Unit)? = null
     private var micThread: Thread? = null
+
+    internal fun setDebugCaptureCallback(
+        callback: ((spike: AcousticSpikeEvent, passedCrestGate: Boolean, sinceGoMs: Long, sinceParMs: Long, rawPcm: ShortArray?) -> Unit)?
+    ) {
+        debugCaptureCallback = callback
+    }
+
+    private fun handleDebugSpike(
+        spike: AcousticSpikeEvent,
+        passedCrestGate: Boolean,
+        rawRing: ShortArray?,
+        rawRingPos: Long
+    ) {
+        if (!passedCrestGate && DryFireDiagnosticsBuffer.isEnabled) {
+            AndroidHostBridge.runOnMain { DryFireDiagnosticsBuffer.recordDroppedCrest(spike) }
+        }
+        val cb = debugCaptureCallback ?: return
+        val now = System.currentTimeMillis()
+        val sinceGo = if (debugLastGoBeepMs > 0L) now - debugLastGoBeepMs else -1L
+        val sincePar = if (debugLastParBeepMs > 0L) now - debugLastParBeepMs else -1L
+        val rawSnapshot = if (rawRing != null) {
+            val avail = minOf(rawRing.size.toLong(), rawRingPos).toInt()
+            val copy = ShortArray(avail)
+            val start = (rawRingPos - avail).coerceAtLeast(0L)
+            for (i in 0 until avail) {
+                copy[i] = rawRing[((start + i) % rawRing.size).toInt()]
+            }
+            copy
+        } else {
+            null
+        }
+        cb(spike, passedCrestGate, sinceGo, sincePar, rawSnapshot)
+    }
 
     internal fun setDebugReplayMode(enabled: Boolean) {
         debugReplayMode = enabled
@@ -704,6 +744,15 @@ actual object PlatformBridge {
         if (previous != null) {
             AndroidHostBridge.runOnMain { previous.onStarted() }
         }
+        if (debugCaptureCallback != null) {
+            val nowTone = System.currentTimeMillis()
+            if (safeFreq >= 2000) {
+                debugLastGoBeepMs = nowTone
+                debugLastParBeepMs = 0L
+            } else {
+                debugLastParBeepMs = nowTone
+            }
+        }
         if (safeFreq < 2000) {
             val cb = debugOnParBeepCallback
             if (cb != null) {
@@ -795,6 +844,8 @@ actual object PlatformBridge {
 
                     val chunkSize = 512 // ~11.6 ms chunks at 44.1 kHz
                     val chunk = ShortArray(chunkSize)
+                    val rawRing = if (debugCaptureCallback != null) ShortArray(22050) else null
+                    var rawRingPos = 0L
                     val processor = DryFireAudioChunkProcessor(
                         sampleRate = sampleRate,
                         startedAtMs = System.currentTimeMillis(),
@@ -809,6 +860,9 @@ actual object PlatformBridge {
                                     activeMicOnSpike?.invoke(spike)
                                 }
                             }
+                        },
+                        onDebugSpike = { spike, passed ->
+                            handleDebugSpike(spike, passed, rawRing, rawRingPos)
                         }
                     )
                     synchronized(micProcessorLock) {
@@ -820,6 +874,12 @@ actual object PlatformBridge {
                         while (micRunning.get()) {
                             val read = record.read(chunk, 0, chunk.size)
                             if (read <= 0) continue
+                            if (rawRing != null) {
+                                for (i in 0 until read) {
+                                    rawRing[((rawRingPos + i) % rawRing.size).toInt()] = chunk[i]
+                                }
+                                rawRingPos += read
+                            }
                             val now = System.currentTimeMillis()
                             val blankUntil = toneBlankingUntilMs
                             synchronized(micProcessorLock) {

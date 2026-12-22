@@ -141,10 +141,17 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
             "Expected Holster / Low-Freq diagnostic, got '$diag'"
         )
         assertTrue(
-            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 2),
-            "Timer must remain running after rejected holster noise"
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 2) ||
+                run {
+                    val chips = dryFireTimerPage.readCompletedRepsCount(timeoutSec = 1)
+                    chips == 1 && (parseRepSeconds(dryFireTimerPage.readFirstRepChipText(timeoutSec = 2)) ?: 0.0) >= 5.9
+                },
+            "Timer must remain running (or hit 6.00s auto-timeout on slow CI) after rejected holster noise"
         )
         dryFireTimerPage.tapEndString()
+        if (dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_DISCARD_STRING_BTN, timeoutSec = 1)) {
+            dryFireTimerPage.tapDiscardString()
+        }
     }
 
     @Test
@@ -169,10 +176,17 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
             "Expected Soft Click rejection in Standard mode, got '$diagStd'"
         )
         assertTrue(
-            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 2),
-            "Timer must stay running when quiet striker is rejected in Standard mode"
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 2) ||
+                run {
+                    val chips = dryFireTimerPage.readCompletedRepsCount(timeoutSec = 1)
+                    chips == 1 && (parseRepSeconds(dryFireTimerPage.readFirstRepChipText(timeoutSec = 2)) ?: 0.0) >= 5.9
+                },
+            "Timer must stay running (or hit 6.00s auto-timeout on slow CI) when quiet striker is rejected in Standard mode"
         )
         dryFireTimerPage.tapEndString()
+        if (dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_DISCARD_STRING_BTN, timeoutSec = 1)) {
+            dryFireTimerPage.tapDiscardString()
+        }
 
         // Switch to Quiet Striker mode and replay the exact same clip
         dryFireTimerPage.selectModeQuiet()

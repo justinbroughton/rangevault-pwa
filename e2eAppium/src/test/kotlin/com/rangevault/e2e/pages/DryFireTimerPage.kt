@@ -229,10 +229,11 @@ class DryFireTimerPage(
         val deadline = System.currentTimeMillis() + (timeoutSec * 1000L)
         var last = ""
         while (System.currentTimeMillis() < deadline) {
-            if (isTagVisible(E2eTags.DRY_FIRE_DIAGNOSTIC_TEXT, timeoutSec = 1)) {
-                last = runCatching {
-                    readElementLabel(waitTag(E2eTags.DRY_FIRE_DIAGNOSTIC_TEXT, timeoutSec = 1))
-                }.getOrDefault("")
+            val el = runCatching {
+                driver.findElements(byTag(E2eTags.DRY_FIRE_DIAGNOSTIC_TEXT)).firstOrNull()
+            }.getOrNull()
+            if (el != null) {
+                last = runCatching { readElementLabel(el) }.getOrDefault("")
                 if (substrings.any { last.contains(it, ignoreCase = true) }) {
                     return last
                 }
@@ -295,7 +296,7 @@ class DryFireTimerPage(
             TargetPlatform.IOS -> {
                 val ios = driver as? IOSDriver
                     ?: error("Expected IOSDriver for iOS audio injection")
-                ios.pushFile("@$iosBundleId:documents/$targetName", b64Bytes)
+                ios.pushFile("@$iosBundleId:data/Documents/$targetName", b64Bytes)
             }
         }
     }
