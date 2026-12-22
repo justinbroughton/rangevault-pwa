@@ -80,7 +80,7 @@ data class SpikeDecision(
             SpikeRejectReason.BELOW_NOISE_MARGIN ->
                 tr(isEs, "Ignored: False-Sound Margin ($khz kHz)", "Ignorado: Margen falso ($khz kHz)")
             SpikeRejectReason.TOO_QUIET ->
-                tr(isEs, "Ignored: Soft Click ($khz kHz)", "Ignorado: Clic suave ($khz kHz)")
+                tr(isEs, "Ignored: Soft Click ($khz kHz) — try higher sensitivity", "Ignorado: Clic suave ($khz kHz) — sube la sensibilidad")
         }
     }
 }
@@ -346,13 +346,8 @@ object DryFireAcousticEngine {
                 dur20Ms = spike.dur20Ms
             )
         }
-        val sens = sensitivity.coerceIn(0f, 1f).toDouble()
         // Default 0.65 -> 1.00x (exact Pixel 9 calibration); 1.00 -> 0.45x (+7 dB); 0.00 -> 1.45x (-3.2 dB)
-        val ampScale = if (sens >= 0.65) {
-            1.0 - ((sens - 0.65) / 0.35) * 0.55
-        } else {
-            1.0 + ((0.65 - sens) / 0.65) * 0.45
-        }
+        val ampScale = ampScaleForSensitivity(sensitivity)
         // Synthetic unit-test vectors without PCM ring-down energy
         if (spike.impulseEnergy20Ms <= 0.0) {
             val accepted = spike.abs10k >= 2.20 * ampScale && spike.dur20Ms <= 45
@@ -375,9 +370,11 @@ object DryFireAcousticEngine {
             )
         }
         // Path A: Standard / loud steel & full-size striker breaks (Staccato, HK VP9, etc.)
+        // Rebalanced e20 (0.34 -> 0.30) and tail (0.18 -> 0.16) so slightly quieter mics don't miss
+        // clicks that already clear abs10k >= 2.20 while still rejecting reset/holster sounds.
         val loudSteel = spike.abs10k >= 2.20 * ampScale &&
-            spike.impulseEnergy20Ms >= 0.34 * ampScale &&
-            spike.tailEnergyMs >= 0.18 * ampScale &&
+            spike.impulseEnergy20Ms >= 0.30 * ampScale &&
+            spike.tailEnergyMs >= 0.16 * ampScale &&
             spike.dur20Ms <= 45
         // Path B: Quiet micro-compact polymer strikers (Sig P365, etc.) — enabled ONLY for QUIET_STRIKER
         val tailOverE20 = spike.tailEnergyMs / spike.impulseEnergy20Ms.coerceAtLeast(1e-5)
@@ -427,6 +424,84 @@ object DryFireAcousticEngine {
             centroidHz = spike.centroidHz,
             dur20Ms = spike.dur20Ms
         )
+    }
+
+    /**
+     * Converts a `[0, 1]` sensitivity slider value to the threshold multiplier used by [evaluateUniversal].
+     * `0.65 -> 1.00x` (baseline), `1.00 -> 0.45x` (+7 dB), `0.00 -> 1.45x` (-3.2 dB).
+     */
+    fun ampScaleForSensitivity(sensitivity: Float): Double {
+        val sens = sensitivity.coerceIn(0f, 1f).toDouble()
+        return if (sens >= 0.65) {
+            1.0 - ((sens - 0.65) / 0.35) * 0.55
+        } else {
+            1.0 + ((0.65 - sens) / 0.65) * 0.45
+        }
+    }
+
+    /** Exact inverse of [ampScaleForSensitivity], clamped to `[0.25f, 0.98f]` and rounded to 1%. */
+    fun sensitivityForAmpScale(targetAmpScale: Double): Float {
+        val raw = if (targetAmpScale <= 1.0) {
+            0.65 + ((1.0 - targetAmpScale) / 0.55) * 0.35
+        } else {
+            0.65 - ((targetAmpScale - 1.0) / 0.45) * 0.65
+        }
+        val pct = (raw.coerceIn(0.25, 0.98) * 100.0).roundToInt()
+        return pct / 100f
+    }
+
+    /** True if [spike] passes the non-amplitude spectral/crest/duration gates suitable for Auto-Set calibration. */
+    fun isValidCalibrationClick(spike: AcousticSpikeEvent): Boolean =
+        spike.hiLoRatio >= 1.8 &&
+            spike.centroidHz >= 8600.0 &&
+            spike.dur20Ms <= 58 &&
+            spike.pct10k >= 0.23 &&
+            spike.pct12k >= 0.12 &&
+            spike.crestFactor >= 2.8
+
+    /**
+     * Computes a recommended sensitivity setting from 1+ real dry-fire clicks so the weakest click
+     * clears the active mode's amplitude thresholds with ~25% headroom (`marginFactor = 0.75`).
+     */
+    fun recommendedSensitivityForClicks(
+        clicks: List<AcousticSpikeEvent>,
+        clickClass: FirearmClickClass
+    ): Float? {
+        val valid = clicks.filter { isValidCalibrationClick(it) }
+        if (valid.isEmpty()) return null
+        val marginFactor = 0.75
+        val perClickMaxScale = valid.map { spike ->
+            if (spike.impulseEnergy20Ms <= 0.0) {
+                spike.abs10k / 2.20
+            } else {
+                val loudMax = minOf(
+                    spike.abs10k / 2.20,
+                    spike.impulseEnergy20Ms / 0.30,
+                    spike.tailEnergyMs / 0.16
+                )
+                if (clickClass == FirearmClickClass.STANDARD) {
+                    loudMax
+                } else {
+                    val tOverE20 = spike.tailEnergyMs / spike.impulseEnergy20Ms.coerceAtLeast(1e-5)
+                    val tOverEarly = spike.tailEnergyMs / spike.earlyEnergy6Ms.coerceAtLeast(1e-5)
+                    val qFlat = spike.centroidHz >= 9500.0 && spike.pct10k >= 0.50 && spike.pct12k >= 0.14
+                    val qNotch = spike.centroidHz >= 8750.0 && spike.pct10k >= 0.24 && spike.pct12k >= 0.185
+                    val b1Max = if (qFlat && tOverE20 >= 0.71 && tOverEarly >= 0.96 && spike.dur20Ms >= 14) {
+                        minOf(spike.peak / 0.013, spike.abs10k / 0.40, spike.impulseEnergy20Ms / 0.075, spike.tailEnergyMs / 0.058)
+                    } else 0.0
+                    val b2Max = if (qNotch && tOverE20 >= 0.67 && tOverEarly >= 0.86 && spike.dur20Ms >= 12) {
+                        minOf(spike.peak / 0.015, spike.abs10k / 0.34, spike.impulseEnergy20Ms / 0.100, spike.tailEnergyMs / 0.078)
+                    } else 0.0
+                    val b3Max = if ((qFlat || qNotch) && spike.dur20Ms <= 45) {
+                        minOf(spike.abs10k / 0.65, spike.impulseEnergy20Ms / 0.20, spike.tailEnergyMs / 0.13)
+                    } else 0.0
+                    maxOf(loudMax, b1Max, b2Max, b3Max)
+                }
+            }
+        }
+        val minScale = perClickMaxScale.minOrNull() ?: return null
+        if (minScale <= 0.0) return null
+        return sensitivityForAmpScale(minScale * marginFactor)
     }
 
     private fun coarse4Spectrum(bandSpectrum: List<Double>): List<Double> {

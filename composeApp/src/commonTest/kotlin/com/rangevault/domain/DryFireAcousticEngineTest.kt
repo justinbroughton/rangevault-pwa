@@ -576,4 +576,80 @@ class DryFireAcousticEngineTest {
         assertTrue(DryFireTimerEngine.shouldBlankMicForTimerTone(2000))
         assertFalse(DryFireTimerEngine.shouldBlankMicForTimerTone(1999))
     }
+
+    @Test
+    fun rebalancedStandardAcceptsPersonalPhoneStaccatoMissesAndRejectsFalseSounds() {
+        // Real personal-phone Staccato HD P4 diagnostics at sens=71% (v2.12.11 Copy Diagnostics log)
+        val missedShots = listOf(
+            "SPIKE #12" to AcousticSpikeEvent(
+                peak = 0.045, crestFactor = 3.84, centroidHz = 11050.0, hiLoRatio = 5000.0,
+                pct10k = 0.73, pct12k = 0.24, abs10k = 2.04, abs12k = 1.15, dur20Ms = 27,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.29, tailEnergyMs = 0.19, earlyEnergy6Ms = 0.20
+            ),
+            "SPIKE #16" to AcousticSpikeEvent(
+                peak = 0.068, crestFactor = 4.93, centroidHz = 11188.0, hiLoRatio = 5000.0,
+                pct10k = 0.73, pct12k = 0.24, abs10k = 2.11, abs12k = 1.20, dur20Ms = 21,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.34, tailEnergyMs = 0.16, earlyEnergy6Ms = 0.27
+            ),
+            "SPIKE #19" to AcousticSpikeEvent(
+                peak = 0.052, crestFactor = 4.42, centroidHz = 11579.0, hiLoRatio = 5000.0,
+                pct10k = 0.76, pct12k = 0.47, abs10k = 2.18, abs12k = 1.71, dur20Ms = 26,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.30, tailEnergyMs = 0.19, earlyEnergy6Ms = 0.22
+            )
+        )
+        for ((label, spike) in missedShots) {
+            val d = DryFireAcousticEngine.evaluateUniversal(spike, sensitivity = 0.71f, clickClass = FirearmClickClass.STANDARD)
+            assertTrue(d.accepted, "Expected $label accepted in STANDARD at 0.71, got $d")
+        }
+
+        val falseSounds = listOf(
+            "SPIKE #13" to AcousticSpikeEvent(
+                peak = 0.027, crestFactor = 4.44, centroidHz = 9743.0, hiLoRatio = 5000.0,
+                pct10k = 0.44, pct12k = 0.12, abs10k = 0.81, abs12k = 0.42, dur20Ms = 77,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.15, tailEnergyMs = 0.10, earlyEnergy6Ms = 0.10
+            ),
+            "SPIKE #14" to AcousticSpikeEvent(
+                peak = 0.051, crestFactor = 4.93, centroidHz = 11135.0, hiLoRatio = 5000.0,
+                pct10k = 0.65, pct12k = 0.37, abs10k = 1.64, abs12k = 1.24, dur20Ms = 15,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.25, tailEnergyMs = 0.16, earlyEnergy6Ms = 0.19
+            ),
+            "SPIKE #17" to AcousticSpikeEvent(
+                peak = 0.033, crestFactor = 3.72, centroidHz = 10212.0, hiLoRatio = 5000.0,
+                pct10k = 0.42, pct12k = 0.28, abs10k = 1.25, abs12k = 1.02, dur20Ms = 21,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.21, tailEnergyMs = 0.16, earlyEnergy6Ms = 0.14
+            ),
+            "SPIKE #20" to AcousticSpikeEvent(
+                peak = 0.031, crestFactor = 4.01, centroidHz = 10344.0, hiLoRatio = 5000.0,
+                pct10k = 0.56, pct12k = 0.27, abs10k = 1.25, abs12k = 0.87, dur20Ms = 21,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.19, tailEnergyMs = 0.12, earlyEnergy6Ms = 0.14
+            )
+        )
+        for ((label, spike) in falseSounds) {
+            val d = DryFireAcousticEngine.evaluateUniversal(spike, sensitivity = 0.71f, clickClass = FirearmClickClass.STANDARD)
+            assertFalse(d.accepted, "Expected $label rejected in STANDARD at 0.71, got $d")
+        }
+
+        // Auto-Set (3 clicks) inverse check & real click recommendation
+        val recStd = DryFireAcousticEngine.recommendedSensitivityForClicks(
+            clicks = missedShots.map { it.second },
+            clickClass = FirearmClickClass.STANDARD
+        )
+        assertNotNull(recStd)
+        assertTrue(recStd in 0.75f..0.90f, "Expected Auto-Set around 0.75-0.90 for quieter Staccato clicks, got $recStd")
+        for ((label, spike) in missedShots) {
+            assertTrue(
+                DryFireAcousticEngine.evaluateUniversal(spike, recStd, FirearmClickClass.STANDARD).accepted,
+                "Auto-Set sensitivity $recStd must accept calibration click $label"
+            )
+        }
+        // Invalid holster event must be ignored by Auto-Set
+        assertNull(DryFireAcousticEngine.recommendedSensitivityForClicks(listOf(holster1), FirearmClickClass.STANDARD))
+    }
 }

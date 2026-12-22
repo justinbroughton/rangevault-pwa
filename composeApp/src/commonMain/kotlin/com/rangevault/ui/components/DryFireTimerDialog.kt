@@ -152,6 +152,9 @@ fun DryFireTimerDialog(
         mutableStateOf(saved.coerceIn(0.25, 1.2))
     }
     var micTestActive by remember { mutableStateOf(false) }
+    var autoCalActive by remember { mutableStateOf(false) }
+    val autoCalClicks = remember { mutableStateListOf<com.rangevault.domain.AcousticSpikeEvent>() }
+    val latestAutoCalActive by rememberUpdatedState(autoCalActive)
     var micLevel by remember { mutableFloatStateOf(0f) }
     var micError by remember { mutableStateOf<String?>(null) }
     var lastTestClickFlash by remember { mutableStateOf(false) }
@@ -366,11 +369,56 @@ fun DryFireTimerDialog(
                 if (latestMicTest && latestPhase == DryFirePhase.IDLE) {
                     // Silent visual confirmation only so the speaker never loops back into the mic
                     DryFireDiagnosticsBuffer.recordSpike(spike, decision, blockedByLockout = false)
-                    lastDiagnosticAccepted = decision.accepted
-                    lastDiagnosticText = decision.diagnosticLabel(latestIsEs)
-                    if (decision.accepted) {
-                        testClickCount += 1
-                        lastTestClickFlash = true
+                    if (latestAutoCalActive) {
+                        if (DryFireAcousticEngine.isValidCalibrationClick(spike)) {
+                            autoCalClicks.add(spike)
+                            val count = autoCalClicks.size
+                            testClickCount = count
+                            lastTestClickFlash = true
+                            lastDiagnosticAccepted = true
+                            if (count >= DryFireAcousticEngine.CALIBRATION_REQUIRED_CLICKS) {
+                                val rec = DryFireAcousticEngine.recommendedSensitivityForClicks(
+                                    clicks = autoCalClicks.toList(),
+                                    clickClass = latestClickClass
+                                )
+                                if (rec != null) {
+                                    micSensitivity = rec
+                                    PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_SENSITIVITY, rec.toString())
+                                    val pct = (rec * 100f).roundToInt()
+                                    lastDiagnosticText = tr(
+                                        latestIsEs,
+                                        "Sensitivity set to $pct% ✓",
+                                        "Sensibilidad ajustada a $pct% ✓"
+                                    )
+                                } else {
+                                    lastDiagnosticAccepted = false
+                                    lastDiagnosticText = tr(
+                                        latestIsEs,
+                                        "Could not calibrate — try again closer to phone",
+                                        "No se pudo calibrar — acércate más al teléfono"
+                                    )
+                                }
+                                autoCalActive = false
+                                micTestActive = false
+                                autoCalClicks.clear()
+                            } else {
+                                lastDiagnosticText = tr(
+                                    latestIsEs,
+                                    "Calibrating: pull trigger ($count/3)",
+                                    "Calibrando: acciona el gatillo ($count/3)"
+                                )
+                            }
+                        } else {
+                            lastDiagnosticAccepted = false
+                            lastDiagnosticText = decision.diagnosticLabel(latestIsEs)
+                        }
+                    } else {
+                        lastDiagnosticAccepted = decision.accepted
+                        lastDiagnosticText = decision.diagnosticLabel(latestIsEs)
+                        if (decision.accepted) {
+                            testClickCount += 1
+                            lastTestClickFlash = true
+                        }
                     }
                 } else if (latestPhase == DryFirePhase.RUNNING) {
                     val mark = latestRepStart
@@ -1208,6 +1256,8 @@ fun DryFireTimerDialog(
                                     onCheckedChange = { enabled ->
                                         micEnabled = enabled
                                         if (!enabled) {
+                                            autoCalActive = false
+                                            autoCalClicks.clear()
                                             micTestActive = false
                                             PlatformBridge.stopDryFireMicListener()
                                         }
@@ -1230,24 +1280,73 @@ fun DryFireTimerDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     if (phase == DryFirePhase.IDLE) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                if (micTestActive) {
-                                                    micTestActive = false
-                                                } else {
-                                                    runAfterSafetyCheck {
-                                                        testClickCount = 0
-                                                        micTestActive = true
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    if (autoCalActive) {
+                                                        autoCalActive = false
+                                                        micTestActive = false
+                                                        autoCalClicks.clear()
+                                                    } else {
+                                                        runAfterSafetyCheck {
+                                                            autoCalClicks.clear()
+                                                            testClickCount = 0
+                                                            autoCalActive = true
+                                                            micTestActive = true
+                                                            lastDiagnosticAccepted = true
+                                                            lastDiagnosticText = tr(
+                                                                isEs,
+                                                                "Calibrating: pull trigger (0/3)",
+                                                                "Calibrando: acciona el gatillo (0/3)"
+                                                            )
+                                                        }
                                                     }
-                                                }
-                                            },
-                                            shape = RoundedCornerShape(8.dp)
-                                        ) {
-                                            Text(
-                                                text = if (micTestActive) tr("Stop Test", "Detener prueba") else tr("Test Click", "Probar clic"),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold
-                                            )
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    text = if (autoCalActive) {
+                                                        tr("Cancel (${autoCalClicks.size}/3)", "Cancelar (${autoCalClicks.size}/3)")
+                                                    } else {
+                                                        tr("Auto-Set (3)", "Auto (3)")
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    if (micTestActive) {
+                                                        autoCalActive = false
+                                                        autoCalClicks.clear()
+                                                        micTestActive = false
+                                                    } else {
+                                                        runAfterSafetyCheck {
+                                                            autoCalActive = false
+                                                            autoCalClicks.clear()
+                                                            testClickCount = 0
+                                                            micTestActive = true
+                                                        }
+                                                    }
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    text = if (micTestActive && !autoCalActive) {
+                                                        tr("Stop Test", "Detener prueba")
+                                                    } else {
+                                                        tr("Test Click", "Probar clic")
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1407,8 +1506,8 @@ fun DryFireTimerDialog(
                                 }
                                 Text(
                                     text = tr(
-                                        "Tip: Place phone 2–4 ft away in a quiet room, tap Test Click, and dry-fire to dial sensitivity.",
-                                        "Consejo: Coloca el teléfono a 1–1.5 m en un cuarto tranquilo, toca Probar clic y acciona el gatillo."
+                                        "Start at 65% or tap Auto-Set (3 clicks). Missing clicks? Slide right. False triggers? Slide left.",
+                                        "Inicia en 65% o toca Auto (3 clics). ¿Faltan clics? Sube. ¿Falsos disparos? Baja."
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
