@@ -1391,6 +1391,14 @@ fun DryFireTimerDialog(
                                         }
                                     }
                                 }
+                                Text(
+                                    text = tr(
+                                        "Start at 65% or tap Auto-Set (3 clicks). Missing clicks? Slide right. False triggers? Slide left.",
+                                        "Inicia en 65% o toca Auto (3 clics). ¿Faltan clics? Sube. ¿Falsos disparos? Baja."
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 Slider(
                                     value = micSensitivity,
                                     onValueChange = { v ->
@@ -1545,14 +1553,6 @@ fun DryFireTimerDialog(
                                         )
                                     }
                                 }
-                                Text(
-                                    text = tr(
-                                        "Start at 65% or tap Auto-Set (3 clicks). Missing clicks? Slide right. False triggers? Slide left.",
-                                        "Inicia en 65% o toca Auto (3 clics). ¿Faltan clics? Sube. ¿Falsos disparos? Baja."
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
 
                             micError?.let { err ->
