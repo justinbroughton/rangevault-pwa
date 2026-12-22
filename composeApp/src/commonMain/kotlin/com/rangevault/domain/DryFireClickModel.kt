@@ -124,10 +124,11 @@ object DryFireClickModel {
             )
         }
         val features = extractFeatures(spike, clickClass)
-        val means = DryFireClickModelWeights.FEATURE_MEANS
-        val stds = DryFireClickModelWeights.FEATURE_STDS
-        val weights = DryFireClickModelWeights.WEIGHTS
-        var logit = DryFireClickModelWeights.INTERCEPT
+        val useQuiet = clickClass == FirearmClickClass.QUIET_STRIKER
+        val means = if (useQuiet) DryFireClickModelWeights.QUIET_MEANS else DryFireClickModelWeights.STANDARD_MEANS
+        val stds = if (useQuiet) DryFireClickModelWeights.QUIET_STDS else DryFireClickModelWeights.STANDARD_STDS
+        val weights = if (useQuiet) DryFireClickModelWeights.QUIET_WEIGHTS else DryFireClickModelWeights.STANDARD_WEIGHTS
+        var logit = if (useQuiet) DryFireClickModelWeights.QUIET_INTERCEPT else DryFireClickModelWeights.STANDARD_INTERCEPT
         for (i in 0 until FEATURE_COUNT) {
             val std = if (i < stds.size && stds[i] > 1e-9) stds[i] else 1.0
             val mean = if (i < means.size) means[i] else 0.0

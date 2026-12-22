@@ -87,15 +87,15 @@ def load_reports(input_paths: List[Path]) -> List[Dict]:
     return rows
 
 
-def build_dataset(reports: List[Dict]) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    xs, ys, firearms, devices, classic = [], [], [], [], []
+def build_dataset(reports: List[Dict]) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    xs, ys, firearms, devices, classic, classes = [], [], [], [], [], []
     for rep in reports:
         mfr = str(rep.get("manufacturer") or "").strip()
         mdl = str(rep.get("model") or "").strip()
         combined = f"{mfr} {mdl}".strip()
         firearm = (combined or str(rep.get("firearmName") or "unspecified")).strip().lower()
         device = str(rep.get("deviceInfo") or rep.get("platform") or "unknown").strip().lower()
-        click_class = str(rep.get("clickClass") or "STANDARD")
+        click_class = str(rep.get("clickClass") or "STANDARD").upper()
         for ev in rep.get("events") or []:
             if ev.get("kind") != "SPIKE":
                 continue
@@ -111,6 +111,7 @@ def build_dataset(reports: List[Dict]) -> Tuple[np.ndarray, np.ndarray, np.ndarr
             firearms.append(firearm)
             devices.append(device)
             classic.append(1 if ev.get("classicAccepted") else 0)
+            classes.append("QUIET_STRIKER" if click_class == "QUIET_STRIKER" else "STANDARD")
     if not xs:
         raise SystemExit(
             "No labeled SPIKE events found (expected label='trigger_click' or 'holster_noise'). "
@@ -122,6 +123,7 @@ def build_dataset(reports: List[Dict]) -> Tuple[np.ndarray, np.ndarray, np.ndarr
         np.asarray(firearms),
         np.asarray(devices),
         np.asarray(classic, dtype=np.int32),
+        np.asarray(classes),
     )
 
 
@@ -158,15 +160,36 @@ def fmt_array(arr: np.ndarray, per_line: int = 8) -> str:
     return ",\n".join(lines)
 
 
+def fit_model(X: np.ndarray, y: np.ndarray, devices: np.ndarray, c_val: float, drop_class_flag: bool = False):
+    has_bands = np.abs(X[:, 15:]).sum(axis=1) > 1e-6
+    band_coverage = float(has_bands.mean())
+    band_device_count = int(len(np.unique(devices[has_bands]))) if has_bands.any() else 0
+    active_mask = np.ones(X.shape[1], dtype=bool)
+    if drop_class_flag:
+        active_mask[14] = False
+    if band_coverage < 0.50 or band_device_count < 2:
+        active_mask[15:] = False
+    X_fit = np.where(active_mask, X, 0.0)
+    means = X_fit.mean(axis=0)
+    stds = X_fit.std(axis=0)
+    stds[stds < 1e-6] = 1.0
+    clf = LogisticRegression(alpha=1.0 / max(c_val, 1e-6), class_weight="balanced", max_iter=1000)
+    clf.fit((X_fit - means) / stds, y)
+    weights = np.where(active_mask, clf.coef_[0], 0.0)
+    return X_fit, float(clf.intercept_[0]), weights, means, stds, band_coverage, band_device_count
+
+
 def write_kotlin_weights(
     out_path: Path,
     version: str,
     sample_count: int,
-    intercept: float,
-    weights: np.ndarray,
-    means: np.ndarray,
-    stds: np.ndarray,
+    global_model: Tuple[float, np.ndarray, np.ndarray, np.ndarray],
+    standard_model: Tuple[int, float, np.ndarray, np.ndarray, np.ndarray],
+    quiet_model: Tuple[int, float, np.ndarray, np.ndarray, np.ndarray],
 ):
+    g_int, g_w, g_m, g_s = global_model
+    s_n, s_int, s_w, s_m, s_s = standard_model
+    q_n, q_int, q_w, q_m, q_s = quiet_model
     content = f"""package com.rangevault.domain
 
 /**
@@ -178,85 +201,107 @@ def write_kotlin_weights(
 object DryFireClickModelWeights {{
     const val MODEL_VERSION: String = "{version}"
     const val TRAINING_SAMPLE_COUNT: Int = {sample_count}
-    const val INTERCEPT: Double = {intercept:.6f}
+    const val STANDARD_SAMPLE_COUNT: Int = {s_n}
+    const val QUIET_SAMPLE_COUNT: Int = {q_n}
+    const val INTERCEPT: Double = {g_int:.6f}
 
     // Matches DryFireClickModel.FEATURE_NAMES ({len(FEATURE_NAMES)} features)
     val WEIGHTS: DoubleArray = doubleArrayOf(
-{fmt_array(weights)}
+{fmt_array(g_w)}
     )
 
     val FEATURE_MEANS: DoubleArray = doubleArrayOf(
-{fmt_array(means)}
+{fmt_array(g_m)}
     )
 
     val FEATURE_STDS: DoubleArray = doubleArrayOf(
-{fmt_array(stds)}
+{fmt_array(g_s)}
+    )
+
+    const val STANDARD_INTERCEPT: Double = {s_int:.6f}
+    val STANDARD_WEIGHTS: DoubleArray = doubleArrayOf(
+{fmt_array(s_w)}
+    )
+
+    val STANDARD_MEANS: DoubleArray = doubleArrayOf(
+{fmt_array(s_m)}
+    )
+
+    val STANDARD_STDS: DoubleArray = doubleArrayOf(
+{fmt_array(s_s)}
+    )
+
+    const val QUIET_INTERCEPT: Double = {q_int:.6f}
+    val QUIET_WEIGHTS: DoubleArray = doubleArrayOf(
+{fmt_array(q_w)}
+    )
+
+    val QUIET_MEANS: DoubleArray = doubleArrayOf(
+{fmt_array(q_m)}
+    )
+
+    val QUIET_STDS: DoubleArray = doubleArrayOf(
+{fmt_array(q_s)}
     )
 }}
 """
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(content, encoding="utf-8")
-    print(f"Wrote {out_path} ({version}, {sample_count} samples)")
+    print(f"Wrote {out_path} ({version}, {sample_count} samples: STANDARD={s_n}, QUIET_STRIKER={q_n})")
 
 
 def main():
     parser = argparse.ArgumentParser(description="Train RangeVault dry-fire click classifier.")
     parser.add_argument("--input", required=True, nargs="+", help="One or more JSON files/dirs of exported dry_fire_reports.")
-    parser.add_argument("--version", default="v1-logreg", help="Model version label embedded in Kotlin.")
+    parser.add_argument("--version", default="v3-split", help="Model version label embedded in Kotlin.")
     parser.add_argument("--c", type=float, default=1.0, help="LogisticRegression inverse regularization.")
     parser.add_argument("--out", default=str(DEFAULT_KOTLIN_OUT), help="Output Kotlin weights path.")
     parser.add_argument("--dry-run", action="store_true", help="Print scorecard without overwriting Kotlin file.")
     args = parser.parse_args()
 
     reports = load_reports([Path(p) for p in args.input])
-    X, y, firearms, devices, classic = build_dataset(reports)
+    X, y, firearms, devices, classic, classes = build_dataset(reports)
     pos = int((y == 1).sum())
     neg = int((y == 0).sum())
     print(f"Loaded {len(y)} labeled spikes ({pos} real clicks, {neg} holster/noise) across "
           f"{len(np.unique(firearms))} firearms and {len(np.unique(devices))} devices.")
 
-    # Baseline Classic Rules scorecard
     classic_rec = recall_score(y, classic, zero_division=0)
     classic_fpr = float(((classic == 1) & (y == 0)).sum() / max(1, (y == 0).sum()))
     print(f"\nClassic Rules baseline: Recall={classic_rec:.1%} | False-Positive={classic_fpr:.1%}")
 
-    # Only include 16-bin bandSpectrum once >= 50% of labeled spikes across >= 2 devices
-    # have real spectral bands (otherwise non-zero bands act as a single-device proxy).
-    has_bands = np.abs(X[:, 15:]).sum(axis=1) > 1e-6
-    band_coverage = float(has_bands.mean())
-    band_device_count = int(len(np.unique(devices[has_bands]))) if has_bands.any() else 0
-    active_mask = np.ones(X.shape[1], dtype=bool)
-    if band_coverage < 0.50 or band_device_count < 2:
-        active_mask[15:] = False
-        print(
-            f"Note: bandSpectrum coverage is {band_coverage:.0%} across {band_device_count} device(s); "
-            "masking bands until >= 50% coverage across >= 2 devices."
-        )
-    X_fit = np.where(active_mask, X, 0.0)
-
-    print("\nHonest hide-one-out validation:")
-    eval_group_cv(X_fit, y, firearms, "Leave-One-Firearm-Out", args.c)
-    eval_group_cv(X_fit, y, devices, "Leave-One-Device-Out", args.c)
-
     if len(np.unique(y)) < 2:
         raise SystemExit("Need both positive (trigger_click) and negative (holster_noise) examples to train.")
 
-    means = X_fit.mean(axis=0)
-    stds = X_fit.std(axis=0)
-    stds[stds < 1e-6] = 1.0
-    clf = LogisticRegression(alpha=1.0 / max(args.c, 1e-6), class_weight="balanced", max_iter=1000)
-    clf.fit((X_fit - means) / stds, y)
-    weights = np.where(active_mask, clf.coef_[0], 0.0)
+    X_fit, g_int, g_w, g_m, g_s, bcov, bdev = fit_model(X, y, devices, args.c, drop_class_flag=False)
+    print(f"Global bandSpectrum coverage: {bcov:.0%} across {bdev} device(s)")
+    print("\nGlobal honest hide-one-out validation:")
+    eval_group_cv(X_fit, y, firearms, "Leave-One-Firearm-Out", args.c)
+    eval_group_cv(X_fit, y, devices, "Leave-One-Device-Out", args.c)
+
+    # Split STANDARD and QUIET_STRIKER models (falling back to global if a class lacks >=20 examples)
+    class_models = {}
+    for cls_name in ("STANDARD", "QUIET_STRIKER"):
+        mask = classes == cls_name
+        n_cls = int(mask.sum())
+        if n_cls >= 20 and len(np.unique(y[mask])) == 2:
+            Xc, yc, dc = X[mask], y[mask], devices[mask]
+            Xc_fit, c_int, c_w, c_m, c_s, c_bcov, c_bdev = fit_model(Xc, yc, dc, args.c, drop_class_flag=True)
+            print(f"\n[{cls_name}] n={n_cls} ({int((yc==1).sum())} pos, {int((yc==0).sum())} neg) | bands={c_bcov:.0%} / {c_bdev} dev")
+            eval_group_cv(Xc_fit, yc, dc, f"  {cls_name} LODO", args.c)
+            class_models[cls_name] = (n_cls, c_int, c_w, c_m, c_s)
+        else:
+            print(f"\n[{cls_name}] n={n_cls} (<20 or single label) — falling back to global weights.")
+            class_models[cls_name] = (n_cls, g_int, g_w, g_m, g_s)
 
     if not args.dry_run:
         write_kotlin_weights(
             out_path=Path(args.out),
             version=args.version,
             sample_count=len(y),
-            intercept=float(clf.intercept_[0]),
-            weights=weights,
-            means=means,
-            stds=stds,
+            global_model=(g_int, g_w, g_m, g_s),
+            standard_model=class_models["STANDARD"],
+            quiet_model=class_models["QUIET_STRIKER"],
         )
     else:
         print("\n(--dry-run set: Kotlin weights file NOT overwritten)")

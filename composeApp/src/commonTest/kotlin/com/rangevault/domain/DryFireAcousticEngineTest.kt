@@ -523,10 +523,10 @@ class DryFireAcousticEngineTest {
         )
         val staccatoLowSens = DryFireAcousticEngine.evaluateUniversal(
             spike = staccatoImg0040,
-            sensitivity = 0.42f,
+            sensitivity = 0.25f,
             clickClass = FirearmClickClass.STANDARD
         )
-        assertFalse(staccatoLowSens.accepted, "Expected IMG_0040 Staccato rejected at 0.42, got $staccatoLowSens")
+        assertFalse(staccatoLowSens.accepted, "Expected IMG_0040 Staccato rejected at 0.25, got $staccatoLowSens")
         assertEquals(SpikeRejectReason.TOO_QUIET, staccatoLowSens.reason)
 
         val p365Img0041 = AcousticSpikeEvent(

@@ -403,7 +403,7 @@ object DryFireAcousticEngine {
         // Path A: Standard / loud steel & full-size striker breaks (Staccato, HK VP9, etc.)
         // Rebalanced e20 (0.34 -> 0.30) and tail (0.18 -> 0.16) so slightly quieter mics don't miss
         // clicks that already clear abs10k >= 2.20 while still rejecting reset/holster sounds.
-        val loudSteel = spike.abs10k >= 2.20 * ampScale &&
+        val loudSteel = spike.abs10k >= 1.90 * ampScale &&
             spike.impulseEnergy20Ms >= 0.30 * ampScale &&
             spike.tailEnergyMs >= 0.16 * ampScale &&
             (spike.dur20Ms <= 45 || inParTailWindow)
@@ -531,7 +531,7 @@ object DryFireAcousticEngine {
                 spike.abs10k / 2.20
             } else {
                 val loudMax = minOf(
-                    spike.abs10k / 2.20,
+                    spike.abs10k / 1.90,
                     spike.impulseEnergy20Ms / 0.30,
                     spike.tailEnergyMs / 0.16
                 )
