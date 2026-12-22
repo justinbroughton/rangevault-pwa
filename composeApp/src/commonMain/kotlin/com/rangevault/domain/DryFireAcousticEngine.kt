@@ -322,10 +322,12 @@ object DryFireAcousticEngine {
     fun evaluateUniversal(
         spike: AcousticSpikeEvent,
         sensitivity: Float,
-        clickClass: FirearmClickClass = FirearmClickClass.STANDARD
+        clickClass: FirearmClickClass = FirearmClickClass.STANDARD,
+        inParTailWindow: Boolean = false
     ): SpikeDecision {
         val metalScore = spike.abs10k * (0.4 + spike.pct10k)
-        if (spike.hiLoRatio < 1.8 || spike.centroidHz < 8600.0) {
+        val minCentroidHz = if (inParTailWindow) 8500.0 else 8600.0
+        if (spike.hiLoRatio < 1.8 || spike.centroidHz < minCentroidHz) {
             return SpikeDecision(
                 accepted = false,
                 reason = SpikeRejectReason.LOW_FREQ_HOLSTER,
@@ -334,6 +336,8 @@ object DryFireAcousticEngine {
                 dur20Ms = spike.dur20Ms
             )
         }
+        // Default 0.65 -> 1.00x (exact Pixel 9 calibration); 1.00 -> 0.45x (+7 dB); 0.00 -> 1.45x (-3.2 dB)
+        val ampScale = ampScaleForSensitivity(sensitivity)
         // Allow razor-sharp high-frequency QUIET_STRIKER clicks through LONG_SCRAPE when a recent
         // Par-beep tail inflates the [-60ms, +30ms] dur20Ms lookback window to 49-91ms.
         val parOverlapSteelRing = clickClass == FirearmClickClass.QUIET_STRIKER &&
@@ -342,10 +346,21 @@ object DryFireAcousticEngine {
             spike.centroidHz >= 9600.0 &&
             spike.pct10k >= 0.35 &&
             spike.pct12k >= 0.14 &&
-            spike.abs10k >= 0.45 * ampScaleForSensitivity(sensitivity) &&
-            spike.impulseEnergy20Ms >= 0.085 * ampScaleForSensitivity(sensitivity) &&
-            spike.tailEnergyMs >= 0.065 * ampScaleForSensitivity(sensitivity)
-        if (spike.dur20Ms > 58 && !parOverlapSteelRing) {
+            spike.abs10k >= 0.45 * ampScale &&
+            spike.impulseEnergy20Ms >= 0.085 * ampScale &&
+            spike.tailEnergyMs >= 0.065 * ampScale
+        // During the Par-beep tail window (0..450ms after PAR_BEEP), speaker decay inflates dur20Ms
+        // to ~85-95ms and drags centroid down into ~8.5-9.5 kHz, so score directly on crest + >=10 kHz energy.
+        val parTailQuietClick = inParTailWindow &&
+            clickClass == FirearmClickClass.QUIET_STRIKER &&
+            spike.crestFactor >= 3.3 &&
+            spike.centroidHz >= 8500.0 &&
+            spike.pct10k >= 0.23 &&
+            spike.pct12k >= 0.12 &&
+            spike.abs10k >= 0.42 * ampScale &&
+            spike.impulseEnergy20Ms >= 0.085 * ampScale &&
+            spike.tailEnergyMs >= 0.065 * ampScale
+        if (spike.dur20Ms > 58 && !inParTailWindow && !parOverlapSteelRing) {
             return SpikeDecision(
                 accepted = false,
                 reason = SpikeRejectReason.LONG_SCRAPE,
@@ -364,8 +379,6 @@ object DryFireAcousticEngine {
                 dur20Ms = spike.dur20Ms
             )
         }
-        // Default 0.65 -> 1.00x (exact Pixel 9 calibration); 1.00 -> 0.45x (+7 dB); 0.00 -> 1.45x (-3.2 dB)
-        val ampScale = ampScaleForSensitivity(sensitivity)
         // Synthetic unit-test vectors without PCM ring-down energy
         if (spike.impulseEnergy20Ms <= 0.0) {
             val accepted = spike.abs10k >= 2.20 * ampScale && spike.dur20Ms <= 45
@@ -393,7 +406,7 @@ object DryFireAcousticEngine {
         val loudSteel = spike.abs10k >= 2.20 * ampScale &&
             spike.impulseEnergy20Ms >= 0.30 * ampScale &&
             spike.tailEnergyMs >= 0.16 * ampScale &&
-            spike.dur20Ms <= 45
+            (spike.dur20Ms <= 45 || inParTailWindow)
         // Path B: Quiet micro-compact polymer strikers (Sig P365, etc.) — enabled ONLY for QUIET_STRIKER
         val tailOverE20 = spike.tailEnergyMs / spike.impulseEnergy20Ms.coerceAtLeast(1e-5)
         val tailOverEarly = spike.tailEnergyMs / spike.earlyEnergy6Ms.coerceAtLeast(1e-5)
@@ -453,7 +466,7 @@ object DryFireAcousticEngine {
             spike.impulseEnergy20Ms >= 0.20 * ampScale &&
             spike.tailEnergyMs >= 0.13 * ampScale &&
             spike.dur20Ms <= 45
-        val sustainedStriker = sustainedStrikerFlat || sustainedStrikerFlatMid || sustainedStrikerFlatRing || sustainedStrikerNotch || strongStriker || parOverlapSteelRing
+        val sustainedStriker = sustainedStrikerFlat || sustainedStrikerFlatMid || sustainedStrikerFlatRing || sustainedStrikerNotch || strongStriker || parOverlapSteelRing || parTailQuietClick
         val accepted = loudSteel || sustainedStriker
         val reason = when {
             accepted -> SpikeRejectReason.NONE

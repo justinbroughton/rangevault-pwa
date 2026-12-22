@@ -28,7 +28,7 @@ class DryFireDiagnosticsBufferTest {
         DryFireDiagnosticsBuffer.setEnabled(false)
         DryFireDiagnosticsBuffer.clear()
         DryFireDiagnosticsBuffer.recordGoBeep(2400, 120, blankedMic = true)
-        DryFireDiagnosticsBuffer.recordParBeep(1350, 220, blankedMic = false)
+        DryFireDiagnosticsBuffer.recordParBeep(DryFireTimerEngine.DRY_FIRE_PAR_BEEP_HZ, 220, blankedMic = false)
         DryFireDiagnosticsBuffer.recordDroppedCrest(sampleSpike)
         assertEquals(0, DryFireDiagnosticsBuffer.eventCount)
     }
@@ -38,7 +38,7 @@ class DryFireDiagnosticsBufferTest {
         DryFireDiagnosticsBuffer.setEnabled(true)
         DryFireDiagnosticsBuffer.clear()
         DryFireDiagnosticsBuffer.recordGoBeep(2400, 120, blankedMic = true)
-        DryFireDiagnosticsBuffer.recordParBeep(1350, 220, blankedMic = false)
+        DryFireDiagnosticsBuffer.recordParBeep(DryFireTimerEngine.DRY_FIRE_PAR_BEEP_HZ, 220, blankedMic = false)
         DryFireDiagnosticsBuffer.recordSpike(
             spike = sampleSpike,
             decision = SpikeDecision(true, SpikeRejectReason.NONE, 4.0, sampleSpike.centroidHz, dur20Ms = 14)
@@ -54,7 +54,7 @@ class DryFireDiagnosticsBufferTest {
         assertTrue(report.contains("Staccato HD P4"))
         assertTrue(report.contains("STANDARD"))
         assertTrue(report.contains("GO_BEEP 2400Hz"))
-        assertTrue(report.contains("PAR_BEEP 1350Hz"))
+        assertTrue(report.contains("PAR_BEEP 750Hz"))
         assertTrue(report.contains("ACC (NONE)"))
         assertTrue(report.contains("DROP_CREST"))
 

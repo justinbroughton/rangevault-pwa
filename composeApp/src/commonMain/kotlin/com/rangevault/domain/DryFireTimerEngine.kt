@@ -49,9 +49,21 @@ object DryFireTimerEngine {
     fun isWithinDrawLockout(elapsedSec: Double, drawLockoutSec: Double): Boolean =
         elapsedSec < drawLockoutSec
 
-    /** Only high-frequency GO beeps (>= 2000 Hz) need brief mic blanking; 1350 Hz Par beeps are removed by the 6.5 kHz HPF. */
+    const val DRY_FIRE_GO_BEEP_HZ = 2400
+    const val DRY_FIRE_GO_BEEP_MS = 120
+    /** Lower pitch keeps up to the 8th harmonic (6.0 kHz) below the 6.5 kHz HPF cutoff. */
+    const val DRY_FIRE_PAR_BEEP_HZ = 750
+    const val DRY_FIRE_PAR_BEEP_MS = 220
+    /** Covers the 220 ms Par beep plus ~230 ms of room/speaker decay. */
+    const val DRY_FIRE_PAR_TAIL_WINDOW_MS = 450L
+
+    /** Only high-frequency GO beeps (>= 2000 Hz) need brief mic blanking; 750 Hz Par beeps stay well below the 6.5 kHz HPF. */
     fun shouldBlankMicForTimerTone(frequencyHz: Int): Boolean =
         frequencyHz >= 2000
+
+    /** True during the active Par beep and its immediate speaker/room decay tail. */
+    fun isWithinParTailWindow(elapsedSinceParBeepMs: Long): Boolean =
+        elapsedSinceParBeepMs in 0L..DRY_FIRE_PAR_TAIL_WINDOW_MS
 
     fun summarizeReps(reps: List<DryFireRepResult>, parTimeSec: Double?): DryFireRunSummary {
         if (reps.isEmpty()) return DryFireRunSummary()

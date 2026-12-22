@@ -561,7 +561,11 @@ actual object PlatformBridge {
         }
         val sampleCount = ((sampleRate.toLong() * durationMs) / 1000L).toInt().coerceAtLeast(1)
         val pcm = ShortArray(sampleCount)
-        val fadeSamples = (sampleRate * 0.006).toInt().coerceAtLeast(1)
+        val isParTone = frequencyHz < 2000
+        // Softer amplitude and longer Hann envelope on Par tones prevent phone-speaker harmonic distortion
+        val fadeSec = if (isParTone) 0.018 else 0.006
+        val amplitude = if (isParTone) 13100.0 else 28000.0
+        val fadeSamples = (sampleRate * fadeSec).toInt().coerceAtLeast(1)
         val omega = 2.0 * PI * frequencyHz / sampleRate
         for (i in 0 until sampleCount) {
             val env = when {
@@ -569,7 +573,7 @@ actual object PlatformBridge {
                 i > sampleCount - fadeSamples -> 0.5 * (1.0 - cos(PI * (sampleCount - i).toDouble() / fadeSamples))
                 else -> 1.0
             }.coerceIn(0.0, 1.0)
-            pcm[i] = (sin(omega * i) * env * 28000.0).toInt().toShort()
+            pcm[i] = (sin(omega * i) * env * amplitude).toInt().toShort()
         }
         synchronized(toneEngineLock) {
             if (tonePcmCache.size > 16) tonePcmCache.clear()
@@ -625,8 +629,8 @@ actual object PlatformBridge {
         }
 
         // Pre-render the standard GO and Par tones during STANDBY so zero synthesis runs on the beep
-        getOrBuildTonePcm(2400, 120, nativeRate)
-        getOrBuildTonePcm(1350, 220, nativeRate)
+        getOrBuildTonePcm(DryFireTimerEngine.DRY_FIRE_GO_BEEP_HZ, DryFireTimerEngine.DRY_FIRE_GO_BEEP_MS, nativeRate)
+        getOrBuildTonePcm(DryFireTimerEngine.DRY_FIRE_PAR_BEEP_HZ, DryFireTimerEngine.DRY_FIRE_PAR_BEEP_MS, nativeRate)
 
         Thread({
             runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
@@ -726,7 +730,7 @@ actual object PlatformBridge {
         val safeFreq = frequencyHz.coerceIn(300, 6000)
         val safeDurMs = durationMs.coerceIn(40, 1200)
         val shouldBlankMic = DryFireTimerEngine.shouldBlankMicForTimerTone(safeFreq)
-        // Only blank briefly on high-frequency GO beeps (>=2000 Hz); the 1350 Hz Par beep is erased by the 6.5 kHz HPF
+        // Only blank briefly on high-frequency GO beeps (>=2000 Hz); the 750 Hz Par beep stays well below the 6.5 kHz HPF
         if (shouldBlankMic) {
             toneBlankingUntilMs = max(toneBlankingUntilMs, System.currentTimeMillis() + safeDurMs.toLong() + 100L)
         }

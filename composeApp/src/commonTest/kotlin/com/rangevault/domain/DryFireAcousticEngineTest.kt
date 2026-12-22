@@ -571,10 +571,82 @@ class DryFireAcousticEngineTest {
 
     @Test
     fun parBeepDoesNotBlankMicWhileGoBeepDoes() {
-        assertTrue(DryFireTimerEngine.shouldBlankMicForTimerTone(2400))
+        assertTrue(DryFireTimerEngine.shouldBlankMicForTimerTone(DryFireTimerEngine.DRY_FIRE_GO_BEEP_HZ))
+        assertFalse(DryFireTimerEngine.shouldBlankMicForTimerTone(DryFireTimerEngine.DRY_FIRE_PAR_BEEP_HZ))
         assertFalse(DryFireTimerEngine.shouldBlankMicForTimerTone(1350))
         assertTrue(DryFireTimerEngine.shouldBlankMicForTimerTone(2000))
         assertFalse(DryFireTimerEngine.shouldBlankMicForTimerTone(1999))
+        assertTrue(DryFireTimerEngine.isWithinParTailWindow(0L))
+        assertTrue(DryFireTimerEngine.isWithinParTailWindow(450L))
+        assertFalse(DryFireTimerEngine.isWithinParTailWindow(-1L))
+        assertFalse(DryFireTimerEngine.isWithinParTailWindow(451L))
+    }
+
+    @Test
+    fun parTailWindowAcceptsReport11P365ClicksAndRejectsBleeds() {
+        // Real v2.12.21 Pixel 11 Pro Fold P365 clicks fired 20-170ms after the Par beep ended
+        val parOverlapClicks = listOf(
+            "R11 +1840ms" to AcousticSpikeEvent(
+                peak = 0.0166, crestFactor = 3.56, centroidHz = 8633.0, hiLoRatio = 5000.0,
+                pct10k = 0.291, pct12k = 0.193, abs10k = 0.551, abs12k = 0.449, dur20Ms = 91,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.127, tailEnergyMs = 0.113, earlyEnergy6Ms = 0.074
+            ),
+            "R11 +1903ms" to AcousticSpikeEvent(
+                peak = 0.0134, crestFactor = 3.61, centroidHz = 8899.0, hiLoRatio = 5000.0,
+                pct10k = 0.340, pct12k = 0.148, abs10k = 0.485, abs12k = 0.320, dur20Ms = 91,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.106, tailEnergyMs = 0.091, earlyEnergy6Ms = 0.070
+            ),
+            "R11 +1983ms" to AcousticSpikeEvent(
+                peak = 0.0145, crestFactor = 3.44, centroidHz = 9436.0, hiLoRatio = 5000.0,
+                pct10k = 0.432, pct12k = 0.213, abs10k = 0.634, abs12k = 0.445, dur20Ms = 86,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.119, tailEnergyMs = 0.102, earlyEnergy6Ms = 0.067
+            )
+        )
+        for ((label, spike) in parOverlapClicks) {
+            val acceptedInTail = DryFireAcousticEngine.evaluateUniversal(
+                spike = spike,
+                sensitivity = 0.65f,
+                clickClass = FirearmClickClass.QUIET_STRIKER,
+                inParTailWindow = true
+            )
+            assertTrue(acceptedInTail.accepted, "Expected $label accepted during Par tail window, got $acceptedInTail")
+
+            val rejectedOutsideTail = DryFireAcousticEngine.evaluateUniversal(
+                spike = spike,
+                sensitivity = 0.65f,
+                clickClass = FirearmClickClass.QUIET_STRIKER,
+                inParTailWindow = false
+            )
+            assertFalse(rejectedOutsideTail.accepted, "Expected $label rejected outside Par tail window, got $rejectedOutsideTail")
+        }
+
+        // Pure Par-beep bleeds from Report #10 (+1977ms) and Report #11 (+1986ms) must still be rejected
+        val pureBleeds = listOf(
+            "R11 +1986ms bleed" to AcousticSpikeEvent(
+                peak = 0.0061, crestFactor = 3.54, centroidHz = 7114.0, hiLoRatio = 500.0,
+                pct10k = 0.118, pct12k = 0.042, abs10k = 0.112, abs12k = 0.066, dur20Ms = 65,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.041, tailEnergyMs = 0.004, earlyEnergy6Ms = 0.041
+            ),
+            "R10 +1977ms bleed" to AcousticSpikeEvent(
+                peak = 0.0064, crestFactor = 3.91, centroidHz = 8554.0, hiLoRatio = 500.0,
+                pct10k = 0.250, pct12k = 0.130, abs10k = 0.188, abs12k = 0.120, dur20Ms = 67,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.045, tailEnergyMs = 0.025, earlyEnergy6Ms = 0.040
+            )
+        )
+        for ((label, bleed) in pureBleeds) {
+            val dec = DryFireAcousticEngine.evaluateUniversal(
+                spike = bleed,
+                sensitivity = 0.65f,
+                clickClass = FirearmClickClass.QUIET_STRIKER,
+                inParTailWindow = true
+            )
+            assertFalse(dec.accepted, "Expected $label rejected even during Par tail window, got $dec")
+        }
     }
 
     @Test

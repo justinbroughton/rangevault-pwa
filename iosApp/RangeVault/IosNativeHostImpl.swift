@@ -886,19 +886,27 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
               let samples = buffer.floatChannelData?[0] else { return nil }
 
         buffer.frameLength = frameCount
-        let fadeFrames = max(1, Int(sampleRate * 0.006))
+        let isParTone = frequencyHz < 2000
+        // Softer amplitude and longer Hann envelope on Par tones prevent phone-speaker harmonic distortion
+        let fadeSec = isParTone ? 0.018 : 0.006
+        let amplitude = isParTone ? 0.40 : 0.72
+        let fadeFrames = max(1, Int(sampleRate * fadeSec))
         let total = Int(frameCount)
         let omega = 2.0 * Double.pi * Double(frequencyHz) / sampleRate
         for i in 0..<total {
             let env: Double
             if i < fadeFrames {
-                env = Double(i) / Double(fadeFrames)
+                env = isParTone
+                    ? 0.5 * (1.0 - cos(Double.pi * Double(i) / Double(fadeFrames)))
+                    : Double(i) / Double(fadeFrames)
             } else if i > total - fadeFrames {
-                env = Double(total - i) / Double(fadeFrames)
+                env = isParTone
+                    ? 0.5 * (1.0 - cos(Double.pi * Double(total - i) / Double(fadeFrames)))
+                    : Double(total - i) / Double(fadeFrames)
             } else {
                 env = 1.0
             }
-            samples[i] = Float(sin(omega * Double(i)) * env * 0.72)
+            samples[i] = Float(sin(omega * Double(i)) * env * amplitude)
         }
         toneBuffers[key] = buffer
         return buffer
@@ -922,7 +930,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             let wasRunning = self.toneEngine?.isRunning ?? false
             guard let (_, player, format) = self.ensureToneEngineReady(needsMic: micEnabled) else { return }
             _ = self.cachedToneBuffer(frequencyHz: 2400, durationMs: 120, format: format)
-            _ = self.cachedToneBuffer(frequencyHz: 1350, durationMs: 220, format: format)
+            _ = self.cachedToneBuffer(frequencyHz: 750, durationMs: 220, format: format)
             if !wasRunning {
                 self.primeToneOutput(player: player, format: format)
             }

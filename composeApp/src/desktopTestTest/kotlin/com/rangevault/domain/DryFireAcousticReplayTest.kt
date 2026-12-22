@@ -74,7 +74,8 @@ class DryFireAcousticReplayTest {
         )
         assertTrue(blankedSpikes.isEmpty(), "Expected active blanking to drop the click, got $blankedSpikes")
 
-        // Current fix: shouldBlankMicForTimerTone(1350) == false -> blankingUntilMs stays 0
+        // Current fix: shouldBlankMicForTimerTone(750/1350) == false -> blankingUntilMs stays 0
+        assertFalse(DryFireTimerEngine.shouldBlankMicForTimerTone(DryFireTimerEngine.DRY_FIRE_PAR_BEEP_HZ))
         assertFalse(DryFireTimerEngine.shouldBlankMicForTimerTone(1350))
         val unblankedSpikes = replayThroughProcessor(
             pcm = trigger,

@@ -199,6 +199,7 @@ fun DryFireTimerDialog(
     var liveElapsedSec by remember { mutableStateOf(0.0) }
     var restRemainingSec by remember { mutableIntStateOf(0) }
     var parBeepedThisRep by remember { mutableStateOf(false) }
+    var parBeepMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
     var runStartedMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
     var repStartedMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
     val completedReps = remember { mutableStateListOf<DryFireRepResult>() }
@@ -354,6 +355,7 @@ fun DryFireTimerDialog(
 
     val latestPhase by rememberUpdatedState(phase)
     val latestRepStart by rememberUpdatedState(repStartedMark)
+    val latestParBeepMark by rememberUpdatedState(parBeepMark)
     val latestDrawLockoutSec by rememberUpdatedState(drawLockoutSec)
     val latestMicTest by rememberUpdatedState(micTestActive)
     val latestIsEs by rememberUpdatedState(isEs)
@@ -383,10 +385,15 @@ fun DryFireTimerDialog(
             onLevel = { lvl -> micLevel = lvl },
             onAcousticSpike = { spike ->
                 val activeMode = latestEffectiveDetectorMode
+                val inParTailWindow = latestPhase == DryFirePhase.RUNNING &&
+                    latestParBeepMark?.let {
+                        DryFireTimerEngine.isWithinParTailWindow(it.elapsedNow().inWholeMilliseconds)
+                    } == true
                 val classicDecision = DryFireAcousticEngine.evaluateUniversal(
                     spike = spike,
                     sensitivity = latestMicSensitivity,
-                    clickClass = latestClickClass
+                    clickClass = latestClickClass,
+                    inParTailWindow = inParTailWindow
                 )
                 val inGuidedCapture = latestShowClickReportDialog &&
                     (latestGuidedReportStep == GuidedReportStep.CLICKS || latestGuidedReportStep == GuidedReportStep.HOLSTER)
@@ -670,6 +677,7 @@ fun DryFireTimerDialog(
             DryFirePhase.STANDBY -> {
                 liveElapsedSec = 0.0
                 parBeepedThisRep = false
+                parBeepMark = null
                 lastDiagnosticText = null
                 lastDiagnosticAccepted = null
                 val waitMs = if (randomDelay) {
@@ -683,8 +691,15 @@ fun DryFireTimerDialog(
                     // Wait for the native audio engine to commit playback (+ output latency) before
                     // starting the visible/measured clock so 0.00s aligns tightly with the speaker beep.
                     val startedSignal = CompletableDeferred<Unit>()
-                    DryFireDiagnosticsBuffer.recordGoBeep(2400, 120, DryFireTimerEngine.shouldBlankMicForTimerTone(2400))
-                    PlatformBridge.playTimerTone(2400, 120) {
+                    DryFireDiagnosticsBuffer.recordGoBeep(
+                        DryFireTimerEngine.DRY_FIRE_GO_BEEP_HZ,
+                        DryFireTimerEngine.DRY_FIRE_GO_BEEP_MS,
+                        DryFireTimerEngine.shouldBlankMicForTimerTone(DryFireTimerEngine.DRY_FIRE_GO_BEEP_HZ)
+                    )
+                    PlatformBridge.playTimerTone(
+                        DryFireTimerEngine.DRY_FIRE_GO_BEEP_HZ,
+                        DryFireTimerEngine.DRY_FIRE_GO_BEEP_MS
+                    ) {
                         startedSignal.complete(Unit)
                     }
                     withTimeoutOrNull(750L) {
@@ -710,9 +725,17 @@ fun DryFireTimerDialog(
                     liveElapsedSec = elapsed
                     if (par != null && !parBeepedThisRep && elapsed >= par) {
                         parBeepedThisRep = true
-                        // 4th-order 6.5 kHz HPF erases the 1350 Hz Par beep, so no mid-rep lockout is needed
-                        DryFireDiagnosticsBuffer.recordParBeep(1350, 220, DryFireTimerEngine.shouldBlankMicForTimerTone(1350))
-                        PlatformBridge.playTimerTone(1350, 220)
+                        parBeepMark = TimeSource.Monotonic.markNow()
+                        // 750 Hz softer Par beep keeps harmonics below the 6.5 kHz HPF; Par-tail window handles any speaker decay
+                        DryFireDiagnosticsBuffer.recordParBeep(
+                            DryFireTimerEngine.DRY_FIRE_PAR_BEEP_HZ,
+                            DryFireTimerEngine.DRY_FIRE_PAR_BEEP_MS,
+                            DryFireTimerEngine.shouldBlankMicForTimerTone(DryFireTimerEngine.DRY_FIRE_PAR_BEEP_HZ)
+                        )
+                        PlatformBridge.playTimerTone(
+                            DryFireTimerEngine.DRY_FIRE_PAR_BEEP_HZ,
+                            DryFireTimerEngine.DRY_FIRE_PAR_BEEP_MS
+                        )
                         if (!micEnabled) {
                             recordCurrentRep(par, byMic = false)
                             break
