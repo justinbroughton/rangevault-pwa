@@ -91,6 +91,13 @@ object DryFireAcousticEngine {
     const val BAND_COUNT = 16
     const val CALIBRATION_REQUIRED_CLICKS = 3
     const val CALIBRATION_MAX_NOISE_CLICKS = 5
+    const val AUTO_CAL_RESET_LOCKOUT_MS = 4000L
+
+    /** True while Auto-Set (3) is ignoring slide-rack / trigger-reset sounds after a captured click. */
+    fun isWithinAutoCalResetLockout(
+        elapsedSinceLastClickMs: Long,
+        resetLockoutMs: Long = AUTO_CAL_RESET_LOCKOUT_MS
+    ): Boolean = elapsedSinceLastClickMs < resetLockoutMs
 
     /**
      * Extracts an [AcousticSpikeEvent] from mono float PCM samples centered around [peakIndex].

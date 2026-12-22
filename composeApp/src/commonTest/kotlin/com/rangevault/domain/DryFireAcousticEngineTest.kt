@@ -651,5 +651,12 @@ class DryFireAcousticEngineTest {
         }
         // Invalid holster event must be ignored by Auto-Set
         assertNull(DryFireAcousticEngine.recommendedSensitivityForClicks(listOf(holster1), FirearmClickClass.STANDARD))
+
+        // Auto-Set 4s reset lockout must block slide-rack / trigger-reset clicks
+        assertTrue(DryFireAcousticEngine.isWithinAutoCalResetLockout(0L))
+        assertTrue(DryFireAcousticEngine.isWithinAutoCalResetLockout(1500L))
+        assertTrue(DryFireAcousticEngine.isWithinAutoCalResetLockout(3999L))
+        assertFalse(DryFireAcousticEngine.isWithinAutoCalResetLockout(4000L))
+        assertFalse(DryFireAcousticEngine.isWithinAutoCalResetLockout(5200L))
     }
 }

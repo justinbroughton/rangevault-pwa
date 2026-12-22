@@ -154,7 +154,10 @@ fun DryFireTimerDialog(
     var micTestActive by remember { mutableStateOf(false) }
     var autoCalActive by remember { mutableStateOf(false) }
     val autoCalClicks = remember { mutableStateListOf<com.rangevault.domain.AcousticSpikeEvent>() }
+    var autoCalLastClickMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
+    var autoCalCooldownToken by remember { mutableIntStateOf(0) }
     val latestAutoCalActive by rememberUpdatedState(autoCalActive)
+    val latestAutoCalLastClickMark by rememberUpdatedState(autoCalLastClickMark)
     var micLevel by remember { mutableFloatStateOf(0f) }
     var micError by remember { mutableStateOf<String?>(null) }
     var lastTestClickFlash by remember { mutableStateOf(false) }
@@ -370,6 +373,14 @@ fun DryFireTimerDialog(
                     // Silent visual confirmation only so the speaker never loops back into the mic
                     DryFireDiagnosticsBuffer.recordSpike(spike, decision, blockedByLockout = false)
                     if (latestAutoCalActive) {
+                        val lastClick = latestAutoCalLastClickMark
+                        val elapsedSinceClickMs = lastClick?.elapsedNow()?.inWholeMilliseconds
+                        if (elapsedSinceClickMs != null &&
+                            DryFireAcousticEngine.isWithinAutoCalResetLockout(elapsedSinceClickMs)
+                        ) {
+                            // Ignore slide-rack / trigger-reset sounds during the 4s reset window
+                            return@startDryFireMicListener
+                        }
                         if (DryFireAcousticEngine.isValidCalibrationClick(spike)) {
                             autoCalClicks.add(spike)
                             val count = autoCalClicks.size
@@ -377,6 +388,7 @@ fun DryFireTimerDialog(
                             lastTestClickFlash = true
                             lastDiagnosticAccepted = true
                             if (count >= DryFireAcousticEngine.CALIBRATION_REQUIRED_CLICKS) {
+                                autoCalLastClickMark = null
                                 val rec = DryFireAcousticEngine.recommendedSensitivityForClicks(
                                     clicks = autoCalClicks.toList(),
                                     clickClass = latestClickClass
@@ -402,11 +414,8 @@ fun DryFireTimerDialog(
                                 micTestActive = false
                                 autoCalClicks.clear()
                             } else {
-                                lastDiagnosticText = tr(
-                                    latestIsEs,
-                                    "Calibrating: pull trigger ($count/3)",
-                                    "Calibrando: acciona el gatillo ($count/3)"
-                                )
+                                autoCalLastClickMark = TimeSource.Monotonic.markNow()
+                                autoCalCooldownToken++
                             }
                         } else {
                             lastDiagnosticAccepted = false
@@ -472,6 +481,32 @@ fun DryFireTimerDialog(
         if (diagCopiedFlash) {
             delay(1500L)
             diagCopiedFlash = false
+        }
+    }
+
+    // Visible 4s reset-trigger countdown after each Auto-Set (3) click
+    LaunchedEffect(autoCalCooldownToken, autoCalActive) {
+        if (!autoCalActive || autoCalCooldownToken == 0) return@LaunchedEffect
+        val totalSec = (DryFireAcousticEngine.AUTO_CAL_RESET_LOCKOUT_MS / 1000L).toInt()
+        for (rem in totalSec downTo 1) {
+            if (!autoCalActive) return@LaunchedEffect
+            val count = autoCalClicks.size
+            lastDiagnosticAccepted = true
+            lastDiagnosticText = tr(
+                isEs,
+                "Click $count/3 ✓ — reset trigger (${rem}s)",
+                "Clic $count/3 ✓ — rearma (${rem}s)"
+            )
+            delay(1000L)
+        }
+        if (autoCalActive) {
+            val count = autoCalClicks.size
+            lastDiagnosticAccepted = true
+            lastDiagnosticText = tr(
+                isEs,
+                "Ready: pull trigger ($count/3)",
+                "Listo: acciona el gatillo ($count/3)"
+            )
         }
     }
 
@@ -1257,6 +1292,7 @@ fun DryFireTimerDialog(
                                         micEnabled = enabled
                                         if (!enabled) {
                                             autoCalActive = false
+                                            autoCalLastClickMark = null
                                             autoCalClicks.clear()
                                             micTestActive = false
                                             PlatformBridge.stopDryFireMicListener()
@@ -1285,19 +1321,22 @@ fun DryFireTimerDialog(
                                                 onClick = {
                                                     if (autoCalActive) {
                                                         autoCalActive = false
+                                                        autoCalLastClickMark = null
                                                         micTestActive = false
                                                         autoCalClicks.clear()
                                                     } else {
                                                         runAfterSafetyCheck {
                                                             autoCalClicks.clear()
+                                                            autoCalLastClickMark = null
+                                                            autoCalCooldownToken = 0
                                                             testClickCount = 0
                                                             autoCalActive = true
                                                             micTestActive = true
                                                             lastDiagnosticAccepted = true
                                                             lastDiagnosticText = tr(
                                                                 isEs,
-                                                                "Calibrating: pull trigger (0/3)",
-                                                                "Calibrando: acciona el gatillo (0/3)"
+                                                                "Ready: pull trigger (0/3)",
+                                                                "Listo: acciona el gatillo (0/3)"
                                                             )
                                                         }
                                                     }
@@ -1321,11 +1360,13 @@ fun DryFireTimerDialog(
                                                 onClick = {
                                                     if (micTestActive) {
                                                         autoCalActive = false
+                                                        autoCalLastClickMark = null
                                                         autoCalClicks.clear()
                                                         micTestActive = false
                                                     } else {
                                                         runAfterSafetyCheck {
                                                             autoCalActive = false
+                                                            autoCalLastClickMark = null
                                                             autoCalClicks.clear()
                                                             testClickCount = 0
                                                             micTestActive = true
