@@ -118,10 +118,17 @@ class FirebaseRangeRepository : RangeRepository {
                         displayName = auth.displayName,
                         maskedEmail = RoundCountCalculator.maskEmail(auth.email),
                         isDemoMode = false,
-                        isDeveloper = DeveloperAccess.isDeveloperEmail(auth.email)
+                        isDeveloper = DeveloperAccess.isDeveloperEmail(auth.email),
+                        dryFireModelBeta = false
                     )
                     subscribeUserCollections(auth.uid)
                     flushOfflineQueue()
+                    val signedInUid = auth.uid
+                    PlatformBridge.fetchDryFireModelBetaFlag(signedInUid) { betaEnabled ->
+                        if (betaEnabled && activeUid == signedInUid) {
+                            _user.update { it?.copy(dryFireModelBeta = true) }
+                        }
+                    }
                 }
             },
             onSyncMetaChanged = { meta ->

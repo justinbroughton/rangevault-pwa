@@ -295,4 +295,16 @@ expect object PlatformBridge {
         downloadUrl: String,
         onComplete: () -> Unit
     )
+
+    // Dry-fire numeric click reports & owner-only beta detector flag
+    fun getPlatformName(): String
+    fun getDeviceInfoSummary(): String
+    fun getAppVersionName(): String
+    fun submitDryFireReport(
+        reportId: String,
+        reportJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+    fun fetchDryFireModelBetaFlag(userId: String, onResult: (Boolean) -> Unit)
 }

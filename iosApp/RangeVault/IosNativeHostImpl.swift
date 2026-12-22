@@ -1456,6 +1456,52 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         }
     }
 
+    func readDeviceInfoSummary() -> String {
+        var sysinfo = utsname()
+        uname(&sysinfo)
+        let machine = withUnsafePointer(to: &sysinfo.machine) {
+            $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) }
+        }
+        let osVer = UIDevice.current.systemVersion
+        return "\(machine) • iOS \(osVer)"
+    }
+
+    func readAppVersionName() -> String {
+        return (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
+    }
+
+    func submitDryFireReport(reportId: String, reportJson: String, onSuccess: @escaping () -> Void, onError: @escaping (String) -> Void) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        guard let data = reportJson.data(using: .utf8),
+              let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            DispatchQueue.main.async { onError("Invalid report payload") }
+            return
+        }
+        var payload = parsed
+        payload["serverCreatedAt"] = FieldValue.serverTimestamp()
+        let docId = reportId.isEmpty ? UUID().uuidString.lowercased() : reportId
+        db.collection("dry_fire_reports").document(docId).setData(payload) { err in
+            DispatchQueue.main.async {
+                if let err = err {
+                    onError(err.localizedDescription)
+                } else {
+                    onSuccess()
+                }
+            }
+        }
+    }
+
+    func fetchDryFireModelBetaFlag(userId: String, onResult: @escaping (String) -> Void) {
+        guard let db = getDb(), !userId.isEmpty else {
+            DispatchQueue.main.async { onResult("false") }
+            return
+        }
+        db.collection("users").document(userId).getDocument { snap, _ in
+            let enabled = (snap?.data()?["dryFireModelBeta"] as? Bool) == true
+            DispatchQueue.main.async { onResult(enabled ? "true" : "false") }
+        }
+    }
+
     func fetchPhotoBlob(userId: String, photoId: String, onLoaded: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
         guard let db = getDb() else {
             DispatchQueue.main.async { onLoaded("") }

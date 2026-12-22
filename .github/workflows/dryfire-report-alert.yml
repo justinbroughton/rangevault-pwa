@@ -1,0 +1,78 @@
+name: Daily Dry-Fire Click Report Alert
+
+on:
+  schedule:
+    # Daily at 8:00 AM PST (16:00 UTC) — free Spark tier, $0/month
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-reports:
+    name: Check for new dry_fire_reports (last 24h)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check secret availability
+        id: check
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$SA_JSON" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "FIREBASE_SERVICE_ACCOUNT_JSON secret not configured yet; skipping check."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.check.outputs.configured == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install firebase-admin
+        if: steps.check.outputs.configured == 'true'
+        run: pip install --quiet firebase-admin
+
+      - name: Count new reports (never logs user notes or personal info in public repo)
+        if: steps.check.outputs.configured == 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          REPORT_ALERT_WEBHOOK_URL: ${{ secrets.REPORT_ALERT_WEBHOOK_URL }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          from datetime import datetime, timedelta, timezone
+          import firebase_admin
+          from firebase_admin import credentials, firestore
+
+          sa_info = json.loads(os.environ["FIREBASE_SERVICE_ACCOUNT_JSON"])
+          firebase_admin.initialize_app(credentials.Certificate(sa_info))
+          db = firestore.client()
+
+          since = datetime.now(timezone.utc) - timedelta(hours=24)
+          docs = list(
+              db.collection("dry_fire_reports")
+              .where("serverCreatedAt", ">=", since)
+              .limit(200)
+              .stream()
+          )
+          count = len(docs)
+          # Public-safe summary: count only (no firearm names, device IDs, or user notes)
+          print(f"New dry_fire_reports in last 24h: {count}")
+
+          webhook = os.environ.get("REPORT_ALERT_WEBHOOK_URL", "").strip()
+          if count > 0 and webhook:
+              msg = f"RangeVault: {count} new dry-fire click report(s) arrived in Firebase (dry_fire_reports)."
+              data = json.dumps({"content": msg, "text": msg}).encode("utf-8")
+              req = urllib.request.Request(
+                  webhook,
+                  data=data,
+                  headers={"Content-Type": "application/json"},
+                  method="POST",
+              )
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  print(f"Webhook alert sent (HTTP {resp.status}).")
+          PY

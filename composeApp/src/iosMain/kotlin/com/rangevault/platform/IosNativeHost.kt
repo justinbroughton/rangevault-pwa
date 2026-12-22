@@ -158,6 +158,16 @@ interface IosNativeHost {
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     )
+
+    fun readDeviceInfoSummary(): String
+    fun readAppVersionName(): String
+    fun submitDryFireReport(
+        reportId: String,
+        reportJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+    fun fetchDryFireModelBetaFlag(userId: String, onResult: (String) -> Unit)
 }
 
 object IosHostRegistry {

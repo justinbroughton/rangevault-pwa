@@ -1055,6 +1055,8 @@ fun SessionLoggerScreen(
             firearms = state.firearms,
             initialFirearmId = entries.firstOrNull()?.firearmId,
             saveButtonLabel = tr("Add Drill to This Session", "Agregar ejercicio a esta sesión"),
+            dryFireModelBetaEnabled = state.user?.dryFireModelBeta == true,
+            isSignedInForCloudReport = state.user?.let { !it.isDemoMode } == true,
             onDismiss = { elapsedMinutes, _ ->
                 showDryFireTimer = false
                 applyDryFireElapsedMinutes(elapsedMinutes)

@@ -352,7 +352,8 @@ data class UserProfile(
     val displayName: String? = null,
     val maskedEmail: String? = null,
     val isDemoMode: Boolean = false,
-    val isDeveloper: Boolean = false
+    val isDeveloper: Boolean = false,
+    val dryFireModelBeta: Boolean = false
 )
 
 @Serializable

@@ -1422,6 +1422,66 @@ actual object PlatformBridge {
             .addOnFailureListener { err -> AndroidHostBridge.runOnMain { onError(err.message ?: "Failed to save target photo.") } }
     }
 
+    actual fun getPlatformName(): String = "android"
+
+    actual fun getDeviceInfoSummary(): String {
+        val manufacturer = android.os.Build.MANUFACTURER.orEmpty().trim()
+        val model = android.os.Build.MODEL.orEmpty().trim()
+        val name = if (model.startsWith(manufacturer, ignoreCase = true) || manufacturer.isBlank()) {
+            model
+        } else {
+            "$manufacturer $model"
+        }
+        return "$name • Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})".take(160)
+    }
+
+    actual fun getAppVersionName(): String = runCatching {
+        val ctx = AndroidHostBridge.contextOrNull() ?: return@runCatching ""
+        @Suppress("DEPRECATION")
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty()
+    }.getOrDefault("")
+
+    actual fun submitDryFireReport(
+        reportId: String,
+        reportJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val db = getDb() ?: run { onError("Firestore unavailable"); return }
+        val payload = runCatching { parseJsonObjectToMutableMap(reportJson) }
+            .getOrElse { err ->
+                onError(err.message ?: "Invalid report payload")
+                return
+            }
+        payload["serverCreatedAt"] = FieldValue.serverTimestamp()
+        val docId = reportId.ifBlank { generateUuid() }
+        db.collection("dry_fire_reports").document(docId)
+            .set(payload)
+            .addOnSuccessListener { AndroidHostBridge.runOnMain { onSuccess() } }
+            .addOnFailureListener { err ->
+                AndroidHostBridge.runOnMain {
+                    onError(err.message ?: "Failed to send click report.")
+                }
+            }
+    }
+
+    actual fun fetchDryFireModelBetaFlag(userId: String, onResult: (Boolean) -> Unit) {
+        val db = getDb() ?: run { onResult(false); return }
+        if (userId.isBlank()) {
+            onResult(false)
+            return
+        }
+        db.collection("users").document(userId)
+            .get()
+            .addOnSuccessListener { snap ->
+                val enabled = snap.getBoolean("dryFireModelBeta") == true
+                AndroidHostBridge.runOnMain { onResult(enabled) }
+            }
+            .addOnFailureListener {
+                AndroidHostBridge.runOnMain { onResult(false) }
+            }
+    }
+
     actual fun loadPhotoBlob(
         userId: String,
         photoId: String,

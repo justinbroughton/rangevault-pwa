@@ -622,4 +622,27 @@ actual object PlatformBridge {
     ) {
         onComplete()
     }
+
+    actual fun getPlatformName(): String = "ios"
+
+    actual fun getDeviceInfoSummary(): String = host()?.readDeviceInfoSummary() ?: "iPhone"
+
+    actual fun getAppVersionName(): String = host()?.readAppVersionName() ?: ""
+
+    actual fun submitDryFireReport(
+        reportId: String,
+        reportJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val h = host() ?: run { onError("Firestore unavailable"); return }
+        h.submitDryFireReport(reportId, reportJson, onSuccess, onError)
+    }
+
+    actual fun fetchDryFireModelBetaFlag(userId: String, onResult: (Boolean) -> Unit) {
+        val h = host() ?: run { onResult(false); return }
+        h.fetchDryFireModelBetaFlag(userId) { raw ->
+            onResult(raw.equals("true", ignoreCase = true))
+        }
+    }
 }

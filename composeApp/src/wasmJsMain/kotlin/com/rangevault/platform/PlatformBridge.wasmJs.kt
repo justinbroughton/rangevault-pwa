@@ -73,6 +73,9 @@ private external object NativeRangeBridge {
     fun logMaintenanceBatch(userId: String, logJson: String, resetCleaningCounter: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun commitImportChunk(userId: String, firearmsJson: String, sessionsJson: String, roundIncrementsJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun updateSessionPhotoUploaded(userId: String, sessionId: String, photoId: String, downloadUrl: String, onComplete: () -> Unit)
+    fun getDeviceInfoSummary(): String
+    fun submitDryFireReport(reportId: String, reportJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun fetchDryFireModelBetaFlag(userId: String, onResult: (Boolean) -> Unit)
 }
 
 actual object PlatformBridge {
@@ -435,4 +438,16 @@ actual object PlatformBridge {
         downloadUrl: String,
         onComplete: () -> Unit
     ) = NativeRangeBridge.updateSessionPhotoUploaded(userId, sessionId, photoId, downloadUrl, onComplete)
+
+    actual fun getPlatformName(): String = "web"
+    actual fun getDeviceInfoSummary(): String = NativeRangeBridge.getDeviceInfoSummary()
+    actual fun getAppVersionName(): String = ""
+    actual fun submitDryFireReport(
+        reportId: String,
+        reportJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.submitDryFireReport(reportId, reportJson, onSuccess, onError)
+    actual fun fetchDryFireModelBetaFlag(userId: String, onResult: (Boolean) -> Unit) =
+        NativeRangeBridge.fetchDryFireModelBetaFlag(userId, onResult)
 }

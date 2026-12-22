@@ -1994,3 +1994,31 @@ export function setKeepScreenOn(enabled) {
     try { sentinel.release().catch(() => {}); } catch (_) {}
   }
 }
+
+export function getDeviceInfoSummary() {
+  if (typeof navigator === "undefined") return "Web PWA";
+  return (navigator.userAgent || "Web PWA").slice(0, 160);
+}
+
+export function submitDryFireReport(reportId, reportJson, onSuccess, onError) {
+  if (!fbDb) { onError("Firestore unavailable"); return; }
+  let payload;
+  try {
+    payload = JSON.parse(reportJson);
+  } catch (e) {
+    onError("Invalid report payload");
+    return;
+  }
+  payload.serverCreatedAt = serverTimestamp();
+  const docId = reportId || generateUuid();
+  setDoc(doc(fbDb, "dry_fire_reports", docId), payload)
+    .then(() => onSuccess())
+    .catch((err) => onError(err?.message || "Failed to send click report."));
+}
+
+export function fetchDryFireModelBetaFlag(userId, onResult) {
+  if (!fbDb || !userId) { onResult(false); return; }
+  getDoc(doc(fbDb, "users", userId))
+    .then((snap) => onResult(Boolean(snap.exists() && snap.data()?.dryFireModelBeta === true)))
+    .catch(() => onResult(false));
+}

@@ -623,6 +623,8 @@ fun RangeVaultApp(
                 if (state.isDryFireTimerOpen) {
                     DryFireTimerDialog(
                         firearms = state.firearms,
+                        dryFireModelBetaEnabled = state.user?.dryFireModelBeta == true,
+                        isSignedInForCloudReport = state.user?.let { !it.isDemoMode } == true,
                         onDismiss = { elapsedMinutes, selectedGun ->
                             viewModel.closeDryFireTimer(
                                 elapsedMinutes = elapsedMinutes,

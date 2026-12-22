@@ -56,9 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,11 +64,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rangevault.domain.DRY_FIRE_DEFAULT_LOCKOUT_SEC
 import com.rangevault.domain.DryFireAcousticEngine
+import com.rangevault.domain.DryFireClickModel
+import com.rangevault.domain.DryFireDetectorMode
 import com.rangevault.domain.DryFireDiagnosticsBuffer
 import com.rangevault.domain.DryFireRepResult
+import com.rangevault.domain.DryFireReportEvent
 import com.rangevault.domain.DryFireTimerEngine
 import com.rangevault.domain.FirearmClickClass
-import com.rangevault.domain.PREF_DRY_FIRE_DIAG_UNLOCKED
+import com.rangevault.domain.PREF_DRY_FIRE_DETECTOR_MODE
 import com.rangevault.domain.PREF_DRY_FIRE_LOCKOUT_SEC
 import com.rangevault.domain.PREF_DRY_FIRE_SENSITIVITY
 import com.rangevault.i18n.LocalIsSpanish
@@ -117,6 +118,8 @@ fun DryFireTimerDialog(
     firearms: List<Firearm>,
     initialFirearmId: String? = null,
     saveButtonLabel: String? = null,
+    dryFireModelBetaEnabled: Boolean = false,
+    isSignedInForCloudReport: Boolean = false,
     onDismiss: (elapsedMinutes: Int, firearm: Firearm?) -> Unit,
     onSaveResult: (DryFireTimerCompletedResult) -> Unit,
     onSaveFirearm: (Firearm) -> Unit = {}
@@ -163,14 +166,29 @@ fun DryFireTimerDialog(
     var lastTestClickFlash by remember { mutableStateOf(false) }
     var lastDiagnosticText by remember { mutableStateOf<String?>(null) }
     var lastDiagnosticAccepted by remember { mutableStateOf<Boolean?>(null) }
-    var diagUnlocked by remember {
-        mutableStateOf(PlatformBridge.getLocalStringPref(PREF_DRY_FIRE_DIAG_UNLOCKED, "false") == "true")
+    var lastShadowText by remember { mutableStateOf<String?>(null) }
+    var lastShadowDisagrees by remember { mutableStateOf(false) }
+    var detectorMode by remember {
+        val saved = PlatformBridge.getLocalStringPref(PREF_DRY_FIRE_DETECTOR_MODE, DryFireDetectorMode.CLASSIC_RULES.storageKey)
+        mutableStateOf(DryFireDetectorMode.fromStorageKey(saved))
     }
-    var diagEventCount by remember { mutableIntStateOf(DryFireDiagnosticsBuffer.eventCount) }
-    var diagCopiedFlash by remember { mutableStateOf(false) }
-    var titleTapCount by remember { mutableIntStateOf(0) }
-    var titleLastTapMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
-    val clipboardManager = LocalClipboardManager.current
+    val effectiveDetectorMode = if (dryFireModelBetaEnabled) detectorMode else DryFireDetectorMode.CLASSIC_RULES
+    val latestEffectiveDetectorMode by rememberUpdatedState(effectiveDetectorMode)
+
+    // Guided click report modal state (numbers only, zero audio)
+    var showClickReportDialog by remember { mutableStateOf(false) }
+    var guidedReportStep by remember { mutableStateOf(GuidedReportStep.INTRO) }
+    val guidedClicks = remember { mutableStateListOf<DryFireReportEvent>() }
+    val guidedHolster = remember { mutableStateListOf<DryFireReportEvent>() }
+    var guidedHolsterSkipped by remember { mutableStateOf(false) }
+    var guidedLastClickMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
+    var guidedLastHolsterMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
+    var guidedCooldownToken by remember { mutableIntStateOf(0) }
+    var guidedResetCountdownSec by remember { mutableIntStateOf(0) }
+    val latestShowClickReportDialog by rememberUpdatedState(showClickReportDialog)
+    val latestGuidedReportStep by rememberUpdatedState(guidedReportStep)
+    val latestGuidedLastClickMark by rememberUpdatedState(guidedLastClickMark)
+    val latestGuidedLastHolsterMark by rememberUpdatedState(guidedLastHolsterMark)
     var testClickCount by remember { mutableIntStateOf(0) }
     var safetyConfirmed by remember { mutableStateOf(false) }
     var showSafetyDialog by remember { mutableStateOf(false) }
@@ -364,14 +382,105 @@ fun DryFireTimerDialog(
             sensitivity = sensitivity,
             onLevel = { lvl -> micLevel = lvl },
             onAcousticSpike = { spike ->
-                val decision = DryFireAcousticEngine.evaluateUniversal(
+                val activeMode = latestEffectiveDetectorMode
+                val classicDecision = DryFireAcousticEngine.evaluateUniversal(
                     spike = spike,
                     sensitivity = latestMicSensitivity,
                     clickClass = latestClickClass
                 )
+                val inGuidedCapture = latestShowClickReportDialog &&
+                    (latestGuidedReportStep == GuidedReportStep.CLICKS || latestGuidedReportStep == GuidedReportStep.HOLSTER)
+                val modelPred = if (activeMode != DryFireDetectorMode.CLASSIC_RULES || inGuidedCapture) {
+                    DryFireClickModel.predict(spike, latestClickClass, latestMicSensitivity)
+                } else {
+                    null
+                }
+                val decision = if (activeMode == DryFireDetectorMode.MODEL_LIVE && modelPred != null) {
+                    modelPred.toSpikeDecision(spike.centroidHz, spike.dur20Ms)
+                } else {
+                    classicDecision
+                }
+                if (activeMode == DryFireDetectorMode.SHADOW_COMPARE && modelPred != null) {
+                    val disagrees = modelPred.accepted != classicDecision.accepted
+                    lastShadowDisagrees = disagrees
+                    val modelTag = if (modelPred.accepted) tr(latestIsEs, "Trigger", "Clic") else tr(latestIsEs, "Ignore", "Ignorar")
+                    lastShadowText = if (disagrees) {
+                        tr(
+                            latestIsEs,
+                            "Shadow: Model ${modelPred.confidencePercent}% $modelTag (disagrees with Rules)",
+                            "Sombra: Modelo ${modelPred.confidencePercent}% $modelTag (difiere de Reglas)"
+                        )
+                    } else {
+                        tr(
+                            latestIsEs,
+                            "Shadow: Model ${modelPred.confidencePercent}% $modelTag (agrees)",
+                            "Sombra: Modelo ${modelPred.confidencePercent}% $modelTag (coincide)"
+                        )
+                    }
+                } else {
+                    lastShadowText = null
+                    lastShadowDisagrees = false
+                }
+                if (inGuidedCapture) {
+                    when (latestGuidedReportStep) {
+                        GuidedReportStep.CLICKS -> {
+                            val lastClick = latestGuidedLastClickMark
+                            val elapsedMs = lastClick?.elapsedNow()?.inWholeMilliseconds
+                            if (elapsedMs != null && DryFireAcousticEngine.isWithinAutoCalResetLockout(elapsedMs)) {
+                                return@startDryFireMicListener
+                            }
+                            if (spike.crestFactor >= 2.8 && spike.dur20Ms <= 60) {
+                                val ev = DryFireDiagnosticsBuffer.buildSpikeEvent(
+                                    kind = "SPIKE",
+                                    spike = spike,
+                                    label = "trigger_click",
+                                    classicAccepted = classicDecision.accepted,
+                                    classicReason = classicDecision.reason.name,
+                                    modelPrediction = modelPred
+                                )
+                                guidedClicks.add(ev)
+                                if (guidedClicks.size >= GUIDED_REPORT_TARGET_CLICKS) {
+                                    guidedLastClickMark = null
+                                    guidedResetCountdownSec = 0
+                                    guidedReportStep = GuidedReportStep.HOLSTER
+                                } else {
+                                    guidedLastClickMark = TimeSource.Monotonic.markNow()
+                                    guidedCooldownToken++
+                                }
+                            }
+                        }
+                        GuidedReportStep.HOLSTER -> {
+                            val lastHolster = latestGuidedLastHolsterMark
+                            val elapsedMs = lastHolster?.elapsedNow()?.inWholeMilliseconds
+                            if (elapsedMs != null && elapsedMs < 1200L) {
+                                return@startDryFireMicListener
+                            }
+                            val ev = DryFireDiagnosticsBuffer.buildSpikeEvent(
+                                kind = "SPIKE",
+                                spike = spike,
+                                label = "holster_noise",
+                                classicAccepted = classicDecision.accepted,
+                                classicReason = classicDecision.reason.name,
+                                modelPrediction = modelPred
+                            )
+                            guidedHolster.add(ev)
+                            guidedLastHolsterMark = TimeSource.Monotonic.markNow()
+                            if (guidedHolster.size >= GUIDED_REPORT_TARGET_HOLSTER) {
+                                guidedReportStep = GuidedReportStep.REVIEW
+                            }
+                        }
+                        else -> Unit
+                    }
+                    return@startDryFireMicListener
+                }
                 if (latestMicTest && latestPhase == DryFirePhase.IDLE) {
                     // Silent visual confirmation only so the speaker never loops back into the mic
-                    DryFireDiagnosticsBuffer.recordSpike(spike, decision, blockedByLockout = false)
+                    DryFireDiagnosticsBuffer.recordSpike(
+                        spike = spike,
+                        decision = classicDecision,
+                        blockedByLockout = false,
+                        modelPrediction = modelPred
+                    )
                     if (latestAutoCalActive) {
                         val lastClick = latestAutoCalLastClickMark
                         val elapsedSinceClickMs = lastClick?.elapsedNow()?.inWholeMilliseconds
@@ -434,7 +543,12 @@ fun DryFireTimerDialog(
                     if (mark != null) {
                         val elapsed = mark.elapsedNow().inWholeMilliseconds / 1000.0
                         if (DryFireTimerEngine.isWithinDrawLockout(elapsed, latestDrawLockoutSec)) {
-                            DryFireDiagnosticsBuffer.recordSpike(spike, decision, blockedByLockout = true)
+                            DryFireDiagnosticsBuffer.recordSpike(
+                                spike = spike,
+                                decision = classicDecision,
+                                blockedByLockout = true,
+                                modelPrediction = modelPred
+                            )
                             val secLabel = ((elapsed * 100.0).roundToInt() / 100.0).toString()
                             lastDiagnosticAccepted = false
                             lastDiagnosticText = tr(
@@ -443,7 +557,12 @@ fun DryFireTimerDialog(
                                 "Ignorado: Bloqueo (${secLabel}s)"
                             )
                         } else {
-                            DryFireDiagnosticsBuffer.recordSpike(spike, decision, blockedByLockout = false)
+                            DryFireDiagnosticsBuffer.recordSpike(
+                                spike = spike,
+                                decision = classicDecision,
+                                blockedByLockout = false,
+                                modelPrediction = modelPred
+                            )
                             lastDiagnosticAccepted = decision.accepted
                             lastDiagnosticText = decision.diagnosticLabel(latestIsEs)
                             if (decision.accepted) {
@@ -464,24 +583,19 @@ fun DryFireTimerDialog(
         )
     }
 
-    // Sync hidden developer diagnostics buffer with unlock state
-    LaunchedEffect(diagUnlocked) {
-        DryFireDiagnosticsBuffer.setEnabled(diagUnlocked)
-        diagEventCount = DryFireDiagnosticsBuffer.eventCount
-    }
-    DisposableEffect(Unit) {
-        DryFireDiagnosticsBuffer.setChangeListener {
-            diagEventCount = DryFireDiagnosticsBuffer.eventCount
+    // Guided report Step 1: 4s reset-trigger countdown so slide racking isn't mislabeled
+    LaunchedEffect(guidedCooldownToken, showClickReportDialog, guidedReportStep) {
+        if (!showClickReportDialog || guidedReportStep != GuidedReportStep.CLICKS || guidedCooldownToken == 0) {
+            guidedResetCountdownSec = 0
+            return@LaunchedEffect
         }
-        onDispose {
-            DryFireDiagnosticsBuffer.setChangeListener(null)
+        val totalSec = (DryFireAcousticEngine.AUTO_CAL_RESET_LOCKOUT_MS / 1000L).toInt()
+        for (remaining in totalSec downTo 1) {
+            if (!showClickReportDialog || guidedReportStep != GuidedReportStep.CLICKS) return@LaunchedEffect
+            guidedResetCountdownSec = remaining
+            delay(1000L)
         }
-    }
-    LaunchedEffect(diagCopiedFlash) {
-        if (diagCopiedFlash) {
-            delay(1500L)
-            diagCopiedFlash = false
-        }
+        guidedResetCountdownSec = 0
     }
 
     // Visible 4s reset-trigger countdown after each Auto-Set (3) click
@@ -519,8 +633,11 @@ fun DryFireTimerDialog(
     }
 
     // Keep sensitivity synced live to native mic detector & local prefs
-    LaunchedEffect(micSensitivity, micTestActive, phase, micEnabled, selectedFirearmId) {
-        val shouldListen = (micTestActive && phase == DryFirePhase.IDLE) ||
+    val guidedMicActive = showClickReportDialog &&
+        (guidedReportStep == GuidedReportStep.CLICKS || guidedReportStep == GuidedReportStep.HOLSTER)
+    LaunchedEffect(micSensitivity, micTestActive, guidedMicActive, phase, micEnabled, selectedFirearmId) {
+        val shouldListen = guidedMicActive ||
+            (micTestActive && phase == DryFirePhase.IDLE) ||
             (micEnabled && (phase == DryFirePhase.STANDBY || phase == DryFirePhase.RUNNING || phase == DryFirePhase.REST))
         if (shouldListen) {
             startMicStream(micSensitivity)
@@ -675,25 +792,7 @@ fun DryFireTimerDialog(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable(
-                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                                    indication = null
-                                ) {
-                                    val nowMark = TimeSource.Monotonic.markNow()
-                                    val prev = titleLastTapMark
-                                    val resetWindow = prev == null || prev.elapsedNow().inWholeMilliseconds > 2500L
-                                    titleTapCount = if (resetWindow) 1 else titleTapCount + 1
-                                    titleLastTapMark = nowMark
-                                    if (titleTapCount >= 7) {
-                                        titleTapCount = 0
-                                        val next = !diagUnlocked
-                                        diagUnlocked = next
-                                        PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_DIAG_UNLOCKED, next.toString())
-                                        if (!next) DryFireDiagnosticsBuffer.clear()
-                                    }
-                                }
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(RangeIcons.Timer, contentDescription = null, tint = RangeColors.SkyInfo, modifier = Modifier.size(22.dp))
                             Column {
@@ -1308,10 +1407,18 @@ fun DryFireTimerDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = tr(
-                                            "Sensitivity: ${(micSensitivity * 100).roundToInt()}%",
-                                            "Sensibilidad: ${(micSensitivity * 100).roundToInt()}%"
-                                        ),
+                                        text = if (effectiveDetectorMode == DryFireDetectorMode.MODEL_LIVE) {
+                                            val cutPct = (DryFireClickModel.thresholdForSensitivity(micSensitivity) * 100.0).roundToInt()
+                                            tr(
+                                                "Sensitivity: ${(micSensitivity * 100).roundToInt()}% (counts ≥ $cutPct% sure)",
+                                                "Sensibilidad: ${(micSensitivity * 100).roundToInt()}% (≥ $cutPct% seguro)"
+                                            )
+                                        } else {
+                                            tr(
+                                                "Sensitivity: ${(micSensitivity * 100).roundToInt()}%",
+                                                "Sensibilidad: ${(micSensitivity * 100).roundToInt()}%"
+                                            )
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1451,68 +1558,74 @@ fun DryFireTimerDialog(
                                         color = if (lastDiagnosticAccepted == true) RangeColors.SyncEmerald else RangeColors.TacticalAmber
                                     )
                                 }
-                                if (diagUnlocked) {
-                                    val defaultFirearmLabel = tr("Default", "Predeterminada")
+                                lastShadowText?.let { shadow ->
+                                    Text(
+                                        text = shadow,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (lastShadowDisagrees) RangeColors.TacticalAmber else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (dryFireModelBetaEnabled && phase == DryFirePhase.IDLE) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState())
+                                            .testTag(TestTags.DRY_FIRE_DETECTOR_MODE_ROW),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                val report = DryFireDiagnosticsBuffer.formatReport(
-                                                    firearmName = selectedFirearm?.name ?: defaultFirearmLabel,
-                                                    clickClass = selectedClickClass,
-                                                    sensitivity = micSensitivity,
-                                                    drawLockoutSec = drawLockoutSec
-                                                )
-                                                clipboardManager.setText(AnnotatedString(report))
-                                                diagCopiedFlash = true
-                                            },
-                                            shape = RoundedCornerShape(8.dp),
-                                            modifier = Modifier.height(30.dp),
-                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                text = if (diagCopiedFlash) {
-                                                    tr("Copied ✓", "Copiado ✓")
-                                                } else {
-                                                    tr("Copy Diagnostics ($diagEventCount)", "Copiar diag. ($diagEventCount)")
+                                        Text(
+                                            text = tr("Beta Detector:", "Detector beta:"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        listOf(
+                                            DryFireDetectorMode.CLASSIC_RULES to tr("Classic", "Clásico"),
+                                            DryFireDetectorMode.SHADOW_COMPARE to tr("Shadow", "Sombra"),
+                                            DryFireDetectorMode.MODEL_LIVE to tr("Model", "Modelo")
+                                        ).forEach { (mode, label) ->
+                                            FilterChip(
+                                                selected = detectorMode == mode,
+                                                onClick = {
+                                                    detectorMode = mode
+                                                    PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_DETECTOR_MODE, mode.storageKey)
+                                                    if (mode != DryFireDetectorMode.SHADOW_COMPARE) {
+                                                        lastShadowText = null
+                                                        lastShadowDisagrees = false
+                                                    }
                                                 },
-                                                style = MaterialTheme.typography.labelSmall,
-                                                maxLines = 1,
-                                                softWrap = false
+                                                label = { Text(label, style = MaterialTheme.typography.labelSmall) }
                                             )
                                         }
-                                        TextButton(
-                                            onClick = { DryFireDiagnosticsBuffer.clear() },
-                                            modifier = Modifier.height(30.dp),
-                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                text = tr("Clear", "Limpiar"),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
-                                        TextButton(
-                                            onClick = {
-                                                diagUnlocked = false
-                                                DryFireDiagnosticsBuffer.setEnabled(false)
-                                                DryFireDiagnosticsBuffer.clear()
-                                                PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_DIAG_UNLOCKED, "false")
-                                            },
-                                            modifier = Modifier.height(30.dp),
-                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                text = tr("Hide", "Ocultar"),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
+                                    }
+                                }
+                                if (phase == DryFirePhase.IDLE || phase == DryFirePhase.DONE) {
+                                    TextButton(
+                                        onClick = {
+                                            runAfterSafetyCheck {
+                                                autoCalActive = false
+                                                micTestActive = false
+                                                guidedClicks.clear()
+                                                guidedHolster.clear()
+                                                guidedHolsterSkipped = false
+                                                guidedLastClickMark = null
+                                                guidedLastHolsterMark = null
+                                                guidedResetCountdownSec = 0
+                                                guidedReportStep = GuidedReportStep.INTRO
+                                                showClickReportDialog = true
+                                            }
+                                        },
+                                        modifier = Modifier.height(32.dp).testTag(TestTags.DRY_FIRE_REPORT_BTN),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = tr(
+                                                "Clicks not registering? Send report",
+                                                "¿No detecta clics? Enviar reporte"
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
                                     }
                                 }
                                 // Draw / Echo Lockout control
@@ -1760,6 +1873,60 @@ fun DryFireTimerDialog(
                         Text(tr("Stay", "Quedarse"))
                     }
                 }
+            }
+        )
+    }
+
+    if (showClickReportDialog) {
+        val defaultFirearmLabel = tr("Default", "Predeterminada")
+        DryFireClickReportDialog(
+            firearmName = selectedFirearm?.name ?: defaultFirearmLabel,
+            clickClass = selectedClickClass,
+            sensitivity = micSensitivity,
+            drawLockoutSec = drawLockoutSec,
+            detectorMode = effectiveDetectorMode,
+            isSignedInForCloudReport = isSignedInForCloudReport,
+            step = guidedReportStep,
+            guidedClicks = guidedClicks.toList(),
+            guidedHolster = guidedHolster.toList(),
+            holsterSkipped = guidedHolsterSkipped,
+            resetCountdownSec = guidedResetCountdownSec,
+            recentEvents = DryFireDiagnosticsBuffer.snapshotEvents(),
+            onStartGuidedClicks = {
+                guidedClicks.clear()
+                guidedHolster.clear()
+                guidedHolsterSkipped = false
+                guidedLastClickMark = null
+                guidedLastHolsterMark = null
+                guidedResetCountdownSec = 0
+                guidedReportStep = GuidedReportStep.CLICKS
+            },
+            onContinueToHolster = {
+                guidedLastClickMark = null
+                guidedResetCountdownSec = 0
+                guidedLastHolsterMark = null
+                guidedReportStep = GuidedReportStep.HOLSTER
+            },
+            onSkipHolster = {
+                guidedHolsterSkipped = true
+                guidedReportStep = GuidedReportStep.REVIEW
+            },
+            onContinueToReviewFromHolster = {
+                guidedHolsterSkipped = false
+                guidedReportStep = GuidedReportStep.REVIEW
+            },
+            onUseRecentEvents = {
+                guidedReportStep = GuidedReportStep.REVIEW
+            },
+            onMarkDone = {
+                guidedReportStep = GuidedReportStep.DONE
+            },
+            onDismiss = {
+                showClickReportDialog = false
+                guidedLastClickMark = null
+                guidedLastHolsterMark = null
+                guidedResetCountdownSec = 0
+                guidedReportStep = GuidedReportStep.INTRO
             }
         )
     }

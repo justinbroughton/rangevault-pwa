@@ -246,4 +246,15 @@ actual object PlatformBridge {
         downloadUrl: String,
         onComplete: () -> Unit
     ) = onComplete()
+
+    actual fun getPlatformName(): String = "desktopTest"
+    actual fun getDeviceInfoSummary(): String = "DesktopTest JVM"
+    actual fun getAppVersionName(): String = "test"
+    actual fun submitDryFireReport(
+        reportId: String,
+        reportJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = onSuccess()
+    actual fun fetchDryFireModelBetaFlag(userId: String, onResult: (Boolean) -> Unit) = onResult(false)
 }

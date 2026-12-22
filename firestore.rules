@@ -93,6 +93,26 @@ service cloud.firestore {
         && isNonEmptyString(data.dataUrl, 900000);
     }
 
+    function isValidDryFireReport(data) {
+      return isNonEmptyString(data.firearmName, 120)
+        && data.clickClass in ['STANDARD', 'QUIET_STRIKER']
+        && data.sensitivity is number && data.sensitivity >= 0 && data.sensitivity <= 1
+        && data.drawLockoutSec is number && data.drawLockoutSec >= 0 && data.drawLockoutSec <= 5
+        && isNonEmptyString(data.platform, 32)
+        && isOptionalString(data.deviceInfo, 160)
+        && isOptionalString(data.appVersion, 40)
+        && isOptionalString(data.detectorMode, 32)
+        && isOptionalString(data.userNote, 1000)
+        && data.sampleRate is int && data.sampleRate >= 0 && data.sampleRate <= 192000
+        && data.events is list && data.events.size() <= 80;
+    }
+
+    // Write-only user-initiated numeric dry-fire click reports (zero audio)
+    match /dry_fire_reports/{reportId} {
+      allow create: if request.auth != null && isValidDryFireReport(request.resource.data);
+      allow read, update, delete: if false;
+    }
+
     match /users/{userId} {
       // Deny direct writes to root user doc unless explicitly needed
       allow read: if isOwner(userId);
