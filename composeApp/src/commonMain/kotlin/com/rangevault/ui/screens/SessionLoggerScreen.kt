@@ -655,14 +655,20 @@ fun SessionLoggerScreen(
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(tr("Target Photos & Accuracy (${photos.size})", "Fotos de blancos y precisión (${photos.size})"), style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = tr("Target Photos & Accuracy (${photos.size})", "Fotos de blancos y precisión (${photos.size})"),
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f)
+                            )
                             Text(
                                 text = tr("Offline Target CV + Sync", "Análisis sin conexión"),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
 

@@ -1048,13 +1048,14 @@ fun AnalyticsScreen(
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = "${pt.sessionDate} • ${pt.firearmName} • ${pt.analysis.distanceYds} yds",
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
                             )
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
@@ -1065,6 +1066,8 @@ fun AnalyticsScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = RangeColors.SyncEmerald,
                                     fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
