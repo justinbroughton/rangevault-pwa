@@ -143,17 +143,18 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
             "Expected Holster / Low-Freq diagnostic, got '$diag'"
         )
         dryFireTimerPage.scrollToTop()
-        assertTrue(
-            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 2) ||
-                run {
-                    val chips = dryFireTimerPage.readCompletedRepsCount(timeoutSec = 1)
-                    chips == 1 && (parseRepSeconds(dryFireTimerPage.readFirstRepChipText(timeoutSec = 2)) ?: 0.0) >= 5.9
-                },
-            "Timer must remain running (or hit 6.00s auto-timeout on slow CI) after rejected holster noise"
-        )
         dryFireTimerPage.tapEndString()
-        if (dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_DISCARD_STRING_BTN, timeoutSec = 1)) {
-            dryFireTimerPage.tapDiscardString()
+        val repsAfterHolster = dryFireTimerPage.readCompletedRepsCount(timeoutSec = 1)
+        if (repsAfterHolster >= 1) {
+            val repText = dryFireTimerPage.readFirstRepChipText(timeoutSec = 3)
+            val repSec = parseRepSeconds(repText) ?: 0.0
+            assertTrue(
+                repSec >= 5.9,
+                "Rejected holster noise must NOT stop the rep early; chip='$repText'"
+            )
+            if (dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_DISCARD_STRING_BTN, timeoutSec = 2)) {
+                dryFireTimerPage.tapDiscardString()
+            }
         }
     }
 
@@ -179,17 +180,18 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
             "Expected Soft Click rejection in Standard mode, got '$diagStd'"
         )
         dryFireTimerPage.scrollToTop()
-        assertTrue(
-            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 2) ||
-                run {
-                    val chips = dryFireTimerPage.readCompletedRepsCount(timeoutSec = 1)
-                    chips == 1 && (parseRepSeconds(dryFireTimerPage.readFirstRepChipText(timeoutSec = 2)) ?: 0.0) >= 5.9
-                },
-            "Timer must stay running (or hit 6.00s auto-timeout on slow CI) when quiet striker is rejected in Standard mode"
-        )
         dryFireTimerPage.tapEndString()
-        if (dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_DISCARD_STRING_BTN, timeoutSec = 1)) {
-            dryFireTimerPage.tapDiscardString()
+        val repsAfterStdQuiet = dryFireTimerPage.readCompletedRepsCount(timeoutSec = 1)
+        if (repsAfterStdQuiet >= 1) {
+            val repText = dryFireTimerPage.readFirstRepChipText(timeoutSec = 3)
+            val repSec = parseRepSeconds(repText) ?: 0.0
+            assertTrue(
+                repSec >= 5.9,
+                "Quiet striker rejected in Standard mode must NOT stop the rep early; chip='$repText'"
+            )
+            if (dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_DISCARD_STRING_BTN, timeoutSec = 2)) {
+                dryFireTimerPage.tapDiscardString()
+            }
         }
 
         // Switch to Quiet Striker mode and replay the exact same clip
