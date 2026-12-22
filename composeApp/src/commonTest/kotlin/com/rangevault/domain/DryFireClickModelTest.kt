@@ -85,7 +85,9 @@ class DryFireClickModelTest {
         )
         val payload = DryFireReportPayload(
             createdAt = "2026-12-22T18:00:00Z",
-            firearmName = "Staccato HD P4",
+            firearmName = DryFireReportPayload.publicFirearmLabel("Staccato", "HD P4"),
+            manufacturer = "Staccato",
+            model = "HD P4",
             clickClass = "STANDARD",
             sensitivity = 0.65,
             drawLockoutSec = 0.80,
@@ -98,9 +100,13 @@ class DryFireClickModelTest {
         )
         val json = payload.toJson()
         assertTrue(json.contains("\"label\":\"trigger_click\""))
+        assertTrue(json.contains("\"manufacturer\":\"Staccato\""))
+        assertTrue(json.contains("\"model\":\"HD P4\""))
         assertTrue(json.contains("\"holsterSkipped\":true"))
         assertTrue(json.contains("\"modelProb\":"))
         assertTrue(json.contains("\"bandSpectrum\":"))
         assertTrue(payload.formatShareSummary().contains("holster skipped"))
+        assertEquals("Unspecified", DryFireReportPayload.publicFirearmLabel("", "   "))
+        assertEquals("Sig Sauer P365", DryFireReportPayload.publicFirearmLabel(" Sig Sauer ", "P365"))
     }
 }

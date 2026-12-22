@@ -88,7 +88,10 @@ def load_reports(input_path: Path) -> List[Dict]:
 def build_dataset(reports: List[Dict]) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     xs, ys, firearms, devices, classic = [], [], [], [], []
     for rep in reports:
-        firearm = str(rep.get("firearmName") or "unknown").strip().lower()
+        mfr = str(rep.get("manufacturer") or "").strip()
+        mdl = str(rep.get("model") or "").strip()
+        combined = f"{mfr} {mdl}".strip()
+        firearm = (combined or str(rep.get("firearmName") or "unspecified")).strip().lower()
         device = str(rep.get("deviceInfo") or rep.get("platform") or "unknown").strip().lower()
         click_class = str(rep.get("clickClass") or "STANDARD")
         for ev in rep.get("events") or []:

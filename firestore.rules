@@ -95,6 +95,8 @@ service cloud.firestore {
 
     function isValidDryFireReport(data) {
       return isNonEmptyString(data.firearmName, 120)
+        && (!('manufacturer' in data) || isOptionalString(data.manufacturer, 100))
+        && (!('model' in data) || isOptionalString(data.model, 100))
         && data.clickClass in ['STANDARD', 'QUIET_STRIKER']
         && data.sensitivity is number && data.sensitivity >= 0 && data.sensitivity <= 1
         && data.drawLockoutSec is number && data.drawLockoutSec >= 0 && data.drawLockoutSec <= 5

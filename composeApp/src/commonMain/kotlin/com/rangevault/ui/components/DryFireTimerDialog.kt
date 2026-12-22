@@ -1878,9 +1878,9 @@ fun DryFireTimerDialog(
     }
 
     if (showClickReportDialog) {
-        val defaultFirearmLabel = tr("Default", "Predeterminada")
         DryFireClickReportDialog(
-            firearmName = selectedFirearm?.name ?: defaultFirearmLabel,
+            initialManufacturer = selectedFirearm?.manufacturer.orEmpty(),
+            initialModel = selectedFirearm?.model.orEmpty(),
             clickClass = selectedClickClass,
             sensitivity = micSensitivity,
             drawLockoutSec = drawLockoutSec,

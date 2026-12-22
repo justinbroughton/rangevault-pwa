@@ -63,7 +63,8 @@ const val GUIDED_REPORT_TARGET_HOLSTER = 3
 
 @Composable
 fun DryFireClickReportDialog(
-    firearmName: String,
+    initialManufacturer: String,
+    initialModel: String,
     clickClass: FirearmClickClass,
     sensitivity: Float,
     drawLockoutSec: Double,
@@ -85,6 +86,8 @@ fun DryFireClickReportDialog(
 ) {
     val isEs = LocalIsSpanish.current
     val clipboardManager = LocalClipboardManager.current
+    var manufacturerDraft by remember(initialManufacturer) { mutableStateOf(initialManufacturer.trim().take(100)) }
+    var modelDraft by remember(initialModel) { mutableStateOf(initialModel.trim().take(100)) }
     var userNote by remember { mutableStateOf("") }
     var useRecentOnly by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
@@ -104,15 +107,21 @@ fun DryFireClickReportDialog(
     val platformName = remember { PlatformBridge.getPlatformName() }
     val canUploadToCloud = isSignedInForCloudReport && PlatformBridge.isFirebaseConfigured() && PlatformBridge.isOnline()
 
+    val publicFirearmLabel = DryFireReportPayload.publicFirearmLabel(manufacturerDraft, modelDraft)
+
     fun buildPayload(): DryFireReportPayload {
         val eventsToSend = if (useRecentOnly) {
             recentEvents
         } else {
             (guidedClicks + guidedHolster).ifEmpty { recentEvents }
         }
+        val cleanMfr = manufacturerDraft.trim().take(100)
+        val cleanModel = modelDraft.trim().take(100)
         return DryFireReportPayload(
             createdAt = PlatformBridge.nowIsoTimestamp(),
-            firearmName = firearmName.take(120),
+            firearmName = DryFireReportPayload.publicFirearmLabel(cleanMfr, cleanModel),
+            manufacturer = cleanMfr,
+            model = cleanModel,
             clickClass = clickClass.name,
             sensitivity = sensitivity.coerceIn(0f, 1f).toDouble(),
             drawLockoutSec = drawLockoutSec.coerceIn(0.0, 5.0),
@@ -171,7 +180,7 @@ fun DryFireClickReportDialog(
                             ) {
                                 val sensPct = (sensitivity.coerceIn(0f, 1f) * 100f).roundToInt()
                                 Text(
-                                    text = "$firearmName • ${clickClass.name}",
+                                    text = "$publicFirearmLabel • ${clickClass.name}",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -315,12 +324,36 @@ fun DryFireClickReportDialog(
                             ) {
                                 Text(summaryText, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                                 Text(
-                                    text = "$firearmName • ${clickClass.name} • $platformName",
+                                    text = "$publicFirearmLabel • ${clickClass.name} • $platformName",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = manufacturerDraft,
+                                onValueChange = { manufacturerDraft = it.take(100) },
+                                label = { Text(tr("Manufacturer", "Marca")) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = modelDraft,
+                                onValueChange = { modelDraft = it.take(100) },
+                                label = { Text(tr("Model", "Modelo")) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Text(
+                            text = tr(
+                                "Only Manufacturer & Model are sent — never your custom firearm nickname.",
+                                "Solo se envía marca y modelo — nunca tu apodo personalizado."
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         OutlinedTextField(
                             value = userNote,
                             onValueChange = { userNote = it.take(1000) },

@@ -207,4 +207,48 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
         dryFireTimerPage.tapEndString()
         dryFireTimerPage.tapDiscardString()
     }
+
+    @Test
+    @Order(5)
+    fun `05 guided click report modal captures click, skips holster, and shows Manufacturer and Model review`() {
+        openTimerWithMicReplay()
+        dryFireTimerPage.scrollToTag(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 10)
+        assertTrue(
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 5),
+            "Expected visible 'Clicks not registering? Send report' button"
+        )
+        dryFireTimerPage.tapTag(E2eTags.DRY_FIRE_REPORT_BTN)
+        if (dryFireTimerPage.isSafetyDialogVisible()) {
+            dryFireTimerPage.confirmSafetyDialog()
+            safetyAccepted = true
+        }
+        assertTrue(
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_START_GUIDED_BTN, timeoutSec = 5),
+            "Expected Start 30s Guided Check button in report intro modal"
+        )
+        dryFireTimerPage.tapTag(E2eTags.DRY_FIRE_REPORT_START_GUIDED_BTN)
+        Thread.sleep(500)
+
+        inject("trigger_standard.pcm")
+        Thread.sleep(1500)
+        // Continue to optional Step 2 (Holster Draws)
+        dryFireTimerPage.tapText("Continue", timeoutSec = 5)
+        assertTrue(
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_SKIP_HOLSTER_BTN, timeoutSec = 5),
+            "Expected Skip button on optional Step 2 Holster Draws"
+        )
+        dryFireTimerPage.tapTag(E2eTags.DRY_FIRE_REPORT_SKIP_HOLSTER_BTN)
+        // Review screen must show Manufacturer & Model (never personal nickname) and zero-audio notice
+        assertTrue(
+            dryFireTimerPage.isTextVisible("Manufacturer", timeoutSec = 5) ||
+                dryFireTimerPage.isTextVisible("Marca", timeoutSec = 3),
+            "Expected Manufacturer field on report review screen"
+        )
+        assertTrue(
+            dryFireTimerPage.isTextVisible("Model", timeoutSec = 5) ||
+                dryFireTimerPage.isTextVisible("Modelo", timeoutSec = 3),
+            "Expected Model field on report review screen"
+        )
+        dryFireTimerPage.tapText("Cancel", timeoutSec = 5)
+    }
 }

@@ -42,9 +42,11 @@ data class DryFireReportEvent(
 
 @Serializable
 data class DryFireReportPayload(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val createdAt: String,
     val firearmName: String,
+    val manufacturer: String = "",
+    val model: String = "",
     val clickClass: String,
     val sensitivity: Double,
     val drawLockoutSec: Double,
@@ -76,6 +78,15 @@ data class DryFireReportPayload(
         for (ev in events) {
             append('\n')
             append(DryFireDiagnosticsBuffer.formatEventLine(ev))
+        }
+    }
+
+    companion object {
+        /** Builds a safe display/grouping label strictly from Manufacturer + Model (never personal nicknames). */
+        fun publicFirearmLabel(manufacturer: String?, model: String?): String {
+            val mfr = manufacturer?.trim().orEmpty()
+            val mdl = model?.trim().orEmpty()
+            return listOf(mfr, mdl).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Unspecified" }.take(120)
         }
     }
 }
