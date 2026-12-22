@@ -399,13 +399,14 @@ object DryFireAcousticEngine {
             spike.dur20Ms >= 14
         // Branch B2: Notched bottom-port mics (iPhone Measurement mode: 10-12 kHz dip with strong >=12 kHz steel ring)
         val quietSpectralNotch = spike.centroidHz >= 8750.0 && spike.pct10k >= 0.24 && spike.pct12k >= 0.185
+        val tailRatioOkNotch = tailOverE20 >= 0.67 || (tailOverE20 >= 0.62 && spike.dur20Ms >= 16)
         val sustainedStrikerNotch = clickClass == FirearmClickClass.QUIET_STRIKER &&
             quietSpectralNotch &&
             spike.peak >= 0.015 * ampScale &&
             spike.abs10k >= 0.34 * ampScale &&
             spike.impulseEnergy20Ms >= 0.100 * ampScale &&
             spike.tailEnergyMs >= 0.078 * ampScale &&
-            tailOverE20 >= 0.67 &&
+            tailRatioOkNotch &&
             tailOverEarly >= 0.86 &&
             spike.dur20Ms >= 12
         val quietSpectralOk = quietSpectralFlat || quietSpectralNotch
@@ -496,7 +497,8 @@ object DryFireAcousticEngine {
                     val b1Max = if (qFlat && tOverE20 >= 0.71 && tOverEarly >= 0.96 && spike.dur20Ms >= 14) {
                         minOf(spike.peak / 0.013, spike.abs10k / 0.40, spike.impulseEnergy20Ms / 0.075, spike.tailEnergyMs / 0.058)
                     } else 0.0
-                    val b2Max = if (qNotch && tOverE20 >= 0.67 && tOverEarly >= 0.86 && spike.dur20Ms >= 12) {
+                    val tailRatioOkNotch = tOverE20 >= 0.67 || (tOverE20 >= 0.62 && spike.dur20Ms >= 16)
+                    val b2Max = if (qNotch && tailRatioOkNotch && tOverEarly >= 0.86 && spike.dur20Ms >= 12) {
                         minOf(spike.peak / 0.015, spike.abs10k / 0.34, spike.impulseEnergy20Ms / 0.100, spike.tailEnergyMs / 0.078)
                     } else 0.0
                     val b3Max = if ((qFlat || qNotch) && spike.dur20Ms <= 45) {

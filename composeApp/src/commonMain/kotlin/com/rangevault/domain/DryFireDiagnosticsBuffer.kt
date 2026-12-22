@@ -120,7 +120,7 @@ object DryFireDiagnosticsBuffer {
     private fun formatMetrics(s: AcousticSpikeEvent): String =
         "pk=${fmt(s.peak, 3)} cr=${fmt(s.crestFactor, 2)} cent=${s.centroidHz.roundToInt()} " +
             "p10=${fmt(s.pct10k, 2)} p12=${fmt(s.pct12k, 2)} a10=${fmt(s.abs10k, 2)} " +
-            "e20=${fmt(s.impulseEnergy20Ms, 2)} tail=${fmt(s.tailEnergyMs, 2)} dur=${s.dur20Ms}"
+            "e6=${fmt(s.earlyEnergy6Ms, 3)} e20=${fmt(s.impulseEnergy20Ms, 3)} tail=${fmt(s.tailEnergyMs, 3)} dur=${s.dur20Ms}"
 
     private fun fmt(v: Double, decimals: Int): String {
         val factor = when (decimals) {

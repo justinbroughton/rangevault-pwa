@@ -659,4 +659,46 @@ class DryFireAcousticEngineTest {
         assertFalse(DryFireAcousticEngine.isWithinAutoCalResetLockout(4000L))
         assertFalse(DryFireAcousticEngine.isWithinAutoCalResetLockout(5200L))
     }
+
+    @Test
+    fun branchB2LongRingAcceptsIosP365Spike24AndRejectsPostLockoutDrawNoise() {
+        // From real iOS v2.12.13 P365 Copy Diagnostics log at sens=82% (Auto-Set)
+        val spike24 = AcousticSpikeEvent(
+            peak = 0.020, crestFactor = 4.57, centroidHz = 9414.0, hiLoRatio = 5000.0,
+            pct10k = 0.36, pct12k = 0.24, abs10k = 0.56, abs12k = 0.45, dur20Ms = 29,
+            bandSpectrum = List(16) { 0.0 },
+            impulseEnergy20Ms = 0.110, tailEnergyMs = 0.070, earlyEnergy6Ms = 0.075
+        )
+        assertTrue(
+            DryFireAcousticEngine.evaluateUniversal(spike24, 0.82f, FirearmClickClass.QUIET_STRIKER).accepted,
+            "Expected iOS P365 SPIKE #24 accepted in QUIET_STRIKER at 0.82"
+        )
+
+        val drawNoises = listOf(
+            "SPIKE #23" to AcousticSpikeEvent(
+                peak = 0.018, crestFactor = 4.26, centroidHz = 12201.0, hiLoRatio = 5000.0,
+                pct10k = 0.62, pct12k = 0.51, abs10k = 0.61, abs12k = 0.55, dur20Ms = 14,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.100, tailEnergyMs = 0.060, earlyEnergy6Ms = 0.075
+            ),
+            "SPIKE #25" to AcousticSpikeEvent(
+                peak = 0.033, crestFactor = 6.18, centroidHz = 10468.0, hiLoRatio = 5000.0,
+                pct10k = 0.39, pct12k = 0.33, abs10k = 0.40, abs12k = 0.36, dur20Ms = 5,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.130, tailEnergyMs = 0.050, earlyEnergy6Ms = 0.115
+            ),
+            "SPIKE #28" to AcousticSpikeEvent(
+                peak = 0.017, crestFactor = 5.58, centroidHz = 10755.0, hiLoRatio = 5000.0,
+                pct10k = 0.35, pct12k = 0.32, abs10k = 0.27, abs12k = 0.25, dur20Ms = 9,
+                bandSpectrum = List(16) { 0.0 },
+                impulseEnergy20Ms = 0.070, tailEnergyMs = 0.040, earlyEnergy6Ms = 0.055
+            )
+        )
+        for ((label, spike) in drawNoises) {
+            assertFalse(
+                DryFireAcousticEngine.evaluateUniversal(spike, 0.82f, FirearmClickClass.QUIET_STRIKER).accepted,
+                "Expected post-lockout draw noise $label rejected in QUIET_STRIKER at 0.82"
+            )
+        }
+    }
 }
