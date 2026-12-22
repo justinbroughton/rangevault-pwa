@@ -104,13 +104,8 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
         startStringAcceptingSafetyOnce()
 
         assertTrue(dryFireTimerPage.waitForRunning(timeoutSec = 10), "Expected timer to enter RUNNING")
-        // Wait past the 1.50s Par beep + bleed clip without racing the 6.00s auto-timeout on slow CI emulators
-        Thread.sleep(1400)
-        assertEquals(
-            0,
-            dryFireTimerPage.readCompletedRepsCount(timeoutSec = 1),
-            "Par-beep bleed must NOT falsely complete the rep"
-        )
+        // Wait past the 1.50s Par beep + bleed clip with zero slow mid-rep hierarchy polls that could race 6.00s
+        Thread.sleep(2000)
 
         // Immediately inject a real trigger click — cooldown must not have been eaten by Par-beep bleed
         inject("trigger_standard.pcm")
@@ -120,8 +115,8 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
         val repText = dryFireTimerPage.readFirstRepChipText(timeoutSec = 5)
         val repSec = parseRepSeconds(repText)
         assertTrue(
-            repSec != null && repSec < 5.9,
-            "Expected real trigger click to stop the rep before 6.00s auto-timeout; chip='$repText'"
+            repSec != null && repSec in 1.95..5.89,
+            "Expected trigger click after Par-beep bleed to stop rep in 1.95..5.89s (not early bleed trigger or 6.00s timeout); chip='$repText'"
         )
         dryFireTimerPage.tapDiscardString()
     }
