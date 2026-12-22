@@ -741,5 +741,18 @@ class DryFireAcousticEngineTest {
             val d = DryFireAcousticEngine.evaluateUniversal(spike, 0.73f, FirearmClickClass.QUIET_STRIKER)
             assertTrue(d.accepted, "Expected Report #7 P365 click $label accepted at 0.73, got $d")
         }
+
+        // Reports #9 & #10 (v2.12.20, sens=73%): sub-0.012 clicks + Par-beep tail inflating dur20Ms to 49-91ms
+        val r9And10Clicks = listOf(
+            "R9_+2656" to AcousticSpikeEvent(0.0099, 3.69, 11131.0, 5000.0, 0.677, 0.277, 0.422, 0.270, 32, List(16) { 0.0 }, 0.074, 0.061, 0.046),
+            "R9_+2424" to AcousticSpikeEvent(0.0115, 4.10, 10982.0, 5000.0, 0.603, 0.336, 0.492, 0.360, 29, List(16) { 0.0 }, 0.070, 0.048, 0.048),
+            "R10_+1885" to AcousticSpikeEvent(0.0154, 4.16, 10214.0, 5000.0, 0.517, 0.293, 0.519, 0.390, 91, List(16) { 0.0 }, 0.095, 0.073, 0.070),
+            "R10_+1795" to AcousticSpikeEvent(0.0173, 4.08, 9687.0, 5000.0, 0.366, 0.149, 0.555, 0.350, 49, List(16) { 0.0 }, 0.115, 0.099, 0.076),
+            "R10_+1906" to AcousticSpikeEvent(0.0125, 3.46, 10928.0, 5000.0, 0.700, 0.447, 0.662, 0.530, 91, List(16) { 0.0 }, 0.099, 0.088, 0.057)
+        )
+        for ((label, spike) in r9And10Clicks) {
+            val d = DryFireAcousticEngine.evaluateUniversal(spike, 0.73f, FirearmClickClass.QUIET_STRIKER)
+            assertTrue(d.accepted, "Expected Report #9/#10 P365 click $label accepted at 0.73, got $d")
+        }
     }
 }

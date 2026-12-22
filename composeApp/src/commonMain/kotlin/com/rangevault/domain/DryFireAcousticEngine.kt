@@ -334,7 +334,18 @@ object DryFireAcousticEngine {
                 dur20Ms = spike.dur20Ms
             )
         }
-        if (spike.dur20Ms > 58) {
+        // Allow razor-sharp high-frequency QUIET_STRIKER clicks through LONG_SCRAPE when a recent
+        // Par-beep tail inflates the [-60ms, +30ms] dur20Ms lookback window to 49-91ms.
+        val parOverlapSteelRing = clickClass == FirearmClickClass.QUIET_STRIKER &&
+            spike.dur20Ms >= 45 &&
+            spike.crestFactor >= 3.3 &&
+            spike.centroidHz >= 9600.0 &&
+            spike.pct10k >= 0.35 &&
+            spike.pct12k >= 0.14 &&
+            spike.abs10k >= 0.45 * ampScaleForSensitivity(sensitivity) &&
+            spike.impulseEnergy20Ms >= 0.085 * ampScaleForSensitivity(sensitivity) &&
+            spike.tailEnergyMs >= 0.065 * ampScaleForSensitivity(sensitivity)
+        if (spike.dur20Ms > 58 && !parOverlapSteelRing) {
             return SpikeDecision(
                 accepted = false,
                 reason = SpikeRejectReason.LONG_SCRAPE,
@@ -442,7 +453,7 @@ object DryFireAcousticEngine {
             spike.impulseEnergy20Ms >= 0.20 * ampScale &&
             spike.tailEnergyMs >= 0.13 * ampScale &&
             spike.dur20Ms <= 45
-        val sustainedStriker = sustainedStrikerFlat || sustainedStrikerFlatMid || sustainedStrikerFlatRing || sustainedStrikerNotch || strongStriker
+        val sustainedStriker = sustainedStrikerFlat || sustainedStrikerFlatMid || sustainedStrikerFlatRing || sustainedStrikerNotch || strongStriker || parOverlapSteelRing
         val accepted = loudSteel || sustainedStriker
         val reason = when {
             accepted -> SpikeRejectReason.NONE
