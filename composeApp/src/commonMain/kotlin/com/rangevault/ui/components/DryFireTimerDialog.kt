@@ -181,14 +181,18 @@ fun DryFireTimerDialog(
     val guidedClicks = remember { mutableStateListOf<DryFireReportEvent>() }
     val guidedHolster = remember { mutableStateListOf<DryFireReportEvent>() }
     var guidedHolsterSkipped by remember { mutableStateOf(false) }
+    val guidedSafety = remember { mutableStateListOf<DryFireReportEvent>() }
+    var guidedSafetySkipped by remember { mutableStateOf(false) }
     var guidedLastClickMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
     var guidedLastHolsterMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
+    var guidedLastSafetyMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
     var guidedCooldownToken by remember { mutableIntStateOf(0) }
     var guidedResetCountdownSec by remember { mutableIntStateOf(0) }
     val latestShowClickReportDialog by rememberUpdatedState(showClickReportDialog)
     val latestGuidedReportStep by rememberUpdatedState(guidedReportStep)
     val latestGuidedLastClickMark by rememberUpdatedState(guidedLastClickMark)
     val latestGuidedLastHolsterMark by rememberUpdatedState(guidedLastHolsterMark)
+    val latestGuidedLastSafetyMark by rememberUpdatedState(guidedLastSafetyMark)
     var testClickCount by remember { mutableIntStateOf(0) }
     var safetyConfirmed by remember { mutableStateOf(false) }
     var showSafetyDialog by remember { mutableStateOf(false) }
@@ -396,7 +400,9 @@ fun DryFireTimerDialog(
                     inParTailWindow = inParTailWindow
                 )
                 val inGuidedCapture = latestShowClickReportDialog &&
-                    (latestGuidedReportStep == GuidedReportStep.CLICKS || latestGuidedReportStep == GuidedReportStep.HOLSTER)
+                    (latestGuidedReportStep == GuidedReportStep.CLICKS ||
+                        latestGuidedReportStep == GuidedReportStep.HOLSTER ||
+                        latestGuidedReportStep == GuidedReportStep.SAFETY)
                 val modelPred = if (activeMode != DryFireDetectorMode.CLASSIC_RULES || inGuidedCapture) {
                     DryFireClickModel.predict(spike, latestClickClass, latestMicSensitivity)
                 } else {
@@ -473,6 +479,27 @@ fun DryFireTimerDialog(
                             guidedHolster.add(ev)
                             guidedLastHolsterMark = TimeSource.Monotonic.markNow()
                             if (guidedHolster.size >= GUIDED_REPORT_TARGET_HOLSTER) {
+                                guidedLastSafetyMark = null
+                                guidedReportStep = GuidedReportStep.SAFETY
+                            }
+                        }
+                        GuidedReportStep.SAFETY -> {
+                            val lastSafety = latestGuidedLastSafetyMark
+                            val elapsedMs = lastSafety?.elapsedNow()?.inWholeMilliseconds
+                            if (elapsedMs != null && elapsedMs < 1000L) {
+                                return@startDryFireMicListener
+                            }
+                            val ev = DryFireDiagnosticsBuffer.buildSpikeEvent(
+                                kind = "SPIKE",
+                                spike = spike,
+                                label = "safety_noise",
+                                classicAccepted = classicDecision.accepted,
+                                classicReason = classicDecision.reason.name,
+                                modelPrediction = modelPred
+                            )
+                            guidedSafety.add(ev)
+                            guidedLastSafetyMark = TimeSource.Monotonic.markNow()
+                            if (guidedSafety.size >= GUIDED_REPORT_TARGET_SAFETY) {
                                 guidedReportStep = GuidedReportStep.REVIEW
                             }
                         }
@@ -641,7 +668,9 @@ fun DryFireTimerDialog(
 
     // Keep sensitivity synced live to native mic detector & local prefs
     val guidedMicActive = showClickReportDialog &&
-        (guidedReportStep == GuidedReportStep.CLICKS || guidedReportStep == GuidedReportStep.HOLSTER)
+        (guidedReportStep == GuidedReportStep.CLICKS ||
+            guidedReportStep == GuidedReportStep.HOLSTER ||
+            guidedReportStep == GuidedReportStep.SAFETY)
     LaunchedEffect(micSensitivity, micTestActive, guidedMicActive, phase, micEnabled, selectedFirearmId) {
         val shouldListen = guidedMicActive ||
             (micTestActive && phase == DryFirePhase.IDLE) ||
@@ -1631,8 +1660,11 @@ fun DryFireTimerDialog(
                                                 guidedClicks.clear()
                                                 guidedHolster.clear()
                                                 guidedHolsterSkipped = false
+                                                guidedSafety.clear()
+                                                guidedSafetySkipped = false
                                                 guidedLastClickMark = null
                                                 guidedLastHolsterMark = null
+                                                guidedLastSafetyMark = null
                                                 guidedResetCountdownSec = 0
                                                 guidedReportStep = GuidedReportStep.INTRO
                                                 showClickReportDialog = true
@@ -1913,14 +1945,19 @@ fun DryFireTimerDialog(
             guidedClicks = guidedClicks.toList(),
             guidedHolster = guidedHolster.toList(),
             holsterSkipped = guidedHolsterSkipped,
+            guidedSafety = guidedSafety.toList(),
+            safetySkipped = guidedSafetySkipped,
             resetCountdownSec = guidedResetCountdownSec,
             recentEvents = DryFireDiagnosticsBuffer.snapshotEvents(),
             onStartGuidedClicks = {
                 guidedClicks.clear()
                 guidedHolster.clear()
                 guidedHolsterSkipped = false
+                guidedSafety.clear()
+                guidedSafetySkipped = false
                 guidedLastClickMark = null
                 guidedLastHolsterMark = null
+                guidedLastSafetyMark = null
                 guidedResetCountdownSec = 0
                 guidedReportStep = GuidedReportStep.CLICKS
             },
@@ -1932,10 +1969,20 @@ fun DryFireTimerDialog(
             },
             onSkipHolster = {
                 guidedHolsterSkipped = true
+                guidedLastSafetyMark = null
+                guidedReportStep = GuidedReportStep.SAFETY
+            },
+            onContinueToSafetyFromHolster = {
+                guidedHolsterSkipped = false
+                guidedLastSafetyMark = null
+                guidedReportStep = GuidedReportStep.SAFETY
+            },
+            onSkipSafety = {
+                guidedSafetySkipped = true
                 guidedReportStep = GuidedReportStep.REVIEW
             },
-            onContinueToReviewFromHolster = {
-                guidedHolsterSkipped = false
+            onContinueToReviewFromSafety = {
+                guidedSafetySkipped = false
                 guidedReportStep = GuidedReportStep.REVIEW
             },
             onUseRecentEvents = {
@@ -1948,6 +1995,7 @@ fun DryFireTimerDialog(
                 showClickReportDialog = false
                 guidedLastClickMark = null
                 guidedLastHolsterMark = null
+                guidedLastSafetyMark = null
                 guidedResetCountdownSec = 0
                 guidedReportStep = GuidedReportStep.INTRO
             }

@@ -54,12 +54,14 @@ enum class GuidedReportStep {
     INTRO,
     CLICKS,
     HOLSTER,
+    SAFETY,
     REVIEW,
     DONE
 }
 
 const val GUIDED_REPORT_TARGET_CLICKS = 5
 const val GUIDED_REPORT_TARGET_HOLSTER = 3
+const val GUIDED_REPORT_TARGET_SAFETY = 3
 
 @Composable
 fun DryFireClickReportDialog(
@@ -74,12 +76,16 @@ fun DryFireClickReportDialog(
     guidedClicks: List<DryFireReportEvent>,
     guidedHolster: List<DryFireReportEvent>,
     holsterSkipped: Boolean,
+    guidedSafety: List<DryFireReportEvent>,
+    safetySkipped: Boolean,
     resetCountdownSec: Int,
     recentEvents: List<DryFireReportEvent>,
     onStartGuidedClicks: () -> Unit,
     onContinueToHolster: () -> Unit,
     onSkipHolster: () -> Unit,
-    onContinueToReviewFromHolster: () -> Unit,
+    onContinueToSafetyFromHolster: () -> Unit,
+    onSkipSafety: () -> Unit,
+    onContinueToReviewFromSafety: () -> Unit,
     onUseRecentEvents: () -> Unit,
     onMarkDone: () -> Unit,
     onDismiss: () -> Unit
@@ -113,7 +119,7 @@ fun DryFireClickReportDialog(
         val eventsToSend = if (useRecentOnly) {
             recentEvents
         } else {
-            (guidedClicks + guidedHolster).ifEmpty { recentEvents }
+            (guidedClicks + guidedHolster + guidedSafety).ifEmpty { recentEvents }
         }
         val cleanMfr = manufacturerDraft.trim().take(100)
         val cleanModel = modelDraft.trim().take(100)
@@ -134,6 +140,8 @@ fun DryFireClickReportDialog(
             guidedClickCount = if (useRecentOnly) 0 else guidedClicks.size,
             guidedHolsterCount = if (useRecentOnly) 0 else guidedHolster.size,
             holsterSkipped = if (useRecentOnly) false else holsterSkipped,
+            guidedSafetyCount = if (useRecentOnly) 0 else guidedSafety.size,
+            safetySkipped = if (useRecentOnly) false else safetySkipped,
             userNote = userNote.trim().take(1000),
             events = eventsToSend.takeLast(80)
         )
@@ -146,8 +154,9 @@ fun DryFireClickReportDialog(
             Text(
                 text = when (step) {
                     GuidedReportStep.INTRO -> tr("Report Click Issue", "Reportar problema de clic")
-                    GuidedReportStep.CLICKS -> tr("Step 1 of 2 • Trigger Clicks", "Paso 1 de 2 • Clics de gatillo")
-                    GuidedReportStep.HOLSTER -> tr("Step 2 of 2 • Holster Draws", "Paso 2 de 2 • Desenfundes")
+                    GuidedReportStep.CLICKS -> tr("Step 1 of 3 • Trigger Clicks", "Paso 1 de 3 • Clics de gatillo")
+                    GuidedReportStep.HOLSTER -> tr("Step 2 of 3 • Holster Draws", "Paso 2 de 3 • Desenfundes")
+                    GuidedReportStep.SAFETY -> tr("Step 3 of 3 • Safety Clicks", "Paso 3 de 3 • Clics del seguro")
                     GuidedReportStep.REVIEW -> tr("Review & Send Report", "Revisar y enviar reporte")
                     GuidedReportStep.DONE -> tr("Report Sent", "Reporte enviado")
                 },
@@ -296,6 +305,30 @@ fun DryFireClickReportDialog(
                         )
                     }
 
+                    GuidedReportStep.SAFETY -> {
+                        val count = guidedSafety.size
+                        Text(
+                            text = tr(
+                                "Optional: toggle your firearm's manual safety ON/OFF WITHOUT pulling the trigger ($GUIDED_REPORT_TARGET_SAFETY times, ~1s apart). No manual safety? Tap Skip below.",
+                                "Opcional: acciona el seguro manual de tu arma SIN presionar el gatillo ($GUIDED_REPORT_TARGET_SAFETY veces, ~1s entre sí). ¿Sin seguro manual? Toca Omitir."
+                            ),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        LinearProgressIndicator(
+                            progress = { (count.toFloat() / GUIDED_REPORT_TARGET_SAFETY).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(8.dp)
+                        )
+                        Text(
+                            text = tr(
+                                "Safety sounds captured: $count/$GUIDED_REPORT_TARGET_SAFETY",
+                                "Sonidos del seguro capturados: $count/$GUIDED_REPORT_TARGET_SAFETY"
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = RangeColors.TacticalAmber
+                        )
+                    }
+
                     GuidedReportStep.REVIEW -> {
                         val summaryText = if (useRecentOnly) {
                             tr(
@@ -306,11 +339,16 @@ fun DryFireClickReportDialog(
                             val holsterPart = if (holsterSkipped) {
                                 tr("holster skipped", "funda omitida")
                             } else {
-                                tr("${guidedHolster.size} holster sounds", "${guidedHolster.size} sonidos de funda")
+                                tr("${guidedHolster.size} holster", "${guidedHolster.size} funda")
+                            }
+                            val safetyPart = if (safetySkipped) {
+                                tr("safety skipped", "seguro omitido")
+                            } else {
+                                tr("${guidedSafety.size} safety", "${guidedSafety.size} seguro")
                             }
                             tr(
-                                "${guidedClicks.size} real clicks • $holsterPart • zero audio",
-                                "${guidedClicks.size} clics reales • $holsterPart • cero audio"
+                                "${guidedClicks.size} clicks • $holsterPart • $safetyPart • zero audio",
+                                "${guidedClicks.size} clics • $holsterPart • $safetyPart • cero audio"
                             )
                         }
                         Surface(
@@ -413,7 +451,12 @@ fun DryFireClickReportDialog(
                     }
                 }
                 GuidedReportStep.HOLSTER -> {
-                    Button(onClick = onContinueToReviewFromHolster) {
+                    Button(onClick = onContinueToSafetyFromHolster) {
+                        Text(tr("Continue", "Continuar"))
+                    }
+                }
+                GuidedReportStep.SAFETY -> {
+                    Button(onClick = onContinueToReviewFromSafety) {
                         Text(tr("Continue", "Continuar"))
                     }
                 }
@@ -483,6 +526,19 @@ fun DryFireClickReportDialog(
                         TextButton(
                             onClick = onSkipHolster,
                             modifier = Modifier.testTag(TestTags.DRY_FIRE_REPORT_SKIP_HOLSTER_BTN)
+                        ) {
+                            Text(tr("Skip", "Omitir"))
+                        }
+                        TextButton(onClick = onDismiss) {
+                            Text(tr("Cancel", "Cancelar"))
+                        }
+                    }
+                }
+                GuidedReportStep.SAFETY -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(
+                            onClick = onSkipSafety,
+                            modifier = Modifier.testTag(TestTags.DRY_FIRE_REPORT_SKIP_SAFETY_BTN)
                         ) {
                             Text(tr("Skip", "Omitir"))
                         }

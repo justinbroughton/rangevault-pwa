@@ -87,8 +87,9 @@ def load_reports(input_paths: List[Path]) -> List[Dict]:
     return rows
 
 
-def build_dataset(reports: List[Dict]) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+def build_dataset(reports: List[Dict]) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, Dict[str, int]]:
     xs, ys, firearms, devices, classic, classes = [], [], [], [], [], []
+    label_counts = {"trigger_click": 0, "holster_noise": 0, "safety_noise": 0}
     for rep in reports:
         mfr = str(rep.get("manufacturer") or "").strip()
         mdl = str(rep.get("model") or "").strip()
@@ -102,8 +103,10 @@ def build_dataset(reports: List[Dict]) -> Tuple[np.ndarray, np.ndarray, np.ndarr
             label = str(ev.get("label") or "unlabeled").lower()
             if label == "trigger_click":
                 y = 1
-            elif label == "holster_noise":
+                label_counts["trigger_click"] += 1
+            elif label in ("holster_noise", "safety_noise"):
                 y = 0
+                label_counts[label] += 1
             else:
                 continue
             xs.append(extract_features(ev, click_class))
@@ -114,7 +117,7 @@ def build_dataset(reports: List[Dict]) -> Tuple[np.ndarray, np.ndarray, np.ndarr
             classes.append("QUIET_STRIKER" if click_class == "QUIET_STRIKER" else "STANDARD")
     if not xs:
         raise SystemExit(
-            "No labeled SPIKE events found (expected label='trigger_click' or 'holster_noise'). "
+            "No labeled SPIKE events found (expected label='trigger_click', 'holster_noise', or 'safety_noise'). "
             "Collect guided reports first!"
         )
     return (
@@ -124,6 +127,7 @@ def build_dataset(reports: List[Dict]) -> Tuple[np.ndarray, np.ndarray, np.ndarr
         np.asarray(devices),
         np.asarray(classic, dtype=np.int32),
         np.asarray(classes),
+        label_counts,
     )
 
 
@@ -260,10 +264,11 @@ def main():
     args = parser.parse_args()
 
     reports = load_reports([Path(p) for p in args.input])
-    X, y, firearms, devices, classic, classes = build_dataset(reports)
+    X, y, firearms, devices, classic, classes, label_counts = build_dataset(reports)
     pos = int((y == 1).sum())
     neg = int((y == 0).sum())
-    print(f"Loaded {len(y)} labeled spikes ({pos} real clicks, {neg} holster/noise) across "
+    print(f"Loaded {len(y)} labeled spikes ({pos} real clicks, {neg} negatives: "
+          f"{label_counts['holster_noise']} holster, {label_counts['safety_noise']} safety) across "
           f"{len(np.unique(firearms))} firearms and {len(np.unique(devices))} devices.")
 
     classic_rec = recall_score(y, classic, zero_division=0)

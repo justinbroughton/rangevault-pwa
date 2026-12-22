@@ -96,6 +96,8 @@ class DryFireClickModelTest {
             appVersion = "2.12.16",
             guidedClickCount = 1,
             holsterSkipped = true,
+            guidedSafetyCount = 0,
+            safetySkipped = true,
             events = listOf(ev)
         )
         val json = payload.toJson()
@@ -103,9 +105,11 @@ class DryFireClickModelTest {
         assertTrue(json.contains("\"manufacturer\":\"Staccato\""))
         assertTrue(json.contains("\"model\":\"HD P4\""))
         assertTrue(json.contains("\"holsterSkipped\":true"))
+        assertTrue(json.contains("\"safetySkipped\":true"))
         assertTrue(json.contains("\"modelProb\":"))
         assertTrue(json.contains("\"bandSpectrum\":"))
         assertTrue(payload.formatShareSummary().contains("holster skipped"))
+        assertTrue(payload.formatShareSummary().contains("safety skipped"))
         assertEquals("Unspecified", DryFireReportPayload.publicFirearmLabel("", "   "))
         assertEquals("Sig Sauer P365", DryFireReportPayload.publicFirearmLabel(" Sig Sauer ", "P365"))
     }

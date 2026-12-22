@@ -16,7 +16,7 @@ import kotlin.time.TimeSource
 data class DryFireReportEvent(
     val offsetMs: Long,
     val kind: String, // GO_BEEP | PAR_BEEP | SPIKE | DROP_CREST
-    val label: String = "unlabeled", // unlabeled | trigger_click | holster_noise
+    val label: String = "unlabeled", // unlabeled | trigger_click | holster_noise | safety_noise
     val frequencyHz: Int? = null,
     val durationMs: Int? = null,
     val blankedMic: Boolean? = null,
@@ -59,6 +59,8 @@ data class DryFireReportPayload(
     val guidedClickCount: Int = 0,
     val guidedHolsterCount: Int = 0,
     val holsterSkipped: Boolean = false,
+    val guidedSafetyCount: Int = 0,
+    val safetySkipped: Boolean = false,
     val userNote: String = "",
     val events: List<DryFireReportEvent> = emptyList()
 ) {
@@ -69,9 +71,11 @@ data class DryFireReportPayload(
         append("\nDevice: $platform")
         if (deviceInfo.isNotBlank()) append(" • $deviceInfo")
         if (appVersion.isNotBlank()) append(" • v$appVersion")
-        if (guidedClickCount > 0 || guidedHolsterCount > 0) {
+        if (guidedClickCount > 0 || guidedHolsterCount > 0 || guidedSafetyCount > 0) {
             append("\nGuided labels: $guidedClickCount real clicks, ")
             if (holsterSkipped) append("holster skipped") else append("$guidedHolsterCount holster sounds")
+            append(", ")
+            if (safetySkipped) append("safety skipped") else append("$guidedSafetyCount safety clicks")
         }
         if (userNote.isNotBlank()) append("\nNote: $userNote")
         append("\nEvents (${events.size}):")

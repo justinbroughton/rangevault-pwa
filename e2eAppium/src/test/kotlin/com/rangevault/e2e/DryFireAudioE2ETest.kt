@@ -210,7 +210,7 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
 
     @Test
     @Order(5)
-    fun `05 guided click report modal captures click, skips holster, and shows Manufacturer and Model review`() {
+    fun `05 guided click report modal captures click, skips holster and safety, and shows Manufacturer and Model review`() {
         openTimerWithMicReplay()
         dryFireTimerPage.scrollToTag(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 10)
         assertTrue(
@@ -238,6 +238,12 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
             "Expected Skip button on optional Step 2 Holster Draws"
         )
         dryFireTimerPage.tapTag(E2eTags.DRY_FIRE_REPORT_SKIP_HOLSTER_BTN)
+        // Optional Step 3 (Safety Clicks)
+        assertTrue(
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_SKIP_SAFETY_BTN, timeoutSec = 5),
+            "Expected Skip button on optional Step 3 Safety Clicks"
+        )
+        dryFireTimerPage.tapTag(E2eTags.DRY_FIRE_REPORT_SKIP_SAFETY_BTN)
         // Review screen must show Manufacturer & Model (never personal nickname) and zero-audio notice
         assertTrue(
             dryFireTimerPage.isTextVisible("Manufacturer", timeoutSec = 5) ||
