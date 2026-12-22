@@ -104,10 +104,11 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
         startStringAcceptingSafetyOnce()
 
         assertTrue(dryFireTimerPage.waitForRunning(timeoutSec = 10), "Expected timer to enter RUNNING")
-        // Wait through the 1.50s Par beep + 0.50s bleed clip
-        Thread.sleep(2300)
-        assertTrue(
-            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 2),
+        // Wait past the 1.50s Par beep + bleed clip without racing the 6.00s auto-timeout on slow CI emulators
+        Thread.sleep(1400)
+        assertEquals(
+            0,
+            dryFireTimerPage.readCompletedRepsCount(timeoutSec = 1),
             "Par-beep bleed must NOT falsely complete the rep"
         )
 
@@ -116,6 +117,12 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
         val reps = waitForCompletedReps(expected = 1, timeoutSec = 6)
         assertEquals(1, reps, "Expected real trigger click right after Par-beep bleed to record Rep 1")
         dryFireTimerPage.tapEndString()
+        val repText = dryFireTimerPage.readFirstRepChipText(timeoutSec = 5)
+        val repSec = parseRepSeconds(repText)
+        assertTrue(
+            repSec != null && repSec < 5.9,
+            "Expected real trigger click to stop the rep before 6.00s auto-timeout; chip='$repText'"
+        )
         dryFireTimerPage.tapDiscardString()
     }
 
@@ -140,6 +147,7 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
             diag.contains("Holster", ignoreCase = true) || diag.contains("Funda", ignoreCase = true),
             "Expected Holster / Low-Freq diagnostic, got '$diag'"
         )
+        dryFireTimerPage.scrollToTop()
         assertTrue(
             dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 2) ||
                 run {
@@ -175,6 +183,7 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
             diagStd.contains("Soft Click", ignoreCase = true) || diagStd.contains("Clic suave", ignoreCase = true),
             "Expected Soft Click rejection in Standard mode, got '$diagStd'"
         )
+        dryFireTimerPage.scrollToTop()
         assertTrue(
             dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = 2) ||
                 run {

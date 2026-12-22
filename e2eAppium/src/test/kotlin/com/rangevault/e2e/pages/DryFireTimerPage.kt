@@ -228,6 +228,7 @@ class DryFireTimerPage(
     fun waitForDiagnosticContaining(substrings: List<String>, timeoutSec: Long = 6): String {
         val deadline = System.currentTimeMillis() + (timeoutSec * 1000L)
         var last = ""
+        var scrolledOnce = false
         while (System.currentTimeMillis() < deadline) {
             val el = runCatching {
                 driver.findElements(byTag(E2eTags.DRY_FIRE_DIAGNOSTIC_TEXT)).firstOrNull()
@@ -237,6 +238,12 @@ class DryFireTimerPage(
                 if (substrings.any { last.contains(it, ignoreCase = true) }) {
                     return last
                 }
+            } else if (!scrolledOnce) {
+                // On smaller viewports (e.g. Pixel 6 CI emulator), the guidance text above the slider
+                // can push the diagnostic label just below the bottom fold.
+                scrolledOnce = true
+                runCatching { swipeVertical(startRatio = 0.72, endRatio = 0.42, durationMs = 220) }
+                continue
             }
             Thread.sleep(150)
         }
