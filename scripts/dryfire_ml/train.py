@@ -71,17 +71,19 @@ def extract_features(ev: Dict, click_class: str) -> np.ndarray:
     return np.asarray(feats, dtype=np.float64)
 
 
-def load_reports(input_path: Path) -> List[Dict]:
-    if input_path.is_file():
-        data = json.loads(input_path.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else [data]
+def load_reports(input_paths: List[Path]) -> List[Dict]:
     rows: List[Dict] = []
-    for p in sorted(input_path.glob("*.json")):
-        data = json.loads(p.read_text(encoding="utf-8"))
-        if isinstance(data, list):
-            rows.extend(data)
-        elif isinstance(data, dict):
-            rows.append(data)
+    for input_path in input_paths:
+        if input_path.is_file():
+            data = json.loads(input_path.read_text(encoding="utf-8"))
+            rows.extend(data if isinstance(data, list) else [data])
+        else:
+            for p in sorted(input_path.glob("*.json")):
+                data = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(data, list):
+                    rows.extend(data)
+                elif isinstance(data, dict):
+                    rows.append(data)
     return rows
 
 
@@ -137,7 +139,7 @@ def eval_group_cv(X: np.ndarray, y: np.ndarray, groups: np.ndarray, name: str, c
         mean = X[train_idx].mean(axis=0)
         std = X[train_idx].std(axis=0)
         std[std < 1e-6] = 1.0
-        clf = LogisticRegression(C=c_val, class_weight="balanced", max_iter=1000)
+        clf = LogisticRegression(alpha=1.0 / max(c_val, 1e-6), class_weight="balanced", max_iter=1000)
         clf.fit((X[train_idx] - mean) / std, y[train_idx])
         oof[test_idx] = clf.predict_proba((X[test_idx] - mean) / std)[:, 1]
     preds = (oof >= 0.52).astype(np.int32)
@@ -199,14 +201,14 @@ object DryFireClickModelWeights {{
 
 def main():
     parser = argparse.ArgumentParser(description="Train RangeVault dry-fire click classifier.")
-    parser.add_argument("--input", required=True, help="JSON file or directory of exported dry_fire_reports.")
+    parser.add_argument("--input", required=True, nargs="+", help="One or more JSON files/dirs of exported dry_fire_reports.")
     parser.add_argument("--version", default="v1-logreg", help="Model version label embedded in Kotlin.")
     parser.add_argument("--c", type=float, default=1.0, help="LogisticRegression inverse regularization.")
     parser.add_argument("--out", default=str(DEFAULT_KOTLIN_OUT), help="Output Kotlin weights path.")
     parser.add_argument("--dry-run", action="store_true", help="Print scorecard without overwriting Kotlin file.")
     args = parser.parse_args()
 
-    reports = load_reports(Path(args.input))
+    reports = load_reports([Path(p) for p in args.input])
     X, y, firearms, devices, classic = build_dataset(reports)
     pos = int((y == 1).sum())
     neg = int((y == 0).sum())
@@ -218,18 +220,27 @@ def main():
     classic_fpr = float(((classic == 1) & (y == 0)).sum() / max(1, (y == 0).sum()))
     print(f"\nClassic Rules baseline: Recall={classic_rec:.1%} | False-Positive={classic_fpr:.1%}")
 
+    # Only include 16-bin bandSpectrum once >= 50% of labeled spikes have real spectral bands
+    band_coverage = float((np.abs(X[:, 15:]).sum(axis=1) > 1e-6).mean())
+    active_mask = np.ones(X.shape[1], dtype=bool)
+    if band_coverage < 0.50:
+        active_mask[15:] = False
+        print(f"Note: bandSpectrum coverage is {band_coverage:.0%} (< 50%); masking bands during training until more guided reports arrive.")
+    X_fit = np.where(active_mask, X, 0.0)
+
     print("\nHonest hide-one-out validation:")
-    eval_group_cv(X, y, firearms, "Leave-One-Firearm-Out", args.c)
-    eval_group_cv(X, y, devices, "Leave-One-Device-Out", args.c)
+    eval_group_cv(X_fit, y, firearms, "Leave-One-Firearm-Out", args.c)
+    eval_group_cv(X_fit, y, devices, "Leave-One-Device-Out", args.c)
 
     if len(np.unique(y)) < 2:
         raise SystemExit("Need both positive (trigger_click) and negative (holster_noise) examples to train.")
 
-    means = X.mean(axis=0)
-    stds = X.std(axis=0)
+    means = X_fit.mean(axis=0)
+    stds = X_fit.std(axis=0)
     stds[stds < 1e-6] = 1.0
-    clf = LogisticRegression(C=args.c, class_weight="balanced", max_iter=1000)
-    clf.fit((X - means) / stds, y)
+    clf = LogisticRegression(alpha=1.0 / max(args.c, 1e-6), class_weight="balanced", max_iter=1000)
+    clf.fit((X_fit - means) / stds, y)
+    weights = np.where(active_mask, clf.coef_[0], 0.0)
 
     if not args.dry_run:
         write_kotlin_weights(
@@ -237,7 +248,7 @@ def main():
             version=args.version,
             sample_count=len(y),
             intercept=float(clf.intercept_[0]),
-            weights=clf.coef_[0],
+            weights=weights,
             means=means,
             stds=stds,
         )

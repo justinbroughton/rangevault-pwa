@@ -701,4 +701,34 @@ class DryFireAcousticEngineTest {
             )
         }
     }
+
+    @Test
+    fun branchB1bAcceptsPixel11FoldP365ClicksAndRejectsHolsterDraws() {
+        // Real Google Pixel 11 Pro Fold v2.12.16 Firestore dry_fire_reports (Reports #3, #4, #5 at sens=72%)
+        val foldRealClicks = listOf(
+            "R3_+4824" to AcousticSpikeEvent(0.0178, 4.82, 10205.0, 5000.0, 0.546, 0.165, 0.569, 0.312, 21, List(16) { 0.0 }, 0.097, 0.068, 0.072),
+            "R3_+2928" to AcousticSpikeEvent(0.0173, 5.29, 10746.0, 5000.0, 0.490, 0.315, 0.442, 0.354, 20, List(16) { 0.0 }, 0.088, 0.072, 0.053),
+            "R3_+2597" to AcousticSpikeEvent(0.0150, 4.82, 10578.0, 5000.0, 0.639, 0.234, 0.566, 0.342, 22, List(16) { 0.0 }, 0.078, 0.051, 0.059),
+            "R4_1" to AcousticSpikeEvent(0.0148, 4.78, 10685.0, 5000.0, 0.647, 0.214, 0.496, 0.285, 25, List(16) { 0.0 }, 0.076, 0.050, 0.059),
+            "R4_2" to AcousticSpikeEvent(0.0211, 5.02, 10252.0, 5000.0, 0.496, 0.154, 0.603, 0.336, 18, List(16) { 0.0 }, 0.105, 0.073, 0.074),
+            "R4_3" to AcousticSpikeEvent(0.0160, 4.10, 10626.0, 5000.0, 0.594, 0.234, 0.590, 0.370, 22, List(16) { 0.0 }, 0.098, 0.066, 0.073),
+            "R4_4" to AcousticSpikeEvent(0.0189, 4.39, 10492.0, 5000.0, 0.573, 0.236, 0.657, 0.421, 18, List(16) { 0.0 }, 0.105, 0.067, 0.078),
+            "R4_5" to AcousticSpikeEvent(0.0183, 4.35, 10088.0, 5000.0, 0.521, 0.182, 0.615, 0.364, 22, List(16) { 0.0 }, 0.105, 0.071, 0.078),
+            "R5_2" to AcousticSpikeEvent(0.0135, 4.13, 10198.0, 5000.0, 0.485, 0.205, 0.473, 0.307, 29, List(16) { 0.0 }, 0.081, 0.050, 0.060)
+        )
+        for ((label, spike) in foldRealClicks) {
+            val d = DryFireAcousticEngine.evaluateUniversal(spike, 0.72f, FirearmClickClass.QUIET_STRIKER)
+            assertTrue(d.accepted, "Expected Pixel 11 Pro Fold P365 click $label accepted at 0.72, got $d")
+        }
+
+        val foldHolsterDraws = listOf(
+            "R5_H1" to AcousticSpikeEvent(0.0197, 5.67, 11907.0, 5000.0, 0.653, 0.583, 0.235, 0.222, 3, List(16) { 0.0 }, 0.079, 0.021, 0.076),
+            "R5_H2" to AcousticSpikeEvent(0.0179, 5.13, 12348.0, 5000.0, 0.691, 0.616, 0.311, 0.294, 3, List(16) { 0.0 }, 0.080, 0.024, 0.077),
+            "R5_H3" to AcousticSpikeEvent(0.0356, 6.07, 12564.0, 5000.0, 0.793, 0.714, 0.425, 0.404, 3, List(16) { 0.0 }, 0.134, 0.033, 0.130)
+        )
+        for ((label, spike) in foldHolsterDraws) {
+            val d = DryFireAcousticEngine.evaluateUniversal(spike, 0.85f, FirearmClickClass.QUIET_STRIKER)
+            assertFalse(d.accepted, "Expected Pixel 11 Pro Fold holster draw $label rejected even at 0.85, got $d")
+        }
+    }
 }
