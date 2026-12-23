@@ -5,11 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -199,16 +201,24 @@ fun DryFireClickReportDialog(
                     GuidedReportStep.INTRO -> {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = tr("Report Click Issue", "Reportar problema de clic"),
+                                modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
-                            TextButton(onClick = onDismiss) {
-                                Text(tr("Cancel", "Cancelar"))
+                            TextButton(
+                                onClick = onDismiss,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = tr("Cancel", "Cancelar"),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
                         Text(
@@ -262,17 +272,19 @@ fun DryFireClickReportDialog(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
+                                .heightIn(min = 52.dp)
                                 .testTag(TestTags.DRY_FIRE_REPORT_START_GUIDED_BTN),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                         ) {
                             Text(
                                 text = tr(
-                                    "Start Guided Check (3 Steps)",
-                                    "Iniciar prueba guiada (3 pasos)"
+                                    "Start Guided Check",
+                                    "Iniciar prueba guiada"
                                 ),
                                 fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
                             )
                         }
                         if (recentEvents.isNotEmpty()) {
@@ -281,15 +293,17 @@ fun DryFireClickReportDialog(
                                     useRecentOnly = true
                                     onUseRecentEvents()
                                 },
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
-                                shape = RoundedCornerShape(12.dp)
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                             ) {
                                 Text(
                                     text = tr(
                                         "Send Recent String Data (${recentEvents.size})",
                                         "Enviar datos recientes (${recentEvents.size})"
                                     ),
-                                    fontSize = 15.sp
+                                    fontSize = 15.sp,
+                                    textAlign = TextAlign.Center
                                 )
                             }
                         }
@@ -318,9 +332,9 @@ fun DryFireClickReportDialog(
                             else -> RangeColors.TacticalAmber
                         }
                         val stepBadgeText = when (step) {
-                            GuidedReportStep.CLICKS -> tr("STEP 1 OF 3 • TRIGGER CLICKS", "PASO 1 DE 3 • CLICS DE GATILLO")
-                            GuidedReportStep.HOLSTER -> tr("STEP 2 OF 3 • HOLSTER DRAWS", "PASO 2 DE 3 • DESENFUNDES")
-                            else -> tr("STEP 3 OF 3 • SAFETY CLICKS", "PASO 3 DE 3 • CLICS DEL SEGURO")
+                            GuidedReportStep.CLICKS -> tr("STEP 1/3 • TRIGGER CLICKS", "PASO 1/3 • CLICS DE GATILLO")
+                            GuidedReportStep.HOLSTER -> tr("STEP 2/3 • HOLSTER DRAWS", "PASO 2/3 • DESENFUNDES")
+                            else -> tr("STEP 3/3 • SAFETY CLICKS", "PASO 3/3 • CLICS DEL SEGURO")
                         }
                         val readyInstructions = when (step) {
                             GuidedReportStep.CLICKS -> tr(
@@ -337,9 +351,9 @@ fun DryFireClickReportDialog(
                             )
                         }
                         val startButtonLabel = when (step) {
-                            GuidedReportStep.CLICKS -> tr("Start Step 1 (${GUIDED_GET_READY_SECONDS}s countdown)", "Iniciar Paso 1 (${GUIDED_GET_READY_SECONDS}s)")
-                            GuidedReportStep.HOLSTER -> tr("Start Step 2 (${GUIDED_GET_READY_SECONDS}s countdown)", "Iniciar Paso 2 (${GUIDED_GET_READY_SECONDS}s)")
-                            else -> tr("Start Step 3 (${GUIDED_GET_READY_SECONDS}s countdown)", "Iniciar Paso 3 (${GUIDED_GET_READY_SECONDS}s)")
+                            GuidedReportStep.CLICKS -> tr("Start Step 1 (${GUIDED_GET_READY_SECONDS}s)", "Iniciar Paso 1 (${GUIDED_GET_READY_SECONDS}s)")
+                            GuidedReportStep.HOLSTER -> tr("Start Step 2 (${GUIDED_GET_READY_SECONDS}s)", "Iniciar Paso 2 (${GUIDED_GET_READY_SECONDS}s)")
+                            else -> tr("Start Step 3 (${GUIDED_GET_READY_SECONDS}s)", "Iniciar Paso 3 (${GUIDED_GET_READY_SECONDS}s)")
                         }
                         val activePrompt = when (step) {
                             GuidedReportStep.CLICKS -> tr("PULL TRIGGER", "ACCIONA EL GATILLO")
@@ -375,24 +389,37 @@ fun DryFireClickReportDialog(
                         // Top header with step pill & Cancel
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = accentColor.copy(alpha = 0.16f),
-                                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.4f))
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = accentColor.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.4f))
+                                ) {
+                                    Text(
+                                        text = stepBadgeText,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentColor
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = onDismiss,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = stepBadgeText,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = accentColor
+                                    text = tr("Cancel", "Cancelar"),
+                                    fontSize = 15.sp,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
-                            }
-                            TextButton(onClick = onDismiss) {
-                                Text(tr("Cancel", "Cancelar"), fontSize = 15.sp)
                             }
                         }
 
@@ -454,7 +481,8 @@ fun DryFireClickReportDialog(
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = RangeColors.SkyInfo
+                                                color = RangeColors.SkyInfo,
+                                                textAlign = TextAlign.Center
                                             )
                                         }
                                         Text(
@@ -629,16 +657,18 @@ fun DryFireClickReportDialog(
                                     onClick = onBeginStep,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(52.dp)
+                                        .heightIn(min = 52.dp)
                                         .testTag(TestTags.DRY_FIRE_REPORT_BEGIN_STEP_BTN),
                                     shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = accentColor)
                                 ) {
                                     Text(
                                         text = startButtonLabel,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF140A07)
+                                        color = Color(0xFF140A07),
+                                        textAlign = TextAlign.Center
                                     )
                                 }
                                 if (onSkip != null && skipTag != null) {
@@ -646,14 +676,16 @@ fun DryFireClickReportDialog(
                                         onClick = onSkip,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(48.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag(skipTag),
-                                        shape = RoundedCornerShape(12.dp)
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                                     ) {
                                         Text(
                                             text = tr("Skip", "Omitir"),
                                             fontSize = 16.sp,
-                                            fontWeight = FontWeight.SemiBold
+                                            fontWeight = FontWeight.SemiBold,
+                                            textAlign = TextAlign.Center
                                         )
                                     }
                                 }
@@ -662,10 +694,15 @@ fun DryFireClickReportDialog(
                             GuidedStepPhase.COUNTDOWN -> {
                                 OutlinedButton(
                                     onClick = onRedoStep,
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    shape = RoundedCornerShape(12.dp)
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                                 ) {
-                                    Text(tr("Pause", "Pausar"), fontSize = 16.sp)
+                                    Text(
+                                        text = tr("Pause", "Pausar"),
+                                        fontSize = 16.sp,
+                                        textAlign = TextAlign.Center
+                                    )
                                 }
                             }
 
@@ -676,18 +713,29 @@ fun DryFireClickReportDialog(
                                 ) {
                                     OutlinedButton(
                                         onClick = onRedoStep,
-                                        modifier = Modifier.weight(1f).height(48.dp),
-                                        shape = RoundedCornerShape(12.dp)
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
                                     ) {
-                                        Text(tr("Redo Step", "Rehacer"), fontSize = 15.sp, maxLines = 1)
+                                        Text(
+                                            text = tr("Redo Step", "Rehacer"),
+                                            fontSize = 15.sp,
+                                            textAlign = TextAlign.Center
+                                        )
                                     }
                                     Button(
                                         onClick = onNext,
                                         enabled = if (step == GuidedReportStep.CLICKS) count > 0 else true,
-                                        modifier = Modifier.weight(1f).height(48.dp),
-                                        shape = RoundedCornerShape(12.dp)
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
                                     ) {
-                                        Text(tr("Continue", "Continuar"), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text(
+                                            text = tr("Continue", "Continuar"),
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            textAlign = TextAlign.Center
+                                        )
                                     }
                                 }
                             }
@@ -695,26 +743,30 @@ fun DryFireClickReportDialog(
                             GuidedStepPhase.COMPLETE -> {
                                 Button(
                                     onClick = onNext,
-                                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                     shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = RangeColors.SyncEmerald)
                                 ) {
                                     Text(
                                         text = nextLabel,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF061A08)
+                                        color = Color(0xFF061A08),
+                                        textAlign = TextAlign.Center
                                     )
                                 }
                                 OutlinedButton(
                                     onClick = onRedoStep,
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    shape = RoundedCornerShape(12.dp)
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                                 ) {
                                     Text(
                                         text = tr("Redo Step", "Rehacer paso"),
                                         fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = TextAlign.Center
                                     )
                                 }
                             }
@@ -724,16 +776,25 @@ fun DryFireClickReportDialog(
                     GuidedReportStep.REVIEW -> {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = tr("Review & Send Report", "Revisar y enviar reporte"),
+                                modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
-                            TextButton(onClick = onDismiss, enabled = !sending) {
-                                Text(tr("Cancel", "Cancelar"))
+                            TextButton(
+                                onClick = onDismiss,
+                                enabled = !sending,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = tr("Cancel", "Cancelar"),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
                         val summaryText = if (useRecentOnly) {
@@ -842,14 +903,14 @@ fun DryFireClickReportDialog(
                                     copiedFlash = true
                                 },
                                 enabled = !sending,
-                                modifier = Modifier.weight(1f).height(50.dp),
-                                shape = RoundedCornerShape(12.dp)
+                                modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
                             ) {
                                 Text(
                                     text = if (copiedFlash) tr("Copied ✓", "Copiado ✓") else tr("Copy", "Copiar"),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    fontSize = 16.sp
+                                    fontSize = 16.sp,
+                                    textAlign = TextAlign.Center
                                 )
                             }
                             if (canUploadToCloud) {
@@ -876,16 +937,16 @@ fun DryFireClickReportDialog(
                                     enabled = !sending,
                                     modifier = Modifier
                                         .weight(1.4f)
-                                        .height(50.dp)
+                                        .heightIn(min = 50.dp)
                                         .testTag(TestTags.DRY_FIRE_REPORT_SEND_BTN),
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
                                 ) {
                                     Text(
                                         text = if (sending) tr("Sending...", "Enviando...") else tr("Send Report", "Enviar reporte"),
-                                        maxLines = 1,
-                                        softWrap = false,
                                         fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
                                     )
                                 }
                             }
@@ -921,10 +982,16 @@ fun DryFireClickReportDialog(
                             Spacer(Modifier.height(4.dp))
                             Button(
                                 onClick = onDismiss,
-                                modifier = Modifier.fillMaxWidth().height(50.dp),
-                                shape = RoundedCornerShape(12.dp)
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                             ) {
-                                Text(tr("Done", "Listo"), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = tr("Done", "Listo"),
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
                             }
                         }
                     }
