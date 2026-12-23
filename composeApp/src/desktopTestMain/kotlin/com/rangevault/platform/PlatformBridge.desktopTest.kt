@@ -120,6 +120,8 @@ actual object PlatformBridge {
 
     private val localBoolPrefs = mutableMapOf<String, Boolean>()
     private val localStringPrefs = mutableMapOf<String, String>()
+    private val cloudShooterHandednessByUid = mutableMapOf<String, String>()
+    private val prefListenersByUid = mutableMapOf<String, MutableList<(String) -> Unit>>()
     var testDeviceLanguageCode: String = "en"
 
     actual fun searchAddress(
@@ -257,4 +259,23 @@ actual object PlatformBridge {
         onError: (String) -> Unit
     ) = onSuccess()
     actual fun fetchDryFireModelBetaFlag(userId: String, onResult: (Boolean) -> Unit) = onResult(false)
+
+    actual fun subscribeUserPreferences(
+        userId: String,
+        onUpdate: (shooterHandednessKey: String) -> Unit
+    ): () -> Unit {
+        val list = prefListenersByUid.getOrPut(userId) { mutableListOf() }
+        list.add(onUpdate)
+        onUpdate(cloudShooterHandednessByUid[userId].orEmpty())
+        return { list.remove(onUpdate) }
+    }
+
+    actual fun saveShooterHandednessPref(
+        userId: String,
+        handednessKey: String,
+        updatedAt: String
+    ) {
+        cloudShooterHandednessByUid[userId] = handednessKey
+        prefListenersByUid[userId]?.toList()?.forEach { it(handednessKey) }
+    }
 }

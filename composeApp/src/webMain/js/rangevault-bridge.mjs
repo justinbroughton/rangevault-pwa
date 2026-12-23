@@ -1732,7 +1732,7 @@ export function deleteUserAccount(userId, onSuccess, onError) {
     return;
   }
   const user = fbAuth.currentUser;
-  const subcollections = ["firearms", "ranges", "sessions", "session_photos", "maintenance_logs"];
+  const subcollections = ["firearms", "ranges", "sessions", "session_photos", "maintenance_logs", "preferences"];
 
   (async () => {
     try {
@@ -2021,4 +2021,27 @@ export function fetchDryFireModelBetaFlag(userId, onResult) {
   getDoc(doc(fbDb, "users", userId))
     .then((snap) => onResult(Boolean(snap.exists() && snap.data()?.dryFireModelBeta === true)))
     .catch(() => onResult(false));
+}
+
+export function subscribeUserPreferences(userId, onUpdate) {
+  if (!fbDb || !userId) { return () => {}; }
+  return onSnapshot(
+    doc(fbDb, "users", userId, "preferences", "profile"),
+    (snap) => {
+      const raw = snap.exists() && typeof snap.data()?.shooterHandedness === "string"
+        ? snap.data().shooterHandedness.trim()
+        : "";
+      onUpdate(raw);
+    },
+    () => {}
+  );
+}
+
+export function saveShooterHandednessPref(userId, handednessKey, updatedAt) {
+  if (!fbDb || !userId) { return; }
+  setDoc(
+    doc(fbDb, "users", userId, "preferences", "profile"),
+    { shooterHandedness: handednessKey, updatedAt },
+    { merge: true }
+  ).catch(() => {});
 }

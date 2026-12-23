@@ -307,4 +307,15 @@ expect object PlatformBridge {
         onError: (String) -> Unit
     )
     fun fetchDryFireModelBetaFlag(userId: String, onResult: (Boolean) -> Unit)
+
+    fun subscribeUserPreferences(
+        userId: String,
+        onUpdate: (shooterHandednessKey: String) -> Unit
+    ): () -> Unit
+
+    fun saveShooterHandednessPref(
+        userId: String,
+        handednessKey: String,
+        updatedAt: String
+    )
 }

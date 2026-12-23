@@ -73,6 +73,8 @@ private external object NativeRangeBridge {
     fun getDeviceInfoSummary(): String
     fun submitDryFireReport(reportId: String, reportJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun fetchDryFireModelBetaFlag(userId: String, onResult: (Boolean) -> Unit)
+    fun subscribeUserPreferences(userId: String, onUpdate: (String) -> Unit): () -> Unit
+    fun saveShooterHandednessPref(userId: String, handednessKey: String, updatedAt: String)
 }
 
 actual object PlatformBridge {
@@ -447,4 +449,15 @@ actual object PlatformBridge {
     ) = NativeRangeBridge.submitDryFireReport(reportId, reportJson, onSuccess, onError)
     actual fun fetchDryFireModelBetaFlag(userId: String, onResult: (Boolean) -> Unit) =
         NativeRangeBridge.fetchDryFireModelBetaFlag(userId, onResult)
+
+    actual fun subscribeUserPreferences(
+        userId: String,
+        onUpdate: (shooterHandednessKey: String) -> Unit
+    ): () -> Unit = NativeRangeBridge.subscribeUserPreferences(userId, onUpdate)
+
+    actual fun saveShooterHandednessPref(
+        userId: String,
+        handednessKey: String,
+        updatedAt: String
+    ) = NativeRangeBridge.saveShooterHandednessPref(userId, handednessKey, updatedAt)
 }

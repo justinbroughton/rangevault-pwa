@@ -728,7 +728,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             DispatchQueue.main.async { onError("No active signed-in account found.") }
             return
         }
-        let collections = ["firearms", "ranges", "sessions", "session_photos", "maintenance_logs"]
+        let collections = ["firearms", "ranges", "sessions", "session_photos", "maintenance_logs", "preferences"]
         var allRefs: [DocumentReference] = []
         let group = DispatchGroup()
         let lock = NSLock()
@@ -1508,6 +1508,29 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             let enabled = (snap?.data()?["dryFireModelBeta"] as? Bool) == true
             DispatchQueue.main.async { onResult(enabled ? "true" : "false") }
         }
+    }
+
+    func subscribeUserPreferences(userId: String, onUpdate: @escaping (String) -> Void) -> () -> Void {
+        guard let db = getDb(), !userId.isEmpty else { return {} }
+        let reg = db.collection("users").document(userId)
+            .collection("preferences").document("profile")
+            .addSnapshotListener { snap, err in
+                if err != nil { return }
+                let raw = (snap?.data()?["shooterHandedness"] as? String)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                DispatchQueue.main.async { onUpdate(raw) }
+            }
+        return { reg.remove() }
+    }
+
+    func saveShooterHandednessPref(userId: String, handednessKey: String, updatedAt: String) {
+        guard let db = getDb(), !userId.isEmpty else { return }
+        db.collection("users").document(userId)
+            .collection("preferences").document("profile")
+            .setData([
+                "shooterHandedness": handednessKey,
+                "updatedAt": updatedAt
+            ], merge: true)
     }
 
     func fetchPhotoBlob(userId: String, photoId: String, onLoaded: @escaping (String) -> Void, onError: @escaping (String) -> Void) {

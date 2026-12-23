@@ -184,6 +184,8 @@ class RangeVaultViewModel(
     private var pendingDeepLinkSessionId: String? = null
     private var lastSyncedUnfilledNotifJson: String? = null
     private var lastSyncedBillingUid: String? = null
+    private var lastSyncedPrefsUid: String? = null
+    private var unsubUserPrefs: (() -> Unit)? = null
     private var pendingBannerAction: (() -> Unit)? = null
 
     init {
@@ -246,6 +248,7 @@ class RangeVaultViewModel(
     }
 
     fun enterDemoMode() {
+        syncUserPreferencesSubscription(null)
         suspendedLiveRepository?.stop()
         suspendedLiveRepository = null
         attachRepository(DemoRangeRepository())
@@ -266,6 +269,7 @@ class RangeVaultViewModel(
         if (current.user?.isDeveloper != true && !current.isSandboxMode) return
 
         // Keep the live Firebase repository warm so exiting Sandbox returns without re-authenticating
+        syncUserPreferencesSubscription(null)
         if (!current.isSandboxMode && repository != null) {
             suspendedLiveRepository = repository
         }
@@ -491,6 +495,9 @@ class RangeVaultViewModel(
                     }
                 }
 
+                // Keep user preferences (e.g. shooterHandedness) synced with Firestore
+                syncUserPreferencesSubscription(user)
+
                 // Keep Android/iOS background 500-ft geofences synchronized when Pro auto-tracking is enabled
                 val canAutoGeofence = ProFeatureGate.canUseAutoGeofencing(
                     _uiState.value.proState.copy(
@@ -617,6 +624,7 @@ class RangeVaultViewModel(
         PlatformBridge.deleteUserAccount(
             userId = currentUser.uid,
             onSuccess = {
+                syncUserPreferencesSubscription(null)
                 collectorJob?.cancel()
                 repository?.stop()
                 repository = null
@@ -704,6 +712,7 @@ class RangeVaultViewModel(
             return
         }
         val currentDemo = _uiState.value.user?.isDemoMode == true
+        syncUserPreferencesSubscription(null)
         collectorJob?.cancel()
         repository?.stop()
         repository = null
@@ -911,8 +920,45 @@ class RangeVaultViewModel(
         }
     }
 
+    private fun syncUserPreferencesSubscription(user: UserProfile?) {
+        val nextUid = user?.takeIf { !it.isDemoMode && !_uiState.value.isSandboxMode }?.uid
+        if (nextUid == lastSyncedPrefsUid) return
+        unsubUserPrefs?.invoke()
+        unsubUserPrefs = null
+        lastSyncedPrefsUid = nextUid
+        if (nextUid == null) return
+
+        unsubUserPrefs = PlatformBridge.subscribeUserPreferences(nextUid) { remoteKey ->
+            if (lastSyncedPrefsUid != nextUid) return@subscribeUserPreferences
+            val trimmed = remoteKey.trim()
+            if (trimmed.isNotEmpty()) {
+                val remoteHand = ShooterHandedness.fromStorageKey(trimmed)
+                PlatformBridge.setLocalStringPref(PREF_SHOOTER_HANDEDNESS, remoteHand.storageKey)
+                _uiState.update { it.copy(shooterHandedness = remoteHand) }
+            } else {
+                val localRaw = PlatformBridge.getLocalStringPref(PREF_SHOOTER_HANDEDNESS, "").trim()
+                if (localRaw.isNotEmpty()) {
+                    val localHand = ShooterHandedness.fromStorageKey(localRaw)
+                    PlatformBridge.saveShooterHandednessPref(
+                        userId = nextUid,
+                        handednessKey = localHand.storageKey,
+                        updatedAt = PlatformBridge.nowIsoTimestamp()
+                    )
+                }
+            }
+        }
+    }
+
     fun setShooterHandedness(handedness: ShooterHandedness) {
         PlatformBridge.setLocalStringPref(PREF_SHOOTER_HANDEDNESS, handedness.storageKey)
+        val liveUid = _uiState.value.user?.takeIf { !it.isDemoMode && !_uiState.value.isSandboxMode }?.uid
+        if (liveUid != null) {
+            PlatformBridge.saveShooterHandednessPref(
+                userId = liveUid,
+                handednessKey = handedness.storageKey,
+                updatedAt = PlatformBridge.nowIsoTimestamp()
+            )
+        }
         _uiState.update {
             it.copy(
                 shooterHandedness = handedness,

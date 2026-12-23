@@ -365,7 +365,7 @@ actual object PlatformBridge {
             return
         }
 
-        val collections = listOf("firearms", "ranges", "sessions", "session_photos", "maintenance_logs")
+        val collections = listOf("firearms", "ranges", "sessions", "session_photos", "maintenance_logs", "preferences")
         val allRefs = mutableListOf<DocumentReference>()
 
         fun commitDeleteChunksAndAuth() {
@@ -1484,6 +1484,40 @@ actual object PlatformBridge {
             .addOnFailureListener {
                 AndroidHostBridge.runOnMain { onResult(false) }
             }
+    }
+
+    actual fun subscribeUserPreferences(
+        userId: String,
+        onUpdate: (shooterHandednessKey: String) -> Unit
+    ): () -> Unit {
+        val db = getDb() ?: return {}
+        if (userId.isBlank()) return {}
+        val reg = db.collection("users").document(userId)
+            .collection("preferences").document("profile")
+            .addSnapshotListener { snap, err ->
+                if (err != null) return@addSnapshotListener
+                val raw = snap?.getString("shooterHandedness")?.trim().orEmpty()
+                AndroidHostBridge.runOnMain { onUpdate(raw) }
+            }
+        return { reg.remove() }
+    }
+
+    actual fun saveShooterHandednessPref(
+        userId: String,
+        handednessKey: String,
+        updatedAt: String
+    ) {
+        val db = getDb() ?: return
+        if (userId.isBlank()) return
+        db.collection("users").document(userId)
+            .collection("preferences").document("profile")
+            .set(
+                mapOf(
+                    "shooterHandedness" to handednessKey,
+                    "updatedAt" to updatedAt
+                ),
+                SetOptions.merge()
+            )
     }
 
     actual fun loadPhotoBlob(

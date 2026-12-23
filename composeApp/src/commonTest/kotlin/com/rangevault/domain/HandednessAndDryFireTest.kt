@@ -1,6 +1,10 @@
 package com.rangevault.domain
 
 import com.rangevault.model.TargetMetrics
+import com.rangevault.platform.PlatformBridge
+import com.rangevault.state.RangeVaultViewModel
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -75,5 +79,44 @@ class HandednessAndDryFireTest {
         assertEquals("00:00", DryFireTimerEngine.formatElapsedClock(0))
         assertEquals("04:09", DryFireTimerEngine.formatElapsedClock(249))
         assertEquals("60:00", DryFireTimerEngine.formatElapsedClock(7200))
+    }
+
+    @Test
+    fun viewModelPersistsHandednessLocallyAcrossRestarts() = runTest(UnconfinedTestDispatcher()) {
+        PlatformBridge.setLocalStringPref(PREF_SHOOTER_HANDEDNESS, ShooterHandedness.RIGHT.storageKey)
+        try {
+            val vm1 = RangeVaultViewModel(scope = backgroundScope)
+            assertEquals(ShooterHandedness.RIGHT, vm1.uiState.value.shooterHandedness)
+
+            vm1.setShooterHandedness(ShooterHandedness.LEFT)
+            assertEquals(ShooterHandedness.LEFT, vm1.uiState.value.shooterHandedness)
+            assertEquals("left", PlatformBridge.getLocalStringPref(PREF_SHOOTER_HANDEDNESS, ""))
+
+            // Simulates fresh app launch with new ViewModel instance
+            val vm2 = RangeVaultViewModel(scope = backgroundScope)
+            assertEquals(ShooterHandedness.LEFT, vm2.uiState.value.shooterHandedness)
+        } finally {
+            PlatformBridge.setLocalStringPref(PREF_SHOOTER_HANDEDNESS, ShooterHandedness.RIGHT.storageKey)
+        }
+    }
+
+    @Test
+    fun cloudUserPreferencesSyncShooterHandednessToSubscribers() {
+        val uid = "handedness-test-user"
+        val received = mutableListOf<String>()
+        val unsub = PlatformBridge.subscribeUserPreferences(uid) { received.add(it) }
+        try {
+            assertEquals(listOf(""), received)
+            PlatformBridge.saveShooterHandednessPref(uid, ShooterHandedness.LEFT.storageKey, "2026-12-23T15:30:00Z")
+            assertEquals(listOf("", "left"), received)
+
+            // New subscriber receives persisted value immediately
+            var latestOnSecondDevice = ""
+            val unsub2 = PlatformBridge.subscribeUserPreferences(uid) { latestOnSecondDevice = it }
+            unsub2()
+            assertEquals("left", latestOnSecondDevice)
+        } finally {
+            unsub()
+        }
     }
 }

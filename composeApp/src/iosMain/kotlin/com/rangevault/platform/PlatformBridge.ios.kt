@@ -645,4 +645,23 @@ actual object PlatformBridge {
             onResult(raw.equals("true", ignoreCase = true))
         }
     }
+
+    actual fun subscribeUserPreferences(
+        userId: String,
+        onUpdate: (shooterHandednessKey: String) -> Unit
+    ): () -> Unit {
+        val h = host() ?: return {}
+        if (userId.isBlank()) return {}
+        return h.subscribeUserPreferences(userId, onUpdate)
+    }
+
+    actual fun saveShooterHandednessPref(
+        userId: String,
+        handednessKey: String,
+        updatedAt: String
+    ) {
+        val h = host() ?: return
+        if (userId.isBlank()) return
+        h.saveShooterHandednessPref(userId, handednessKey, updatedAt)
+    }
 }

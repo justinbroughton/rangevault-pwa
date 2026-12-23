@@ -168,6 +168,8 @@ interface IosNativeHost {
         onError: (String) -> Unit
     )
     fun fetchDryFireModelBetaFlag(userId: String, onResult: (String) -> Unit)
+    fun subscribeUserPreferences(userId: String, onUpdate: (String) -> Unit): () -> Unit
+    fun saveShooterHandednessPref(userId: String, handednessKey: String, updatedAt: String)
 }
 
 object IosHostRegistry {

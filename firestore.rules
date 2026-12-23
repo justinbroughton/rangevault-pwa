@@ -109,6 +109,12 @@ service cloud.firestore {
         && data.events is list && data.events.size() <= 80;
     }
 
+    function isValidUserPreferences(data) {
+      return (!('shooterHandedness' in data) || data.shooterHandedness in ['right', 'left'])
+        && (!('appLanguage' in data) || data.appLanguage in ['auto', 'en', 'es'])
+        && (!('updatedAt' in data) || isOptionalString(data.updatedAt, 64));
+    }
+
     // Write-only user-initiated numeric dry-fire click reports (zero audio)
     match /dry_fire_reports/{reportId} {
       allow create: if request.auth != null && isValidDryFireReport(request.resource.data);
@@ -143,6 +149,11 @@ service cloud.firestore {
       match /maintenance_logs/{logId} {
         allow read, delete: if isOwner(userId);
         allow create, update: if isOwner(userId) && isValidMaintenanceLog(request.resource.data);
+      }
+
+      match /preferences/{prefId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidUserPreferences(request.resource.data);
       }
     }
 
