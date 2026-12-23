@@ -227,18 +227,24 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
             "Expected Start 30s Guided Check button in report intro modal"
         )
         dryFireTimerPage.tapTag(E2eTags.DRY_FIRE_REPORT_START_GUIDED_BTN)
-        Thread.sleep(500)
+        // Step 1 opens in READY (mic paused) — tap Start Step 1 and wait out the 4s Get Ready countdown
+        assertTrue(
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_BEGIN_STEP_BTN, timeoutSec = 5),
+            "Expected Start Step 1 button on Step 1 READY screen"
+        )
+        dryFireTimerPage.tapTag(E2eTags.DRY_FIRE_REPORT_BEGIN_STEP_BTN)
+        Thread.sleep(4700)
 
         inject("trigger_standard.pcm")
         Thread.sleep(1500)
-        // Continue to optional Step 2 (Holster Draws)
+        // Continue to optional Step 2 (Holster Draws, opens in READY with Skip visible)
         dryFireTimerPage.tapText("Continue", timeoutSec = 5)
         assertTrue(
             dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_SKIP_HOLSTER_BTN, timeoutSec = 5),
             "Expected Skip button on optional Step 2 Holster Draws"
         )
         dryFireTimerPage.tapTag(E2eTags.DRY_FIRE_REPORT_SKIP_HOLSTER_BTN)
-        // Optional Step 3 (Safety Clicks)
+        // Optional Step 3 (Safety Clicks, opens in READY with Skip visible)
         assertTrue(
             dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_SKIP_SAFETY_BTN, timeoutSec = 5),
             "Expected Skip button on optional Step 3 Safety Clicks"

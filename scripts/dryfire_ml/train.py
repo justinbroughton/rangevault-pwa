@@ -131,11 +131,11 @@ def build_dataset(reports: List[Dict]) -> Tuple[np.ndarray, np.ndarray, np.ndarr
     )
 
 
-def eval_group_cv(X: np.ndarray, y: np.ndarray, groups: np.ndarray, name: str, c_val: float):
+def eval_group_cv(X: np.ndarray, y: np.ndarray, groups: np.ndarray, name: str, c_val: float) -> float:
     unique = np.unique(groups)
     if len(unique) < 2:
         print(f"  [skip] {name}: need >= 2 distinct groups (have {len(unique)})")
-        return
+        return float("nan")
     logo = LeaveOneGroupOut()
     oof = np.zeros(len(y), dtype=np.float64)
     for train_idx, test_idx in logo.split(X, y, groups):
@@ -154,6 +154,25 @@ def eval_group_cv(X: np.ndarray, y: np.ndarray, groups: np.ndarray, name: str, c
     prec = precision_score(y, preds, zero_division=0)
     fpr = float(((preds == 1) & (y == 0)).sum() / max(1, (y == 0).sum()))
     print(f"  {name} ({len(unique)} groups): ROC-AUC={auc:.3f} | Recall={rec:.1%} | Precision={prec:.1%} | False-Positive={fpr:.1%}")
+    return float(auc)
+
+
+def lodo_auc_score(X_fit: np.ndarray, y: np.ndarray, devices: np.ndarray, alpha: float) -> float:
+    unique = np.unique(devices)
+    if len(unique) < 2 or len(np.unique(y)) < 2:
+        return float("nan")
+    oof = np.zeros(len(y), dtype=np.float64)
+    for train_idx, test_idx in LeaveOneGroupOut().split(X_fit, y, devices):
+        if len(np.unique(y[train_idx])) < 2:
+            oof[test_idx] = 0.5
+            continue
+        mean = X_fit[train_idx].mean(axis=0)
+        std = X_fit[train_idx].std(axis=0)
+        std[std < 1e-6] = 1.0
+        clf = LogisticRegression(alpha=alpha, class_weight="balanced", max_iter=1000)
+        clf.fit((X_fit[train_idx] - mean) / std, y[train_idx])
+        oof[test_idx] = clf.predict_proba((X_fit[test_idx] - mean) / std)[:, 1]
+    return float(roc_auc_score(y, oof))
 
 
 def fmt_array(arr: np.ndarray, per_line: int = 8) -> str:
@@ -164,14 +183,21 @@ def fmt_array(arr: np.ndarray, per_line: int = 8) -> str:
     return ",\n".join(lines)
 
 
-def fit_model(X: np.ndarray, y: np.ndarray, devices: np.ndarray, c_val: float, drop_class_flag: bool = False):
+def fit_model(
+    X: np.ndarray,
+    y: np.ndarray,
+    devices: np.ndarray,
+    c_val: float,
+    drop_class_flag: bool = False,
+    force_mask_bands: bool = False,
+):
     has_bands = np.abs(X[:, 15:]).sum(axis=1) > 1e-6
     band_coverage = float(has_bands.mean())
     band_device_count = int(len(np.unique(devices[has_bands]))) if has_bands.any() else 0
     active_mask = np.ones(X.shape[1], dtype=bool)
     if drop_class_flag:
         active_mask[14] = False
-    if band_coverage < 0.50 or band_device_count < 2:
+    if force_mask_bands or band_coverage < 0.50 or band_device_count < 2:
         active_mask[15:] = False
     X_fit = np.where(active_mask, X, 0.0)
     means = X_fit.mean(axis=0)
@@ -181,6 +207,44 @@ def fit_model(X: np.ndarray, y: np.ndarray, devices: np.ndarray, c_val: float, d
     clf.fit((X_fit - means) / stds, y)
     weights = np.where(active_mask, clf.coef_[0], 0.0)
     return X_fit, float(clf.intercept_[0]), weights, means, stds, band_coverage, band_device_count
+
+
+def select_best_config(X: np.ndarray, y: np.ndarray, devices: np.ndarray, drop_class_flag: bool):
+    """Selects (mask_bands, alpha) per class by honest Leave-One-Device-Out ROC-AUC.
+    Only enables 16-bin bandSpectrum when it improves LODO AUC by >= 0.01 over NO-BANDS.
+    """
+    has_bands = np.abs(X[:, 15:]).sum(axis=1) > 1e-6
+    band_coverage = float(has_bands.mean())
+    band_device_count = int(len(np.unique(devices[has_bands]))) if has_bands.any() else 0
+    allow_bands = band_coverage >= 0.50 and band_device_count >= 2
+
+    best_nobands = None  # (auc, alpha)
+    for alpha in (1.0, 5.0):
+        Xn = X.copy()
+        if drop_class_flag:
+            Xn[:, 14] = 0.0
+        Xn[:, 15:] = 0.0
+        auc = lodo_auc_score(Xn, y, devices, alpha)
+        if best_nobands is None or (not np.isnan(auc) and auc > best_nobands[0]):
+            best_nobands = (auc, alpha)
+
+    best_bands = None
+    if allow_bands:
+        for alpha in (1.0, 5.0):
+            Xb = X.copy()
+            if drop_class_flag:
+                Xb[:, 14] = 0.0
+            auc = lodo_auc_score(Xb, y, devices, alpha)
+            if best_bands is None or (not np.isnan(auc) and auc > best_bands[0]):
+                best_bands = (auc, alpha)
+
+    use_bands = False
+    chosen_alpha = best_nobands[1]
+    if best_bands is not None and not np.isnan(best_bands[0]) and not np.isnan(best_nobands[0]):
+        if best_bands[0] >= best_nobands[0] + 0.01:
+            use_bands = True
+            chosen_alpha = best_bands[1]
+    return not use_bands, chosen_alpha, best_nobands, best_bands
 
 
 def write_kotlin_weights(
@@ -291,9 +355,16 @@ def main():
         n_cls = int(mask.sum())
         if n_cls >= 20 and len(np.unique(y[mask])) == 2:
             Xc, yc, dc = X[mask], y[mask], devices[mask]
-            Xc_fit, c_int, c_w, c_m, c_s, c_bcov, c_bdev = fit_model(Xc, yc, dc, args.c, drop_class_flag=True)
+            mask_bands, best_alpha, nb_res, b_res = select_best_config(Xc, yc, dc, drop_class_flag=True)
+            chosen_c = 1.0 / best_alpha
+            mode_label = "NO-BANDS" if mask_bands else "16-BANDS"
+            Xc_fit, c_int, c_w, c_m, c_s, c_bcov, c_bdev = fit_model(
+                Xc, yc, dc, chosen_c, drop_class_flag=True, force_mask_bands=mask_bands
+            )
+            b_str = f"{b_res[0]:.3f} (alpha={b_res[1]:.1f})" if b_res is not None else "n/a"
             print(f"\n[{cls_name}] n={n_cls} ({int((yc==1).sum())} pos, {int((yc==0).sum())} neg) | bands={c_bcov:.0%} / {c_bdev} dev")
-            eval_group_cv(Xc_fit, yc, dc, f"  {cls_name} LODO", args.c)
+            print(f"    Auto-selected: {mode_label} alpha={best_alpha:.1f} (NO-BANDS={nb_res[0]:.3f} @ a={nb_res[1]:.1f} vs 16-BANDS={b_str})")
+            eval_group_cv(Xc_fit, yc, dc, f"  {cls_name} LODO", chosen_c)
             class_models[cls_name] = (n_cls, c_int, c_w, c_m, c_s)
         else:
             print(f"\n[{cls_name}] n={n_cls} (<20 or single label) — falling back to global weights.")

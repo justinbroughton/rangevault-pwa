@@ -156,6 +156,7 @@ object E2eTags {
     const val DRY_FIRE_DIAGNOSTIC_TEXT = "rv_dry_fire_diagnostic_text"
     const val DRY_FIRE_REPORT_BTN = "rv_dry_fire_report_btn"
     const val DRY_FIRE_REPORT_START_GUIDED_BTN = "rv_dry_fire_report_start_guided_btn"
+    const val DRY_FIRE_REPORT_BEGIN_STEP_BTN = "rv_dry_fire_report_begin_step_btn"
     const val DRY_FIRE_REPORT_SKIP_HOLSTER_BTN = "rv_dry_fire_report_skip_holster_btn"
     const val DRY_FIRE_REPORT_SKIP_SAFETY_BTN = "rv_dry_fire_report_skip_safety_btn"
     const val DRY_FIRE_REPORT_SEND_BTN = "rv_dry_fire_report_send_btn"

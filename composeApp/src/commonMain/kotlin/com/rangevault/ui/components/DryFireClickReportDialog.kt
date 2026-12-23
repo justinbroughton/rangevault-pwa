@@ -1,17 +1,24 @@
 package com.rangevault.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,15 +35,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.rangevault.domain.DryFireAcousticEngine
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.rangevault.domain.DryFireClickModelWeights
 import com.rangevault.domain.DryFireDetectorMode
-import com.rangevault.domain.DryFireDiagnosticsBuffer
 import com.rangevault.domain.DryFireReportEvent
 import com.rangevault.domain.DryFireReportPayload
 import com.rangevault.domain.DryFireTimerEngine
@@ -59,9 +70,21 @@ enum class GuidedReportStep {
     DONE
 }
 
+enum class GuidedStepPhase {
+    READY,
+    COUNTDOWN,
+    LISTENING,
+    COMPLETE
+}
+
 const val GUIDED_REPORT_TARGET_CLICKS = 5
 const val GUIDED_REPORT_TARGET_HOLSTER = 3
 const val GUIDED_REPORT_TARGET_SAFETY = 3
+
+const val GUIDED_GET_READY_SECONDS = 4
+const val GUIDED_CLICK_RESET_SECONDS = 4
+const val GUIDED_HOLSTER_RESET_SECONDS = 4
+const val GUIDED_SAFETY_RESET_SECONDS = 2
 
 @Composable
 fun DryFireClickReportDialog(
@@ -73,14 +96,19 @@ fun DryFireClickReportDialog(
     detectorMode: DryFireDetectorMode,
     isSignedInForCloudReport: Boolean,
     step: GuidedReportStep,
+    stepPhase: GuidedStepPhase,
     guidedClicks: List<DryFireReportEvent>,
     guidedHolster: List<DryFireReportEvent>,
     holsterSkipped: Boolean,
     guidedSafety: List<DryFireReportEvent>,
     safetySkipped: Boolean,
+    getReadyCountdownSec: Int,
     resetCountdownSec: Int,
+    micLevel: Float,
     recentEvents: List<DryFireReportEvent>,
     onStartGuidedClicks: () -> Unit,
+    onBeginStep: () -> Unit,
+    onRedoStep: () -> Unit,
     onContinueToHolster: () -> Unit,
     onSkipHolster: () -> Unit,
     onContinueToSafetyFromHolster: () -> Unit,
@@ -147,79 +175,103 @@ fun DryFireClickReportDialog(
         )
     }
 
-    AlertDialog(
-        modifier = Modifier.enableTestTagsAsResourceId(),
+    Dialog(
         onDismissRequest = { if (!sending) onDismiss() },
-        title = {
-            Text(
-                text = when (step) {
-                    GuidedReportStep.INTRO -> tr("Report Click Issue", "Reportar problema de clic")
-                    GuidedReportStep.CLICKS -> tr("Step 1 of 3 • Trigger Clicks", "Paso 1 de 3 • Clics de gatillo")
-                    GuidedReportStep.HOLSTER -> tr("Step 2 of 3 • Holster Draws", "Paso 2 de 3 • Desenfundes")
-                    GuidedReportStep.SAFETY -> tr("Step 3 of 3 • Safety Clicks", "Paso 3 de 3 • Clics del seguro")
-                    GuidedReportStep.REVIEW -> tr("Review & Send Report", "Revisar y enviar reporte")
-                    GuidedReportStep.DONE -> tr("Report Sent", "Reporte enviado")
-                },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.95f)
+                .padding(vertical = 16.dp)
+                .enableTestTagsAsResourceId(),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+        ) {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 when (step) {
                     GuidedReportStep.INTRO -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = tr("Report Click Issue", "Reportar problema de clic"),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            TextButton(onClick = onDismiss) {
+                                Text(tr("Cancel", "Cancelar"))
+                            }
+                        }
                         Text(
                             text = tr(
                                 "Send quick numeric measurements so we can tune RangeVault for your firearm and phone. Zero audio is ever recorded, saved, or uploaded.",
                                 "Envía mediciones numéricas rápidas para ajustar RangeVault a tu arma y teléfono. Nunca se graba, guarda ni sube audio."
                             ),
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodyMedium
                         )
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 val sensPct = (sensitivity.coerceIn(0f, 1f) * 100f).roundToInt()
                                 Text(
                                     text = "$publicFirearmLabel • ${clickClass.name}",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = "Sensitivity: $sensPct% • Lockout: ${DryFireTimerEngine.formatSeconds(drawLockoutSec)}s",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 if (deviceInfo.isNotBlank()) {
                                     Text(
                                         text = "$deviceInfo" + (if (appVersion.isNotBlank()) " • v$appVersion" else ""),
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
                         }
+                        Text(
+                            text = tr(
+                                "3 calm steps (mic stays paused between steps):\n• Step 1: 5 trigger clicks (4s reset)\n• Step 2: 3 holster draws — optional (4s re-holster)\n• Step 3: 3 safety clicks — optional (2s pause)",
+                                "3 pasos con calma (el micrófono se pausa entre pasos):\n• Paso 1: 5 clics de gatillo (4s para rearmar)\n• Paso 2: 3 desenfundes — opcional (4s para enfundar)\n• Paso 3: 3 clics del seguro — opcional (2s de pausa)"
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Button(
                             onClick = {
                                 useRecentOnly = false
                                 onStartGuidedClicks()
                             },
-                            modifier = Modifier.fillMaxWidth().testTag(TestTags.DRY_FIRE_REPORT_START_GUIDED_BTN),
-                            shape = RoundedCornerShape(10.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag(TestTags.DRY_FIRE_REPORT_START_GUIDED_BTN),
+                            shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(
                                 text = tr(
-                                    "Start 30s Guided Check (5 clicks)",
-                                    "Iniciar prueba de 30s (5 clics)"
+                                    "Start Guided Check (3 Steps)",
+                                    "Iniciar prueba guiada (3 pasos)"
                                 ),
+                                fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -229,107 +281,461 @@ fun DryFireClickReportDialog(
                                     useRecentOnly = true
                                     onUseRecentEvents()
                                 },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp)
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
                                 Text(
                                     text = tr(
                                         "Send Recent String Data (${recentEvents.size})",
                                         "Enviar datos recientes (${recentEvents.size})"
-                                    )
+                                    ),
+                                    fontSize = 15.sp
                                 )
                             }
                         }
                     }
 
-                    GuidedReportStep.CLICKS -> {
-                        val count = guidedClicks.size
-                        Text(
-                            text = tr(
-                                "Unloaded firearm only. Pull the trigger once every few seconds (5 times total). After each click, wait for the reset countdown before racking.",
-                                "Solo con el arma descargada. Acciona el gatillo cada pocos segundos (5 veces). Tras cada clic, espera la cuenta regresiva antes de reiniciar."
-                            ),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        LinearProgressIndicator(
-                            progress = { (count.toFloat() / GUIDED_REPORT_TARGET_CLICKS).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(8.dp)
-                        )
-                        Text(
-                            text = if (resetCountdownSec > 0) {
-                                tr(
-                                    "Click $count/$GUIDED_REPORT_TARGET_CLICKS ✓ — reset trigger (${resetCountdownSec}s)...",
-                                    "Clic $count/$GUIDED_REPORT_TARGET_CLICKS ✓ — reinicia gatillo (${resetCountdownSec}s)..."
-                                )
-                            } else {
-                                tr(
-                                    "Ready: pull trigger ($count/$GUIDED_REPORT_TARGET_CLICKS)",
-                                    "Listo: acciona el gatillo ($count/$GUIDED_REPORT_TARGET_CLICKS)"
-                                )
-                            },
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = if (resetCountdownSec > 0) RangeColors.SyncEmerald else MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = tr(
-                                "Tip: Hold the phone in your normal dry-fire spot so measurements match real practice.",
-                                "Consejo: Coloca el teléfono en tu posición normal de práctica."
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    GuidedReportStep.HOLSTER -> {
-                        val count = guidedHolster.size
-                        Text(
-                            text = tr(
-                                "Optional: draw from your holster WITHOUT pulling the trigger ($GUIDED_REPORT_TARGET_HOLSTER times). No holster? Tap Skip below.",
-                                "Opcional: desenfunda SIN accionar el gatillo ($GUIDED_REPORT_TARGET_HOLSTER veces). ¿No usas funda? Toca Omitir."
-                            ),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        LinearProgressIndicator(
-                            progress = { (count.toFloat() / GUIDED_REPORT_TARGET_HOLSTER).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(8.dp)
-                        )
-                        Text(
-                            text = tr(
-                                "Holster sounds captured: $count/$GUIDED_REPORT_TARGET_HOLSTER",
-                                "Sonidos de funda capturados: $count/$GUIDED_REPORT_TARGET_HOLSTER"
-                            ),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = RangeColors.TacticalAmber
-                        )
-                    }
-
+                    GuidedReportStep.CLICKS,
+                    GuidedReportStep.HOLSTER,
                     GuidedReportStep.SAFETY -> {
-                        val count = guidedSafety.size
-                        Text(
-                            text = tr(
-                                "Optional: toggle your firearm's manual safety ON/OFF WITHOUT pulling the trigger ($GUIDED_REPORT_TARGET_SAFETY times, ~1s apart). No manual safety? Tap Skip below.",
-                                "Opcional: acciona el seguro manual de tu arma SIN presionar el gatillo ($GUIDED_REPORT_TARGET_SAFETY veces, ~1s entre sí). ¿Sin seguro manual? Toca Omitir."
-                            ),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        LinearProgressIndicator(
-                            progress = { (count.toFloat() / GUIDED_REPORT_TARGET_SAFETY).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(8.dp)
-                        )
-                        Text(
-                            text = tr(
-                                "Safety sounds captured: $count/$GUIDED_REPORT_TARGET_SAFETY",
-                                "Sonidos del seguro capturados: $count/$GUIDED_REPORT_TARGET_SAFETY"
-                            ),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = RangeColors.TacticalAmber
-                        )
+                        val stepNumber = when (step) {
+                            GuidedReportStep.CLICKS -> 1
+                            GuidedReportStep.HOLSTER -> 2
+                            else -> 3
+                        }
+                        val count = when (step) {
+                            GuidedReportStep.CLICKS -> guidedClicks.size
+                            GuidedReportStep.HOLSTER -> guidedHolster.size
+                            else -> guidedSafety.size
+                        }
+                        val target = when (step) {
+                            GuidedReportStep.CLICKS -> GUIDED_REPORT_TARGET_CLICKS
+                            GuidedReportStep.HOLSTER -> GUIDED_REPORT_TARGET_HOLSTER
+                            else -> GUIDED_REPORT_TARGET_SAFETY
+                        }
+                        val accentColor = when (step) {
+                            GuidedReportStep.CLICKS -> MaterialTheme.colorScheme.primary
+                            else -> RangeColors.TacticalAmber
+                        }
+                        val stepBadgeText = when (step) {
+                            GuidedReportStep.CLICKS -> tr("STEP 1 OF 3 • TRIGGER CLICKS", "PASO 1 DE 3 • CLICS DE GATILLO")
+                            GuidedReportStep.HOLSTER -> tr("STEP 2 OF 3 • HOLSTER DRAWS", "PASO 2 DE 3 • DESENFUNDES")
+                            else -> tr("STEP 3 OF 3 • SAFETY CLICKS", "PASO 3 DE 3 • CLICS DEL SEGURO")
+                        }
+                        val readyInstructions = when (step) {
+                            GuidedReportStep.CLICKS -> tr(
+                                "Unloaded firearm only. Place your phone in your normal dry-fire spot. Pull the trigger 5 times — you'll get 4 seconds after each click to reset.",
+                                "Solo con el arma descargada. Coloca el teléfono en tu posición normal. Acciona el gatillo 5 veces — tendrás 4 segundos tras cada clic para rearmar."
+                            )
+                            GuidedReportStep.HOLSTER -> tr(
+                                "Holster your unloaded firearm first. When listening starts, draw 3 times WITHOUT pulling the trigger — you'll get 4 seconds to re-holster between draws. No holster? Tap Skip.",
+                                "Enfunda primero tu arma descargada. Al iniciar la escucha, desenfunda 3 veces SIN accionar el gatillo — tendrás 4 segundos para re-enfundar. ¿Sin funda? Toca Omitir."
+                            )
+                            else -> tr(
+                                "Remove your unloaded firearm from the holster and cock the hammer or slide if needed so the manual safety moves freely. Click the safety ON/OFF 3 times WITHOUT pulling the trigger. No manual safety? Tap Skip.",
+                                "Saca tu arma descargada de la funda y monta el martillo o la corredera si es necesario para mover el seguro manual. Acciona el seguro 3 veces SIN presionar el gatillo. ¿Sin seguro manual? Toca Omitir."
+                            )
+                        }
+                        val startButtonLabel = when (step) {
+                            GuidedReportStep.CLICKS -> tr("Start Step 1 (${GUIDED_GET_READY_SECONDS}s countdown)", "Iniciar Paso 1 (${GUIDED_GET_READY_SECONDS}s)")
+                            GuidedReportStep.HOLSTER -> tr("Start Step 2 (${GUIDED_GET_READY_SECONDS}s countdown)", "Iniciar Paso 2 (${GUIDED_GET_READY_SECONDS}s)")
+                            else -> tr("Start Step 3 (${GUIDED_GET_READY_SECONDS}s countdown)", "Iniciar Paso 3 (${GUIDED_GET_READY_SECONDS}s)")
+                        }
+                        val activePrompt = when (step) {
+                            GuidedReportStep.CLICKS -> tr("PULL TRIGGER", "ACCIONA EL GATILLO")
+                            GuidedReportStep.HOLSTER -> tr("DRAW NOW", "DESENFUNDA")
+                            else -> tr("CLICK SAFETY", "MUEVE EL SEGURO")
+                        }
+                        val resetHeadline = when (step) {
+                            GuidedReportStep.CLICKS -> tr("RESET TRIGGER", "REARMA EL GATILLO")
+                            GuidedReportStep.HOLSTER -> tr("RE-HOLSTER", "RE-ENFUNDA")
+                            else -> tr("WAIT", "ESPERA")
+                        }
+                        val nextLabel = when (step) {
+                            GuidedReportStep.CLICKS -> tr("Next: Holster Draws", "Siguiente: Desenfundes")
+                            GuidedReportStep.HOLSTER -> tr("Next: Safety Clicks", "Siguiente: Clics del seguro")
+                            else -> tr("Review & Send", "Revisar y enviar")
+                        }
+                        val onNext: () -> Unit = when (step) {
+                            GuidedReportStep.CLICKS -> onContinueToHolster
+                            GuidedReportStep.HOLSTER -> onContinueToSafetyFromHolster
+                            else -> onContinueToReviewFromSafety
+                        }
+                        val skipTag = when (step) {
+                            GuidedReportStep.HOLSTER -> TestTags.DRY_FIRE_REPORT_SKIP_HOLSTER_BTN
+                            GuidedReportStep.SAFETY -> TestTags.DRY_FIRE_REPORT_SKIP_SAFETY_BTN
+                            else -> null
+                        }
+                        val onSkip: (() -> Unit)? = when (step) {
+                            GuidedReportStep.HOLSTER -> onSkipHolster
+                            GuidedReportStep.SAFETY -> onSkipSafety
+                            else -> null
+                        }
+
+                        // Top header with step pill & Cancel
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = accentColor.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.4f))
+                            ) {
+                                Text(
+                                    text = stepBadgeText,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentColor
+                                )
+                            }
+                            TextButton(onClick = onDismiss) {
+                                Text(tr("Cancel", "Cancelar"), fontSize = 15.sp)
+                            }
+                        }
+
+                        // 3-segment step indicator
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            for (idx in 1..3) {
+                                val segColor = when {
+                                    idx < stepNumber -> RangeColors.SyncEmerald
+                                    idx == stepNumber -> accentColor
+                                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(segColor)
+                                )
+                            }
+                        }
+
+                        // Main high-contrast 4-foot-readable card
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            border = BorderStroke(
+                                width = 1.5.dp,
+                                color = when (stepPhase) {
+                                    GuidedStepPhase.READY -> RangeColors.SkyInfo.copy(alpha = 0.45f)
+                                    GuidedStepPhase.COUNTDOWN -> RangeColors.TacticalAmber.copy(alpha = 0.7f)
+                                    GuidedStepPhase.LISTENING -> if (resetCountdownSec > 0) {
+                                        RangeColors.SyncEmerald.copy(alpha = 0.7f)
+                                    } else {
+                                        accentColor.copy(alpha = 0.75f)
+                                    }
+                                    GuidedStepPhase.COMPLETE -> RangeColors.SyncEmerald.copy(alpha = 0.75f)
+                                }
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                when (stepPhase) {
+                                    GuidedStepPhase.READY -> {
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = RangeColors.SkyInfo.copy(alpha = 0.16f)
+                                        ) {
+                                            Text(
+                                                text = tr("MIC PAUSED • GET READY", "MICRÓFONO EN PAUSA • PREPÁRATE"),
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = RangeColors.SkyInfo
+                                            )
+                                        }
+                                        Text(
+                                            text = readyInstructions,
+                                            fontSize = 18.sp,
+                                            lineHeight = 25.sp,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            text = tr(
+                                                "Tap Start when ready, then set your phone down during the 4s countdown.",
+                                                "Toca Iniciar cuando estés listo y apoya el teléfono durante la cuenta de 4s."
+                                            ),
+                                            fontSize = 14.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+
+                                    GuidedStepPhase.COUNTDOWN -> {
+                                        Text(
+                                            text = if (getReadyCountdownSec > 0) "$getReadyCountdownSec" else "1",
+                                            fontSize = 76.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = RangeColors.TacticalAmber,
+                                            style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
+                                        )
+                                        Text(
+                                            text = tr("GET READY", "PREPÁRATE"),
+                                            fontSize = 28.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = RangeColors.TacticalAmber,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            text = tr(
+                                                "Place phone & take your stance...",
+                                                "Coloca el teléfono y toma posición..."
+                                            ),
+                                            fontSize = 18.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+
+                                    GuidedStepPhase.LISTENING -> {
+                                        if (resetCountdownSec > 0) {
+                                            Text(
+                                                text = "$resetCountdownSec",
+                                                fontSize = 72.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = RangeColors.SyncEmerald,
+                                                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
+                                            )
+                                            Text(
+                                                text = resetHeadline,
+                                                fontSize = 28.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = RangeColors.SyncEmerald,
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Text(
+                                                text = tr(
+                                                    "Captured $count / $target ✓",
+                                                    "Capturados $count / $target ✓"
+                                                ),
+                                                fontSize = 20.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        } else {
+                                            Text(
+                                                text = "$count / $target",
+                                                fontSize = 64.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = accentColor,
+                                                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
+                                            )
+                                            Text(
+                                                text = activePrompt,
+                                                fontSize = 30.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(10.dp)
+                                                        .clip(CircleShape)
+                                                        .background(RangeColors.SyncEmerald)
+                                                )
+                                                Text(
+                                                    text = tr("MIC LIVE", "MICRÓFONO ACTIVO"),
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = RangeColors.SyncEmerald
+                                                )
+                                            }
+                                            // Live level meter bar for 4-foot confirmation
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(10.dp)
+                                                    .clip(RoundedCornerShape(5.dp))
+                                                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.28f))
+                                            ) {
+                                                val fillFrac = micLevel.coerceIn(0f, 1f)
+                                                if (fillFrac > 0.01f) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth(fillFrac)
+                                                            .fillMaxHeight()
+                                                            .clip(RoundedCornerShape(5.dp))
+                                                            .background(
+                                                                if (fillFrac > 0.65f) RangeColors.TacticalAmber
+                                                                else RangeColors.SyncEmerald
+                                                            )
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Spacer(Modifier.height(4.dp))
+                                        LinearProgressIndicator(
+                                            progress = { (count.toFloat() / target).coerceIn(0f, 1f) },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(12.dp)
+                                                .clip(RoundedCornerShape(6.dp)),
+                                            color = if (resetCountdownSec > 0) RangeColors.SyncEmerald else accentColor,
+                                            trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                                        )
+                                    }
+
+                                    GuidedStepPhase.COMPLETE -> {
+                                        Text(
+                                            text = "✓ $count / $target",
+                                            fontSize = 60.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = RangeColors.SyncEmerald,
+                                            style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
+                                        )
+                                        Text(
+                                            text = tr("STEP COMPLETE", "PASO COMPLETO"),
+                                            fontSize = 26.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = RangeColors.SyncEmerald,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            text = tr(
+                                                "Mic is paused. Take your time setting up the next step.",
+                                                "Micrófono en pausa. Tómate tu tiempo para preparar el siguiente paso."
+                                            ),
+                                            fontSize = 17.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Action buttons per phase
+                        when (stepPhase) {
+                            GuidedStepPhase.READY -> {
+                                Button(
+                                    onClick = onBeginStep,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                        .testTag(TestTags.DRY_FIRE_REPORT_BEGIN_STEP_BTN),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = accentColor)
+                                ) {
+                                    Text(
+                                        text = startButtonLabel,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF140A07)
+                                    )
+                                }
+                                if (onSkip != null && skipTag != null) {
+                                    OutlinedButton(
+                                        onClick = onSkip,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag(skipTag),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text(
+                                            text = tr("Skip", "Omitir"),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+
+                            GuidedStepPhase.COUNTDOWN -> {
+                                OutlinedButton(
+                                    onClick = onRedoStep,
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text(tr("Pause", "Pausar"), fontSize = 16.sp)
+                                }
+                            }
+
+                            GuidedStepPhase.LISTENING -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = onRedoStep,
+                                        modifier = Modifier.weight(1f).height(48.dp),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text(tr("Redo Step", "Rehacer"), fontSize = 15.sp, maxLines = 1)
+                                    }
+                                    Button(
+                                        onClick = onNext,
+                                        enabled = if (step == GuidedReportStep.CLICKS) count > 0 else true,
+                                        modifier = Modifier.weight(1f).height(48.dp),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text(tr("Continue", "Continuar"), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                }
+                            }
+
+                            GuidedStepPhase.COMPLETE -> {
+                                Button(
+                                    onClick = onNext,
+                                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = RangeColors.SyncEmerald)
+                                ) {
+                                    Text(
+                                        text = nextLabel,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF061A08)
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = onRedoStep,
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text(
+                                        text = tr("Redo Step", "Rehacer paso"),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     GuidedReportStep.REVIEW -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = tr("Review & Send Report", "Revisar y enviar reporte"),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            TextButton(onClick = onDismiss, enabled = !sending) {
+                                Text(tr("Cancel", "Cancelar"))
+                            }
+                        }
                         val summaryText = if (useRecentOnly) {
                             tr(
                                 "${recentEvents.size} recent numeric events • zero audio",
@@ -352,18 +758,18 @@ fun DryFireClickReportDialog(
                             )
                         }
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Text(summaryText, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Text(summaryText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 Text(
                                     text = "$publicFirearmLabel • ${clickClass.name} • $platformName",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -389,7 +795,7 @@ fun DryFireClickReportDialog(
                                 "Only Manufacturer & Model are sent — never your custom firearm nickname.",
                                 "Solo se envía marca y modelo — nunca tu apodo personalizado."
                             ),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedTextField(
@@ -403,160 +809,127 @@ fun DryFireClickReportDialog(
                         if (!canUploadToCloud) {
                             Text(
                                 text = tr(
-                                    "Not signed in or offline — tap Copy Report below to share it manually.",
-                                    "Sin sesión o sin conexión — toca Copiar reporte para compartirlo manualmente."
+                                    "Not signed in or offline — tap Copy below to share it manually.",
+                                    "Sin sesión o sin conexión — toca Copiar para compartirlo manualmente."
                                 ),
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = RangeColors.TacticalAmber
                             )
                         }
                         sendError?.let { err ->
                             Text(
                                 text = err,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error
                             )
                         }
                         if (copiedFlash) {
                             Text(
                                 text = tr("Copied to clipboard ✓", "Copiado al portapapeles ✓"),
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
                                 color = RangeColors.SyncEmerald
                             )
                         }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val text = buildPayload().formatShareSummary()
+                                    clipboardManager.setText(AnnotatedString(text))
+                                    copiedFlash = true
+                                },
+                                enabled = !sending,
+                                modifier = Modifier.weight(1f).height(50.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    text = if (copiedFlash) tr("Copied ✓", "Copiado ✓") else tr("Copy", "Copiar"),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    fontSize = 16.sp
+                                )
+                            }
+                            if (canUploadToCloud) {
+                                Button(
+                                    onClick = {
+                                        sending = true
+                                        sendError = null
+                                        val payload = buildPayload()
+                                        val reportId = PlatformBridge.generateUuid()
+                                        PlatformBridge.submitDryFireReport(
+                                            reportId = reportId,
+                                            reportJson = payload.toJson(),
+                                            onSuccess = {
+                                                sending = false
+                                                statusTick++
+                                                onMarkDone()
+                                            },
+                                            onError = { err ->
+                                                sending = false
+                                                sendError = err
+                                            }
+                                        )
+                                    },
+                                    enabled = !sending,
+                                    modifier = Modifier
+                                        .weight(1.4f)
+                                        .height(50.dp)
+                                        .testTag(TestTags.DRY_FIRE_REPORT_SEND_BTN),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text(
+                                        text = if (sending) tr("Sending...", "Enviando...") else tr("Send Report", "Enviar reporte"),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     GuidedReportStep.DONE -> {
-                        Text(
-                            text = tr(
-                                "Thank you! Your numeric click report was sent. This helps us tune RangeVault for your firearm and phone.",
-                                "¡Gracias! Se envió tu reporte numérico. Esto nos ayuda a ajustar RangeVault para tu arma y teléfono."
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = RangeColors.SyncEmerald
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            when (step) {
-                GuidedReportStep.CLICKS -> {
-                    Button(
-                        onClick = onContinueToHolster,
-                        enabled = guidedClicks.isNotEmpty()
-                    ) {
-                        Text(tr("Continue", "Continuar"))
-                    }
-                }
-                GuidedReportStep.HOLSTER -> {
-                    Button(onClick = onContinueToSafetyFromHolster) {
-                        Text(tr("Continue", "Continuar"))
-                    }
-                }
-                GuidedReportStep.SAFETY -> {
-                    Button(onClick = onContinueToReviewFromSafety) {
-                        Text(tr("Continue", "Continuar"))
-                    }
-                }
-                GuidedReportStep.REVIEW -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                val text = buildPayload().formatShareSummary()
-                                clipboardManager.setText(AnnotatedString(text))
-                                copiedFlash = true
-                            },
-                            enabled = !sending
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             Text(
-                                text = if (copiedFlash) tr("Copied ✓", "Copiado ✓") else tr("Copy", "Copiar"),
-                                maxLines = 1,
-                                softWrap = false
+                                text = "✓",
+                                fontSize = 56.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = RangeColors.SyncEmerald
                             )
-                        }
-                        if (canUploadToCloud) {
+                            Text(
+                                text = tr("Report Sent", "Reporte enviado"),
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = RangeColors.SyncEmerald
+                            )
+                            Text(
+                                text = tr(
+                                    "Thank you! Your numeric click report was sent. This helps us tune RangeVault for your firearm and phone.",
+                                    "¡Gracias! Se envió tu reporte numérico. Esto nos ayuda a ajustar RangeVault para tu arma y teléfono."
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(4.dp))
                             Button(
-                                onClick = {
-                                    sending = true
-                                    sendError = null
-                                    val payload = buildPayload()
-                                    val reportId = PlatformBridge.generateUuid()
-                                    PlatformBridge.submitDryFireReport(
-                                        reportId = reportId,
-                                        reportJson = payload.toJson(),
-                                        onSuccess = {
-                                            sending = false
-                                            statusTick++
-                                            onMarkDone()
-                                        },
-                                        onError = { err ->
-                                            sending = false
-                                            sendError = err
-                                        }
-                                    )
-                                },
-                                enabled = !sending,
-                                modifier = Modifier.testTag(TestTags.DRY_FIRE_REPORT_SEND_BTN)
+                                onClick = onDismiss,
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text(
-                                    text = if (sending) tr("Sending...", "Enviando...") else tr("Send Report", "Enviar reporte"),
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                                Text(tr("Done", "Listo"), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
-                GuidedReportStep.DONE -> {
-                    Button(onClick = onDismiss) {
-                        Text(tr("Done", "Listo"))
-                    }
-                }
-                GuidedReportStep.INTRO -> {
-                    Spacer(Modifier.height(0.dp))
-                }
-            }
-        },
-        dismissButton = {
-            when (step) {
-                GuidedReportStep.HOLSTER -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(
-                            onClick = onSkipHolster,
-                            modifier = Modifier.testTag(TestTags.DRY_FIRE_REPORT_SKIP_HOLSTER_BTN)
-                        ) {
-                            Text(tr("Skip", "Omitir"))
-                        }
-                        TextButton(onClick = onDismiss) {
-                            Text(tr("Cancel", "Cancelar"))
-                        }
-                    }
-                }
-                GuidedReportStep.SAFETY -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(
-                            onClick = onSkipSafety,
-                            modifier = Modifier.testTag(TestTags.DRY_FIRE_REPORT_SKIP_SAFETY_BTN)
-                        ) {
-                            Text(tr("Skip", "Omitir"))
-                        }
-                        TextButton(onClick = onDismiss) {
-                            Text(tr("Cancel", "Cancelar"))
-                        }
-                    }
-                }
-                GuidedReportStep.DONE -> Unit
-                else -> {
-                    TextButton(
-                        onClick = onDismiss,
-                        enabled = !sending
-                    ) {
-                        Text(tr("Cancel", "Cancelar"))
-                    }
-                }
             }
         }
-    )
+    }
 }
