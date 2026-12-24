@@ -31,6 +31,7 @@ object TestTags {
     const val NAV_RANGES = "rv_nav_ranges"
     const val NAV_FIREARMS = "rv_nav_firearms"
     const val NAV_DATA = "rv_nav_data"
+    const val SETTINGS_CLOSE_BTN = "rv_settings_close_btn"
 
     // Dashboard & Session Detail
     const val DASH_DRY_FIRE_TIMER_BTN = "rv_dash_dry_fire_timer_btn"

@@ -132,6 +132,7 @@ data class RangeVaultUiState(
     val selectedSessionTypeFilter: SessionType? = null,
     val editingSession: Session? = null,
     val isSessionLoggerOpen: Boolean = false,
+    val isSettingsOpen: Boolean = false,
     val viewingSession: Session? = null,
     val csvImport: CsvImportUiState = CsvImportUiState(),
     val authBusy: Boolean = false,
@@ -300,6 +301,7 @@ class RangeVaultViewModel(
                 selectedSessionTypeFilter = null,
                 editingSession = null,
                 isSessionLoggerOpen = false,
+                isSettingsOpen = false,
                 viewingSession = null,
                 bannerMessage = if (startEmpty) {
                     "New-User Sandbox active (local only — everything is deleted when you tap Exit)."
@@ -367,6 +369,7 @@ class RangeVaultViewModel(
                     selectedSessionTypeFilter = null,
                     editingSession = null,
                     isSessionLoggerOpen = false,
+                    isSettingsOpen = false,
                     viewingSession = null,
                     bannerMessage = "Exited Sandbox — all temporary test data discarded."
                 )
@@ -741,15 +744,28 @@ class RangeVaultViewModel(
 
     // --- Navigation & Shell Actions ---
 
+    fun openSettings() {
+        _uiState.update { it.copy(isSettingsOpen = true) }
+    }
+
+    fun closeSettings() {
+        _uiState.update { it.copy(isSettingsOpen = false) }
+    }
+
     fun selectTab(tab: AppTab) {
-        _uiState.update { it.copy(activeTab = tab) }
+        if (tab == AppTab.DATA) {
+            _uiState.update { it.copy(isSettingsOpen = true) }
+        } else {
+            _uiState.update { it.copy(activeTab = tab, isSettingsOpen = false) }
+        }
     }
 
     fun openFirearmSessions(firearmId: String) {
         _uiState.update {
             it.copy(
                 selectedFirearmFilterId = firearmId,
-                activeTab = AppTab.LOG
+                activeTab = AppTab.LOG,
+                isSettingsOpen = false
             )
         }
     }
@@ -986,7 +1002,7 @@ class RangeVaultViewModel(
     }
 
     fun openDryFireTimer() {
-        _uiState.update { it.copy(isDryFireTimerOpen = true) }
+        _uiState.update { it.copy(isDryFireTimerOpen = true, isSettingsOpen = false) }
     }
 
     fun closeDryFireTimer(elapsedMinutes: Int = 0, firearm: Firearm? = null) {
@@ -1295,6 +1311,7 @@ class RangeVaultViewModel(
             it.copy(
                 editingSession = null,
                 isSessionLoggerOpen = true,
+                isSettingsOpen = false,
                 viewingSession = null,
                 photoPickerBusy = false,
                 photoStatusMessage = null,
@@ -1308,6 +1325,7 @@ class RangeVaultViewModel(
             it.copy(
                 editingSession = session,
                 isSessionLoggerOpen = true,
+                isSettingsOpen = false,
                 viewingSession = null,
                 photoPickerBusy = false,
                 photoStatusMessage = null,

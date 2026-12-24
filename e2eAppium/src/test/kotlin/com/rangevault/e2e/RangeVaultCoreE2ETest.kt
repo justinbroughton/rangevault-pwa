@@ -173,6 +173,13 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
 
         // Verify Privacy Policy & Support buttons are present
         dataSettingsPage.verifyPrivacyAndSupportButtonsVisible()
+
+        // Close full-screen Settings and verify we return to the main tabs
+        dataSettingsPage.close()
+        assertTrue(
+            shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 8),
+            "Expected bottom navigation bar after closing Settings & Data."
+        )
     }
 
     @Test
@@ -544,6 +551,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         // first so live Firestore is never polluted with 200 synthetic sessions.
         var seeded = dataSettingsPage.seed200MultiYearSessions()
         if (!seeded && config.authMode != com.rangevault.e2e.config.AuthMode.DEMO) {
+            dataSettingsPage.closeIfOpen()
             shellPage.signOut()
             authPage.tapTag(E2eTags.AUTH_DEMO_BTN)
             shellPage.waitTag(E2eTags.NAV_DASHBOARD, timeoutSec = 15)
@@ -554,6 +562,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
 
         try {
             // 1. Home -> See All opens Log tab; verify Phase B windowed sync (150 newest sessions + Load Full History button)
+            dataSettingsPage.closeIfOpen()
             shellPage.openDashboard()
             shellPage.tapSeeAllSessionsFromHome()
             val initialWindowCount = shellPage.readDashboardSessionsCount()
@@ -655,6 +664,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
                 runCatching {
                     shellPage.openDataSettings()
                     dataSettingsPage.exitSandboxIfActive()
+                    dataSettingsPage.closeIfOpen()
                 }
             }
         }
@@ -669,6 +679,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         // Ensure Preview Free Tier switch is available (Demo Mode / Developer)
         var toggledFree = dataSettingsPage.toggleSimulateFreeTier()
         if (!toggledFree && config.authMode != com.rangevault.e2e.config.AuthMode.DEMO) {
+            dataSettingsPage.closeIfOpen()
             shellPage.signOut()
             authPage.tapTag(E2eTags.AUTH_DEMO_BTN)
             shellPage.waitTag(E2eTags.NAV_DASHBOARD, timeoutSec = 15)
@@ -683,6 +694,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
                 dataSettingsPage.isCsvImportProLocked(),
                 "Expected CSV Bulk Import to show Pro unlock button in Free tier."
             )
+            dataSettingsPage.close()
 
             // 2. Analytics tab: displays Pro Lock preview card and opens Paywall on tap
             shellPage.openAnalytics()
@@ -721,6 +733,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             runCatching {
                 shellPage.openDataSettings()
                 dataSettingsPage.toggleSimulateFreeTier()
+                dataSettingsPage.closeIfOpen()
             }
         }
 

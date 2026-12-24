@@ -124,6 +124,15 @@ object RangeIcons {
         }
     }
 
+    val ArrowBack: ImageVector by lazy {
+        icon("ArrowBack") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(19f, 12f); lineTo(5f, 12f)
+                moveTo(11f, 6f); lineTo(5f, 12f); lineTo(11f, 18f)
+            }
+        }
+    }
+
     val Edit: ImageVector by lazy {
         icon("Edit") {
             path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {

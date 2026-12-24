@@ -76,6 +76,7 @@ import com.rangevault.model.ServiceType
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.AppTab
 import com.rangevault.state.RangeVaultViewModel
+import com.rangevault.ui.PlatformBackHandler
 import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.CoachArrowDirection
@@ -215,6 +216,54 @@ fun RangeVaultApp(
                 return@Surface
             }
 
+            if (state.isSettingsOpen) {
+                PlatformBackHandler(enabled = true) { viewModel.closeSettings() }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    DataImportExportScreen(
+                        state = state,
+                        onClose = viewModel::closeSettings,
+                        onDownloadTemplate = viewModel::downloadCsvTemplate,
+                        onPickCsvFile = viewModel::pickCsvFile,
+                        onLoadCsvText = viewModel::loadCsvContent,
+                        onUpdateColumnMapping = viewModel::updateCsvColumnMapping,
+                        onToggleCreateMissingFirearms = viewModel::toggleCreateMissingFirearms,
+                        onCommitImport = viewModel::commitCsvImport,
+                        onExportSessionsCsv = viewModel::exportAllSessionsCsv,
+                        onExportJsonBackup = viewModel::exportFullJsonBackup,
+                        onSelectLanguage = viewModel::setAppLanguage,
+                        onSelectHandedness = viewModel::setShooterHandedness,
+                        onToggleDarkMode = viewModel::toggleDarkMode,
+                        onDeleteAccount = viewModel::deleteAccount,
+                        onOpenUrl = viewModel::openExternalUrl,
+                        onOpenPaywall = viewModel::openPaywall,
+                        onRestorePurchases = viewModel::restoreProPurchases,
+                        onManageSubscriptions = viewModel::openManageSubscriptions,
+                        onToggleSimulateFreeTier = viewModel::setSimulateFreeTier,
+                        onLaunchEmptySandbox = { viewModel.enterDeveloperSandbox(startEmpty = true) },
+                        onLaunchSampleSandbox = { viewModel.enterDeveloperSandbox(startEmpty = false) },
+                        onSeedMultiYearSessions = { viewModel.seedMultiYearDemoSessions(200) },
+                        onResetSandbox = viewModel::resetDeveloperSandbox,
+                        onExitSandbox = viewModel::exitDeveloperSandbox,
+                        onResetOnboardingTips = viewModel::resetOnboardingTips
+                    )
+                    SwipeableSnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                    if (state.isPaywallOpen) {
+                        PaywallDialog(
+                            proState = state.proState,
+                            trigger = state.paywallTrigger,
+                            onDismiss = viewModel::closePaywall,
+                            onPurchase = viewModel::purchaseProPackage,
+                            onRestore = viewModel::restoreProPurchases,
+                            onOpenUrl = viewModel::openExternalUrl
+                        )
+                    }
+                }
+                return@Surface
+            }
+
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val isDesktop = maxWidth >= 840.dp
                 val showFirearmsTabCoach = state.hasLoadedInitialData &&
@@ -305,17 +354,13 @@ fun RangeVaultApp(
                                     }
 
                                     IconButton(
-                                        onClick = { viewModel.selectTab(AppTab.DATA) },
+                                        onClick = viewModel::openSettings,
                                         modifier = Modifier.testTag(TestTags.NAV_DATA)
                                     ) {
                                         Icon(
                                             imageVector = RangeIcons.Settings,
                                             contentDescription = tr("Settings & Data", "Ajustes y datos"),
-                                            tint = if (state.activeTab == AppTab.DATA) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            }
+                                            tint = MaterialTheme.colorScheme.onSurface
                                         )
                                     }
 
@@ -559,32 +604,7 @@ fun RangeVaultApp(
                                     onLogMaintenance = viewModel::logMaintenance
                                 )
 
-                                AppTab.DATA -> DataImportExportScreen(
-                                    state = state,
-                                    onDownloadTemplate = viewModel::downloadCsvTemplate,
-                                    onPickCsvFile = viewModel::pickCsvFile,
-                                    onLoadCsvText = viewModel::loadCsvContent,
-                                    onUpdateColumnMapping = viewModel::updateCsvColumnMapping,
-                                    onToggleCreateMissingFirearms = viewModel::toggleCreateMissingFirearms,
-                                    onCommitImport = viewModel::commitCsvImport,
-                                    onExportSessionsCsv = viewModel::exportAllSessionsCsv,
-                                    onExportJsonBackup = viewModel::exportFullJsonBackup,
-                                    onSelectLanguage = viewModel::setAppLanguage,
-                                    onSelectHandedness = viewModel::setShooterHandedness,
-                                    onToggleDarkMode = viewModel::toggleDarkMode,
-                                    onDeleteAccount = viewModel::deleteAccount,
-                                    onOpenUrl = viewModel::openExternalUrl,
-                                    onOpenPaywall = viewModel::openPaywall,
-                                    onRestorePurchases = viewModel::restoreProPurchases,
-                                    onManageSubscriptions = viewModel::openManageSubscriptions,
-                                    onToggleSimulateFreeTier = viewModel::setSimulateFreeTier,
-                                    onLaunchEmptySandbox = { viewModel.enterDeveloperSandbox(startEmpty = true) },
-                                    onLaunchSampleSandbox = { viewModel.enterDeveloperSandbox(startEmpty = false) },
-                                    onSeedMultiYearSessions = { viewModel.seedMultiYearDemoSessions(200) },
-                                    onResetSandbox = viewModel::resetDeveloperSandbox,
-                                    onExitSandbox = viewModel::exitDeveloperSandbox,
-                                    onResetOnboardingTips = viewModel::resetOnboardingTips
-                                )
+                                AppTab.DATA -> Unit
                             }
 
                             if (showFirearmsTabCoach) {

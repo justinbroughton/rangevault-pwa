@@ -62,4 +62,15 @@ class DataSettingsPage(
         typeIntoTag(E2eTags.DELETE_CONFIRM_INPUT, "DELETE")
         tapTag(E2eTags.DELETE_CONFIRM_BTN)
     }
+
+    fun close() {
+        tapTag(E2eTags.SETTINGS_CLOSE_BTN)
+        waitTag(E2eTags.NAV_DASHBOARD, timeoutSec = 8)
+    }
+
+    fun closeIfOpen() {
+        if (isTagVisible(E2eTags.SETTINGS_CLOSE_BTN, timeoutSec = 2)) {
+            close()
+        }
+    }
 }

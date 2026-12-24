@@ -29,6 +29,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -45,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.csv.CsvEngine
 import com.rangevault.csv.CsvTargetField
@@ -67,6 +69,7 @@ import com.rangevault.ui.theme.RangeColors
 @Composable
 fun DataImportExportScreen(
     state: RangeVaultUiState,
+    onClose: () -> Unit = {},
     onDownloadTemplate: () -> Unit,
     onPickCsvFile: () -> Unit,
     onLoadCsvText: (String?, String) -> Unit,
@@ -98,18 +101,69 @@ fun DataImportExportScreen(
     var deleteConfirmChecked by remember { mutableStateOf(false) }
     var deleteConfirmText by remember { mutableStateOf("") }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Text(
-                text = tr("Settings & Data", "Ajustes y datos"),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
+    Column(modifier = Modifier.fillMaxSize()) {
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier.testTag(TestTags.SETTINGS_CLOSE_BTN)
+                    ) {
+                        Icon(
+                            imageVector = RangeIcons.ArrowBack,
+                            contentDescription = tr("Back", "Volver")
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = tr("Settings & Data", "Ajustes y datos"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        state.user?.maskedEmail?.let { masked ->
+                            Text(
+                                text = masked,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                TextButton(onClick = onClose) {
+                    Text(
+                        text = tr("Done", "Listo"),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
 
         // RangeVault Pro Subscription Status Card
         item {
@@ -802,6 +856,7 @@ fun DataImportExportScreen(
                     }
                 }
             }
+        }
         }
     }
 
