@@ -1571,11 +1571,12 @@ class RangeVaultViewModel(
 
     // --- Firearm & Maintenance Actions ---
 
-    fun saveFirearm(firearm: Firearm) {
+    fun saveFirearm(firearm: Firearm, onSaved: (Firearm) -> Unit = {}) {
         val repo = repository ?: return
         scope.launch {
             repo.saveFirearm(firearm)
                 .onSuccess { saved ->
+                    onSaved(saved)
                     val isEs = _uiState.value.isSpanish
                     val suffix = if (saved.isDefault) tr(isEs, " (Default firearm)", " (Arma principal)") else ""
                     _uiState.update {

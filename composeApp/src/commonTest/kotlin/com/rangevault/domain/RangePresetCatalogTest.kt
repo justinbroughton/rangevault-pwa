@@ -7,8 +7,9 @@ import kotlin.test.assertTrue
 class RangePresetCatalogTest {
 
     @Test
-    fun holstersCatalogIncludesFourBrothers() {
+    fun holstersCatalogIncludesFourBrothersAndWeThePeople() {
         assertTrue(RangePresetCatalog.COMMON_HOLSTERS.contains("Four Brothers"))
+        assertTrue(RangePresetCatalog.COMMON_HOLSTERS.contains("We The People"))
     }
 
     @Test

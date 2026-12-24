@@ -14,11 +14,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.rangevault.i18n.tr
@@ -125,6 +128,14 @@ fun SelectOrCustomDropdownField(
     var customMode by remember {
         mutableStateOf(value.isNotBlank() && options.none { it.equals(value.trim(), ignoreCase = true) })
     }
+    var requestCustomFocus by remember { mutableStateOf(false) }
+    val customFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(customMode, requestCustomFocus) {
+        if (customMode && requestCustomFocus) {
+            runCatching { customFocusRequester.requestFocus() }
+            requestCustomFocus = false
+        }
+    }
     val displayText = if (!customMode && value.isNotBlank()) {
         options.firstOrNull { it.equals(value.trim(), ignoreCase = true) }?.let(optionLabel) ?: value
     } else {
@@ -177,6 +188,7 @@ fun SelectOrCustomDropdownField(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusRequester(customFocusRequester)
                     .then(if (fieldTestTag != null) Modifier.testTag(fieldTestTag) else Modifier)
             )
         }
@@ -214,6 +226,7 @@ fun SelectOrCustomDropdownField(
                 text = { Text(tr("Other / Custom...", "Otro / Personalizado...")) },
                 onClick = {
                     customMode = true
+                    requestCustomFocus = true
                     expanded = false
                 }
             )

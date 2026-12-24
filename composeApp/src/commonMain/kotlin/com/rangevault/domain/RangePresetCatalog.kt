@@ -94,6 +94,7 @@ object RangePresetCatalog {
 
     val COMMON_HOLSTERS: List<String> = listOf(
         "Four Brothers",
+        "We The People",
         "Tenicor",
         "Safariland",
         "Tier 1 Concealed",

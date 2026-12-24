@@ -110,6 +110,11 @@ class SessionLoggerPage(
         tapTag(E2eTags.sessionAddFirearmOption(firearmName), timeoutSec = 8)
     }
 
+    fun tapAddNewRentedFirearm() {
+        tapTag(E2eTags.SESSION_ADD_RENTED_FIREARM_BTN, timeoutSec = 8)
+        waitTag(E2eTags.FIREARM_NICKNAME_INPUT, timeoutSec = 8)
+    }
+
     fun openEntrySwitchMenu(firearmName: String) {
         val tag = E2eTags.sessionEntrySwitchBtn(firearmName)
         val el = scrollToTag(tag)

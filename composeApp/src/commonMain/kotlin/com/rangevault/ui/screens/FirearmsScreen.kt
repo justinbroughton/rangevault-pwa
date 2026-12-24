@@ -425,8 +425,9 @@ fun FirearmsScreen(
 }
 
 @Composable
-private fun FirearmEditorDialog(
+internal fun FirearmEditorDialog(
     initial: Firearm?,
+    defaultBorrowedOrRented: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (Firearm) -> Unit
 ) {
@@ -472,7 +473,7 @@ private fun FirearmEditorDialog(
     var caliber by remember { mutableStateOf(initial?.caliber ?: "9mm") }
     var caliberManuallyEdited by remember { mutableStateOf(initial != null) }
 
-    var isBorrowedOrRented by remember { mutableStateOf(initial?.isBorrowedOrRented ?: false) }
+    var isBorrowedOrRented by remember { mutableStateOf(initial?.isBorrowedOrRented ?: defaultBorrowedOrRented) }
     var baselineText by remember { mutableStateOf((initial?.baselineRounds ?: 0).toString()) }
     var intervalText by remember { mutableStateOf((initial?.cleaningIntervalRounds ?: 500).toString()) }
     var isActive by remember { mutableStateOf(initial?.isActive ?: true) }
@@ -797,7 +798,7 @@ private fun FirearmEditorDialog(
 
                     HorizontalDivider()
                     Text(tr("Attachments & Carry Setup", "Accesorios y porte"), style = MaterialTheme.typography.labelLarge)
-                    ComboDropdownField(
+                    SelectOrCustomDropdownField(
                         value = light,
                         onValueChange = { light = it },
                         label = tr("Weapon Light", "Linterna táctica"),
@@ -806,7 +807,7 @@ private fun FirearmEditorDialog(
                         clearLabel = tr("None", "Ninguna"),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    ComboDropdownField(
+                    SelectOrCustomDropdownField(
                         value = holster,
                         onValueChange = { holster = it },
                         label = tr("Holster", "Funda"),

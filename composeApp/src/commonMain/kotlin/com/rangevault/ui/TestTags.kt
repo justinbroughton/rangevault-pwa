@@ -134,6 +134,8 @@ object TestTags {
     const val SESSION_UNSAVED_KEEP_BTN = "rv_session_unsaved_keep_btn"
     const val SESSION_FIREARMS_HEADER = "rv_session_firearms_header"
     const val SESSION_ADD_FIREARM_BTN = "rv_session_add_firearm_btn"
+    const val SESSION_ADD_RENTED_FIREARM_BTN = "rv_session_add_rented_firearm_btn"
+    const val SESSION_ADD_OWNED_FIREARM_BTN = "rv_session_add_owned_firearm_btn"
 
     fun sessionAddFirearmOption(firearmName: String): String =
         "rv_session_add_firearm_opt_${firearmName.filter { it.isLetterOrDigit() }.take(32)}"

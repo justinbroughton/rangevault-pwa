@@ -868,9 +868,9 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         authPage.ensureSignedIn(config)
         shellPage.openFirearms()
 
-        val dupA = "000-DupA-$runTag"
-        val dupB = "000-DupB-$runTag"
-        val dupC = "000-DupC-$runTag"
+        val dupA = "0-0-DupA-$runTag"
+        val dupB = "0-0-DupB-$runTag"
+        val dupC = "0-0-DupC-$runTag"
 
         firearmsPage.addFirearm(nickname = dupA, caliber = "9mm", borrowedOrRented = false, setAsDefault = true)
         assertTrue(firearmsPage.hasFirearm(dupA), "Expected '$dupA' to appear on Firearms tab.")
@@ -952,6 +952,67 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
                 shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 2),
             "Expected returning to main app shell after closing Session Logger."
         )
+    }
+
+    @Test
+    @Order(16)
+    fun `16 session logger adds a new rented firearm inline and saves it to the vault`() {
+        authPage.ensureSignedIn(config)
+        val rentalName = "0-E2E Rental $runTag"
+        val rentalNote = "E2E Inline Rental $runTag"
+
+        shellPage.openDashboard()
+        shellPage.openNewSessionLogger()
+        sessionLoggerPage.waitOpen()
+        val beforeCount = sessionLoggerPage.readFirearmsUsedCount().coerceAtLeast(0)
+
+        // Open + Add Firearm -> + New Rented / Borrowed Firearm...
+        sessionLoggerPage.openAddFirearmMenu()
+        sessionLoggerPage.tapAddNewRentedFirearm()
+
+        // Fill inline FirearmEditorDialog (Rented/Borrowed switch is pre-checked)
+        firearmsPage.typeIntoTag(E2eTags.FIREARM_NICKNAME_INPUT, rentalName)
+        firearmsPage.hideKeyboardSafe()
+        firearmsPage.tapTag(E2eTags.FIREARM_SAVE_BTN)
+
+        // Verify the inline dialog closes and the new rental is attached to the active session
+        val closeDeadline = System.currentTimeMillis() + 8_000L
+        while (System.currentTimeMillis() < closeDeadline && firearmsPage.isTagVisible(E2eTags.FIREARM_SAVE_BTN, timeoutSec = 1)) {
+            Thread.sleep(200)
+        }
+        sessionLoggerPage.waitOpen()
+        assertEquals(
+            beforeCount + 1,
+            sessionLoggerPage.readFirearmsUsedCount(),
+            "Expected Firearms Used count to increment after adding inline rental '$rentalName'."
+        )
+        assertTrue(
+            runCatching { sessionLoggerPage.scrollToText(rentalName, timeoutSec = 8); true }.getOrDefault(false),
+            "Expected inline rental '$rentalName' card to appear inside Session Logger."
+        )
+
+        // Save the session and verify it appears on Dashboard
+        sessionLoggerPage.setNotes(rentalNote)
+        sessionLoggerPage.tapSave()
+        assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+        assertTrue(
+            runCatching { shellPage.scrollToText(rentalNote, timeoutSec = 10); true }.getOrDefault(false),
+            "Expected session note '$rentalNote' on Dashboard."
+        )
+
+        // Verify the rental was persisted to the Firearms vault with RENTED / BORROWED badge
+        shellPage.openFirearms()
+        assertTrue(firearmsPage.hasFirearm(rentalName), "Expected '$rentalName' to be saved on Firearms tab.")
+        assertTrue(
+            runCatching { firearmsPage.scrollToText("RENTED / BORROWED", timeoutSec = 8); true }.getOrDefault(false),
+            "Expected 'RENTED / BORROWED' badge for inline rental '$rentalName'."
+        )
+
+        // Clean up the test session from Dashboard
+        shellPage.openDashboard()
+        shellPage.openSessionDetailByNote(rentalNote)
+        shellPage.tapDetailDelete()
+        assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
     }
 
     private fun loadTestResource(name: String): java.io.File {

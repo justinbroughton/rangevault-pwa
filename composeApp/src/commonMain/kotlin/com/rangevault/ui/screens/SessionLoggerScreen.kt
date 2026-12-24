@@ -97,6 +97,11 @@ private data class DraftSessionSnapshot(
     val photos: List<SessionPhoto>
 )
 
+private data class InlineFirearmRequest(
+    val replaceEntryIndex: Int?,
+    val borrowedOrRented: Boolean
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SessionLoggerScreen(
@@ -112,6 +117,7 @@ fun SessionLoggerScreen(
     onCancelGooglePhotos: () -> Unit = {},
     onSetDefaultFirearm: (String) -> Unit = {},
     onSaveFirearm: (Firearm) -> Unit = {},
+    onCreateFirearm: (Firearm, (Firearm) -> Unit) -> Unit = { f, cb -> onSaveFirearm(f); cb(f) },
     onFinishActiveVisit: (String) -> Unit = {},
     onSelectHandedness: (ShooterHandedness) -> Unit = {},
     onLoadPhotoBlob: (photoId: String, onLoaded: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
@@ -201,6 +207,7 @@ fun SessionLoggerScreen(
     var photoDistanceDraft by remember { mutableStateOf("25") }
     var photoCaptionDraft by remember { mutableStateOf("") }
     var showAddPistolMenu by remember { mutableStateOf(false) }
+    var inlineFirearmRequest by remember { mutableStateOf<InlineFirearmRequest?>(null) }
     var analyzingPhotoIndex by remember { mutableStateOf<Int?>(null) }
     var analyzingAutoHint by remember { mutableStateOf(false) }
     var analyzingRaggedHint by remember { mutableStateOf(false) }
@@ -616,12 +623,20 @@ fun SessionLoggerScreen(
                                         firearmId = firearm.id,
                                         firearmNameSnapshot = firearm.name,
                                         roundsFired = if (sessionType == SessionType.DRY_FIRE) 0 else 100,
-                                        ammoGrain = 124,
+                                        ammoGrain = RangePresetCatalog.ammoGrainsForCaliber(firearm.caliber).firstOrNull() ?: 124,
                                         ammoType = "FMJ"
                                     )
                                 )
                             }
                             showAddPistolMenu = false
+                        },
+                        onAddNewRented = {
+                            showAddPistolMenu = false
+                            inlineFirearmRequest = InlineFirearmRequest(replaceEntryIndex = null, borrowedOrRented = true)
+                        },
+                        onAddNewOwned = {
+                            showAddPistolMenu = false
+                            inlineFirearmRequest = InlineFirearmRequest(replaceEntryIndex = null, borrowedOrRented = false)
                         }
                     )
                 }
@@ -647,7 +662,13 @@ fun SessionLoggerScreen(
                         }
                     },
                     onSetDefault = { onSetDefaultFirearm(entry.firearmId) },
-                    onRemove = { entries.removeAt(idx) }
+                    onRemove = { entries.removeAt(idx) },
+                    onCreateAndSwitchFirearm = { borrowedOrRented ->
+                        inlineFirearmRequest = InlineFirearmRequest(
+                            replaceEntryIndex = idx,
+                            borrowedOrRented = borrowedOrRented
+                        )
+                    }
                 )
             }
 
@@ -1098,6 +1119,37 @@ fun SessionLoggerScreen(
             onSaveFirearm = onSaveFirearm
         )
     }
+
+    inlineFirearmRequest?.let { req ->
+        FirearmEditorDialog(
+            initial = null,
+            defaultBorrowedOrRented = req.borrowedOrRented,
+            onDismiss = { inlineFirearmRequest = null },
+            onSave = { newFirearm ->
+                val replaceIdx = req.replaceEntryIndex
+                inlineFirearmRequest = null
+                onCreateFirearm(newFirearm) { saved ->
+                    if (replaceIdx != null && replaceIdx in entries.indices) {
+                        val current = entries[replaceIdx]
+                        entries[replaceIdx] = current.copy(
+                            firearmId = saved.id,
+                            firearmNameSnapshot = saved.name
+                        )
+                    } else if (entries.none { it.firearmId == saved.id }) {
+                        entries.add(
+                            FirearmEntry(
+                                firearmId = saved.id,
+                                firearmNameSnapshot = saved.name,
+                                roundsFired = if (sessionType == SessionType.DRY_FIRE) 0 else 100,
+                                ammoGrain = RangePresetCatalog.ammoGrainsForCaliber(saved.caliber).firstOrNull() ?: 124,
+                                ammoType = "FMJ"
+                            )
+                        )
+                    }
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -1107,12 +1159,13 @@ private fun BoxDropdownAddPistol(
     onDismiss: () -> Unit,
     firearms: List<Firearm>,
     hasAnyActiveFirearms: Boolean = firearms.isNotEmpty(),
-    onSelect: (Firearm) -> Unit
+    onSelect: (Firearm) -> Unit,
+    onAddNewRented: () -> Unit = {},
+    onAddNewOwned: () -> Unit = {}
 ) {
     androidx.compose.foundation.layout.Box {
         OutlinedButton(
             onClick = onExpand,
-            enabled = firearms.isNotEmpty(),
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier.testTag(TestTags.SESSION_ADD_FIREARM_BTN)
         ) {
@@ -1125,20 +1178,30 @@ private fun BoxDropdownAddPistol(
             onDismissRequest = onDismiss,
             modifier = Modifier.enableTestTagsAsResourceId()
         ) {
-            if (firearms.isEmpty()) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            if (hasAnyActiveFirearms) {
-                                tr("All active firearms added", "Todas las armas activas agregadas")
-                            } else {
-                                tr("No active firearms", "Sin armas activas")
-                            }
-                        )
-                    },
-                    onClick = onDismiss
-                )
-            } else {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        tr("+ New Rented / Borrowed Firearm...", "+ Nueva arma rentada / prestada..."),
+                        fontWeight = FontWeight.SemiBold,
+                        color = RangeColors.SkyInfo
+                    )
+                },
+                onClick = onAddNewRented,
+                modifier = Modifier.testTag(TestTags.SESSION_ADD_RENTED_FIREARM_BTN)
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        tr("+ New Owned Firearm...", "+ Nueva arma propia..."),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                },
+                onClick = onAddNewOwned,
+                modifier = Modifier.testTag(TestTags.SESSION_ADD_OWNED_FIREARM_BTN)
+            )
+            if (firearms.isNotEmpty()) {
+                HorizontalDivider()
                 val defaultSuffix = tr(" • Default", " • Principal")
                 firearms.forEach { gun ->
                     val defaultTag = if (gun.isDefault) defaultSuffix else ""
@@ -1148,6 +1211,18 @@ private fun BoxDropdownAddPistol(
                         modifier = Modifier.testTag(TestTags.sessionAddFirearmOption(gun.name))
                     )
                 }
+            } else if (hasAnyActiveFirearms) {
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            tr("All active firearms added", "Todas las armas activas agregadas"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    onClick = {},
+                    enabled = false
+                )
             }
         }
     }
@@ -1166,7 +1241,8 @@ private fun PistolEntryEditorCard(
     autocomplete: com.rangevault.domain.AutocompleteMemory,
     onChange: (FirearmEntry) -> Unit,
     onSetDefault: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onCreateAndSwitchFirearm: (borrowedOrRented: Boolean) -> Unit = {}
 ) {
     var drillsExpanded by remember { mutableStateOf(entry.drills.isNotEmpty()) }
     var switchMenuOpen by remember { mutableStateOf(false) }
@@ -1188,24 +1264,53 @@ private fun PistolEntryEditorCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     androidx.compose.foundation.layout.Box {
-                        if (switchCandidates.size > 1) {
-                            TextButton(
-                                onClick = { switchMenuOpen = true },
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                                modifier = Modifier.testTag(TestTags.sessionEntrySwitchBtn(entry.firearmNameSnapshot))
-                            ) {
-                                Text(
-                                    text = "${entry.firearmNameSnapshot} ▾",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = switchMenuOpen,
-                                onDismissRequest = { switchMenuOpen = false },
-                                modifier = Modifier.enableTestTagsAsResourceId()
-                            ) {
+                        TextButton(
+                            onClick = { switchMenuOpen = true },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                            modifier = Modifier.testTag(TestTags.sessionEntrySwitchBtn(entry.firearmNameSnapshot))
+                        ) {
+                            Text(
+                                text = "${entry.firearmNameSnapshot} ▾",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = switchMenuOpen,
+                            onDismissRequest = { switchMenuOpen = false },
+                            modifier = Modifier.enableTestTagsAsResourceId()
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        tr("+ New Rented / Borrowed Firearm...", "+ Nueva arma rentada / prestada..."),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = RangeColors.SkyInfo
+                                    )
+                                },
+                                onClick = {
+                                    switchMenuOpen = false
+                                    onCreateAndSwitchFirearm(true)
+                                },
+                                modifier = Modifier.testTag(TestTags.SESSION_ADD_RENTED_FIREARM_BTN)
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        tr("+ New Owned Firearm...", "+ Nueva arma propia..."),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                },
+                                onClick = {
+                                    switchMenuOpen = false
+                                    onCreateAndSwitchFirearm(false)
+                                },
+                                modifier = Modifier.testTag(TestTags.SESSION_ADD_OWNED_FIREARM_BTN)
+                            )
+                            if (switchCandidates.isNotEmpty()) {
+                                HorizontalDivider()
                                 val defaultSuffix = tr(" • Default", " • Principal")
                                 switchCandidates.forEach { gun ->
                                     val defaultTag = if (gun.isDefault) defaultSuffix else ""
@@ -1224,12 +1329,6 @@ private fun PistolEntryEditorCard(
                                     )
                                 }
                             }
-                        } else {
-                            Text(
-                                text = entry.firearmNameSnapshot,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
                         }
                     }
 

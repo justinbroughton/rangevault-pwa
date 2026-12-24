@@ -169,6 +169,7 @@ fun RangeVaultApp(
                         onCancelGooglePhotos = viewModel::cancelGooglePhotosPicker,
                         onSetDefaultFirearm = viewModel::setDefaultFirearm,
                         onSaveFirearm = viewModel::saveFirearm,
+                        onCreateFirearm = { firearm, onSaved -> viewModel.saveFirearm(firearm, onSaved) },
                         onFinishActiveVisit = viewModel::finishActiveVisit,
                         onSelectHandedness = viewModel::setShooterHandedness,
                         onLoadPhotoBlob = viewModel::loadPhotoBlob,
