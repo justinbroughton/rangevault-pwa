@@ -143,6 +143,8 @@ object E2eTags {
     const val DRY_FIRE_SKIP_REST_BTN = "rv_dry_fire_skip_rest_btn"
     const val DRY_FIRE_END_BTN = "rv_dry_fire_end_btn"
     const val DRY_FIRE_MIC_SWITCH = "rv_dry_fire_mic_switch"
+    const val DRY_FIRE_MODE_MIC_CLICK = "rv_dry_fire_mode_mic_click"
+    const val DRY_FIRE_MIC_TUNING_TOGGLE = "rv_dry_fire_mic_tuning_toggle"
     const val DRY_FIRE_FIREARM_SELECTOR = "rv_dry_fire_firearm_selector"
     const val DRY_FIRE_MODE_STANDARD = "rv_dry_fire_mode_standard"
     const val DRY_FIRE_MODE_QUIET = "rv_dry_fire_mode_quiet"

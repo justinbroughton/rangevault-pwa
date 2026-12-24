@@ -22,6 +22,17 @@ class DryFireTimerPage(
         scrollToTag(E2eTags.DRY_FIRE_MIC_SWITCH).click()
     }
 
+    fun selectMicClickMode() {
+        scrollToTag(E2eTags.DRY_FIRE_MODE_MIC_CLICK).click()
+    }
+
+    fun expandMicTuning() {
+        if (!isTagVisible(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 1)) {
+            scrollToTag(E2eTags.DRY_FIRE_MIC_TUNING_TOGGLE, timeoutSec = 8).click()
+            Thread.sleep(200)
+        }
+    }
+
     fun tapStart() {
         if (!isTagVisible(E2eTags.DRY_FIRE_START_BTN, timeoutSec = 1)) {
             scrollToTop()
@@ -195,7 +206,16 @@ class DryFireTimerPage(
 
     fun selectTopFirearm(firearmName: String) {
         tapTag(E2eTags.DRY_FIRE_FIREARM_SELECTOR, timeoutSec = 8)
-        tapTag(E2eTags.dryFireFirearmOption(firearmName), timeoutSec = 8)
+        val optTag = E2eTags.dryFireFirearmOption(firearmName)
+        var el = if (isTagVisible(optTag, timeoutSec = 2)) waitTag(optTag, timeoutSec = 4) else scrollToTag(optTag, timeoutSec = 10)
+        val screenH = runCatching { driver.manage().window().size.height }.getOrDefault(0)
+        val rect = runCatching { el.rect }.getOrNull()
+        if (screenH > 0 && rect != null && (rect.y + rect.height) > (screenH * 0.82)) {
+            runCatching { swipeVertical(startRatio = 0.65, endRatio = 0.35, durationMs = 280, xRatio = 0.35) }
+            Thread.sleep(200)
+            el = waitTag(optTag, timeoutSec = 6)
+        }
+        el.click()
         Thread.sleep(200)
     }
 

@@ -36,6 +36,8 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
             shellPage.openDryFireTimerFromDashboard()
             dryFireTimerPage.waitOpen()
         }
+        dryFireTimerPage.selectMicClickMode()
+        dryFireTimerPage.scrollToTop()
     }
 
     private fun startStringAcceptingSafetyOnce() {
@@ -212,6 +214,7 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
     @Order(5)
     fun `05 guided click report modal captures click, skips holster and safety, and shows Manufacturer and Model review`() {
         openTimerWithMicReplay()
+        dryFireTimerPage.expandMicTuning()
         dryFireTimerPage.scrollToTag(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 10)
         assertTrue(
             dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 5),

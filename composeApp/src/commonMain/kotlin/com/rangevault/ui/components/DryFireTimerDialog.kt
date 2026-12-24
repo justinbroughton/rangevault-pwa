@@ -58,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -89,6 +90,8 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.time.TimeSource
+
+private const val PREF_DRY_FIRE_MIC_ENABLED = "dry_fire_mic_enabled"
 
 private enum class DryFirePhase {
     IDLE,
@@ -144,7 +147,10 @@ fun DryFireTimerDialog(
     var parTimeText by remember { mutableStateOf("1.50") }
     var restSeconds by remember { mutableIntStateOf(4) }
 
-    var micEnabled by remember { mutableStateOf(true) }
+    var micEnabled by remember {
+        mutableStateOf(PlatformBridge.getLocalBoolPref(PREF_DRY_FIRE_MIC_ENABLED, true))
+    }
+    var micTuningExpanded by remember { mutableStateOf(false) }
     var micSensitivity by remember {
         val saved = PlatformBridge.getLocalStringPref(PREF_DRY_FIRE_SENSITIVITY, "0.65").toFloatOrNull() ?: 0.65f
         mutableFloatStateOf(saved.coerceIn(0f, 1f))
@@ -173,6 +179,19 @@ fun DryFireTimerDialog(
         mutableStateOf(DryFireDetectorMode.fromStorageKey(saved))
     }
     val effectiveDetectorMode = if (dryFireModelBetaEnabled) detectorMode else DryFireDetectorMode.CLASSIC_RULES
+
+    fun setMicMode(enabled: Boolean) {
+        micEnabled = enabled
+        PlatformBridge.setLocalBoolPref(PREF_DRY_FIRE_MIC_ENABLED, enabled)
+        if (!enabled) {
+            autoCalActive = false
+            autoCalLastClickMark = null
+            autoCalClicks.clear()
+            micTestActive = false
+            micTuningExpanded = false
+            PlatformBridge.stopDryFireMicListener()
+        }
+    }
     val latestEffectiveDetectorMode by rememberUpdatedState(effectiveDetectorMode)
 
     // Guided click report modal state (numbers only, zero audio)
@@ -1040,46 +1059,48 @@ fun DryFireTimerDialog(
                                         }
                                     }
                                 }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    FilterChip(
-                                        selected = selectedClickClass == FirearmClickClass.STANDARD,
-                                        onClick = {
-                                            selectedClickClass = FirearmClickClass.STANDARD
-                                            clickClassPrefKey?.let {
-                                                PlatformBridge.setLocalStringPref(it, FirearmClickClass.STANDARD.name)
-                                            }
-                                        },
-                                        enabled = editableTop,
-                                        label = { Text(tr("Standard", "Estándar")) },
-                                        modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_STANDARD)
-                                    )
-                                    FilterChip(
-                                        selected = selectedClickClass == FirearmClickClass.QUIET_STRIKER,
-                                        onClick = {
-                                            selectedClickClass = FirearmClickClass.QUIET_STRIKER
-                                            clickClassPrefKey?.let {
-                                                PlatformBridge.setLocalStringPref(it, FirearmClickClass.QUIET_STRIKER.name)
-                                            }
-                                        },
-                                        enabled = editableTop,
-                                        label = { Text(tr("Quiet Striker", "Aguja suave")) },
-                                        modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_QUIET)
-                                    )
-                                    Spacer(Modifier.weight(1f))
-                                    Text(
-                                        text = if (autoClickClass == FirearmClickClass.QUIET_STRIKER) {
-                                            tr("Auto: Quiet", "Auto: Suave")
-                                        } else {
-                                            tr("Auto: Std", "Auto: Est.")
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_AUTO_LABEL)
-                                    )
+                                if (micEnabled) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        FilterChip(
+                                            selected = selectedClickClass == FirearmClickClass.STANDARD,
+                                            onClick = {
+                                                selectedClickClass = FirearmClickClass.STANDARD
+                                                clickClassPrefKey?.let {
+                                                    PlatformBridge.setLocalStringPref(it, FirearmClickClass.STANDARD.name)
+                                                }
+                                            },
+                                            enabled = editableTop,
+                                            label = { Text(tr("Standard", "Estándar")) },
+                                            modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_STANDARD)
+                                        )
+                                        FilterChip(
+                                            selected = selectedClickClass == FirearmClickClass.QUIET_STRIKER,
+                                            onClick = {
+                                                selectedClickClass = FirearmClickClass.QUIET_STRIKER
+                                                clickClassPrefKey?.let {
+                                                    PlatformBridge.setLocalStringPref(it, FirearmClickClass.QUIET_STRIKER.name)
+                                                }
+                                            },
+                                            enabled = editableTop,
+                                            label = { Text(tr("Quiet Striker", "Aguja suave")) },
+                                            modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_QUIET)
+                                        )
+                                        Spacer(Modifier.weight(1f))
+                                        Text(
+                                            text = if (autoClickClass == FirearmClickClass.QUIET_STRIKER) {
+                                                tr("Auto: Quiet", "Auto: Suave")
+                                            } else {
+                                                tr("Auto: Std", "Auto: Est.")
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_AUTO_LABEL)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1455,168 +1476,123 @@ fun DryFireTimerDialog(
                         }
                     }
 
-                    // Microphone Trigger-Click Detection Card
+                    // Timer Mode Pill (Mic Click Stop | Par Beep Only) & Collapsible Mic Tuning Card
+                    val modeEditable = phase == DryFirePhase.IDLE || phase == DryFirePhase.DONE
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            // 2-button segmented mode pill
+                            Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                             ) {
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(RangeIcons.Mic, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                                    Column {
-                                        Text(
-                                            text = tr("Mic Trigger-Click Stop", "Detener con clic del gatillo"),
-                                            style = MaterialTheme.typography.labelLarge
-                                        )
-                                        Text(
-                                            text = tr("100% on-device • zero audio saved", "100% local • no graba ni sube audio"),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                Switch(
-                                    checked = micEnabled,
-                                    modifier = Modifier.testTag(TestTags.DRY_FIRE_MIC_SWITCH),
-                                    onCheckedChange = { enabled ->
-                                        micEnabled = enabled
-                                        if (!enabled) {
-                                            autoCalActive = false
-                                            autoCalLastClickMark = null
-                                            autoCalClicks.clear()
-                                            micTestActive = false
-                                            PlatformBridge.stopDryFireMicListener()
-                                        }
-                                    }
-                                )
-                            }
-
-                            if (micEnabled) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth().padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = if (effectiveDetectorMode == DryFireDetectorMode.MODEL_LIVE) {
-                                            val cutPct = (DryFireClickModel.thresholdForSensitivity(micSensitivity) * 100.0).roundToInt()
-                                            tr(
-                                                "Sensitivity: ${(micSensitivity * 100).roundToInt()}% (counts ≥ $cutPct% sure)",
-                                                "Sensibilidad: ${(micSensitivity * 100).roundToInt()}% (≥ $cutPct% seguro)"
-                                            )
+                                    val micSelected = micEnabled
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .testTag(TestTags.DRY_FIRE_MODE_MIC_CLICK)
+                                            .clickable(enabled = modeEditable) { setMicMode(true) },
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = if (micSelected) {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
                                         } else {
-                                            tr(
-                                                "Sensitivity: ${(micSensitivity * 100).roundToInt()}%",
-                                                "Sensibilidad: ${(micSensitivity * 100).roundToInt()}%"
-                                            )
+                                            Color.Transparent
                                         },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    if (phase == DryFirePhase.IDLE) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    if (autoCalActive) {
-                                                        autoCalActive = false
-                                                        autoCalLastClickMark = null
-                                                        micTestActive = false
-                                                        autoCalClicks.clear()
-                                                    } else {
-                                                        runAfterSafetyCheck {
-                                                            autoCalClicks.clear()
-                                                            autoCalLastClickMark = null
-                                                            autoCalCooldownToken = 0
-                                                            testClickCount = 0
-                                                            autoCalActive = true
-                                                            micTestActive = true
-                                                            lastDiagnosticAccepted = true
-                                                            lastDiagnosticText = tr(
-                                                                isEs,
-                                                                "Ready: pull trigger (0/3)",
-                                                                "Listo: acciona el gatillo (0/3)"
-                                                            )
-                                                        }
-                                                    }
-                                                },
-                                                shape = RoundedCornerShape(8.dp),
-                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                            ) {
-                                                Text(
-                                                    text = if (autoCalActive) {
-                                                        tr("Cancel (${autoCalClicks.size}/3)", "Cancelar (${autoCalClicks.size}/3)")
-                                                    } else {
-                                                        tr("Auto-Set (3)", "Auto (3)")
-                                                    },
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
-                                            OutlinedButton(
-                                                onClick = {
-                                                    if (micTestActive) {
-                                                        autoCalActive = false
-                                                        autoCalLastClickMark = null
-                                                        autoCalClicks.clear()
-                                                        micTestActive = false
-                                                    } else {
-                                                        runAfterSafetyCheck {
-                                                            autoCalActive = false
-                                                            autoCalLastClickMark = null
-                                                            autoCalClicks.clear()
-                                                            testClickCount = 0
-                                                            micTestActive = true
-                                                        }
-                                                    }
-                                                },
-                                                shape = RoundedCornerShape(8.dp),
-                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                            ) {
-                                                Text(
-                                                    text = if (micTestActive && !autoCalActive) {
-                                                        tr("Stop Test", "Detener prueba")
-                                                    } else {
-                                                        tr("Test Click", "Probar clic")
-                                                    },
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
+                                        border = if (micSelected) {
+                                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                                        } else {
+                                            null
+                                        }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = RangeIcons.Mic,
+                                                contentDescription = null,
+                                                tint = if (micSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = tr("Mic Click Stop", "Clic del mic"),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = if (micSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (micSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 2
+                                            )
+                                        }
+                                    }
+
+                                    val parOnlySelected = !micEnabled
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .testTag(TestTags.DRY_FIRE_MIC_SWITCH)
+                                            .clickable(enabled = modeEditable) { setMicMode(false) },
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = if (parOnlySelected) {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                        border = if (parOnlySelected) {
+                                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                                        } else {
+                                            null
+                                        }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = RangeIcons.Timer,
+                                                contentDescription = null,
+                                                tint = if (parOnlySelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = tr("Par Beep Only", "Solo tono Par"),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = if (parOnlySelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (parOnlySelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 2
+                                            )
                                         }
                                     }
                                 }
+                            }
+
+                            if (!micEnabled) {
                                 Text(
                                     text = tr(
-                                        "Start at 65% or tap Auto-Set (3 clicks). Missing clicks? Slide right. False triggers? Slide left.",
-                                        "Inicia en 65% o toca Auto (3 clics). ¿Faltan clics? Sube. ¿Falsos disparos? Baja."
+                                        "Classic Start → Par beep timer. Mic stays off.",
+                                        "Cronómetro clásico de tonos Inicio → Par. Micrófono apagado."
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Slider(
-                                    value = micSensitivity,
-                                    onValueChange = { v ->
-                                        micSensitivity = v
-                                        PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_SENSITIVITY, v.toString())
-                                    },
-                                    valueRange = 0f..1f
-                                )
-
-                                // Live Audio Level Meter
+                            } else {
+                                // Slim live audio level meter (always visible in Mic Click Stop mode)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1625,8 +1601,8 @@ fun DryFireTimerDialog(
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(10.dp)
-                                            .clip(RoundedCornerShape(5.dp))
+                                            .height(8.dp)
+                                            .clip(RoundedCornerShape(4.dp))
                                             .background(MaterialTheme.colorScheme.surfaceVariant)
                                     ) {
                                         val fillColor = when {
@@ -1666,89 +1642,244 @@ fun DryFireTimerDialog(
                                         color = if (lastShadowDisagrees) RangeColors.TacticalAmber else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                if (dryFireModelBetaEnabled && phase == DryFirePhase.IDLE) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState())
-                                            .testTag(TestTags.DRY_FIRE_DETECTOR_MODE_ROW),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+
+                                micError?.let { err ->
+                                    Surface(
+                                        color = RangeColors.TacticalAmber.copy(alpha = 0.14f),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
-                                            text = tr("Beta Detector:", "Detector beta:"),
+                                            text = err,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = RangeColors.TacticalAmber,
+                                            modifier = Modifier.padding(8.dp)
+                                        )
+                                    }
+                                }
+
+                                val showTuning = micTuningExpanded || autoCalActive || micTestActive
+                                // Collapsible Mic Tuning header
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .testTag(TestTags.DRY_FIRE_MIC_TUNING_TOGGLE)
+                                        .clickable { micTuningExpanded = !showTuning }
+                                        .padding(vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = tr(
+                                                "Mic Tuning (${(micSensitivity * 100).roundToInt()}%)",
+                                                "Ajustes de mic (${(micSensitivity * 100).roundToInt()}%)"
+                                            ),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = tr(
+                                                "100% on-device • zero audio saved",
+                                                "100% local • no graba ni sube audio"
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                        listOf(
-                                            DryFireDetectorMode.CLASSIC_RULES to tr("Classic", "Clásico"),
-                                            DryFireDetectorMode.SHADOW_COMPARE to tr("Shadow", "Sombra"),
-                                            DryFireDetectorMode.MODEL_LIVE to tr("Model", "Modelo")
-                                        ).forEach { (mode, label) ->
-                                            FilterChip(
-                                                selected = detectorMode == mode,
-                                                onClick = {
-                                                    detectorMode = mode
-                                                    PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_DETECTOR_MODE, mode.storageKey)
-                                                    if (mode != DryFireDetectorMode.SHADOW_COMPARE) {
-                                                        lastShadowText = null
-                                                        lastShadowDisagrees = false
-                                                    }
-                                                },
-                                                label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                                    }
+                                    Icon(
+                                        imageVector = if (showTuning) RangeIcons.ChevronUp else RangeIcons.ChevronDown,
+                                        contentDescription = tr("Toggle mic tuning", "Mostrar u ocultar ajustes"),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                if (showTuning) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = if (effectiveDetectorMode == DryFireDetectorMode.MODEL_LIVE) {
+                                                val cutPct = (DryFireClickModel.thresholdForSensitivity(micSensitivity) * 100.0).roundToInt()
+                                                tr(
+                                                    "Sensitivity: ${(micSensitivity * 100).roundToInt()}% (counts ≥ $cutPct% sure)",
+                                                    "Sensibilidad: ${(micSensitivity * 100).roundToInt()}% (≥ $cutPct% seguro)"
+                                                )
+                                            } else {
+                                                tr(
+                                                    "Sensitivity: ${(micSensitivity * 100).roundToInt()}%",
+                                                    "Sensibilidad: ${(micSensitivity * 100).roundToInt()}%"
+                                                )
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        if (phase == DryFirePhase.IDLE) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        if (autoCalActive) {
+                                                            autoCalActive = false
+                                                            autoCalLastClickMark = null
+                                                            micTestActive = false
+                                                            autoCalClicks.clear()
+                                                        } else {
+                                                            runAfterSafetyCheck {
+                                                                autoCalClicks.clear()
+                                                                autoCalLastClickMark = null
+                                                                autoCalCooldownToken = 0
+                                                                testClickCount = 0
+                                                                autoCalActive = true
+                                                                micTestActive = true
+                                                                lastDiagnosticAccepted = true
+                                                                lastDiagnosticText = tr(
+                                                                    isEs,
+                                                                    "Ready: pull trigger (0/3)",
+                                                                    "Listo: acciona el gatillo (0/3)"
+                                                                )
+                                                            }
+                                                        }
+                                                    },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (autoCalActive) {
+                                                            tr("Cancel (${autoCalClicks.size}/3)", "Cancelar (${autoCalClicks.size}/3)")
+                                                        } else {
+                                                            tr("Auto-Set (3)", "Auto (3)")
+                                                        },
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
+                                                }
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        if (micTestActive) {
+                                                            autoCalActive = false
+                                                            autoCalLastClickMark = null
+                                                            autoCalClicks.clear()
+                                                            micTestActive = false
+                                                        } else {
+                                                            runAfterSafetyCheck {
+                                                                autoCalActive = false
+                                                                autoCalLastClickMark = null
+                                                                autoCalClicks.clear()
+                                                                testClickCount = 0
+                                                                micTestActive = true
+                                                            }
+                                                        }
+                                                    },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (micTestActive && !autoCalActive) {
+                                                            tr("Stop Test", "Detener prueba")
+                                                        } else {
+                                                            tr("Test Click", "Probar clic")
+                                                        },
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = tr(
+                                            "Start at 65% or tap Auto-Set (3 clicks). Missing clicks? Slide right. False triggers? Slide left.",
+                                            "Inicia en 65% o toca Auto (3 clics). ¿Faltan clics? Sube. ¿Falsos disparos? Baja."
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Slider(
+                                        value = micSensitivity,
+                                        onValueChange = { v ->
+                                            micSensitivity = v
+                                            PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_SENSITIVITY, v.toString())
+                                        },
+                                        valueRange = 0f..1f
+                                    )
+                                    if (dryFireModelBetaEnabled && phase == DryFirePhase.IDLE) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState())
+                                                .testTag(TestTags.DRY_FIRE_DETECTOR_MODE_ROW),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = tr("Beta Detector:", "Detector beta:"),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            listOf(
+                                                DryFireDetectorMode.CLASSIC_RULES to tr("Classic", "Clásico"),
+                                                DryFireDetectorMode.SHADOW_COMPARE to tr("Shadow", "Sombra"),
+                                                DryFireDetectorMode.MODEL_LIVE to tr("Model", "Modelo")
+                                            ).forEach { (mode, label) ->
+                                                FilterChip(
+                                                    selected = detectorMode == mode,
+                                                    onClick = {
+                                                        detectorMode = mode
+                                                        PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_DETECTOR_MODE, mode.storageKey)
+                                                        if (mode != DryFireDetectorMode.SHADOW_COMPARE) {
+                                                            lastShadowText = null
+                                                            lastShadowDisagrees = false
+                                                        }
+                                                    },
+                                                    label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (phase == DryFirePhase.IDLE || phase == DryFirePhase.DONE) {
+                                        TextButton(
+                                            onClick = {
+                                                runAfterSafetyCheck {
+                                                    autoCalActive = false
+                                                    micTestActive = false
+                                                    guidedClicks.clear()
+                                                    guidedHolster.clear()
+                                                    guidedHolsterSkipped = false
+                                                    guidedSafety.clear()
+                                                    guidedSafetySkipped = false
+                                                    guidedLastClickMark = null
+                                                    guidedLastHolsterMark = null
+                                                    guidedLastSafetyMark = null
+                                                    guidedGetReadyCountdownSec = 0
+                                                    guidedResetCountdownSec = 0
+                                                    guidedCooldownToken = 0
+                                                    guidedStepPhase = GuidedStepPhase.READY
+                                                    guidedReportStep = GuidedReportStep.INTRO
+                                                    showClickReportDialog = true
+                                                }
+                                            },
+                                            modifier = Modifier.height(32.dp).testTag(TestTags.DRY_FIRE_REPORT_BTN),
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = tr(
+                                                    "Clicks not registering? Send report",
+                                                    "¿No detecta clics? Enviar reporte"
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
                                             )
                                         }
                                     }
-                                }
-                                if (phase == DryFirePhase.IDLE || phase == DryFirePhase.DONE) {
-                                    TextButton(
-                                        onClick = {
-                                            runAfterSafetyCheck {
-                                                autoCalActive = false
-                                                micTestActive = false
-                                                guidedClicks.clear()
-                                                guidedHolster.clear()
-                                                guidedHolsterSkipped = false
-                                                guidedSafety.clear()
-                                                guidedSafetySkipped = false
-                                                guidedLastClickMark = null
-                                                guidedLastHolsterMark = null
-                                                guidedLastSafetyMark = null
-                                                guidedGetReadyCountdownSec = 0
-                                                guidedResetCountdownSec = 0
-                                                guidedCooldownToken = 0
-                                                guidedStepPhase = GuidedStepPhase.READY
-                                                guidedReportStep = GuidedReportStep.INTRO
-                                                showClickReportDialog = true
-                                            }
-                                        },
-                                        modifier = Modifier.height(32.dp).testTag(TestTags.DRY_FIRE_REPORT_BTN),
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = tr(
-                                                "Clicks not registering? Send report",
-                                                "¿No detecta clics? Enviar reporte"
-                                            ),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-
-                            micError?.let { err ->
-                                Surface(
-                                    color = RangeColors.TacticalAmber.copy(alpha = 0.14f),
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = err,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = RangeColors.TacticalAmber,
-                                        modifier = Modifier.padding(8.dp)
-                                    )
                                 }
                             }
                         }

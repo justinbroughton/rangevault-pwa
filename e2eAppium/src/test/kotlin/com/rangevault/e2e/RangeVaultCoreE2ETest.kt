@@ -738,8 +738,8 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         authPage.ensureSignedIn(config)
         shellPage.openFirearms()
 
-        val vp9 = "000-HK VP9-$runTag"
-        val p365 = "000-Sig P365-$runTag"
+        val vp9 = "0-HK VP9-$runTag"
+        val p365 = "0-Sig P365-$runTag"
         firearmsPage.addFirearm(nickname = vp9, caliber = "9mm", borrowedOrRented = false)
         assertTrue(firearmsPage.hasFirearm(vp9), "Expected '$vp9' to appear on Firearms tab.")
         firearmsPage.addFirearm(nickname = p365, caliber = "9mm", borrowedOrRented = false)
@@ -748,6 +748,8 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         shellPage.openDashboard()
         shellPage.openDryFireTimerFromDashboard()
         dryFireTimerPage.waitOpen()
+        dryFireTimerPage.selectMicClickMode()
+        dryFireTimerPage.scrollToTop()
 
         assertTrue(
             dryFireTimerPage.isTopFirearmSelectorVisible(),
@@ -781,7 +783,49 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         // Manual override pill and Draw Lockout chip work cleanly
         dryFireTimerPage.selectModeStandard()
         dryFireTimerPage.selectLockoutChip(E2eTags.DRY_FIRE_LOCKOUT_CHIP_60)
+
+        // Verify collapsible Mic Tuning drawer starts collapsed and expands cleanly
+        assertTrue(
+            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 1),
+            "Expected Send Report button to be hidden while Mic Tuning drawer is collapsed."
+        )
+        dryFireTimerPage.expandMicTuning()
+        assertTrue(
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 4),
+            "Expected Send Report button to appear after expanding Mic Tuning drawer."
+        )
+
+        // Verify 2-mode pill switches to Par Beep Only, hides acoustic controls, and persists across reopen
+        dryFireTimerPage.toggleMicDetection()
+        assertTrue(
+            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MIC_TUNING_TOGGLE, timeoutSec = 2),
+            "Expected Mic Tuning toggle to be hidden in Par Beep Only mode."
+        )
         dryFireTimerPage.scrollToTop()
+        assertTrue(
+            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MODE_STANDARD, timeoutSec = 2),
+            "Expected Standard acoustic chip to be hidden in Par Beep Only mode."
+        )
+
+        dryFireTimerPage.close()
+        shellPage.openDryFireTimerFromDashboard()
+        dryFireTimerPage.waitOpen()
+        assertTrue(
+            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MIC_TUNING_TOGGLE, timeoutSec = 2),
+            "Expected Par Beep Only mode to persist across reopening Dry-Fire Par Timer."
+        )
+        assertTrue(
+            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MODE_STANDARD, timeoutSec = 2),
+            "Expected Standard acoustic chip to remain hidden when reopening in Par Beep Only mode."
+        )
+
+        // Switch back to Mic Click Stop so acoustic mode chips return and subsequent tests start cleanly
+        dryFireTimerPage.selectMicClickMode()
+        dryFireTimerPage.scrollToTop()
+        assertTrue(
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MODE_STANDARD, timeoutSec = 4),
+            "Expected Standard acoustic chip to reappear after switching back to Mic Click Stop."
+        )
 
         // Starting Dry-Fire Timer MUST enforce the Dry-Fire Safety Check dialog first
         dryFireTimerPage.scrollToTag(E2eTags.DRY_FIRE_START_BTN).click()
