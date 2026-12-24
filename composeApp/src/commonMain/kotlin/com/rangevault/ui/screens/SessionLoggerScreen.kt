@@ -645,11 +645,27 @@ fun SessionLoggerScreen(
             // Individual Pistol Entry Cards
             itemsIndexed(entries) { idx, entry ->
                 val matchedGun = state.firearms.firstOrNull { it.id == entry.firearmId }
+                val customGrainsForCaliber = remember(state.sessions, state.firearms, matchedGun?.caliber) {
+                    val targetCal = matchedGun?.caliber?.trim()
+                    if (targetCal.isNullOrEmpty()) {
+                        state.autocomplete.ammoGrains
+                    } else {
+                        val matchingGunIds = state.firearms
+                            .filter { it.caliber.trim().equals(targetCal, ignoreCase = true) }
+                            .mapTo(HashSet()) { it.id }
+                        state.sessions.flatMap { s ->
+                            s.firearmEntries
+                                .filter { it.firearmId in matchingGunIds }
+                                .mapNotNull { it.ammoGrain?.takeIf { g -> g > 0 } }
+                        }.distinct()
+                    }
+                }
                 val switchCandidates = SessionFirearmSelectionHelper.switchableForEntry(activeFirearms, entries, idx)
                 val otherUsedFirearmIds = entries.filterIndexed { i, _ -> i != idx }.mapTo(HashSet()) { it.firearmId }
                 PistolEntryEditorCard(
                     entry = entry,
                     firearmCaliber = matchedGun?.caliber,
+                    customGrainsForCaliber = customGrainsForCaliber,
                     isDryFire = sessionType == SessionType.DRY_FIRE,
                     canRemove = entries.size > 1,
                     isDefaultFirearm = matchedGun?.isDefault == true && matchedGun.isActive,
@@ -742,12 +758,18 @@ fun SessionLoggerScreen(
                             }
                         }
 
+                        val distanceOptions = remember(state.autocomplete.targetDistancesYds) {
+                            RangePresetCatalog.mergeNumericHistoryWithPresets(
+                                history = state.autocomplete.targetDistancesYds,
+                                presets = RangePresetCatalog.TARGET_DISTANCES_YDS
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ComboDropdownField(
                                 value = photoDistanceDraft,
                                 onValueChange = { photoDistanceDraft = it },
                                 label = tr("Yds", "Yds"),
-                                options = RangePresetCatalog.TARGET_DISTANCES_YDS.map { it.toString() },
+                                options = distanceOptions,
                                 digitsOnly = true,
                                 optionLabel = { "${it} yds" },
                                 modifier = Modifier.width(114.dp)
@@ -1049,6 +1071,7 @@ fun SessionLoggerScreen(
         TargetAnalyzerDialog(
             photo = photos[openIdx],
             firearms = state.firearms,
+            customDistancesYds = state.autocomplete.targetDistancesYds,
             autoCalibratedHint = analyzingAutoHint,
             raggedClusterHint = analyzingRaggedHint,
             readOnly = false,
@@ -1124,6 +1147,7 @@ fun SessionLoggerScreen(
         FirearmEditorDialog(
             initial = null,
             defaultBorrowedOrRented = req.borrowedOrRented,
+            existingFirearms = state.firearms,
             onDismiss = { inlineFirearmRequest = null },
             onSave = { newFirearm ->
                 val replaceIdx = req.replaceEntryIndex
@@ -1233,6 +1257,7 @@ private fun BoxDropdownAddPistol(
 private fun PistolEntryEditorCard(
     entry: FirearmEntry,
     firearmCaliber: String? = null,
+    customGrainsForCaliber: List<Int> = emptyList(),
     isDryFire: Boolean,
     canRemove: Boolean,
     isDefaultFirearm: Boolean,
@@ -1419,8 +1444,17 @@ private fun PistolEntryEditorCard(
                     }
                 }
 
-                val grainOptions = remember(firearmCaliber) {
-                    RangePresetCatalog.ammoGrainsForCaliber(firearmCaliber).map { it.toString() }
+                val grainOptions = remember(firearmCaliber, customGrainsForCaliber) {
+                    RangePresetCatalog.mergeNumericHistoryWithPresets(
+                        history = customGrainsForCaliber,
+                        presets = RangePresetCatalog.ammoGrainsForCaliber(firearmCaliber)
+                    )
+                }
+                val ammoTypeOptions = remember(autocomplete.ammoTypes) {
+                    RangePresetCatalog.mergeHistoryWithPresets(
+                        history = autocomplete.ammoTypes,
+                        presets = RangePresetCatalog.AMMO_TYPES
+                    )
                 }
                 val brandOptions = remember(autocomplete.ammoBrands) {
                     RangePresetCatalog.mergeHistoryWithPresets(
@@ -1444,7 +1478,7 @@ private fun PistolEntryEditorCard(
                         value = entry.ammoType.orEmpty(),
                         onValueChange = { onChange(entry.copy(ammoType = it)) },
                         label = tr("Type", "Tipo"),
-                        options = RangePresetCatalog.AMMO_TYPES,
+                        options = ammoTypeOptions,
                         allowClear = true,
                         clearLabel = tr("None", "Ninguno"),
                         modifier = Modifier.weight(1.15f)
@@ -1533,6 +1567,12 @@ private fun PistolEntryEditorCard(
                                 }
                             }
 
+                            val drillDistanceOptions = remember(autocomplete.targetDistancesYds) {
+                                RangePresetCatalog.mergeNumericHistoryWithPresets(
+                                    history = autocomplete.targetDistancesYds,
+                                    presets = RangePresetCatalog.TARGET_DISTANCES_YDS
+                                )
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 ComboDropdownField(
                                     value = drill.distanceYds?.toString().orEmpty(),
@@ -1542,7 +1582,7 @@ private fun PistolEntryEditorCard(
                                         onChange(entry.copy(drills = updated))
                                     },
                                     label = tr("Yds", "Yds"),
-                                    options = RangePresetCatalog.TARGET_DISTANCES_YDS.map { it.toString() },
+                                    options = drillDistanceOptions,
                                     digitsOnly = true,
                                     optionLabel = { "${it} yds" },
                                     modifier = Modifier.weight(1.15f)

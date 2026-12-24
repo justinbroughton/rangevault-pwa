@@ -46,7 +46,10 @@ data class AutocompleteMemory(
     val ammoBrands: List<String>,
     val drillNames: List<String>,
     val ammoPresets: List<AmmoPreset>,
-    val mostRecentLocation: String?
+    val mostRecentLocation: String?,
+    val ammoTypes: List<String> = emptyList(),
+    val ammoGrains: List<Int> = emptyList(),
+    val targetDistancesYds: List<Int> = emptyList()
 )
 
 /**
@@ -262,6 +265,9 @@ object RoundCountCalculator {
         val locations = LinkedHashSet<String>()
         val instructors = LinkedHashSet<String>()
         val ammoBrands = LinkedHashSet<String>()
+        val ammoTypes = LinkedHashSet<String>()
+        val ammoGrains = LinkedHashSet<Int>()
+        val targetDistancesYds = LinkedHashSet<Int>()
         val drillNames = LinkedHashSet<String>()
         val ammoPresets = LinkedHashSet<AmmoPreset>()
 
@@ -279,12 +285,18 @@ object RoundCountCalculator {
             s.instructorOrOrg?.trim()?.takeIf { it.isNotEmpty() }?.let { instructors.add(it) }
             for (e in s.firearmEntries) {
                 e.ammoBrand?.trim()?.takeIf { it.isNotEmpty() }?.let { ammoBrands.add(it) }
+                e.ammoType?.trim()?.takeIf { it.isNotEmpty() }?.let { ammoTypes.add(it) }
+                e.ammoGrain?.takeIf { it > 0 }?.let { ammoGrains.add(it) }
                 if (e.ammoGrain != null || !e.ammoType.isNullOrBlank()) {
                     ammoPresets.add(AmmoPreset(brand = e.ammoBrand?.trim(), grain = e.ammoGrain, type = e.ammoType?.trim()))
                 }
                 for (d in e.drills) {
                     d.name.trim().takeIf { it.isNotEmpty() }?.let { drillNames.add(it) }
+                    d.distanceYds?.takeIf { it > 0 }?.let { targetDistancesYds.add(it) }
                 }
+            }
+            for (p in s.photos) {
+                (p.analysis?.distanceYds ?: p.distanceYds)?.takeIf { it > 0 }?.let { targetDistancesYds.add(it) }
             }
         }
         defaultPresets.forEach { ammoPresets.add(it) }
@@ -295,7 +307,10 @@ object RoundCountCalculator {
             ammoBrands = ammoBrands.toList(),
             drillNames = drillNames.toList(),
             ammoPresets = ammoPresets.take(8),
-            mostRecentLocation = locations.firstOrNull()
+            mostRecentLocation = locations.firstOrNull(),
+            ammoTypes = ammoTypes.toList(),
+            ammoGrains = ammoGrains.toList(),
+            targetDistancesYds = targetDistancesYds.toList()
         )
     }
 

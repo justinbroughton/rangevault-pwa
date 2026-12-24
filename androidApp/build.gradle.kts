@@ -40,8 +40,8 @@ android {
         applicationId = "com.rangevault.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 76
-        versionName = "2.12.40"
+        versionCode = 77
+        versionName = "2.12.41"
         resValue("string", "revenuecat_api_key", revenueCatAndroidKey)
     }
 

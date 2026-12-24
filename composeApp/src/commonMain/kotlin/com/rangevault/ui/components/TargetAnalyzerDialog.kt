@@ -131,6 +131,7 @@ private data class CornerScopeState(
 fun TargetAnalyzerDialog(
     photo: SessionPhoto,
     firearms: List<Firearm>,
+    customDistancesYds: List<Int> = emptyList(),
     autoCalibratedHint: Boolean = false,
     raggedClusterHint: Boolean = false,
     readOnly: Boolean = false,
@@ -867,12 +868,18 @@ fun TargetAnalyzerDialog(
                                 Text(tr("Target Parameters", "Parámetros del blanco"), style = MaterialTheme.typography.titleSmall)
 
                                 // Quick distance chips + input
+                                val distanceOptions = remember(customDistancesYds) {
+                                    RangePresetCatalog.mergeNumericHistoryWithPresets(
+                                        history = customDistancesYds,
+                                        presets = RangePresetCatalog.TARGET_DISTANCES_YDS
+                                    )
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     ComboDropdownField(
                                         value = distanceText,
                                         onValueChange = { distanceText = it },
                                         label = tr("Distance (yds)", "Distancia (yds)"),
-                                        options = RangePresetCatalog.TARGET_DISTANCES_YDS.map { it.toString() },
+                                        options = distanceOptions,
                                         digitsOnly = true,
                                         optionLabel = { "${it} yds" },
                                         fieldTestTag = TestTags.TARGET_DISTANCE_INPUT,

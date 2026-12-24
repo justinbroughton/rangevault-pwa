@@ -55,6 +55,7 @@ import com.rangevault.domain.DryFireReportPayload
 import com.rangevault.domain.DryFireTimerEngine
 import com.rangevault.domain.FirearmCatalog
 import com.rangevault.domain.FirearmClickClass
+import com.rangevault.domain.RangePresetCatalog
 import com.rangevault.i18n.LocalIsSpanish
 import com.rangevault.i18n.tr
 import com.rangevault.platform.PlatformBridge
@@ -837,19 +838,31 @@ fun DryFireClickReportDialog(
                                 )
                             }
                         }
+                        val mfgOptions = remember(initialManufacturer) {
+                            RangePresetCatalog.mergeHistoryWithPresets(
+                                history = listOf(initialManufacturer),
+                                presets = FirearmCatalog.manufacturerNames
+                            )
+                        }
+                        val modelOptions = remember(initialModel, manufacturerDraft) {
+                            RangePresetCatalog.mergeHistoryWithPresets(
+                                history = listOf(initialModel),
+                                presets = FirearmCatalog.modelsForManufacturer(manufacturerDraft).map { it.model }
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ComboDropdownField(
                                 value = manufacturerDraft,
                                 onValueChange = { manufacturerDraft = it.take(100) },
                                 label = tr("Manufacturer", "Marca"),
-                                options = FirearmCatalog.manufacturerNames,
+                                options = mfgOptions,
                                 modifier = Modifier.weight(1f)
                             )
                             ComboDropdownField(
                                 value = modelDraft,
                                 onValueChange = { modelDraft = it.take(100) },
                                 label = tr("Model", "Modelo"),
-                                options = FirearmCatalog.modelsForManufacturer(manufacturerDraft).map { it.model },
+                                options = modelOptions,
                                 modifier = Modifier.weight(1f)
                             )
                         }

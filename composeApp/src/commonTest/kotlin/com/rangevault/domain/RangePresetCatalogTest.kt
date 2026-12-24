@@ -1,5 +1,11 @@
 package com.rangevault.domain
 
+import com.rangevault.model.DrillEntry
+import com.rangevault.model.FirearmEntry
+import com.rangevault.model.Session
+import com.rangevault.model.SessionPhoto
+import com.rangevault.model.SessionType
+import com.rangevault.model.TargetAnalysis
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -37,5 +43,47 @@ class RangePresetCatalogTest {
             listOf("My Custom Brand", "federal", "Blazer Brass", "Speer Lawman"),
             merged
         )
+    }
+
+    @Test
+    fun mergeNumericHistoryWithPresetsFiltersDeduplicatesAndSortsNumerically() {
+        val merged = RangePresetCatalog.mergeNumericHistoryWithPresets(
+            history = listOf(12, 0, -5, 100, 15, 12),
+            presets = listOf(10, 15, 25, 0)
+        )
+        assertEquals(listOf("10", "12", "15", "25", "100"), merged)
+    }
+
+    @Test
+    fun buildAutocompleteMemoryExtractsCustomAmmoTypesGrainsAndTargetDistances() {
+        val sessions = listOf(
+            Session(
+                id = "s1",
+                sessionDate = "2026-12-20",
+                sessionType = SessionType.LIVE_FIRE,
+                firearmEntries = listOf(
+                    FirearmEntry(
+                        firearmId = "g1",
+                        firearmNameSnapshot = "Glock 19",
+                        roundsFired = 100,
+                        ammoGrain = 135,
+                        ammoType = " +P JHP ",
+                        drills = listOf(
+                            DrillEntry(name = "Bill Drill", distanceYds = 12),
+                            DrillEntry(name = "Zero Check", distanceYds = 0)
+                        )
+                    )
+                ),
+                photos = listOf(
+                    SessionPhoto(photoId = "p1", distanceYds = 18),
+                    SessionPhoto(photoId = "p2", distanceYds = 15, analysis = TargetAnalysis(distanceYds = 22))
+                )
+            )
+        )
+
+        val memory = RoundCountCalculator.buildAutocompleteMemory(sessions)
+        assertEquals(listOf("+P JHP"), memory.ammoTypes)
+        assertEquals(listOf(135), memory.ammoGrains)
+        assertEquals(listOf(12, 18, 22), memory.targetDistancesYds)
     }
 }

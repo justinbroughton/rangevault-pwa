@@ -912,6 +912,7 @@ private fun RangeEditorDialog(
                             label = tr("Radius (ft)", "Radio (ft)"),
                             options = RangePresetCatalog.GEOFENCE_RADII_FT.map { it.toString() },
                             digitsOnly = true,
+                            allowCustom = false,
                             optionLabel = { "$it ft" },
                             modifier = Modifier.width(142.dp)
                         )

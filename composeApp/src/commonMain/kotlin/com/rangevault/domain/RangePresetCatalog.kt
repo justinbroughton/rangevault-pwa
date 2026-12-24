@@ -144,4 +144,14 @@ object RangePresetCatalog {
         }
         return result
     }
+
+    /**
+     * Merges user-recorded positive integer values with curated presets,
+     * removing non-positive entries, deduplicating, and sorting numerically ascending.
+     */
+    fun mergeNumericHistoryWithPresets(history: List<Int>, presets: List<Int>): List<String> =
+        (history.filter { it > 0 } + presets.filter { it > 0 })
+            .distinct()
+            .sorted()
+            .map { it.toString() }
 }

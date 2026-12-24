@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rangevault.domain.CleaningHealthStatus
 import com.rangevault.domain.FirearmCatalog
+import com.rangevault.domain.FirearmModelOption
 import com.rangevault.domain.RangePresetCatalog
 import com.rangevault.domain.RoundCountCalculator
 import com.rangevault.i18n.LocalIsSpanish
@@ -383,6 +384,7 @@ fun FirearmsScreen(
     if (showAddDialog) {
         FirearmEditorDialog(
             initial = null,
+            existingFirearms = state.firearms,
             onDismiss = { showAddDialog = false },
             onSave = {
                 onSaveFirearm(it)
@@ -394,6 +396,7 @@ fun FirearmsScreen(
     editingFirearm?.let { gun ->
         FirearmEditorDialog(
             initial = gun,
+            existingFirearms = state.firearms,
             onDismiss = { editingFirearm = null },
             onSave = {
                 onSaveFirearm(it)
@@ -429,11 +432,52 @@ fun FirearmsScreen(
 internal fun FirearmEditorDialog(
     initial: Firearm?,
     defaultBorrowedOrRented: Boolean = false,
+    existingFirearms: List<Firearm> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (Firearm) -> Unit
 ) {
-    val initialMfgMatch = remember(initial) { FirearmCatalog.findManufacturerMatch(initial?.manufacturer) }
-    val initialIsCustomMfg = remember(initial) {
+    val manufacturerOptions = remember(existingFirearms) {
+        RangePresetCatalog.mergeHistoryWithPresets(
+            history = existingFirearms.mapNotNull { it.manufacturer },
+            presets = FirearmCatalog.manufacturerNames
+        )
+    }
+    val caliberOptions = remember(existingFirearms) {
+        RangePresetCatalog.mergeHistoryWithPresets(
+            history = existingFirearms.map { it.caliber },
+            presets = RangePresetCatalog.COMMON_CALIBERS
+        )
+    }
+    val cleaningIntervalOptions = remember(existingFirearms) {
+        RangePresetCatalog.mergeNumericHistoryWithPresets(
+            history = existingFirearms.filter { !it.isBorrowedOrRented }.map { it.cleaningIntervalRounds },
+            presets = RangePresetCatalog.CLEANING_INTERVALS_RDS
+        )
+    }
+    val weaponLightOptions = remember(existingFirearms) {
+        RangePresetCatalog.mergeHistoryWithPresets(
+            history = existingFirearms.map { it.attachmentsConfig.light },
+            presets = RangePresetCatalog.COMMON_WEAPON_LIGHTS
+        )
+    }
+    val holsterOptions = remember(existingFirearms) {
+        RangePresetCatalog.mergeHistoryWithPresets(
+            history = existingFirearms.map { it.attachmentsConfig.holster },
+            presets = RangePresetCatalog.COMMON_HOLSTERS
+        )
+    }
+    val carryPositionOptions = remember(existingFirearms) {
+        RangePresetCatalog.mergeHistoryWithPresets(
+            history = existingFirearms.map { it.attachmentsConfig.carryPosition },
+            presets = RangePresetCatalog.CARRY_POSITIONS
+        )
+    }
+
+    val initialMfgMatch = remember(initial, manufacturerOptions) {
+        FirearmCatalog.findManufacturerMatch(initial?.manufacturer)
+            ?: manufacturerOptions.firstOrNull { it.equals(initial?.manufacturer?.trim(), ignoreCase = true) }
+    }
+    val initialIsCustomMfg = remember(initial, initialMfgMatch) {
         initial != null && !initial.manufacturer.isNullOrBlank() && initialMfgMatch == null
     }
     var selectedMfgChoice by remember {
@@ -449,8 +493,16 @@ internal fun FirearmEditorDialog(
         mutableStateOf(if (initialIsCustomMfg) initial?.manufacturer.orEmpty() else "")
     }
 
-    val initialModelMatch = remember(initial, initialMfgMatch) {
-        if (initialMfgMatch != null) FirearmCatalog.findModelMatch(initialMfgMatch, initial?.model) else null
+    val initialModelMatch = remember(initial, initialMfgMatch, existingFirearms) {
+        if (initialMfgMatch != null) {
+            FirearmCatalog.findModelMatch(initialMfgMatch, initial?.model)
+                ?: initial?.model?.trim()?.takeIf { it.isNotEmpty() }?.let { targetModel ->
+                    existingFirearms.firstOrNull {
+                        it.manufacturer?.trim().equals(initialMfgMatch, ignoreCase = true) &&
+                            it.model?.trim().equals(targetModel, ignoreCase = true)
+                    }?.let { FirearmModelOption(it.model!!.trim(), it.caliber) }
+                }
+        } else null
     }
     val initialIsCustomModel = remember(initial, initialMfgMatch, initialModelMatch) {
         initial != null && !initial.model.isNullOrBlank() && initialModelMatch == null
@@ -490,9 +542,20 @@ internal fun FirearmEditorDialog(
 
     val isCustomMfg = selectedMfgChoice == FirearmCatalog.OTHER_OPTION
     val resolvedManufacturer = if (isCustomMfg) customManufacturer.trim() else selectedMfgChoice.trim()
-    val availableModels = remember(selectedMfgChoice) {
-        if (isCustomMfg || selectedMfgChoice.isBlank()) emptyList()
-        else FirearmCatalog.modelsForManufacturer(selectedMfgChoice)
+    val availableModels = remember(selectedMfgChoice, existingFirearms) {
+        if (isCustomMfg || selectedMfgChoice.isBlank()) {
+            emptyList()
+        } else {
+            val catalogModels = FirearmCatalog.modelsForManufacturer(selectedMfgChoice)
+            val seen = catalogModels.mapTo(mutableSetOf()) { it.model.trim().lowercase() }
+            val customModels = existingFirearms
+                .filter { it.manufacturer?.trim().equals(selectedMfgChoice, ignoreCase = true) }
+                .mapNotNull { gun ->
+                    val m = gun.model?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                    if (seen.add(m.lowercase())) FirearmModelOption(m, gun.caliber) else null
+                }
+            customModels + catalogModels
+        }
     }
     val isCustomModel = isCustomMfg || selectedModelChoice == FirearmCatalog.OTHER_OPTION || (selectedMfgChoice.isNotBlank() && availableModels.isEmpty())
     val resolvedModel = if (isCustomModel) customModel.trim() else selectedModelChoice.trim()
@@ -576,7 +639,7 @@ internal fun FirearmEditorDialog(
                             }
                         )
                         HorizontalDivider()
-                        FirearmCatalog.manufacturerNames.forEach { mfg ->
+                        manufacturerOptions.forEach { mfg ->
                             DropdownMenuItem(
                                 text = { Text(mfg) },
                                 onClick = {
@@ -711,7 +774,7 @@ internal fun FirearmEditorDialog(
                             caliberManuallyEdited = true
                         },
                         label = tr("Caliber", "Calibre"),
-                        options = RangePresetCatalog.COMMON_CALIBERS,
+                        options = caliberOptions,
                         fieldTestTag = TestTags.FIREARM_CALIBER_INPUT,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
@@ -723,7 +786,7 @@ internal fun FirearmEditorDialog(
                             value = intervalText,
                             onValueChange = { intervalText = it },
                             label = tr("Clean Interval", "Intervalo limpieza"),
-                            options = RangePresetCatalog.CLEANING_INTERVALS_RDS.map { it.toString() },
+                            options = cleaningIntervalOptions,
                             digitsOnly = true,
                             optionLabel = { "$it $intervalUnit" },
                             modifier = Modifier.weight(1f)
@@ -803,7 +866,7 @@ internal fun FirearmEditorDialog(
                         value = light,
                         onValueChange = { light = it },
                         label = tr("Weapon Light", "Linterna táctica"),
-                        options = RangePresetCatalog.COMMON_WEAPON_LIGHTS,
+                        options = weaponLightOptions,
                         allowClear = true,
                         clearLabel = tr("None", "Ninguna"),
                         modifier = Modifier.fillMaxWidth()
@@ -812,7 +875,7 @@ internal fun FirearmEditorDialog(
                         value = holster,
                         onValueChange = { holster = it },
                         label = tr("Holster", "Funda"),
-                        options = RangePresetCatalog.COMMON_HOLSTERS,
+                        options = holsterOptions,
                         allowClear = true,
                         clearLabel = tr("None", "Ninguna"),
                         modifier = Modifier.fillMaxWidth()
@@ -821,7 +884,7 @@ internal fun FirearmEditorDialog(
                         value = carryPosition,
                         onValueChange = { carryPosition = it },
                         label = tr("Carry Position", "Posición de porte"),
-                        options = RangePresetCatalog.CARRY_POSITIONS,
+                        options = carryPositionOptions,
                         allowClear = true,
                         clearLabel = tr("None / Range Only", "Ninguna / Solo campo"),
                         modifier = Modifier.fillMaxWidth()

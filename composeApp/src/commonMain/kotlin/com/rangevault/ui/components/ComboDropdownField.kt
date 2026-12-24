@@ -124,13 +124,14 @@ fun SelectOrCustomDropdownField(
     allowClear: Boolean = false,
     clearLabel: String = tr("None / Range Only", "Ninguna / Solo campo"),
     digitsOnly: Boolean = false,
+    allowCustom: Boolean = true,
     optionLabel: (String) -> String = { it },
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
     var expanded by remember { mutableStateOf(false) }
     var customMode by remember {
-        mutableStateOf(value.isNotBlank() && options.none { it.equals(value.trim(), ignoreCase = true) })
+        mutableStateOf(allowCustom && value.isNotBlank() && options.none { it.equals(value.trim(), ignoreCase = true) })
     }
     var requestCustomFocus by remember { mutableStateOf(false) }
     val customFocusRequester = remember { FocusRequester() }
@@ -230,15 +231,17 @@ fun SelectOrCustomDropdownField(
                     }
                 )
             }
-            DropdownMenuItem(
-                text = { Text(tr("Other / Custom...", "Otro / Personalizado...")) },
-                onClick = {
-                    customMode = true
-                    requestCustomFocus = true
-                    expanded = false
-                },
-                modifier = if (fieldTestTag != null) Modifier.testTag("${fieldTestTag}_other") else Modifier
-            )
+            if (allowCustom) {
+                DropdownMenuItem(
+                    text = { Text(tr("Other / Custom...", "Otro / Personalizado...")) },
+                    onClick = {
+                        customMode = true
+                        requestCustomFocus = true
+                        expanded = false
+                    },
+                    modifier = if (fieldTestTag != null) Modifier.testTag("${fieldTestTag}_other") else Modifier
+                )
+            }
         }
     }
 }
