@@ -1059,49 +1059,6 @@ fun DryFireTimerDialog(
                                         }
                                     }
                                 }
-                                if (micEnabled) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        FilterChip(
-                                            selected = selectedClickClass == FirearmClickClass.STANDARD,
-                                            onClick = {
-                                                selectedClickClass = FirearmClickClass.STANDARD
-                                                clickClassPrefKey?.let {
-                                                    PlatformBridge.setLocalStringPref(it, FirearmClickClass.STANDARD.name)
-                                                }
-                                            },
-                                            enabled = editableTop,
-                                            label = { Text(tr("Standard", "Estándar")) },
-                                            modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_STANDARD)
-                                        )
-                                        FilterChip(
-                                            selected = selectedClickClass == FirearmClickClass.QUIET_STRIKER,
-                                            onClick = {
-                                                selectedClickClass = FirearmClickClass.QUIET_STRIKER
-                                                clickClassPrefKey?.let {
-                                                    PlatformBridge.setLocalStringPref(it, FirearmClickClass.QUIET_STRIKER.name)
-                                                }
-                                            },
-                                            enabled = editableTop,
-                                            label = { Text(tr("Quiet Striker", "Aguja suave")) },
-                                            modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_QUIET)
-                                        )
-                                        Spacer(Modifier.weight(1f))
-                                        Text(
-                                            text = if (autoClickClass == FirearmClickClass.QUIET_STRIKER) {
-                                                tr("Auto: Quiet", "Auto: Suave")
-                                            } else {
-                                                tr("Auto: Std", "Auto: Est.")
-                                            },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_AUTO_LABEL)
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -1659,6 +1616,11 @@ fun DryFireTimerDialog(
                                 }
 
                                 val showTuning = micTuningExpanded || autoCalActive || micTestActive
+                                val profileLabel = if (selectedClickClass == FirearmClickClass.QUIET_STRIKER) {
+                                    tr("Quiet Striker", "Aguja suave")
+                                } else {
+                                    tr("Standard", "Estándar")
+                                }
                                 // Collapsible Mic Tuning header
                                 Row(
                                     modifier = Modifier
@@ -1673,8 +1635,8 @@ fun DryFireTimerDialog(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = tr(
-                                                "Mic Tuning (${(micSensitivity * 100).roundToInt()}%)",
-                                                "Ajustes de mic (${(micSensitivity * 100).roundToInt()}%)"
+                                                "Mic Tuning • ${(micSensitivity * 100).roundToInt()}% • $profileLabel",
+                                                "Ajustes de mic • ${(micSensitivity * 100).roundToInt()}% • $profileLabel"
                                             ),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.SemiBold
@@ -1698,6 +1660,61 @@ fun DryFireTimerDialog(
 
                                 if (showTuning) {
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                                    // Trigger Click Profile (moved out of top card with plain-English label)
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = tr("Trigger Click Profile", "Perfil de clic"),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = if (autoClickClass == FirearmClickClass.QUIET_STRIKER) {
+                                                    tr("Auto-detected: Quiet", "Auto: Suave")
+                                                } else {
+                                                    tr("Auto-detected: Standard", "Auto: Estándar")
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_AUTO_LABEL)
+                                            )
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            FilterChip(
+                                                selected = selectedClickClass == FirearmClickClass.STANDARD,
+                                                onClick = {
+                                                    selectedClickClass = FirearmClickClass.STANDARD
+                                                    clickClassPrefKey?.let {
+                                                        PlatformBridge.setLocalStringPref(it, FirearmClickClass.STANDARD.name)
+                                                    }
+                                                },
+                                                enabled = modeEditable,
+                                                label = { Text(tr("Standard", "Estándar")) },
+                                                modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_STANDARD)
+                                            )
+                                            FilterChip(
+                                                selected = selectedClickClass == FirearmClickClass.QUIET_STRIKER,
+                                                onClick = {
+                                                    selectedClickClass = FirearmClickClass.QUIET_STRIKER
+                                                    clickClassPrefKey?.let {
+                                                        PlatformBridge.setLocalStringPref(it, FirearmClickClass.QUIET_STRIKER.name)
+                                                    }
+                                                },
+                                                enabled = modeEditable,
+                                                label = { Text(tr("Quiet Striker", "Aguja suave")) },
+                                                modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_QUIET)
+                                            )
+                                        }
+                                    }
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,

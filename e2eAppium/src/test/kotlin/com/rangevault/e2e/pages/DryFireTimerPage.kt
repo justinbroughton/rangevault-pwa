@@ -27,7 +27,9 @@ class DryFireTimerPage(
     }
 
     fun expandMicTuning() {
-        if (!isTagVisible(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 1)) {
+        if (!isTagVisible(E2eTags.DRY_FIRE_MODE_STANDARD, timeoutSec = 1) &&
+            !isTagVisible(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 1)
+        ) {
             scrollToTag(E2eTags.DRY_FIRE_MIC_TUNING_TOGGLE, timeoutSec = 8).click()
             Thread.sleep(200)
         }
@@ -239,8 +241,10 @@ class DryFireTimerPage(
         }.getOrDefault("")
     }
 
-    fun readAutoModeLabel(): String =
-        readElementLabel(waitTag(E2eTags.DRY_FIRE_MODE_AUTO_LABEL, timeoutSec = 6))
+    fun readAutoModeLabel(): String {
+        expandMicTuning()
+        return readElementLabel(scrollToTag(E2eTags.DRY_FIRE_MODE_AUTO_LABEL, timeoutSec = 6))
+    }
 
     fun readDiagnosticText(timeoutSec: Long = 5): String =
         readElementLabel(waitTag(E2eTags.DRY_FIRE_DIAGNOSTIC_TEXT, timeoutSec = timeoutSec))
@@ -329,12 +333,14 @@ class DryFireTimerPage(
     }
 
     fun selectModeStandard() {
-        tapTag(E2eTags.DRY_FIRE_MODE_STANDARD, timeoutSec = 6)
+        expandMicTuning()
+        scrollToTag(E2eTags.DRY_FIRE_MODE_STANDARD, timeoutSec = 6).click()
         Thread.sleep(150)
     }
 
     fun selectModeQuiet() {
-        tapTag(E2eTags.DRY_FIRE_MODE_QUIET, timeoutSec = 6)
+        expandMicTuning()
+        scrollToTag(E2eTags.DRY_FIRE_MODE_QUIET, timeoutSec = 6).click()
         Thread.sleep(150)
     }
 

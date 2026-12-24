@@ -755,24 +755,42 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             dryFireTimerPage.isTopFirearmSelectorVisible(),
             "Expected active Firearm selector at the top of Dry-Fire Par Timer."
         )
+        // Verify collapsible Mic Tuning drawer starts collapsed and expands cleanly
+        assertTrue(
+            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MODE_STANDARD, timeoutSec = 1),
+            "Expected Standard profile chip to be hidden while Mic Tuning drawer is collapsed."
+        )
+        assertTrue(
+            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 1),
+            "Expected Send Report button to be hidden while Mic Tuning drawer is collapsed."
+        )
+        dryFireTimerPage.expandMicTuning()
         assertTrue(
             dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MODE_STANDARD, timeoutSec = 5),
-            "Expected Standard mode pill in Dry-Fire Par Timer."
+            "Expected Standard profile chip inside expanded Mic Tuning drawer."
         )
         assertTrue(
             dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MODE_QUIET, timeoutSec = 5),
-            "Expected Quiet Striker mode pill in Dry-Fire Par Timer."
+            "Expected Quiet Striker profile chip inside expanded Mic Tuning drawer."
+        )
+        assertTrue(
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 4),
+            "Expected Send Report button to appear after expanding Mic Tuning drawer."
         )
 
         // HK VP9 must auto-categorize as Standard
+        dryFireTimerPage.scrollToTop()
         dryFireTimerPage.selectTopFirearm(vp9)
         val vp9Label = dryFireTimerPage.readAutoModeLabel()
         assertTrue(
-            vp9Label.contains("Std", ignoreCase = true) || vp9Label.contains("Est", ignoreCase = true),
+            vp9Label.contains("Standard", ignoreCase = true) ||
+                vp9Label.contains("Std", ignoreCase = true) ||
+                vp9Label.contains("Est", ignoreCase = true),
             "Expected HK VP9 auto-label to indicate Standard, got '$vp9Label'."
         )
 
         // Sig Sauer P365 must auto-categorize as Quiet Striker
+        dryFireTimerPage.scrollToTop()
         dryFireTimerPage.selectTopFirearm(p365)
         val p365Label = dryFireTimerPage.readAutoModeLabel()
         assertTrue(
@@ -784,27 +802,11 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         dryFireTimerPage.selectModeStandard()
         dryFireTimerPage.selectLockoutChip(E2eTags.DRY_FIRE_LOCKOUT_CHIP_60)
 
-        // Verify collapsible Mic Tuning drawer starts collapsed and expands cleanly
-        assertTrue(
-            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 1),
-            "Expected Send Report button to be hidden while Mic Tuning drawer is collapsed."
-        )
-        dryFireTimerPage.expandMicTuning()
-        assertTrue(
-            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 4),
-            "Expected Send Report button to appear after expanding Mic Tuning drawer."
-        )
-
         // Verify 2-mode pill switches to Par Beep Only, hides acoustic controls, and persists across reopen
         dryFireTimerPage.toggleMicDetection()
         assertTrue(
             !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MIC_TUNING_TOGGLE, timeoutSec = 2),
             "Expected Mic Tuning toggle to be hidden in Par Beep Only mode."
-        )
-        dryFireTimerPage.scrollToTop()
-        assertTrue(
-            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MODE_STANDARD, timeoutSec = 2),
-            "Expected Standard acoustic chip to be hidden in Par Beep Only mode."
         )
 
         dryFireTimerPage.close()
@@ -814,18 +816,14 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MIC_TUNING_TOGGLE, timeoutSec = 2),
             "Expected Par Beep Only mode to persist across reopening Dry-Fire Par Timer."
         )
-        assertTrue(
-            !dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MODE_STANDARD, timeoutSec = 2),
-            "Expected Standard acoustic chip to remain hidden when reopening in Par Beep Only mode."
-        )
 
-        // Switch back to Mic Click Stop so acoustic mode chips return and subsequent tests start cleanly
+        // Switch back to Mic Click Stop so Mic Tuning returns and subsequent tests start cleanly
         dryFireTimerPage.selectMicClickMode()
-        dryFireTimerPage.scrollToTop()
         assertTrue(
-            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MODE_STANDARD, timeoutSec = 4),
-            "Expected Standard acoustic chip to reappear after switching back to Mic Click Stop."
+            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_MIC_TUNING_TOGGLE, timeoutSec = 4),
+            "Expected Mic Tuning toggle to reappear after switching back to Mic Click Stop."
         )
+        dryFireTimerPage.scrollToTop()
 
         // Starting Dry-Fire Timer MUST enforce the Dry-Fire Safety Check dialog first
         dryFireTimerPage.scrollToTag(E2eTags.DRY_FIRE_START_BTN).click()
