@@ -9,10 +9,12 @@ class AppShellPage(
 ) : BasePage(driver, platform) {
 
     fun openDashboard() = tapTag(E2eTags.NAV_DASHBOARD)
+    fun openLog() = tapTag(E2eTags.NAV_LOG)
     fun openAnalytics() = tapTag(E2eTags.NAV_ANALYTICS)
     fun openRanges() = tapTag(E2eTags.NAV_RANGES)
     fun openFirearms() = tapTag(E2eTags.NAV_FIREARMS)
     fun openDataSettings() = tapTag(E2eTags.NAV_DATA)
+    fun tapSeeAllSessionsFromHome() = scrollToTag(E2eTags.DASH_SEE_ALL_SESSIONS_BTN, timeoutSec = 10).click()
 
     fun openNewSessionLogger() = tapTag(E2eTags.FAB_LOG_SESSION)
     fun openDryFireTimerFromDashboard() {

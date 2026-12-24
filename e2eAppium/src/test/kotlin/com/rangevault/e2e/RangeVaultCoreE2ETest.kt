@@ -180,8 +180,8 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
     fun `07 live fire session updates firearm round count, maintenance resets cleaning, and session edits and deletes`() {
         authPage.ensureSignedIn(config)
 
-        // Add a fresh owned firearm prefixed with "A0 " (sorts to top of Firearms tab) & mark it default
-        val liveGun = "A0 E2E LiveGun $runTag"
+        // Add a fresh owned firearm prefixed with "0-" (sorts to top of Firearms tab) & mark it default
+        val liveGun = "0-E2E LiveGun $runTag"
         shellPage.openFirearms()
         firearmsPage.addFirearm(
             nickname = liveGun,
@@ -553,8 +553,9 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         assertTrue(seeded, "Expected 'Seed 200 Multi-Year Sessions' button to be available in Demo/Developer mode.")
 
         try {
-            // 1. Dashboard: verify Phase B windowed sync (150 newest sessions + Load Full History button)
+            // 1. Home -> See All opens Log tab; verify Phase B windowed sync (150 newest sessions + Load Full History button)
             shellPage.openDashboard()
+            shellPage.tapSeeAllSessionsFromHome()
             val initialWindowCount = shellPage.readDashboardSessionsCount()
             assertTrue(
                 initialWindowCount == 150,

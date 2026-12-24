@@ -55,19 +55,21 @@ inline fun tr(en: String, es: String): String = if (LocalIsSpanish.current) es e
 fun tr(isSpanish: Boolean, en: String, es: String): String = if (isSpanish) es else en
 
 fun AppTab.localizedTitle(isEs: Boolean): String = when (this) {
-    AppTab.DASHBOARD -> tr(isEs, "Dashboard", "Inicio")
+    AppTab.DASHBOARD -> tr(isEs, "Home", "Inicio")
+    AppTab.LOG -> tr(isEs, "Log", "Registro")
     AppTab.ANALYTICS -> tr(isEs, "Analytics", "Gráficas")
     AppTab.RANGES -> tr(isEs, "Ranges", "Campos")
     AppTab.FIREARMS -> tr(isEs, "Firearms", "Armas")
-    AppTab.DATA -> tr(isEs, "Import / Export", "Datos")
+    AppTab.DATA -> tr(isEs, "Settings & Data", "Ajustes y datos")
 }
 
 fun AppTab.localizedShortTitle(isEs: Boolean): String = when (this) {
-    AppTab.DASHBOARD -> tr(isEs, "Dashboard", "Inicio")
+    AppTab.DASHBOARD -> tr(isEs, "Home", "Inicio")
+    AppTab.LOG -> tr(isEs, "Log", "Registro")
     AppTab.ANALYTICS -> tr(isEs, "Analytics", "Gráficas")
     AppTab.RANGES -> tr(isEs, "Ranges", "Campos")
     AppTab.FIREARMS -> tr(isEs, "Firearms", "Armas")
-    AppTab.DATA -> tr(isEs, "Data", "Datos")
+    AppTab.DATA -> tr(isEs, "Settings", "Ajustes")
 }
 
 fun SessionType.localizedLabel(isEs: Boolean): String = when (this) {

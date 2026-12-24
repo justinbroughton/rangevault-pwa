@@ -344,4 +344,77 @@ object RangeIcons {
             }
         }
     }
+
+    val SessionLog: ImageVector by lazy {
+        icon("SessionLog") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(5f, 4f); lineTo(19f, 4f)
+                arcTo(1f, 1f, 0f, false, true, 20f, 5f)
+                lineTo(20f, 19f)
+                arcTo(1f, 1f, 0f, false, true, 19f, 20f)
+                lineTo(5f, 20f)
+                arcTo(1f, 1f, 0f, false, true, 4f, 19f)
+                lineTo(4f, 5f)
+                arcTo(1f, 1f, 0f, false, true, 5f, 4f)
+                close()
+                moveTo(8f, 9f); lineTo(16f, 9f)
+                moveTo(8f, 13f); lineTo(16f, 13f)
+                moveTo(8f, 17f); lineTo(12.5f, 17f)
+            }
+        }
+    }
+
+    val Settings: ImageVector by lazy {
+        icon("Settings") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 8.8f)
+                arcTo(3.2f, 3.2f, 0f, true, true, 11.99f, 8.8f)
+                close()
+                moveTo(19.4f, 15f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 19.73f, 16.82f)
+                lineTo(19.79f, 16.88f)
+                arcTo(2f, 2f, 0f, true, true, 16.96f, 19.71f)
+                lineTo(16.9f, 19.65f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 15.08f, 19.32f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 14.08f, 20.83f)
+                lineTo(14.08f, 21f)
+                arcTo(2f, 2f, 0f, true, true, 10.08f, 21f)
+                lineTo(10.08f, 20.91f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 9f, 19.4f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 7.18f, 19.73f)
+                lineTo(7.12f, 19.79f)
+                arcTo(2f, 2f, 0f, true, true, 4.29f, 16.96f)
+                lineTo(4.35f, 16.9f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 4.68f, 15.08f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 3.17f, 14.08f)
+                lineTo(3f, 14.08f)
+                arcTo(2f, 2f, 0f, true, true, 3f, 10.08f)
+                lineTo(3.09f, 10.08f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 4.6f, 9f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 4.27f, 7.18f)
+                lineTo(4.21f, 7.12f)
+                arcTo(2f, 2f, 0f, true, true, 7.04f, 4.29f)
+                lineTo(7.1f, 4.35f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 8.92f, 4.68f)
+                lineTo(9f, 4.68f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 10f, 3.17f)
+                lineTo(10f, 3f)
+                arcTo(2f, 2f, 0f, true, true, 14f, 3f)
+                lineTo(14f, 3.09f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 15f, 4.6f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 16.82f, 4.27f)
+                lineTo(16.88f, 4.21f)
+                arcTo(2f, 2f, 0f, true, true, 19.71f, 7.04f)
+                lineTo(19.65f, 7.1f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 19.32f, 8.92f)
+                lineTo(19.32f, 9f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 20.83f, 10f)
+                lineTo(21f, 10f)
+                arcTo(2f, 2f, 0f, true, true, 21f, 14f)
+                lineTo(20.91f, 14f)
+                arcTo(1.65f, 1.65f, 0f, false, false, 19.4f, 15f)
+                close()
+            }
+        }
+    }
 }

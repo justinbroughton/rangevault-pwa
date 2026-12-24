@@ -77,6 +77,7 @@ fun DataImportExportScreen(
     onExportJsonBackup: () -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit = {},
     onSelectHandedness: (ShooterHandedness) -> Unit = {},
+    onToggleDarkMode: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     onOpenUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
     onOpenPaywall: (PaywallTrigger) -> Unit = {},
@@ -102,6 +103,14 @@ fun DataImportExportScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        item {
+            Text(
+                text = tr("Settings & Data", "Ajustes y datos"),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
         // RangeVault Pro Subscription Status Card
         item {
             val pro = state.proState
@@ -174,6 +183,54 @@ fun DataImportExportScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // Appearance (Dark / Light Mode) Card
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = if (state.isDarkMode) RangeIcons.Moon else RangeIcons.Sun,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column {
+                            Text(
+                                text = tr("Dark Mode", "Modo oscuro"),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = if (state.isDarkMode) {
+                                    tr("OLED dark theme active", "Tema oscuro OLED activo")
+                                } else {
+                                    tr("Light theme active", "Tema claro activo")
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = state.isDarkMode,
+                        onCheckedChange = { onToggleDarkMode() },
+                        modifier = Modifier.testTag(TestTags.TOP_THEME_BTN)
+                    )
                 }
             }
         }

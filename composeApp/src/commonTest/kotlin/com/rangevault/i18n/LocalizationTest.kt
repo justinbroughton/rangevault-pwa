@@ -30,10 +30,11 @@ class LocalizationTest {
     @Test
     fun spanishLabelsCoverCoreTabsEnumsAndSyncStatus() {
         assertEquals("Inicio", AppTab.DASHBOARD.localizedShortTitle(true))
+        assertEquals("Registro", AppTab.LOG.localizedShortTitle(true))
         assertEquals("Gráficas", AppTab.ANALYTICS.localizedShortTitle(true))
         assertEquals("Campos", AppTab.RANGES.localizedShortTitle(true))
         assertEquals("Armas", AppTab.FIREARMS.localizedShortTitle(true))
-        assertEquals("Datos", AppTab.DATA.localizedShortTitle(true))
+        assertEquals("Ajustes", AppTab.DATA.localizedShortTitle(true))
 
         assertEquals("Fuego real", SessionType.LIVE_FIRE.localizedLabel(true))
         assertEquals("Tiro en seco", SessionType.DRY_FIRE.localizedLabel(true))

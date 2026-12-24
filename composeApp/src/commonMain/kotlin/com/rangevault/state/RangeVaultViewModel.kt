@@ -50,12 +50,17 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-enum class AppTab(val title: String, val shortTitle: String = title) {
-    DASHBOARD("Dashboard"),
-    ANALYTICS("Analytics"),
-    RANGES("Ranges"),
-    FIREARMS("Firearms"),
-    DATA("Import / Export", "Data")
+enum class AppTab(
+    val title: String,
+    val shortTitle: String = title,
+    val showInBottomNav: Boolean = true
+) {
+    DASHBOARD("Home", "Home"),
+    LOG("Log", "Log"),
+    ANALYTICS("Analytics", "Analytics"),
+    RANGES("Ranges", "Ranges"),
+    FIREARMS("Firearms", "Firearms"),
+    DATA("Settings & Data", "Settings", showInBottomNav = false)
 }
 
 enum class SandboxLocationMode(val label: String) {
@@ -738,6 +743,15 @@ class RangeVaultViewModel(
 
     fun selectTab(tab: AppTab) {
         _uiState.update { it.copy(activeTab = tab) }
+    }
+
+    fun openFirearmSessions(firearmId: String) {
+        _uiState.update {
+            it.copy(
+                selectedFirearmFilterId = firearmId,
+                activeTab = AppTab.LOG
+            )
+        }
     }
 
     fun loadFullSessionHistory() {

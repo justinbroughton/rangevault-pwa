@@ -90,7 +90,9 @@ import com.rangevault.ui.screens.DataImportExportScreen
 import com.rangevault.ui.screens.FirearmsScreen
 import com.rangevault.ui.screens.PendingRangeVisitsScreen
 import com.rangevault.ui.screens.RangesScreen
+import com.rangevault.ui.screens.SessionDetailDialog
 import com.rangevault.ui.screens.SessionLoggerScreen
+import com.rangevault.ui.screens.SessionsLogScreen
 import com.rangevault.ui.theme.RangeColors
 import com.rangevault.ui.theme.RangeVaultTheme
 
@@ -303,12 +305,17 @@ fun RangeVaultApp(
                                     }
 
                                     IconButton(
-                                        onClick = viewModel::toggleDarkMode,
-                                        modifier = Modifier.testTag(TestTags.TOP_THEME_BTN)
+                                        onClick = { viewModel.selectTab(AppTab.DATA) },
+                                        modifier = Modifier.testTag(TestTags.NAV_DATA)
                                     ) {
                                         Icon(
-                                            imageVector = if (state.isDarkMode) RangeIcons.Sun else RangeIcons.Moon,
-                                            contentDescription = tr("Toggle theme", "Cambiar tema")
+                                            imageVector = RangeIcons.Settings,
+                                            contentDescription = tr("Settings & Data", "Ajustes y datos"),
+                                            tint = if (state.activeTab == AppTab.DATA) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
                                         )
                                     }
 
@@ -441,7 +448,7 @@ fun RangeVaultApp(
                     bottomBar = {
                         if (!isDesktop) {
                             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                                AppTab.entries.forEach { tab ->
+                                AppTab.entries.filter { it.showInBottomNav }.forEach { tab ->
                                     NavigationBarItem(
                                         selected = state.activeTab == tab,
                                         onClick = { viewModel.selectTab(tab) },
@@ -468,7 +475,7 @@ fun RangeVaultApp(
                     ) {
                         if (isDesktop) {
                             NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
-                                AppTab.entries.forEach { tab ->
+                                AppTab.entries.filter { it.showInBottomNav }.forEach { tab ->
                                     NavigationRailItem(
                                         selected = state.activeTab == tab,
                                         onClick = { viewModel.selectTab(tab) },
@@ -484,12 +491,15 @@ fun RangeVaultApp(
                             when (state.activeTab) {
                                 AppTab.DASHBOARD -> DashboardScreen(
                                     state = state,
-                                    onSelectFirearmFilter = viewModel::setFirearmFilter,
-                                    onSelectSessionTypeFilter = viewModel::setSessionTypeFilter,
+                                    onSelectFirearmFilter = { id ->
+                                        if (id != null) {
+                                            viewModel.openFirearmSessions(id)
+                                        } else {
+                                            viewModel.setFirearmFilter(null)
+                                        }
+                                    },
                                     onSessionClick = viewModel::openSessionDetail,
                                     onEditSession = viewModel::openEditSessionLogger,
-                                    onDeleteSession = viewModel::deleteSession,
-                                    onCloseSessionDetail = viewModel::closeSessionDetail,
                                     onFinishActiveVisit = viewModel::finishActiveVisit,
                                     onQuickLogCleaning = { firearm ->
                                         viewModel.logMaintenance(
@@ -503,10 +513,18 @@ fun RangeVaultApp(
                                             )
                                         )
                                     },
-                                    onSelectHandedness = viewModel::setShooterHandedness,
                                     onOpenDryFireTimer = viewModel::openDryFireTimer,
-                                    onLoadFullHistory = viewModel::loadFullSessionHistory,
-                                    onLoadPhotoBlob = viewModel::loadPhotoBlob
+                                    onOpenSessionsLog = { viewModel.selectTab(AppTab.LOG) }
+                                )
+
+                                AppTab.LOG -> SessionsLogScreen(
+                                    state = state,
+                                    onSelectFirearmFilter = viewModel::setFirearmFilter,
+                                    onSelectSessionTypeFilter = viewModel::setSessionTypeFilter,
+                                    onSessionClick = viewModel::openSessionDetail,
+                                    onEditSession = viewModel::openEditSessionLogger,
+                                    onFinishActiveVisit = viewModel::finishActiveVisit,
+                                    onLoadFullHistory = viewModel::loadFullSessionHistory
                                 )
 
                                 AppTab.ANALYTICS -> AnalyticsScreen(
@@ -553,6 +571,7 @@ fun RangeVaultApp(
                                     onExportJsonBackup = viewModel::exportFullJsonBackup,
                                     onSelectLanguage = viewModel::setAppLanguage,
                                     onSelectHandedness = viewModel::setShooterHandedness,
+                                    onToggleDarkMode = viewModel::toggleDarkMode,
                                     onDeleteAccount = viewModel::deleteAccount,
                                     onOpenUrl = viewModel::openExternalUrl,
                                     onOpenPaywall = viewModel::openPaywall,
@@ -618,6 +637,19 @@ fun RangeVaultApp(
                             }
                         }
                     }
+                }
+
+                state.viewingSession?.let { session ->
+                    SessionDetailDialog(
+                        session = session,
+                        firearms = state.firearms,
+                        handedness = state.shooterHandedness,
+                        onSelectHandedness = viewModel::setShooterHandedness,
+                        onLoadPhotoBlob = viewModel::loadPhotoBlob,
+                        onDismiss = viewModel::closeSessionDetail,
+                        onEdit = { viewModel.openEditSessionLogger(session) },
+                        onDelete = { viewModel.deleteSession(session.id) }
+                    )
                 }
 
                 if (state.isDryFireTimerOpen) {
@@ -715,14 +747,16 @@ private fun SwipeableSnackbarHost(
 
 private fun tabIcon(tab: AppTab) = when (tab) {
     AppTab.DASHBOARD -> RangeIcons.Dashboard
+    AppTab.LOG -> RangeIcons.SessionLog
     AppTab.ANALYTICS -> RangeIcons.Analytics
     AppTab.RANGES -> RangeIcons.MapPin
     AppTab.FIREARMS -> RangeIcons.Shield
-    AppTab.DATA -> RangeIcons.DataTransfer
+    AppTab.DATA -> RangeIcons.Settings
 }
 
 private fun tabTestTag(tab: AppTab) = when (tab) {
     AppTab.DASHBOARD -> TestTags.NAV_DASHBOARD
+    AppTab.LOG -> TestTags.NAV_LOG
     AppTab.ANALYTICS -> TestTags.NAV_ANALYTICS
     AppTab.RANGES -> TestTags.NAV_RANGES
     AppTab.FIREARMS -> TestTags.NAV_FIREARMS

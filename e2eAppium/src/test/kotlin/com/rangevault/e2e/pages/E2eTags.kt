@@ -18,6 +18,7 @@ object E2eTags {
     const val TOP_THEME_BTN = "rv_top_theme_btn"
     const val FAB_LOG_SESSION = "rv_fab_log_session"
     const val NAV_DASHBOARD = "rv_nav_dashboard"
+    const val NAV_LOG = "rv_nav_log"
     const val NAV_ANALYTICS = "rv_nav_analytics"
     const val NAV_RANGES = "rv_nav_ranges"
     const val NAV_FIREARMS = "rv_nav_firearms"
@@ -25,6 +26,7 @@ object E2eTags {
 
     // Dashboard & Session Detail
     const val DASH_DRY_FIRE_TIMER_BTN = "rv_dash_dry_fire_timer_btn"
+    const val DASH_SEE_ALL_SESSIONS_BTN = "rv_dash_see_all_sessions_btn"
     const val DASH_SESSIONS_HEADER = "rv_dash_sessions_header"
     const val DASH_YEAR_ALL = "rv_dash_year_all"
     const val DASH_SEARCH_INPUT = "rv_dash_search_input"
