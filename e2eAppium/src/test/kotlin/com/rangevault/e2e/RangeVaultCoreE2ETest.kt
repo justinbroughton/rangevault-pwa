@@ -235,6 +235,15 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             "Expected cleaning bar to reset to 0 / 500 rds after logging Cleaning."
         )
 
+        // Reopen Maintenance -> Edit the cleaning entry -> Delete it -> verify cleaning bar recalculates back to 150 / 500
+        firearmsPage.openMaintenanceFor(liveGun)
+        firearmsPage.editFirstMaintenance(newProductsUsed = "Slip 2000 EWL + 725")
+        firearmsPage.deleteFirstMaintenanceAndClose()
+        assertTrue(
+            runCatching { firearmsPage.scrollToText("150 / 500", timeoutSec = 8); true }.getOrDefault(false),
+            "Expected cleaning bar to recalculate back to 150 / 500 rds after deleting Cleaning."
+        )
+
         // Open session detail from Dashboard -> Edit -> verify updated note -> Delete -> verify removed
         shellPage.openDashboard()
         shellPage.openSessionDetailByNote(initialNote)

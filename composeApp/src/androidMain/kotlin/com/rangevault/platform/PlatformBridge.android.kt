@@ -1759,10 +1759,11 @@ actual object PlatformBridge {
         }
     }
 
-    actual fun logMaintenanceBatch(
+    actual fun saveMaintenanceBatch(
         userId: String,
         logJson: String,
-        resetCleaningCounter: Boolean,
+        isNew: Boolean,
+        updatedRoundsSinceCleaning: Int,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
@@ -1771,22 +1772,58 @@ actual object PlatformBridge {
             val logMap = parseJsonObjectToMutableMap(logJson)
             val id = logMap["id"] as? String ?: throw IllegalArgumentException("Missing maintenance id")
             val firearmId = logMap["firearmId"] as? String
-            logMap["createdAt"] = FieldValue.serverTimestamp()
+            if (isNew || logMap["createdAt"] == null) {
+                logMap["createdAt"] = FieldValue.serverTimestamp()
+            }
+            logMap["updatedAt"] = FieldValue.serverTimestamp()
 
             val userDoc = db.collection("users").document(userId)
             val batch = db.batch()
             batch.set(userDoc.collection("maintenance_logs").document(id), logMap)
-            if (resetCleaningCounter && !firearmId.isNullOrBlank()) {
+            if (updatedRoundsSinceCleaning >= 0 && !firearmId.isNullOrBlank()) {
                 batch.update(
                     userDoc.collection("firearms").document(firearmId),
-                    mapOf("roundsSinceCleaning" to 0L, "updatedAt" to FieldValue.serverTimestamp())
+                    mapOf(
+                        "roundsSinceCleaning" to updatedRoundsSinceCleaning.toLong(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
                 )
             }
             batch.commit()
                 .addOnSuccessListener { AndroidHostBridge.runOnMain { onSuccess() } }
-                .addOnFailureListener { AndroidHostBridge.runOnMain { onError("Failed to log maintenance.") } }
+                .addOnFailureListener { AndroidHostBridge.runOnMain { onError("Failed to save maintenance.") } }
         }.onFailure {
             onError("Invalid maintenance payload.")
+        }
+    }
+
+    actual fun deleteMaintenanceBatch(
+        userId: String,
+        logId: String,
+        firearmId: String,
+        updatedRoundsSinceCleaning: Int,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val db = getDb() ?: run { onError("Firestore unavailable"); return }
+        runCatching {
+            val userDoc = db.collection("users").document(userId)
+            val batch = db.batch()
+            batch.delete(userDoc.collection("maintenance_logs").document(logId))
+            if (updatedRoundsSinceCleaning >= 0 && firearmId.isNotBlank()) {
+                batch.update(
+                    userDoc.collection("firearms").document(firearmId),
+                    mapOf(
+                        "roundsSinceCleaning" to updatedRoundsSinceCleaning.toLong(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+            batch.commit()
+                .addOnSuccessListener { AndroidHostBridge.runOnMain { onSuccess() } }
+                .addOnFailureListener { AndroidHostBridge.runOnMain { onError("Failed to delete maintenance.") } }
+        }.onFailure {
+            onError("Failed to delete maintenance.")
         }
     }
 

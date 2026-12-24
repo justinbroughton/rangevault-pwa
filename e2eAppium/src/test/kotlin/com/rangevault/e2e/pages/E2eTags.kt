@@ -82,7 +82,15 @@ object E2eTags {
     const val FIREARM_MAINT_RECORD_BTN = "rv_firearm_maint_record_btn"
     const val FIREARM_MAINT_PRODUCTS_INPUT = "rv_firearm_maint_products_input"
     const val FIREARM_MAINT_NOTES_INPUT = "rv_firearm_maint_notes_input"
+    const val FIREARM_MAINT_DATE_BTN = "rv_firearm_maint_date_btn"
+    const val FIREARM_MAINT_CANCEL_BTN = "rv_firearm_maint_cancel_btn"
     const val FIREARM_MAINT_DONE_BTN = "rv_firearm_maint_done_btn"
+    const val FIREARM_MAINT_DELETE_CONFIRM_BTN = "rv_firearm_maint_delete_confirm_btn"
+    const val FIREARM_MAINT_DUP_EDIT_BTN = "rv_firearm_maint_dup_edit_btn"
+    const val FIREARM_MAINT_DUP_ADD_ANYWAY_BTN = "rv_firearm_maint_dup_add_anyway_btn"
+
+    fun firearmMaintEditButton(index: Int): String = "rv_firearm_maint_edit_$index"
+    fun firearmMaintDeleteButton(index: Int): String = "rv_firearm_maint_delete_$index"
 
     fun firearmMaintButton(firearmName: String): String =
         "rv_firearm_maint_${firearmName.filter { it.isLetterOrDigit() }.take(32)}"

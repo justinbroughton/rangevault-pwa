@@ -498,7 +498,8 @@ class FirebaseRangeRepository : RangeRepository {
             photos = strippedPhotos
         )
         val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, finalSession)
-        val clampedDeltasJson = buildClampedRoundDeltasJson(deltas)
+        val projectedSessions = _sessions.value.filterNot { it.id == finalSession.id } + finalSession
+        val clampedDeltasJson = buildClampedRoundDeltasJson(deltas, projectedSessions)
 
         // Clean up any removed photo blobs when editing an existing session
         val keptPhotoIds = finalSession.photos.map { it.photoId }.toSet()
@@ -528,7 +529,8 @@ class FirebaseRangeRepository : RangeRepository {
         val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
         val existing = _sessions.value.find { it.id == sessionId } ?: return Result.success(Unit)
         val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, null)
-        val clampedDeltasJson = buildClampedRoundDeltasJson(deltas)
+        val projectedSessions = _sessions.value.filterNot { it.id == sessionId }
+        val clampedDeltasJson = buildClampedRoundDeltasJson(deltas, projectedSessions)
         val storagePaths = existing.photos.map { it.storagePath }.filter { it.isNotBlank() }
         existing.photos.forEach { photo ->
             photoBlobCache.remove(photo.photoId)
@@ -549,23 +551,36 @@ class FirebaseRangeRepository : RangeRepository {
     }
 
     /**
-     * Clamps negative round deltas individually against each firearm's `lifetimeRounds` and
-     * `roundsSinceCleaning` so deleting or editing a past session after a cleaning never drives
-     * `roundsSinceCleaning` below 0 (which Firestore security rules reject).
+     * Clamps negative lifetime round deltas against `lifetimeRounds` and computes exact
+     * date-aware `cleaning` deltas using [RoundCountCalculator.calculateRoundsSinceCleaning]
+     * so sessions logged on or before the latest Cleaning date never increment `roundsSinceCleaning`.
      */
-    private fun buildClampedRoundDeltasJson(rawDeltas: Map<String, Int>): String {
+    private fun buildClampedRoundDeltasJson(
+        rawDeltas: Map<String, Int>,
+        projectedSessions: List<Session>
+    ): String {
         val firearmsById = _firearms.value.associateBy { it.id }
+        val logs = _maintenanceLogs.value
         val payload = buildMap<String, Map<String, Int>> {
             for ((firearmId, delta) in rawDeltas) {
-                if (delta == 0) continue
                 val gun = firearmsById[firearmId]
-                val lifetimeDelta = if (gun != null && gun.lifetimeRounds + delta < 0) {
+                val lifetimeDelta = if (delta == 0) {
+                    0
+                } else if (gun != null && gun.lifetimeRounds + delta < 0) {
                     -gun.lifetimeRounds
                 } else {
                     delta
                 }
-                val cleaningDelta = if (gun != null && gun.roundsSinceCleaning + delta < 0) {
-                    -gun.roundsSinceCleaning
+                val cleaningDelta = if (gun != null) {
+                    val targetSinceClean = RoundCountCalculator.calculateRoundsSinceCleaning(
+                        firearm = gun,
+                        sessions = projectedSessions,
+                        maintenanceLogs = logs,
+                        hasMoreHistory = _hasMoreHistory.value
+                    )
+                    (targetSinceClean - gun.roundsSinceCleaning).let { raw ->
+                        if (gun.roundsSinceCleaning + raw < 0) -gun.roundsSinceCleaning else raw
+                    }
                 } else {
                     delta
                 }
@@ -577,21 +592,65 @@ class FirebaseRangeRepository : RangeRepository {
         return json.encodeToString(payload)
     }
 
-    override suspend fun logMaintenance(log: MaintenanceLog): Result<MaintenanceLog> {
+    override suspend fun saveMaintenance(log: MaintenanceLog): Result<MaintenanceLog> {
         val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val existing = _maintenanceLogs.value.find { it.id == log.id && log.id.isNotBlank() }
+        val isNew = existing == null
         val firearm = _firearms.value.find { it.id == log.firearmId }
+        val normalizedDate = log.serviceDate.trim().ifEmpty { PlatformBridge.todayIsoDate() }
+        val roundAtService = firearm?.let {
+            RoundCountCalculator.calculateRoundCountAtService(it, normalizedDate, _sessions.value)
+        } ?: log.roundCountAtService
         val finalLog = log.copy(
-            id = log.id.ifBlank { "maint-${PlatformBridge.generateUuid().take(10)}" },
+            id = existing?.id ?: log.id.ifBlank { "maint-${PlatformBridge.generateUuid().take(10)}" },
             firearmNameSnapshot = log.firearmNameSnapshot.ifBlank { firearm?.name ?: "Unknown Firearm" },
-            roundCountAtService = firearm?.lifetimeRounds ?: log.roundCountAtService
+            serviceDate = normalizedDate,
+            roundCountAtService = roundAtService,
+            createdAt = existing?.createdAt
         )
+        val projectedLogs = _maintenanceLogs.value.filterNot { it.id == finalLog.id } + finalLog
+        val updatedRoundsSinceCleaning = firearm?.let {
+            RoundCountCalculator.calculateRoundsSinceCleaning(
+                firearm = it,
+                sessions = _sessions.value,
+                maintenanceLogs = projectedLogs,
+                hasMoreHistory = _hasMoreHistory.value
+            )
+        } ?: -1
 
         return suspendCoroutine { cont ->
-            PlatformBridge.logMaintenanceBatch(
+            PlatformBridge.saveMaintenanceBatch(
                 userId = uid,
                 logJson = json.encodeToString(finalLog),
-                resetCleaningCounter = finalLog.serviceType == ServiceType.CLEANING,
+                isNew = isNew,
+                updatedRoundsSinceCleaning = updatedRoundsSinceCleaning,
                 onSuccess = { cont.resume(Result.success(finalLog)) },
+                onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
+            )
+        }
+    }
+
+    override suspend fun deleteMaintenance(logId: String): Result<Unit> {
+        val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val existing = _maintenanceLogs.value.find { it.id == logId } ?: return Result.success(Unit)
+        val firearm = _firearms.value.find { it.id == existing.firearmId }
+        val remainingLogs = _maintenanceLogs.value.filterNot { it.id == logId }
+        val updatedRoundsSinceCleaning = firearm?.let {
+            RoundCountCalculator.calculateRoundsSinceCleaning(
+                firearm = it,
+                sessions = _sessions.value,
+                maintenanceLogs = remainingLogs,
+                hasMoreHistory = _hasMoreHistory.value
+            )
+        } ?: -1
+
+        return suspendCoroutine { cont ->
+            PlatformBridge.deleteMaintenanceBatch(
+                userId = uid,
+                logId = logId,
+                firearmId = existing.firearmId,
+                updatedRoundsSinceCleaning = updatedRoundsSinceCleaning,
+                onSuccess = { cont.resume(Result.success(Unit)) },
                 onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
             )
         }

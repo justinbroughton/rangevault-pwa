@@ -56,7 +56,9 @@ interface RangeRepository {
     suspend fun saveSession(session: Session): Result<Session>
     suspend fun finishActiveVisit(sessionId: String): Result<Session>
     suspend fun deleteSession(sessionId: String): Result<Unit>
-    suspend fun logMaintenance(log: MaintenanceLog): Result<MaintenanceLog>
+    suspend fun logMaintenance(log: MaintenanceLog): Result<MaintenanceLog> = saveMaintenance(log)
+    suspend fun saveMaintenance(log: MaintenanceLog): Result<MaintenanceLog>
+    suspend fun deleteMaintenance(logId: String): Result<Unit>
     suspend fun commitImportChunks(chunks: List<WriteBatchChunk>): Result<Int>
     suspend fun markPhotoUploaded(sessionId: String, photoId: String, downloadUrl: String)
 
@@ -551,6 +553,7 @@ class DemoRangeRepository(
         allSessions = initialSessions
         publishSessionsWindow()
         _maintenanceLogs.value = initialLogs
+        recalculateAllFirearmsRoundsSinceCleaning()
     }
 
     override fun start() {
@@ -732,6 +735,7 @@ class DemoRangeRepository(
 
         allSessions = allSessions.filterNot { it.id == finalSession.id } + finalSession
         publishSessionsWindow()
+        recalculateAllFirearmsRoundsSinceCleaning()
         recordWriteActivity()
         finalSession
     }
@@ -748,32 +752,58 @@ class DemoRangeRepository(
 
         allSessions = allSessions.filterNot { it.id == sessionId }
         publishSessionsWindow()
+        recalculateAllFirearmsRoundsSinceCleaning()
         recordWriteActivity()
     }
 
-    override suspend fun logMaintenance(log: MaintenanceLog): Result<MaintenanceLog> = runCatching {
+    private fun recalculateAllFirearmsRoundsSinceCleaning() {
+        val logs = _maintenanceLogs.value
+        _firearms.update { list ->
+            list.map { f ->
+                val computed = RoundCountCalculator.calculateRoundsSinceCleaning(
+                    firearm = f,
+                    sessions = allSessions,
+                    maintenanceLogs = logs,
+                    hasMoreHistory = false
+                )
+                if (f.roundsSinceCleaning == computed) f else f.copy(roundsSinceCleaning = computed)
+            }
+        }
+    }
+
+    override suspend fun saveMaintenance(log: MaintenanceLog): Result<MaintenanceLog> = runCatching {
         val now = PlatformBridge.nowIsoTimestamp()
         val firearm = _firearms.value.find { it.id == log.firearmId }
+        val existing = _maintenanceLogs.value.find { it.id == log.id && log.id.isNotBlank() }
+        val normalizedDate = log.serviceDate.trim().ifEmpty { PlatformBridge.todayIsoDate() }
+        val computedAtService = firearm?.let {
+            RoundCountCalculator.calculateRoundCountAtService(it, normalizedDate, allSessions)
+        } ?: log.roundCountAtService
         val finalLog = log.copy(
-            id = log.id.ifBlank { "maint-${PlatformBridge.generateUuid().take(10)}" },
+            id = existing?.id ?: log.id.ifBlank { "maint-${PlatformBridge.generateUuid().take(10)}" },
             firearmNameSnapshot = log.firearmNameSnapshot.ifBlank { firearm?.name ?: "Unknown Firearm" },
-            roundCountAtService = firearm?.lifetimeRounds ?: log.roundCountAtService,
-            createdAt = now
+            serviceDate = normalizedDate,
+            roundCountAtService = computedAtService,
+            createdAt = existing?.createdAt ?: now
         )
 
         _maintenanceLogs.update { list ->
-            (list + finalLog).sortedByDescending { it.serviceDate }
+            (list.filterNot { it.id == finalLog.id } + finalLog).sortedWith(
+                compareByDescending<MaintenanceLog> { it.serviceDate }
+                    .thenByDescending { it.createdAt ?: "9999" }
+            )
         }
 
-        if (finalLog.serviceType == ServiceType.CLEANING) {
-            _firearms.update { list ->
-                list.map { f ->
-                    if (f.id == finalLog.firearmId) f.copy(roundsSinceCleaning = 0, updatedAt = now) else f
-                }
-            }
-        }
+        recalculateAllFirearmsRoundsSinceCleaning()
         recordWriteActivity()
         finalLog
+    }
+
+    override suspend fun deleteMaintenance(logId: String): Result<Unit> = runCatching {
+        if (_maintenanceLogs.value.none { it.id == logId }) return@runCatching
+        _maintenanceLogs.update { list -> list.filterNot { it.id == logId } }
+        recalculateAllFirearmsRoundsSinceCleaning()
+        recordWriteActivity()
     }
 
     override suspend fun commitImportChunks(chunks: List<WriteBatchChunk>): Result<Int> = runCatching {
@@ -793,6 +823,7 @@ class DemoRangeRepository(
             }
             applyFirearmDeltas(chunk.roundIncrements)
         }
+        recalculateAllFirearmsRoundsSinceCleaning()
         recordWriteActivity()
         totalImported
     }

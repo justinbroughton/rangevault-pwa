@@ -590,15 +590,28 @@ actual object PlatformBridge {
         h.deleteSessionBatch(userId, sessionId, roundDeltasJson, photoStoragePathsJson, onSuccess, onError)
     }
 
-    actual fun logMaintenanceBatch(
+    actual fun saveMaintenanceBatch(
         userId: String,
         logJson: String,
-        resetCleaningCounter: Boolean,
+        isNew: Boolean,
+        updatedRoundsSinceCleaning: Int,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
         val h = host() ?: run { onError("Firestore unavailable"); return }
-        h.logMaintenanceBatch(userId, logJson, resetCleaningCounter, onSuccess, onError)
+        h.saveMaintenanceBatch(userId, logJson, isNew, updatedRoundsSinceCleaning, onSuccess, onError)
+    }
+
+    actual fun deleteMaintenanceBatch(
+        userId: String,
+        logId: String,
+        firearmId: String,
+        updatedRoundsSinceCleaning: Int,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val h = host() ?: run { onError("Firestore unavailable"); return }
+        h.deleteMaintenanceBatch(userId, logId, firearmId, updatedRoundsSinceCleaning, onSuccess, onError)
     }
 
     actual fun commitImportChunk(

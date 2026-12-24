@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -33,6 +34,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -66,12 +68,15 @@ import com.rangevault.model.AttachmentsConfig
 import com.rangevault.model.Firearm
 import com.rangevault.model.MaintenanceLog
 import com.rangevault.model.ServiceType
+import com.rangevault.model.Session
+import com.rangevault.model.SessionType
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.CoachArrowDirection
 import com.rangevault.ui.components.CoachmarkBubble
+import com.rangevault.ui.components.IsoDatePickerField
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
 
@@ -81,7 +86,8 @@ fun FirearmsScreen(
     state: RangeVaultUiState,
     onSaveFirearm: (Firearm) -> Unit,
     onSetDefaultFirearm: (String) -> Unit,
-    onLogMaintenance: (MaintenanceLog) -> Unit
+    onLogMaintenance: (MaintenanceLog) -> Unit,
+    onDeleteMaintenance: (String) -> Unit = {}
 ) {
     var showRetired by remember { mutableStateOf(false) }
     var editingFirearm by remember { mutableStateOf<Firearm?>(null) }
@@ -390,12 +396,19 @@ fun FirearmsScreen(
 
     maintenanceDrawerFirearm?.let { gun ->
         val liveGun = state.firearms.find { it.id == gun.id } ?: gun
-        val gunLogs = state.maintenanceLogs.filter { it.firearmId == liveGun.id }
+        val gunLogs = state.maintenanceLogs
+            .filter { it.firearmId == liveGun.id }
+            .sortedWith(
+                compareByDescending<MaintenanceLog> { it.serviceDate }
+                    .thenByDescending { it.createdAt ?: "9999" }
+            )
         MaintenanceDrawerDialog(
             firearm = liveGun,
             logs = gunLogs,
+            sessions = state.sessions,
             onDismiss = { maintenanceDrawerFirearm = null },
-            onLogService = onLogMaintenance
+            onSaveService = onLogMaintenance,
+            onDeleteService = onDeleteMaintenance
         )
     }
 }
@@ -845,14 +858,66 @@ private fun FirearmEditorDialog(
 private fun MaintenanceDrawerDialog(
     firearm: Firearm,
     logs: List<MaintenanceLog>,
+    sessions: List<Session>,
     onDismiss: () -> Unit,
-    onLogService: (MaintenanceLog) -> Unit
+    onSaveService: (MaintenanceLog) -> Unit,
+    onDeleteService: (String) -> Unit
 ) {
     val isEs = LocalIsSpanish.current
+    var editingLog by remember { mutableStateOf<MaintenanceLog?>(null) }
+    var pendingDeleteLog by remember { mutableStateOf<MaintenanceLog?>(null) }
+    var duplicateCleaningWarningFor by remember { mutableStateOf<MaintenanceLog?>(null) }
+
     var serviceType by remember { mutableStateOf(ServiceType.CLEANING) }
     var serviceDate by remember { mutableStateOf(PlatformBridge.todayIsoDate()) }
     var productsUsed by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+
+    fun resetForm() {
+        editingLog = null
+        duplicateCleaningWarningFor = null
+        serviceType = ServiceType.CLEANING
+        serviceDate = PlatformBridge.todayIsoDate()
+        productsUsed = ""
+        notes = ""
+    }
+
+    fun loadForEdit(log: MaintenanceLog) {
+        editingLog = log
+        duplicateCleaningWarningFor = null
+        serviceType = log.serviceType
+        serviceDate = log.serviceDate
+        productsUsed = log.productsUsed.orEmpty()
+        notes = log.notes.orEmpty()
+    }
+
+    fun commitServiceForm() {
+        val currentEdit = editingLog
+        val finalDate = serviceDate.trim().ifEmpty { PlatformBridge.todayIsoDate() }
+        val roundAtDate = RoundCountCalculator.calculateRoundCountAtService(firearm, finalDate, sessions)
+        onSaveService(
+            MaintenanceLog(
+                id = currentEdit?.id.orEmpty(),
+                firearmId = firearm.id,
+                firearmNameSnapshot = firearm.name,
+                serviceDate = finalDate,
+                serviceType = serviceType,
+                roundCountAtService = roundAtDate,
+                productsUsed = productsUsed.trim().takeIf { it.isNotEmpty() },
+                notes = notes.trim().takeIf { it.isNotEmpty() },
+                createdAt = currentEdit?.createdAt
+            )
+        )
+        resetForm()
+    }
+
+    val trimmedDate = serviceDate.trim().ifEmpty { PlatformBridge.todayIsoDate() }
+    val roundsAfterSelectedDate = remember(firearm.id, trimmedDate, sessions) {
+        sessions.sumOf { s ->
+            if (s.sessionType == SessionType.DRY_FIRE || s.sessionDate.trim() <= trimmedDate) 0
+            else s.firearmEntries.filter { it.firearmId == firearm.id }.sumOf { it.roundsFired.coerceAtLeast(0) }
+        }
+    }
 
     AlertDialog(
         modifier = Modifier.enableTestTagsAsResourceId(),
@@ -875,22 +940,36 @@ private fun MaintenanceDrawerDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(tr("Log Cleaning / Service", "Registrar limpieza / servicio"), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = if (editingLog != null) {
+                        tr("Edit Service Entry", "Editar registro de servicio")
+                    } else {
+                        tr("Log Cleaning / Service", "Registrar limpieza / servicio")
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (editingLog != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ServiceType.entries.filter { it != ServiceType.OPTIC_BATTERY }.forEach { st ->
                         FilterChip(
                             selected = serviceType == st,
-                            onClick = { serviceType = st },
+                            onClick = {
+                                serviceType = st
+                                duplicateCleaningWarningFor = null
+                            },
                             label = { Text(st.localizedLabel(isEs), style = MaterialTheme.typography.labelSmall) }
                         )
                     }
                 }
-                OutlinedTextField(
+                IsoDatePickerField(
                     value = serviceDate,
-                    onValueChange = { serviceDate = it },
-                    label = { Text(tr("Service Date (YYYY-MM-DD)", "Fecha de servicio (AAAA-MM-DD)")) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    onValueChange = {
+                        serviceDate = it
+                        duplicateCleaningWarningFor = null
+                    },
+                    label = tr("Service Date", "Fecha de servicio"),
+                    modifier = Modifier.fillMaxWidth(),
+                    fieldTestTag = TestTags.FIREARM_MAINT_DATE_BTN
                 )
                 val maintFocusManager = LocalFocusManager.current
                 OutlinedTextField(
@@ -911,34 +990,106 @@ private fun MaintenanceDrawerDialog(
                 )
                 if (serviceType == ServiceType.CLEANING) {
                     Text(
-                        text = tr(
-                            "Logging a Cleaning resets rounds since cleaning to 0.",
-                            "Registrar una limpieza reinicia el contador de limpieza a 0."
-                        ),
+                        text = if (roundsAfterSelectedDate == 0) {
+                            tr(
+                                "Resets rounds since cleaning to 0 (assumes cleaning happened after any shooting on $trimmedDate).",
+                                "Reinicia el contador a 0 (asume que limpiaste después de disparar el $trimmedDate)."
+                            )
+                        } else {
+                            tr(
+                                "Counts only rounds fired after $trimmedDate ($roundsAfterSelectedDate rds).",
+                                "Cuenta solo disparos posteriores al $trimmedDate ($roundsAfterSelectedDate disp.)."
+                            )
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = RangeColors.SyncEmerald
                     )
                 }
-                Button(
-                    onClick = {
-                        onLogService(
-                            MaintenanceLog(
-                                firearmId = firearm.id,
-                                firearmNameSnapshot = firearm.name,
-                                serviceDate = serviceDate.trim().ifEmpty { PlatformBridge.todayIsoDate() },
-                                serviceType = serviceType,
-                                roundCountAtService = firearm.lifetimeRounds,
-                                productsUsed = productsUsed.trim().takeIf { it.isNotEmpty() },
-                                notes = notes.trim().takeIf { it.isNotEmpty() }
+
+                duplicateCleaningWarningFor?.let { existingClean ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = RangeColors.TacticalAmber.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = tr(
+                                    "A Cleaning is already logged for ${firearm.name} on $trimmedDate. Update that entry instead?",
+                                    "Ya hay una limpieza registrada para ${firearm.name} el $trimmedDate. ¿Editar ese registro?"
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                        )
-                        productsUsed = ""
-                        notes = ""
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag(TestTags.FIREARM_MAINT_RECORD_BTN),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(tr("Record ${serviceType.label}", "Registrar ${serviceType.localizedLabel(true)}"))
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(
+                                    onClick = { loadForEdit(existingClean) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag(TestTags.FIREARM_MAINT_DUP_EDIT_BTN)
+                                ) {
+                                    Text(tr("Edit Existing", "Editar existente"), style = MaterialTheme.typography.labelSmall)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        duplicateCleaningWarningFor = null
+                                        commitServiceForm()
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag(TestTags.FIREARM_MAINT_DUP_ADD_ANYWAY_BTN)
+                                ) {
+                                    Text(tr("Add Anyway", "Agregar igual"), style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (editingLog == null) {
+                    Button(
+                        onClick = {
+                            val existingSameDay = if (serviceType == ServiceType.CLEANING) {
+                                logs.firstOrNull { it.serviceType == ServiceType.CLEANING && it.serviceDate == trimmedDate }
+                            } else null
+                            if (existingSameDay != null) {
+                                duplicateCleaningWarningFor = existingSameDay
+                            } else {
+                                commitServiceForm()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.FIREARM_MAINT_RECORD_BTN),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(tr("Record ${serviceType.label}", "Registrar ${serviceType.localizedLabel(true)}"))
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { resetForm() },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(tr("Cancel Edit", "Cancelar"))
+                        }
+                        Button(
+                            onClick = { commitServiceForm() },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).testTag(TestTags.FIREARM_MAINT_RECORD_BTN)
+                        ) {
+                            Text(tr("Save Changes", "Guardar"))
+                        }
+                    }
                 }
 
                 HorizontalDivider()
@@ -950,20 +1101,64 @@ private fun MaintenanceDrawerDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    logs.forEach { log ->
+                    logs.forEachIndexed { index, log ->
+                        val isBeingEdited = editingLog?.id == log.id
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            color = if (isBeingEdited) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            },
+                            border = if (isBeingEdited) {
+                                BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+                            } else null,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(log.serviceType.localizedLabel(isEs), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        tr("${log.serviceDate} • ${formatNumber(log.roundCountAtService)} rds", "${log.serviceDate} • ${formatNumber(log.roundCountAtService)} disp."),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            log.serviceType.localizedLabel(isEs),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            tr(
+                                                "${log.serviceDate} • ${formatNumber(log.roundCountAtService)} rds",
+                                                "${log.serviceDate} • ${formatNumber(log.roundCountAtService)} disp."
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        IconButton(
+                                            onClick = { loadForEdit(log) },
+                                            modifier = Modifier.size(34.dp).testTag(TestTags.firearmMaintEditButton(index))
+                                        ) {
+                                            Icon(
+                                                RangeIcons.Edit,
+                                                contentDescription = tr("Edit", "Editar"),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { pendingDeleteLog = log },
+                                            modifier = Modifier.size(34.dp).testTag(TestTags.firearmMaintDeleteButton(index))
+                                        ) {
+                                            Icon(
+                                                RangeIcons.Delete,
+                                                contentDescription = tr("Delete", "Eliminar"),
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
                                 }
                                 log.productsUsed?.let {
                                     Text(tr("Products: $it", "Productos: $it"), style = MaterialTheme.typography.bodySmall)
@@ -977,6 +1172,12 @@ private fun MaintenanceDrawerDialog(
                 }
             }
         },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag(TestTags.FIREARM_MAINT_CANCEL_BTN)
+            ) { Text(tr("Cancel", "Cancelar")) }
+        },
         confirmButton = {
             TextButton(
                 onClick = onDismiss,
@@ -984,4 +1185,43 @@ private fun MaintenanceDrawerDialog(
             ) { Text(tr("Done", "Listo")) }
         }
     )
+
+    pendingDeleteLog?.let { logToDelete ->
+        AlertDialog(
+            modifier = Modifier.enableTestTagsAsResourceId(),
+            onDismissRequest = { pendingDeleteLog = null },
+            title = { Text(tr("Delete Service Entry?", "¿Eliminar registro?")) },
+            text = {
+                Text(
+                    tr(
+                        "Delete ${logToDelete.serviceType.label} on ${logToDelete.serviceDate}? Rounds since cleaning will be recalculated automatically.",
+                        "¿Eliminar ${logToDelete.serviceType.localizedLabel(true)} del ${logToDelete.serviceDate}? El conteo de limpieza se recalculará automáticamente."
+                    )
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteService(logToDelete.id)
+                        if (editingLog?.id == logToDelete.id) {
+                            resetForm()
+                        }
+                        pendingDeleteLog = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier.testTag(TestTags.FIREARM_MAINT_DELETE_CONFIRM_BTN)
+                ) {
+                    Text(tr("Delete", "Eliminar"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteLog = null }) {
+                    Text(tr("Cancel", "Cancelar"))
+                }
+            }
+        )
+    }
 }

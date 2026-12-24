@@ -2340,10 +2340,11 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         }
     }
 
-    func logMaintenanceBatch(
+    func saveMaintenanceBatch(
         userId: String,
         logJson: String,
-        resetCleaningCounter: Bool,
+        isNew: Bool,
+        updatedRoundsSinceCleaning: Int32,
         onSuccess: @escaping () -> Void,
         onError: @escaping (String) -> Void
     ) {
@@ -2353,21 +2354,50 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             return
         }
         let firearmId = logMap["firearmId"] as? String
-        logMap["createdAt"] = FieldValue.serverTimestamp()
+        if isNew || logMap["createdAt"] == nil {
+            logMap["createdAt"] = FieldValue.serverTimestamp()
+        }
+        logMap["updatedAt"] = FieldValue.serverTimestamp()
 
         let userDoc = db.collection("users").document(userId)
         let batch = db.batch()
         batch.setData(logMap, forDocument: userDoc.collection("maintenance_logs").document(id))
-        if resetCleaningCounter, let fId = firearmId, !fId.isEmpty {
+        if updatedRoundsSinceCleaning >= 0, let fId = firearmId, !fId.isEmpty {
             batch.updateData([
-                "roundsSinceCleaning": Int64(0),
+                "roundsSinceCleaning": Int64(updatedRoundsSinceCleaning),
                 "updatedAt": FieldValue.serverTimestamp()
             ], forDocument: userDoc.collection("firearms").document(fId))
         }
 
         batch.commit { err in
             DispatchQueue.main.async {
-                if err != nil { onError("Failed to log maintenance.") } else { onSuccess() }
+                if err != nil { onError("Failed to save maintenance.") } else { onSuccess() }
+            }
+        }
+    }
+
+    func deleteMaintenanceBatch(
+        userId: String,
+        logId: String,
+        firearmId: String,
+        updatedRoundsSinceCleaning: Int32,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        let userDoc = db.collection("users").document(userId)
+        let batch = db.batch()
+        batch.deleteDocument(userDoc.collection("maintenance_logs").document(logId))
+        if updatedRoundsSinceCleaning >= 0, !firearmId.isEmpty {
+            batch.updateData([
+                "roundsSinceCleaning": Int64(updatedRoundsSinceCleaning),
+                "updatedAt": FieldValue.serverTimestamp()
+            ], forDocument: userDoc.collection("firearms").document(firearmId))
+        }
+
+        batch.commit { err in
+            DispatchQueue.main.async {
+                if err != nil { onError("Failed to delete maintenance.") } else { onSuccess() }
             }
         }
     }

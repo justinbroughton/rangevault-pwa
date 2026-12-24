@@ -2,7 +2,9 @@ package com.rangevault.domain
 
 import com.rangevault.model.AmmoPreset
 import com.rangevault.model.Firearm
+import com.rangevault.model.MaintenanceLog
 import com.rangevault.model.RangeLocation
+import com.rangevault.model.ServiceType
 import com.rangevault.model.Session
 import com.rangevault.model.SessionType
 import kotlinx.datetime.DateTimeUnit
@@ -124,6 +126,70 @@ object RoundCountCalculator {
             firearmEntries = normalizedEntries,
             isActiveVisit = if (isDryFire) false else session.isActiveVisit
         )
+    }
+
+    /**
+     * Returns the latest ISO date (YYYY-MM-DD) of a CLEANING maintenance log for [firearmId], or null.
+     */
+    fun latestCleaningDate(firearmId: String, maintenanceLogs: List<MaintenanceLog>): String? =
+        maintenanceLogs
+            .filter { it.firearmId == firearmId && it.serviceType == ServiceType.CLEANING && it.serviceDate.isNotBlank() }
+            .maxOfOrNull { it.serviceDate.trim() }
+
+    /**
+     * Computes deterministic rounds fired strictly AFTER the firearm's latest CLEANING date.
+     * Same-day cleaning is always assumed to have happened AFTER same-day shooting, regardless of entry order.
+     * If windowed history hasn't loaded older sessions covering [lastCleanDate], falls back safely to the stored counter.
+     */
+    fun calculateRoundsSinceCleaning(
+        firearm: Firearm,
+        sessions: List<Session>,
+        maintenanceLogs: List<MaintenanceLog>,
+        hasMoreHistory: Boolean = false
+    ): Int {
+        if (firearm.isBorrowedOrRented) return 0
+        val lastCleanDate = latestCleaningDate(firearm.id, maintenanceLogs)
+        if (hasMoreHistory) {
+            val oldestLoadedDate = sessions.minOfOrNull { it.sessionDate.trim() }
+            if (lastCleanDate == null || oldestLoadedDate == null || lastCleanDate < oldestLoadedDate) {
+                return firearm.roundsSinceCleaning.coerceAtLeast(0)
+            }
+        }
+        var total = 0
+        for (session in sessions) {
+            if (session.sessionType == SessionType.DRY_FIRE) continue
+            val sDate = session.sessionDate.trim()
+            if (lastCleanDate != null && sDate <= lastCleanDate) continue
+            for (entry in session.firearmEntries) {
+                if (entry.firearmId == firearm.id && entry.roundsFired > 0) {
+                    total += entry.roundsFired
+                }
+            }
+        }
+        return total.coerceAtLeast(0)
+    }
+
+    /**
+     * Estimates a firearm's round count as of [serviceDate] by subtracting live-fire rounds
+     * recorded strictly AFTER [serviceDate] from its current lifetime rounds.
+     */
+    fun calculateRoundCountAtService(
+        firearm: Firearm,
+        serviceDate: String,
+        sessions: List<Session>
+    ): Int {
+        val targetDate = serviceDate.trim()
+        var roundsAfter = 0
+        for (session in sessions) {
+            if (session.sessionType == SessionType.DRY_FIRE) continue
+            if (session.sessionDate.trim() <= targetDate) continue
+            for (entry in session.firearmEntries) {
+                if (entry.firearmId == firearm.id && entry.roundsFired > 0) {
+                    roundsAfter += entry.roundsFired
+                }
+            }
+        }
+        return (firearm.lifetimeRounds - roundsAfter).coerceAtLeast(0)
     }
 
     /**

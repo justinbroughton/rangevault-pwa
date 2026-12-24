@@ -103,4 +103,18 @@ class FirearmsPage(
         scrollToText(productsUsed, timeoutSec = 10)
         tapTag(E2eTags.FIREARM_MAINT_DONE_BTN)
     }
+
+    fun editFirstMaintenance(newProductsUsed: String) {
+        scrollToTag(E2eTags.firearmMaintEditButton(0), timeoutSec = 10).click()
+        typeIntoTag(E2eTags.FIREARM_MAINT_PRODUCTS_INPUT, newProductsUsed)
+        scrollToTag(E2eTags.FIREARM_MAINT_RECORD_BTN).click()
+        scrollToText(newProductsUsed, timeoutSec = 10)
+    }
+
+    fun deleteFirstMaintenanceAndClose() {
+        scrollToTag(E2eTags.firearmMaintDeleteButton(0), timeoutSec = 10).click()
+        waitTag(E2eTags.FIREARM_MAINT_DELETE_CONFIRM_BTN, timeoutSec = 6).click()
+        Thread.sleep(300)
+        tapTag(E2eTags.FIREARM_MAINT_DONE_BTN)
+    }
 }

@@ -271,10 +271,20 @@ expect object PlatformBridge {
         onError: (String) -> Unit
     )
 
-    fun logMaintenanceBatch(
+    fun saveMaintenanceBatch(
         userId: String,
         logJson: String,
-        resetCleaningCounter: Boolean,
+        isNew: Boolean,
+        updatedRoundsSinceCleaning: Int,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+
+    fun deleteMaintenanceBatch(
+        userId: String,
+        logId: String,
+        firearmId: String,
+        updatedRoundsSinceCleaning: Int,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     )

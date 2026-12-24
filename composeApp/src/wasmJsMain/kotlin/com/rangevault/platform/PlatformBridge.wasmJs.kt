@@ -70,7 +70,8 @@ private external object NativeRangeBridge {
     fun setDefaultFirearmBatch(userId: String, firearmId: String, previousDefaultIdsJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun saveSessionBatch(userId: String, sessionJson: String, roundDeltasJson: String, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun deleteSessionBatch(userId: String, sessionId: String, roundDeltasJson: String, photoStoragePathsJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
-    fun logMaintenanceBatch(userId: String, logJson: String, resetCleaningCounter: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun saveMaintenanceBatch(userId: String, logJson: String, isNew: Boolean, updatedRoundsSinceCleaning: Int, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun deleteMaintenanceBatch(userId: String, logId: String, firearmId: String, updatedRoundsSinceCleaning: Int, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun commitImportChunk(userId: String, firearmsJson: String, sessionsJson: String, roundIncrementsJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun updateSessionPhotoUploaded(userId: String, sessionId: String, photoId: String, downloadUrl: String, onComplete: () -> Unit)
     fun getDeviceInfoSummary(): String
@@ -416,13 +417,23 @@ actual object PlatformBridge {
         onError: (String) -> Unit
     ) = NativeRangeBridge.deleteSessionBatch(userId, sessionId, roundDeltasJson, photoStoragePathsJson, onSuccess, onError)
 
-    actual fun logMaintenanceBatch(
+    actual fun saveMaintenanceBatch(
         userId: String,
         logJson: String,
-        resetCleaningCounter: Boolean,
+        isNew: Boolean,
+        updatedRoundsSinceCleaning: Int,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
-    ) = NativeRangeBridge.logMaintenanceBatch(userId, logJson, resetCleaningCounter, onSuccess, onError)
+    ) = NativeRangeBridge.saveMaintenanceBatch(userId, logJson, isNew, updatedRoundsSinceCleaning, onSuccess, onError)
+
+    actual fun deleteMaintenanceBatch(
+        userId: String,
+        logId: String,
+        firearmId: String,
+        updatedRoundsSinceCleaning: Int,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.deleteMaintenanceBatch(userId, logId, firearmId, updatedRoundsSinceCleaning, onSuccess, onError)
 
     actual fun commitImportChunk(
         userId: String,

@@ -575,10 +575,21 @@ class RangeVaultViewModel(
                     val refreshedEditing = current.editingSession?.let { ed ->
                         sessions.firstOrNull { it.id == ed.id } ?: ed
                     }
+                    val effectiveFirearms = firearms.map { f ->
+                        if (f.isBorrowedOrRented) f
+                        else f.copy(
+                            roundsSinceCleaning = RoundCountCalculator.calculateRoundsSinceCleaning(
+                                firearm = f,
+                                sessions = sessions,
+                                maintenanceLogs = logs,
+                                hasMoreHistory = hasMoreHistory
+                            )
+                        )
+                    }
 
                     current.copy(
                         user = user,
-                        firearms = firearms,
+                        firearms = effectiveFirearms,
                         ranges = ranges,
                         sessions = sessions,
                         maintenanceLogs = logs,
@@ -1870,28 +1881,56 @@ class RangeVaultViewModel(
         PlatformBridge.openExternalUrl(url)
     }
 
-    fun logMaintenance(log: MaintenanceLog) {
+    fun logMaintenance(log: MaintenanceLog) = saveMaintenance(log)
+
+    fun saveMaintenance(log: MaintenanceLog) {
         val repo = repository ?: return
+        val isEdit = log.id.isNotBlank() && _uiState.value.maintenanceLogs.any { it.id == log.id }
         scope.launch {
-            repo.logMaintenance(log)
+            repo.saveMaintenance(log)
                 .onSuccess { saved ->
                     val isEs = _uiState.value.isSpanish
-                    val resetNote = if (saved.serviceType.name == "CLEANING") {
-                        tr(isEs, " — cleaning counter reset to 0.", " — contador de limpieza reiniciado a 0.")
-                    } else "."
+                    val msg = if (isEdit) {
+                        tr(
+                            isEs,
+                            "Updated ${saved.serviceType.label} for ${saved.firearmNameSnapshot}.",
+                            "Actualizado: ${saved.serviceType.localizedLabel(true)} para ${saved.firearmNameSnapshot}."
+                        )
+                    } else {
+                        tr(
+                            isEs,
+                            "Logged ${saved.serviceType.label} for ${saved.firearmNameSnapshot}.",
+                            "Registrado: ${saved.serviceType.localizedLabel(true)} para ${saved.firearmNameSnapshot}."
+                        )
+                    }
+                    _uiState.update { it.copy(bannerMessage = msg) }
+                }
+                .onFailure { err ->
+                    val isEs = _uiState.value.isSpanish
+                    _uiState.update { it.copy(bannerMessage = tr(isEs, "Failed to save maintenance: ${err.message}", "No se pudo guardar el mantenimiento: ${err.message}")) }
+                }
+        }
+    }
+
+    fun deleteMaintenance(logId: String) {
+        val repo = repository ?: return
+        scope.launch {
+            repo.deleteMaintenance(logId)
+                .onSuccess {
+                    val isEs = _uiState.value.isSpanish
                     _uiState.update {
                         it.copy(
                             bannerMessage = tr(
                                 isEs,
-                                "Logged ${saved.serviceType.label} for ${saved.firearmNameSnapshot}$resetNote",
-                                "Registrado: ${saved.serviceType.localizedLabel(true)} para ${saved.firearmNameSnapshot}$resetNote"
+                                "Maintenance entry deleted — cleaning count recalculated.",
+                                "Registro eliminado — conteo de limpieza recalculado."
                             )
                         )
                     }
                 }
                 .onFailure { err ->
                     val isEs = _uiState.value.isSpanish
-                    _uiState.update { it.copy(bannerMessage = tr(isEs, "Failed to log maintenance: ${err.message}", "No se pudo registrar el mantenimiento: ${err.message}")) }
+                    _uiState.update { it.copy(bannerMessage = tr(isEs, "Failed to delete maintenance: ${err.message}", "No se pudo eliminar el mantenimiento: ${err.message}")) }
                 }
         }
     }

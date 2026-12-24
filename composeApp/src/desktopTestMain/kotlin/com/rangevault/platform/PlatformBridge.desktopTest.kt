@@ -224,10 +224,20 @@ actual object PlatformBridge {
         onError: (String) -> Unit
     ) = onSuccess()
 
-    actual fun logMaintenanceBatch(
+    actual fun saveMaintenanceBatch(
         userId: String,
         logJson: String,
-        resetCleaningCounter: Boolean,
+        isNew: Boolean,
+        updatedRoundsSinceCleaning: Int,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = onSuccess()
+
+    actual fun deleteMaintenanceBatch(
+        userId: String,
+        logId: String,
+        firearmId: String,
+        updatedRoundsSinceCleaning: Int,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) = onSuccess()

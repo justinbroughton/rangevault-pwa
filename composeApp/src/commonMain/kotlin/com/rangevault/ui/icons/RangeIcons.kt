@@ -327,6 +327,17 @@ object RangeIcons {
         }
     }
 
+    val Calendar: ImageVector by lazy {
+        icon("Calendar") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 6f); lineTo(20f, 6f); lineTo(20f, 20f); lineTo(4f, 20f); close()
+                moveTo(8f, 2f); lineTo(8f, 6f)
+                moveTo(16f, 2f); lineTo(16f, 6f)
+                moveTo(4f, 10f); lineTo(20f, 10f)
+            }
+        }
+    }
+
     val Mic: ImageVector by lazy {
         icon("Mic") {
             path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {

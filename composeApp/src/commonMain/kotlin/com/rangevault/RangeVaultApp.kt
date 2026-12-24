@@ -618,7 +618,8 @@ fun RangeVaultApp(
                                     state = state,
                                     onSaveFirearm = viewModel::saveFirearm,
                                     onSetDefaultFirearm = viewModel::setDefaultFirearm,
-                                    onLogMaintenance = viewModel::logMaintenance
+                                    onLogMaintenance = viewModel::saveMaintenance,
+                                    onDeleteMaintenance = viewModel::deleteMaintenance
                                 )
 
                                 AppTab.DATA -> Unit

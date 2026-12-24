@@ -76,6 +76,7 @@ import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.DryFireTimerDialog
+import com.rangevault.ui.components.IsoDatePickerField
 import com.rangevault.ui.components.TargetAnalyzerDialog
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -458,12 +459,12 @@ fun SessionLoggerScreen(
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedTextField(
+                            IsoDatePickerField(
                                 value = sessionDate,
                                 onValueChange = { sessionDate = it },
-                                label = { Text(tr("Date (YYYY-MM-DD)", "Fecha (AAAA-MM-DD)")) },
-                                singleLine = true,
-                                modifier = Modifier.weight(1.3f).testTag(TestTags.SESSION_DATE_INPUT)
+                                label = tr("Date", "Fecha"),
+                                modifier = Modifier.weight(1.3f),
+                                fieldTestTag = TestTags.SESSION_DATE_INPUT
                             )
                             OutlinedTextField(
                                 value = durationText,

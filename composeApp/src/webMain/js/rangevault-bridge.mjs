@@ -1249,26 +1249,46 @@ export function deleteSessionBatch(userId, sessionId, roundDeltasJson, photoStor
   }
 }
 
-export function logMaintenanceBatch(userId, logJson, resetCleaningCounter, onSuccess, onError) {
+export function saveMaintenanceBatch(userId, logJson, isNew, updatedRoundsSinceCleaning, onSuccess, onError) {
   if (!fbDb) { onError("Firestore unavailable"); return; }
   try {
     const log = JSON.parse(logJson);
     const batch = writeBatch(fbDb);
     const logRef = doc(fbDb, "users", userId, "maintenance_logs", log.id);
-    batch.set(logRef, {
-      ...log,
-      createdAt: serverTimestamp()
-    });
-    if (resetCleaningCounter && log.firearmId) {
+    const payload = { ...log, updatedAt: serverTimestamp() };
+    if (isNew || payload.createdAt == null) {
+      payload.createdAt = serverTimestamp();
+    }
+    batch.set(logRef, payload);
+    if (updatedRoundsSinceCleaning >= 0 && log.firearmId) {
       const fRef = doc(fbDb, "users", userId, "firearms", log.firearmId);
       batch.update(fRef, {
-        roundsSinceCleaning: 0,
+        roundsSinceCleaning: updatedRoundsSinceCleaning,
         updatedAt: serverTimestamp()
       });
     }
-    batch.commit().then(() => onSuccess()).catch(() => onError("Failed to log maintenance."));
+    batch.commit().then(() => onSuccess()).catch(() => onError("Failed to save maintenance."));
   } catch (_) {
     onError("Invalid maintenance payload.");
+  }
+}
+
+export function deleteMaintenanceBatch(userId, logId, firearmId, updatedRoundsSinceCleaning, onSuccess, onError) {
+  if (!fbDb) { onError("Firestore unavailable"); return; }
+  try {
+    const batch = writeBatch(fbDb);
+    const logRef = doc(fbDb, "users", userId, "maintenance_logs", logId);
+    batch.delete(logRef);
+    if (updatedRoundsSinceCleaning >= 0 && firearmId) {
+      const fRef = doc(fbDb, "users", userId, "firearms", firearmId);
+      batch.update(fRef, {
+        roundsSinceCleaning: updatedRoundsSinceCleaning,
+        updatedAt: serverTimestamp()
+      });
+    }
+    batch.commit().then(() => onSuccess()).catch(() => onError("Failed to delete maintenance."));
+  } catch (_) {
+    onError("Failed to delete maintenance.");
   }
 }
 
