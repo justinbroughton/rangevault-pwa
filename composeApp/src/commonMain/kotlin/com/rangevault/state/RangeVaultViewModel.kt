@@ -119,6 +119,7 @@ data class RangeVaultUiState(
     val dontAskLocationPrompt: Boolean = PlatformBridge.getLocalBoolPref(PREF_DONT_ASK_LOCATION, false),
     val dismissedLocationPromptThisSession: Boolean = false,
     val dismissedRangesTabPrompt: Boolean = PlatformBridge.getLocalBoolPref(PREF_DISMISSED_RANGES_TAB, false),
+    val dismissedImportSessionsPrompt: Boolean = PlatformBridge.getLocalBoolPref(PREF_DISMISSED_IMPORT_PROMPT, false),
     val nearbyRanges: List<RangeSearchResult> = emptyList(),
     val nearbyRangesLoading: Boolean = false,
     val nearbyRangesError: String? = null,
@@ -133,6 +134,7 @@ data class RangeVaultUiState(
     val editingSession: Session? = null,
     val isSessionLoggerOpen: Boolean = false,
     val isSettingsOpen: Boolean = false,
+    val settingsFocusCsvImport: Boolean = false,
     val viewingSession: Session? = null,
     val csvImport: CsvImportUiState = CsvImportUiState(),
     val authBusy: Boolean = false,
@@ -167,6 +169,7 @@ data class RangeVaultUiState(
 
 private const val PREF_DONT_ASK_LOCATION = "onboarding_dont_ask_location"
 private const val PREF_DISMISSED_RANGES_TAB = "onboarding_dismissed_ranges_tab"
+private const val PREF_DISMISSED_IMPORT_PROMPT = "onboarding_dismissed_import_prompt"
 
 internal fun resolveBillingUidToSync(previousSyncedUid: String?, user: UserProfile?): Pair<Boolean, String?> {
     val nextUid = if (user != null && !user.isDemoMode) user.uid else null
@@ -292,6 +295,7 @@ class RangeVaultViewModel(
                 dontAskLocationPrompt = false,
                 dismissedLocationPromptThisSession = false,
                 dismissedRangesTabPrompt = false,
+                dismissedImportSessionsPrompt = false,
                 nearbyRanges = emptyList(),
                 nearbyRangesLoading = false,
                 nearbyRangesError = null,
@@ -302,6 +306,7 @@ class RangeVaultViewModel(
                 editingSession = null,
                 isSessionLoggerOpen = false,
                 isSettingsOpen = false,
+                settingsFocusCsvImport = false,
                 viewingSession = null,
                 bannerMessage = if (startEmpty) {
                     "New-User Sandbox active (local only — everything is deleted when you tap Exit)."
@@ -360,6 +365,7 @@ class RangeVaultViewModel(
                     dontAskLocationPrompt = PlatformBridge.getLocalBoolPref(PREF_DONT_ASK_LOCATION, false),
                     dismissedLocationPromptThisSession = false,
                     dismissedRangesTabPrompt = PlatformBridge.getLocalBoolPref(PREF_DISMISSED_RANGES_TAB, false),
+                    dismissedImportSessionsPrompt = PlatformBridge.getLocalBoolPref(PREF_DISMISSED_IMPORT_PROMPT, false),
                     nearbyRanges = emptyList(),
                     nearbyRangesLoading = false,
                     nearbyRangesError = null,
@@ -370,6 +376,7 @@ class RangeVaultViewModel(
                     editingSession = null,
                     isSessionLoggerOpen = false,
                     isSettingsOpen = false,
+                    settingsFocusCsvImport = false,
                     viewingSession = null,
                     bannerMessage = "Exited Sandbox — all temporary test data discarded."
                 )
@@ -406,12 +413,14 @@ class RangeVaultViewModel(
         if (!_uiState.value.isSandboxMode) {
             PlatformBridge.setLocalBoolPref(PREF_DONT_ASK_LOCATION, false)
             PlatformBridge.setLocalBoolPref(PREF_DISMISSED_RANGES_TAB, false)
+            PlatformBridge.setLocalBoolPref(PREF_DISMISSED_IMPORT_PROMPT, false)
         }
         _uiState.update {
             it.copy(
                 dontAskLocationPrompt = false,
                 dismissedLocationPromptThisSession = false,
                 dismissedRangesTabPrompt = false,
+                dismissedImportSessionsPrompt = false,
                 nearbyRangesDismissed = false,
                 bannerMessage = "Onboarding tips & 'Don't ask me again' flags reset."
             )
@@ -744,12 +753,16 @@ class RangeVaultViewModel(
 
     // --- Navigation & Shell Actions ---
 
-    fun openSettings() {
-        _uiState.update { it.copy(isSettingsOpen = true) }
+    fun openSettings(focusCsvImport: Boolean = false) {
+        _uiState.update { it.copy(isSettingsOpen = true, settingsFocusCsvImport = focusCsvImport) }
+    }
+
+    fun clearSettingsCsvFocus() {
+        _uiState.update { it.copy(settingsFocusCsvImport = false) }
     }
 
     fun closeSettings() {
-        _uiState.update { it.copy(isSettingsOpen = false) }
+        _uiState.update { it.copy(isSettingsOpen = false, settingsFocusCsvImport = false) }
     }
 
     fun selectTab(tab: AppTab) {
@@ -1653,6 +1666,13 @@ class RangeVaultViewModel(
             PlatformBridge.setLocalBoolPref(PREF_DISMISSED_RANGES_TAB, true)
         }
         _uiState.update { it.copy(dismissedRangesTabPrompt = true) }
+    }
+
+    fun dismissImportSessionsPrompt() {
+        if (!_uiState.value.isSandboxMode) {
+            PlatformBridge.setLocalBoolPref(PREF_DISMISSED_IMPORT_PROMPT, true)
+        }
+        _uiState.update { it.copy(dismissedImportSessionsPrompt = true) }
     }
 
     fun discoverNearbyRanges(radiusMiles: Int = 50) {

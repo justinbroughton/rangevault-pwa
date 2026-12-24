@@ -91,9 +91,23 @@ class OnboardingAndNearbyRangesTest {
         assertTrue(vm.uiState.value.dismissedRangesTabPrompt)
         assertTrue(PlatformBridge.getLocalBoolPref("onboarding_dismissed_ranges_tab", false))
 
+        // Import sessions prompt dismissal persists & Settings CSV focus flag toggles cleanly
+        vm.dismissImportSessionsPrompt()
+        assertTrue(vm.uiState.value.dismissedImportSessionsPrompt)
+        assertTrue(PlatformBridge.getLocalBoolPref("onboarding_dismissed_import_prompt", false))
+
+        vm.openSettings(focusCsvImport = true)
+        assertTrue(vm.uiState.value.isSettingsOpen)
+        assertTrue(vm.uiState.value.settingsFocusCsvImport)
+        vm.clearSettingsCsvFocus()
+        assertFalse(vm.uiState.value.settingsFocusCsvImport)
+        vm.closeSettings()
+        assertFalse(vm.uiState.value.isSettingsOpen)
+
         // Cleanup shared test prefs
         PlatformBridge.setLocalBoolPref("onboarding_dont_ask_location", false)
         PlatformBridge.setLocalBoolPref("onboarding_dismissed_ranges_tab", false)
+        PlatformBridge.setLocalBoolPref("onboarding_dismissed_import_prompt", false)
     }
 
     @Test

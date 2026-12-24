@@ -28,6 +28,7 @@ object E2eTags {
     // Dashboard & Session Detail
     const val DASH_DRY_FIRE_TIMER_BTN = "rv_dash_dry_fire_timer_btn"
     const val DASH_SEE_ALL_SESSIONS_BTN = "rv_dash_see_all_sessions_btn"
+    const val DASH_IMPORT_CSV_BTN = "rv_dash_import_csv_btn"
     const val DASH_SESSIONS_HEADER = "rv_dash_sessions_header"
     const val DASH_YEAR_ALL = "rv_dash_year_all"
     const val DASH_SEARCH_INPUT = "rv_dash_search_input"
@@ -201,6 +202,7 @@ object E2eTags {
     const val DATA_SEED_200_SESSIONS_BTN = "rv_data_seed_200_sessions_btn"
     const val DATA_EXIT_SANDBOX_BTN = "rv_data_exit_sandbox_btn"
     const val DATA_PRO_IMPORT_BTN = "rv_data_pro_import_btn"
+    const val DATA_CSV_SELECT_BTN = "rv_data_csv_select_btn"
     const val DATA_VIEW_PRO_BTN = "rv_data_view_pro_btn"
     const val DATA_SIMULATE_FREE_SWITCH = "rv_data_simulate_free_switch"
 

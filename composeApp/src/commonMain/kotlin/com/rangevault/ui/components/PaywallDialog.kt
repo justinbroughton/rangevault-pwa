@@ -199,13 +199,6 @@ fun PaywallDialog(
                                     "Reloj automático de llegada y salida en segundo plano con cola de visitas pendientes."
                                 )
                             )
-                            ProFeatureRow(
-                                title = tr("CSV Bulk Logbook Import", "Importación masiva por CSV"),
-                                detail = tr(
-                                    "Bring in years of spreadsheet logs in seconds. Manual logging, Dry-Fire Timer & Export stay free.",
-                                    "Importa años de registros al instante. El registro manual, temporizador en seco y exportación siempre son gratis."
-                                )
-                            )
                         }
                     }
 

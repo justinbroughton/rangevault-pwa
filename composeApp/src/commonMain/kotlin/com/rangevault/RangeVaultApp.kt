@@ -222,6 +222,8 @@ fun RangeVaultApp(
                     DataImportExportScreen(
                         state = state,
                         onClose = viewModel::closeSettings,
+                        focusCsvImport = state.settingsFocusCsvImport,
+                        onConsumedFocusCsvImport = viewModel::clearSettingsCsvFocus,
                         onDownloadTemplate = viewModel::downloadCsvTemplate,
                         onPickCsvFile = viewModel::pickCsvFile,
                         onLoadCsvText = viewModel::loadCsvContent,
@@ -274,6 +276,11 @@ fun RangeVaultApp(
                     state.shootingRanges.isEmpty() &&
                     !state.dismissedRangesTabPrompt &&
                     state.activeTab != AppTab.RANGES
+                val showImportSessionsCoach = state.hasLoadedInitialData &&
+                    state.firearms.isNotEmpty() &&
+                    (state.shootingRanges.isNotEmpty() || state.dismissedRangesTabPrompt) &&
+                    state.sessions.isEmpty() &&
+                    !state.dismissedImportSessionsPrompt
                 val hasBottomTabCoachOnMobile = !isDesktop && (showFirearmsTabCoach || showRangesTabCoach)
 
                 Scaffold(
@@ -354,7 +361,7 @@ fun RangeVaultApp(
                                     }
 
                                     IconButton(
-                                        onClick = viewModel::openSettings,
+                                        onClick = { viewModel.openSettings(focusCsvImport = false) },
                                         modifier = Modifier.testTag(TestTags.NAV_DATA)
                                     ) {
                                         Icon(
@@ -559,7 +566,8 @@ fun RangeVaultApp(
                                         )
                                     },
                                     onOpenDryFireTimer = viewModel::openDryFireTimer,
-                                    onOpenSessionsLog = { viewModel.selectTab(AppTab.LOG) }
+                                    onOpenSessionsLog = { viewModel.selectTab(AppTab.LOG) },
+                                    onOpenCsvImport = { viewModel.openSettings(focusCsvImport = true) }
                                 )
 
                                 AppTab.LOG -> SessionsLogScreen(
@@ -569,7 +577,8 @@ fun RangeVaultApp(
                                     onSessionClick = viewModel::openSessionDetail,
                                     onEditSession = viewModel::openEditSessionLogger,
                                     onFinishActiveVisit = viewModel::finishActiveVisit,
-                                    onLoadFullHistory = viewModel::loadFullSessionHistory
+                                    onLoadFullHistory = viewModel::loadFullSessionHistory,
+                                    onOpenCsvImport = { viewModel.openSettings(focusCsvImport = true) }
                                 )
 
                                 AppTab.ANALYTICS -> AnalyticsScreen(
@@ -653,6 +662,27 @@ fun RangeVaultApp(
                                             .align(Alignment.BottomCenter)
                                             .padding(horizontal = 12.dp, vertical = 4.dp)
                                     }
+                                )
+                            } else if (showImportSessionsCoach) {
+                                CoachmarkBubble(
+                                    title = tr("Step 3: Log or Import Sessions", "Paso 3: Registra o importa sesiones"),
+                                    body = tr(
+                                        "Already track your range visits in a spreadsheet? Import your existing CSV log for free — or tap + Log Session anytime to start fresh.",
+                                        "¿Ya registras tus visitas en una hoja de cálculo? Importa tu archivo CSV gratis, o toca + Registrar para empezar desde cero."
+                                    ),
+                                    arrowDirection = CoachArrowDirection.UP,
+                                    arrowBias = 0.80f,
+                                    primaryActionLabel = tr("Import CSV", "Importar CSV"),
+                                    onPrimaryAction = {
+                                        viewModel.dismissImportSessionsPrompt()
+                                        viewModel.openSettings(focusCsvImport = true)
+                                    },
+                                    dismissLabel = tr("Got it", "Entendido"),
+                                    onDismiss = viewModel::dismissImportSessionsPrompt,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                                        .widthIn(max = 360.dp)
                                 )
                             }
                         }

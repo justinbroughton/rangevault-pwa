@@ -24,7 +24,7 @@ class ProFeatureGateTest {
         assertTrue(freeWith0.canAnalyzeNewTarget)
         assertFalse(freeWith0.canUseAnalytics)
         assertFalse(freeWith0.canUseAutoGeofencing)
-        assertFalse(freeWith0.canUseCsvImport)
+        assertTrue(freeWith0.canUseCsvImport)
 
         val freeWith2 = freeWith0.copy(analyzedTargetCount = 2)
         assertEquals(1, freeWith2.remainingFreeTargets)
@@ -65,7 +65,7 @@ class ProFeatureGateTest {
         assertFalse(simulated.canAnalyzeNewTarget)
         assertFalse(simulated.canUseAnalytics)
         assertFalse(simulated.canUseAutoGeofencing)
-        assertFalse(simulated.canUseCsvImport)
+        assertTrue(simulated.canUseCsvImport)
     }
 
     @Test

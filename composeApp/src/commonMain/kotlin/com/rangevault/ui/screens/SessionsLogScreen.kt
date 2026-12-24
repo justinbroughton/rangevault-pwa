@@ -3,6 +3,7 @@ package com.rangevault.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -62,7 +63,8 @@ fun SessionsLogScreen(
     onSessionClick: (Session) -> Unit,
     onEditSession: (Session) -> Unit,
     onFinishActiveVisit: (String) -> Unit = {},
-    onLoadFullHistory: () -> Unit = {}
+    onLoadFullHistory: () -> Unit = {},
+    onOpenCsvImport: () -> Unit = {}
 ) {
     val activeFirearms = state.firearms.filter { it.isActive }
     val isEs = LocalIsSpanish.current
@@ -379,15 +381,44 @@ fun SessionsLogScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    Text(
-                        text = tr(
-                            "No sessions match the current filter. Tap + Log Session to record your visit.",
-                            "Ninguna sesión coincide con el filtro. Toca + Registrar para guardar tu visita."
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
-                    )
+                    if (state.sessions.isEmpty()) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = tr(
+                                    "No sessions logged yet. Tap + Log Session to record your visit, or import an existing CSV spreadsheet.",
+                                    "Aún no hay sesiones registradas. Toca + Registrar para guardar tu visita, o importa tu archivo CSV."
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(
+                                onClick = onOpenCsvImport,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.testTag(TestTags.DASH_IMPORT_CSV_BTN)
+                            ) {
+                                Icon(RangeIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = tr("Import CSV", "Importar CSV"),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = tr(
+                                "No sessions match the current filter. Tap + Log Session to record your visit.",
+                                "Ninguna sesión coincide con el filtro. Toca + Registrar para guardar tu visita."
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
                 }
             }
         } else {

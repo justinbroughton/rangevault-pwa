@@ -108,7 +108,8 @@ object ProFeatureGate {
 
     fun canUseAutoGeofencing(state: ProEntitlementState): Boolean = isProEffective(state)
 
-    fun canUseCsvImport(state: ProEntitlementState): Boolean = isProEffective(state)
+    // CSV bulk import & export are always free so shooters can bring their history in easily.
+    fun canUseCsvImport(state: ProEntitlementState): Boolean = true
 
     fun defaultFallbackPackages(isEs: Boolean): List<PaywallPackage> = listOf(
         PaywallPackage(

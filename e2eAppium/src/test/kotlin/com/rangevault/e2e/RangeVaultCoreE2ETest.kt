@@ -689,10 +689,10 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         assertTrue(toggledFree, "Expected 'Preview Free Tier' switch in Demo/Developer tools.")
 
         try {
-            // 1. Data tab: CSV Bulk Import is gated behind RangeVault Pro
+            // 1. Settings & Data: CSV Bulk Import remains free & unlocked even in Free tier
             assertTrue(
-                dataSettingsPage.isCsvImportProLocked(),
-                "Expected CSV Bulk Import to show Pro unlock button in Free tier."
+                dataSettingsPage.isCsvImportAvailable(),
+                "Expected CSV Bulk Import to remain free and unlocked even in Free tier."
             )
             dataSettingsPage.close()
 

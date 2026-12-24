@@ -50,6 +50,11 @@ class DataSettingsPage(
         return runCatching { scrollToTag(E2eTags.DATA_PRO_IMPORT_BTN, timeoutSec = 8); true }.getOrDefault(false)
     }
 
+    fun isCsvImportAvailable(): Boolean {
+        scrollToTop()
+        return runCatching { scrollToTag(E2eTags.DATA_CSV_SELECT_BTN, timeoutSec = 10); true }.getOrDefault(false)
+    }
+
     fun exitSandboxIfActive() {
         val btn = runCatching { scrollToTag(E2eTags.DATA_EXIT_SANDBOX_BTN, timeoutSec = 4) }.getOrNull()
         btn?.click()

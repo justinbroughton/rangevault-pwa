@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,6 +39,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +72,8 @@ import com.rangevault.ui.theme.RangeColors
 fun DataImportExportScreen(
     state: RangeVaultUiState,
     onClose: () -> Unit = {},
+    focusCsvImport: Boolean = false,
+    onConsumedFocusCsvImport: () -> Unit = {},
     onDownloadTemplate: () -> Unit,
     onPickCsvFile: () -> Unit,
     onLoadCsvText: (String?, String) -> Unit,
@@ -100,6 +104,14 @@ fun DataImportExportScreen(
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
     var deleteConfirmChecked by remember { mutableStateOf(false) }
     var deleteConfirmText by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(focusCsvImport) {
+        if (focusCsvImport) {
+            listState.scrollToItem(index = 5)
+            onConsumedFocusCsvImport()
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Surface(
@@ -160,6 +172,7 @@ fun DataImportExportScreen(
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
 
         LazyColumn(
+            state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -205,13 +218,13 @@ fun DataImportExportScreen(
                     Text(
                         text = if (isPro) {
                             tr(
-                                "Unlimited Target Photo Analysis, Live & Dry-Fire Analytics, 500-ft Range Auto-Tracking, and CSV Bulk Import are unlocked.",
-                                "Análisis ilimitado de blancos, gráficas de tiro real y en seco, rastreo automático de 500 ft e importación CSV están activos."
+                                "Unlimited Target Photo Analysis, Live & Dry-Fire Analytics, and 500-ft Range Auto-Tracking are unlocked.",
+                                "Análisis ilimitado de blancos, gráficas de tiro real y en seco y rastreo automático de 500 ft están activos."
                             )
                         } else {
                             tr(
-                                "Upgrade to unlock unlimited Target Photo Analysis, Live & Dry-Fire Analytics, 500-ft Auto-Tracking, and CSV Bulk Import. 14-day free trial on Annual Pro.",
-                                "Pasa a Pro para análisis ilimitados de blancos, gráficas completas, rastreo automático de 500 ft e importación CSV. Prueba de 14 días en Pro Anual."
+                                "Upgrade to unlock unlimited Target Photo Analysis, Live & Dry-Fire Analytics, and 500-ft Auto-Tracking. 14-day free trial on Annual Pro.",
+                                "Pasa a Pro para análisis ilimitados de blancos, gráficas completas y rastreo automático de 500 ft. Prueba de 14 días en Pro Anual."
                             )
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -376,7 +389,7 @@ fun DataImportExportScreen(
         }
 
         // Bulk CSV Import Step 1
-        item {
+        item(key = "csv-import-card") {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -395,16 +408,11 @@ fun DataImportExportScreen(
                     )
 
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!state.proState.canUseCsvImport) {
-                            Button(
-                                onClick = { onOpenPaywall(PaywallTrigger.CSV_IMPORT) },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.testTag(TestTags.DATA_PRO_IMPORT_BTN)
-                            ) {
-                                Text(tr("Unlock CSV Bulk Import (Pro)", "Desbloquear importación CSV (Pro)"), fontWeight = FontWeight.Bold)
-                            }
-                        } else {
-                        Button(onClick = onPickCsvFile, shape = RoundedCornerShape(10.dp)) {
+                        Button(
+                            onClick = onPickCsvFile,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag(TestTags.DATA_CSV_SELECT_BTN)
+                        ) {
                             Icon(RangeIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(tr("Select CSV File", "Elegir archivo CSV"))
@@ -421,10 +429,8 @@ fun DataImportExportScreen(
                         }) {
                             Text(tr("Load Sample CSV", "Cargar CSV de ejemplo"))
                         }
-                        }
                     }
 
-                    if (state.proState.canUseCsvImport) {
                     OutlinedTextField(
                         value = pasteText,
                         onValueChange = { pasteText = it },
@@ -449,7 +455,6 @@ fun DataImportExportScreen(
                                 modifier = Modifier.align(Alignment.CenterVertically)
                             )
                         }
-                    }
                     }
 
                     importState.lastImportSummary?.let { summary ->

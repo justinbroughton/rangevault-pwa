@@ -92,7 +92,8 @@ fun DashboardScreen(
     onFinishActiveVisit: (String) -> Unit = {},
     onQuickLogCleaning: (Firearm) -> Unit,
     onOpenDryFireTimer: () -> Unit = {},
-    onOpenSessionsLog: () -> Unit = {}
+    onOpenSessionsLog: () -> Unit = {},
+    onOpenCsvImport: () -> Unit = {}
 ) {
     val activeFirearms = state.firearms.filter { it.isActive }
     var showAllFirearms by remember { mutableStateOf(false) }
@@ -216,15 +217,32 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    Text(
-                        text = tr(
-                            "No sessions logged yet. Tap + Log Session to record your visit.",
-                            "Aún no hay sesiones registradas. Toca + Registrar para guardar tu visita."
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
-                    )
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = tr(
+                                "No sessions logged yet. Tap + Log Session to record your visit.",
+                                "Aún no hay sesiones registradas. Toca + Registrar para guardar tu visita."
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = onOpenCsvImport,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag(TestTags.DASH_IMPORT_CSV_BTN)
+                        ) {
+                            Icon(RangeIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = tr("Have a spreadsheet? Import CSV", "¿Tienes una hoja de cálculo? Importar CSV"),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                 }
             }
         } else {
