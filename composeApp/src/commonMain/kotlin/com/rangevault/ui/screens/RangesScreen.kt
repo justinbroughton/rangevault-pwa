@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.RangeLocationUtils
+import com.rangevault.domain.RangePresetCatalog
 import com.rangevault.i18n.LocalIsSpanish
 import com.rangevault.i18n.tr
 import com.rangevault.model.RangeLocation
@@ -62,6 +63,7 @@ import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.CoachArrowDirection
 import com.rangevault.ui.components.CoachmarkBubble
+import com.rangevault.ui.components.SelectOrCustomDropdownField
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
 import kotlin.math.roundToInt
@@ -904,12 +906,14 @@ private fun RangeEditorDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        OutlinedTextField(
+                        SelectOrCustomDropdownField(
                             value = radiusText,
-                            onValueChange = { radiusText = it.filter(Char::isDigit) },
-                            label = { Text(tr("Radius (ft)", "Radio (ft)")) },
-                            singleLine = true,
-                            modifier = Modifier.width(120.dp)
+                            onValueChange = { radiusText = it },
+                            label = tr("Radius (ft)", "Radio (ft)"),
+                            options = RangePresetCatalog.GEOFENCE_RADII_FT.map { it.toString() },
+                            digitsOnly = true,
+                            optionLabel = { "$it ft" },
+                            modifier = Modifier.width(142.dp)
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

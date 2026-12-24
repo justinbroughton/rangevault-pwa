@@ -53,11 +53,13 @@ import com.rangevault.domain.DryFireDetectorMode
 import com.rangevault.domain.DryFireReportEvent
 import com.rangevault.domain.DryFireReportPayload
 import com.rangevault.domain.DryFireTimerEngine
+import com.rangevault.domain.FirearmCatalog
 import com.rangevault.domain.FirearmClickClass
 import com.rangevault.i18n.LocalIsSpanish
 import com.rangevault.i18n.tr
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.ui.TestTags
+import com.rangevault.ui.components.ComboDropdownField
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.theme.RangeColors
 import kotlinx.coroutines.delay
@@ -836,18 +838,18 @@ fun DryFireClickReportDialog(
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            ComboDropdownField(
                                 value = manufacturerDraft,
                                 onValueChange = { manufacturerDraft = it.take(100) },
-                                label = { Text(tr("Manufacturer", "Marca")) },
-                                singleLine = true,
+                                label = tr("Manufacturer", "Marca"),
+                                options = FirearmCatalog.manufacturerNames,
                                 modifier = Modifier.weight(1f)
                             )
-                            OutlinedTextField(
+                            ComboDropdownField(
                                 value = modelDraft,
                                 onValueChange = { modelDraft = it.take(100) },
-                                label = { Text(tr("Model", "Modelo")) },
-                                singleLine = true,
+                                label = tr("Model", "Modelo"),
+                                options = FirearmCatalog.modelsForManufacturer(manufacturerDraft).map { it.model },
                                 modifier = Modifier.weight(1f)
                             )
                         }

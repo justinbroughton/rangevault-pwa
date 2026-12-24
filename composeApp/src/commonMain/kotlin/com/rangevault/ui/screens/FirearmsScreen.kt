@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rangevault.domain.CleaningHealthStatus
 import com.rangevault.domain.FirearmCatalog
+import com.rangevault.domain.RangePresetCatalog
 import com.rangevault.domain.RoundCountCalculator
 import com.rangevault.i18n.LocalIsSpanish
 import com.rangevault.i18n.localizedLabel
@@ -76,7 +77,9 @@ import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.CoachArrowDirection
 import com.rangevault.ui.components.CoachmarkBubble
+import com.rangevault.ui.components.ComboDropdownField
 import com.rangevault.ui.components.IsoDatePickerField
+import com.rangevault.ui.components.SelectOrCustomDropdownField
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
 
@@ -406,10 +409,14 @@ fun FirearmsScreen(
                 compareByDescending<MaintenanceLog> { it.serviceDate }
                     .thenByDescending { it.createdAt ?: "9999" }
             )
+        val allProductHistory = remember(state.maintenanceLogs) {
+            state.maintenanceLogs.mapNotNull { it.productsUsed?.takeIf { p -> p.isNotBlank() } }
+        }
         MaintenanceDrawerDialog(
             firearm = liveGun,
             logs = gunLogs,
             sessions = state.sessions,
+            allProductHistory = allProductHistory,
             onDismiss = { maintenanceDrawerFirearm = null },
             onSaveService = onLogMaintenance,
             onDeleteService = onDeleteMaintenance
@@ -695,24 +702,28 @@ private fun FirearmEditorDialog(
 
                 // 4. Caliber (+ Clean Interval when owned)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    ComboDropdownField(
                         value = caliber,
                         onValueChange = {
                             caliber = it
                             caliberManuallyEdited = true
                         },
-                        label = { Text(tr("Caliber", "Calibre")) },
-                        singleLine = true,
+                        label = tr("Caliber", "Calibre"),
+                        options = RangePresetCatalog.COMMON_CALIBERS,
+                        fieldTestTag = TestTags.FIREARM_CALIBER_INPUT,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                        modifier = Modifier.weight(1f).testTag(TestTags.FIREARM_CALIBER_INPUT)
+                        modifier = Modifier.weight(1f)
                     )
                     if (!isBorrowedOrRented) {
-                        OutlinedTextField(
+                        val intervalUnit = tr("rds", "disp.")
+                        SelectOrCustomDropdownField(
                             value = intervalText,
-                            onValueChange = { intervalText = it.filter(Char::isDigit) },
-                            label = { Text(tr("Clean Interval", "Intervalo limpieza")) },
-                            singleLine = true,
+                            onValueChange = { intervalText = it },
+                            label = tr("Clean Interval", "Intervalo limpieza"),
+                            options = RangePresetCatalog.CLEANING_INTERVALS_RDS.map { it.toString() },
+                            digitsOnly = true,
+                            optionLabel = { "$it $intervalUnit" },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -786,9 +797,33 @@ private fun FirearmEditorDialog(
 
                     HorizontalDivider()
                     Text(tr("Attachments & Carry Setup", "Accesorios y porte"), style = MaterialTheme.typography.labelLarge)
-                    OutlinedTextField(value = light, onValueChange = { light = it }, label = { Text(tr("Weapon Light", "Linterna táctica")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = holster, onValueChange = { holster = it }, label = { Text(tr("Holster", "Funda")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = carryPosition, onValueChange = { carryPosition = it }, label = { Text(tr("Carry Position (e.g., AIWB, OWB)", "Posición de porte (ej. AIWB, OWB)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    ComboDropdownField(
+                        value = light,
+                        onValueChange = { light = it },
+                        label = tr("Weapon Light", "Linterna táctica"),
+                        options = RangePresetCatalog.COMMON_WEAPON_LIGHTS,
+                        allowClear = true,
+                        clearLabel = tr("None", "Ninguna"),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    ComboDropdownField(
+                        value = holster,
+                        onValueChange = { holster = it },
+                        label = tr("Holster", "Funda"),
+                        options = RangePresetCatalog.COMMON_HOLSTERS,
+                        allowClear = true,
+                        clearLabel = tr("None", "Ninguna"),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    SelectOrCustomDropdownField(
+                        value = carryPosition,
+                        onValueChange = { carryPosition = it },
+                        label = tr("Carry Position", "Posición de porte"),
+                        options = RangePresetCatalog.CARRY_POSITIONS,
+                        allowClear = true,
+                        clearLabel = tr("None / Range Only", "Ninguna / Solo campo"),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -871,6 +906,7 @@ private fun MaintenanceDrawerDialog(
     firearm: Firearm,
     logs: List<MaintenanceLog>,
     sessions: List<Session>,
+    allProductHistory: List<String> = emptyList(),
     onDismiss: () -> Unit,
     onSaveService: (MaintenanceLog) -> Unit,
     onDeleteService: (String) -> Unit
@@ -984,14 +1020,23 @@ private fun MaintenanceDrawerDialog(
                     fieldTestTag = TestTags.FIREARM_MAINT_DATE_BTN
                 )
                 val maintFocusManager = LocalFocusManager.current
-                OutlinedTextField(
+                val productOptions = remember(allProductHistory) {
+                    RangePresetCatalog.mergeHistoryWithPresets(
+                        history = allProductHistory,
+                        presets = RangePresetCatalog.COMMON_MAINTENANCE_PRODUCTS
+                    )
+                }
+                ComboDropdownField(
                     value = productsUsed,
                     onValueChange = { productsUsed = it },
-                    label = { Text(tr("Products Used (e.g. Slip 2000 725 + EWL)", "Productos usados (ej. Slip 2000)")) },
-                    singleLine = true,
+                    label = tr("Products Used", "Productos usados"),
+                    options = productOptions,
+                    allowClear = true,
+                    clearLabel = tr("None", "Ninguno"),
+                    fieldTestTag = TestTags.FIREARM_MAINT_PRODUCTS_INPUT,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { maintFocusManager.clearFocus() }),
-                    modifier = Modifier.fillMaxWidth().testTag(TestTags.FIREARM_MAINT_PRODUCTS_INPUT)
+                    modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = notes,

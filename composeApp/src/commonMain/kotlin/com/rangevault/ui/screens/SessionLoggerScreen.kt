@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.RangeLocationUtils
+import com.rangevault.domain.RangePresetCatalog
 import com.rangevault.domain.SessionFirearmSelectionHelper
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
@@ -76,7 +77,9 @@ import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.DryFireTimerDialog
+import com.rangevault.ui.components.ComboDropdownField
 import com.rangevault.ui.components.IsoDatePickerField
+import com.rangevault.ui.components.SelectOrCustomDropdownField
 import com.rangevault.ui.components.TargetAnalyzerDialog
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -631,6 +634,7 @@ fun SessionLoggerScreen(
                 val otherUsedFirearmIds = entries.filterIndexed { i, _ -> i != idx }.mapTo(HashSet()) { it.firearmId }
                 PistolEntryEditorCard(
                     entry = entry,
+                    firearmCaliber = matchedGun?.caliber,
                     isDryFire = sessionType == SessionType.DRY_FIRE,
                     canRemove = entries.size > 1,
                     isDefaultFirearm = matchedGun?.isDefault == true && matchedGun.isActive,
@@ -718,12 +722,14 @@ fun SessionLoggerScreen(
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            ComboDropdownField(
                                 value = photoDistanceDraft,
-                                onValueChange = { photoDistanceDraft = it.filter(Char::isDigit) },
-                                label = { Text("Yds") },
-                                singleLine = true,
-                                modifier = Modifier.width(88.dp)
+                                onValueChange = { photoDistanceDraft = it },
+                                label = tr("Yds", "Yds"),
+                                options = RangePresetCatalog.TARGET_DISTANCES_YDS.map { it.toString() },
+                                digitsOnly = true,
+                                optionLabel = { "${it} yds" },
+                                modifier = Modifier.width(114.dp)
                             )
                             OutlinedTextField(
                                 value = photoCaptionDraft,
@@ -1151,6 +1157,7 @@ private fun BoxDropdownAddPistol(
 @Composable
 private fun PistolEntryEditorCard(
     entry: FirearmEntry,
+    firearmCaliber: String? = null,
     isDryFire: Boolean,
     canRemove: Boolean,
     isDefaultFirearm: Boolean,
@@ -1313,29 +1320,46 @@ private fun PistolEntryEditorCard(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = entry.ammoGrain?.toString().orEmpty(),
-                        onValueChange = { v -> onChange(entry.copy(ammoGrain = v.filter(Char::isDigit).toIntOrNull())) },
-                        label = { Text(tr("Grain", "Granos")) },
-                        singleLine = true,
-                        modifier = Modifier.weight(0.7f)
-                    )
-                    OutlinedTextField(
-                        value = entry.ammoType.orEmpty(),
-                        onValueChange = { onChange(entry.copy(ammoType = it)) },
-                        label = { Text(tr("Type", "Tipo")) },
-                        singleLine = true,
-                        modifier = Modifier.weight(0.8f)
-                    )
-                    OutlinedTextField(
-                        value = entry.ammoBrand.orEmpty(),
-                        onValueChange = { onChange(entry.copy(ammoBrand = it)) },
-                        label = { Text(tr("Brand", "Marca")) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1.5f)
+                val grainOptions = remember(firearmCaliber) {
+                    RangePresetCatalog.ammoGrainsForCaliber(firearmCaliber).map { it.toString() }
+                }
+                val brandOptions = remember(autocomplete.ammoBrands) {
+                    RangePresetCatalog.mergeHistoryWithPresets(
+                        history = autocomplete.ammoBrands,
+                        presets = RangePresetCatalog.COMMON_AMMO_BRANDS
                     )
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ComboDropdownField(
+                        value = entry.ammoGrain?.toString().orEmpty(),
+                        onValueChange = { v -> onChange(entry.copy(ammoGrain = v.toIntOrNull())) },
+                        label = tr("Grain", "Granos"),
+                        options = grainOptions,
+                        digitsOnly = true,
+                        optionLabel = { "$it gr" },
+                        allowClear = true,
+                        clearLabel = tr("None", "Ninguno"),
+                        modifier = Modifier.weight(1f)
+                    )
+                    SelectOrCustomDropdownField(
+                        value = entry.ammoType.orEmpty(),
+                        onValueChange = { onChange(entry.copy(ammoType = it)) },
+                        label = tr("Type", "Tipo"),
+                        options = RangePresetCatalog.AMMO_TYPES,
+                        allowClear = true,
+                        clearLabel = tr("None", "Ninguno"),
+                        modifier = Modifier.weight(1.15f)
+                    )
+                }
+                ComboDropdownField(
+                    value = entry.ammoBrand.orEmpty(),
+                    onValueChange = { onChange(entry.copy(ammoBrand = it)) },
+                    label = tr("Brand", "Marca"),
+                    options = brandOptions,
+                    allowClear = true,
+                    clearLabel = tr("None", "Ninguna"),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             // Collapsible Drill Logger
@@ -1411,16 +1435,18 @@ private fun PistolEntryEditorCard(
                             }
 
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OutlinedTextField(
+                                ComboDropdownField(
                                     value = drill.distanceYds?.toString().orEmpty(),
                                     onValueChange = { v ->
                                         val updated = entry.drills.toMutableList()
-                                        updated[dIdx] = drill.copy(distanceYds = v.filter(Char::isDigit).toIntOrNull())
+                                        updated[dIdx] = drill.copy(distanceYds = v.toIntOrNull())
                                         onChange(entry.copy(drills = updated))
                                     },
-                                    label = { Text("Yds") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
+                                    label = tr("Yds", "Yds"),
+                                    options = RangePresetCatalog.TARGET_DISTANCES_YDS.map { it.toString() },
+                                    digitsOnly = true,
+                                    optionLabel = { "${it} yds" },
+                                    modifier = Modifier.weight(1.15f)
                                 )
                                 OutlinedTextField(
                                     value = drill.parTimeSec?.toString().orEmpty(),

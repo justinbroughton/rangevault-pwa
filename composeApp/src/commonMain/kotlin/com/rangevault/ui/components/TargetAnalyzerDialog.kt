@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rangevault.domain.PaperTargetCv
+import com.rangevault.domain.RangePresetCatalog
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.SplatterburstCv
 import com.rangevault.domain.TargetAnalyzer
@@ -93,6 +94,7 @@ import com.rangevault.model.TargetGeometryType
 import com.rangevault.model.TargetPreset
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.ui.TestTags
+import com.rangevault.ui.components.ComboDropdownField
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -866,12 +868,15 @@ fun TargetAnalyzerDialog(
 
                                 // Quick distance chips + input
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedTextField(
+                                    ComboDropdownField(
                                         value = distanceText,
-                                        onValueChange = { distanceText = it.filter(Char::isDigit) },
-                                        label = { Text(tr("Distance (yds)", "Distancia (yds)")) },
-                                        singleLine = true,
-                                        modifier = Modifier.width(130.dp).testTag(TestTags.TARGET_DISTANCE_INPUT)
+                                        onValueChange = { distanceText = it },
+                                        label = tr("Distance (yds)", "Distancia (yds)"),
+                                        options = RangePresetCatalog.TARGET_DISTANCES_YDS.map { it.toString() },
+                                        digitsOnly = true,
+                                        optionLabel = { "${it} yds" },
+                                        fieldTestTag = TestTags.TARGET_DISTANCE_INPUT,
+                                        modifier = Modifier.width(142.dp)
                                     )
                                     Row(
                                         modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
