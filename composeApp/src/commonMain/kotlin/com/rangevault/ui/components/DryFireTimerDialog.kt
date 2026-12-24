@@ -1735,44 +1735,6 @@ fun DryFireTimerDialog(
                                         )
                                     }
                                 }
-                                // Draw / Echo Lockout control
-                                val editableLockout = phase == DryFirePhase.IDLE || phase == DryFirePhase.DONE
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = tr("Draw Lockout:", "Bloqueo:"),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    val lockouts = listOf(
-                                        0.25 to TestTags.DRY_FIRE_LOCKOUT_CHIP_25,
-                                        0.45 to TestTags.DRY_FIRE_LOCKOUT_CHIP_45,
-                                        0.60 to TestTags.DRY_FIRE_LOCKOUT_CHIP_60,
-                                        0.80 to TestTags.DRY_FIRE_LOCKOUT_CHIP_80
-                                    )
-                                    lockouts.forEach { (sec, chipTag) ->
-                                        val selected = kotlin.math.abs(drawLockoutSec - sec) < 0.02
-                                        val label = when (sec) {
-                                            0.25 -> "0.25s"
-                                            0.45 -> "0.45s"
-                                            0.60 -> "0.60s"
-                                            else -> "0.80s"
-                                        }
-                                        FilterChip(
-                                            selected = selected,
-                                            enabled = editableLockout,
-                                            onClick = {
-                                                drawLockoutSec = sec
-                                                PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_LOCKOUT_SEC, sec.toString())
-                                            },
-                                            label = { Text(label, maxLines = 1) },
-                                            modifier = Modifier.testTag(chipTag)
-                                        )
-                                    }
-                                }
                             }
 
                             micError?.let { err ->
@@ -1906,6 +1868,41 @@ fun DryFireTimerDialog(
                                         onClick = { restSeconds = s },
                                         label = { Text("${s}s") }
                                     )
+                                }
+                            }
+
+                            if (micEnabled) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(tr("Draw Lockout:", "Bloqueo:"), style = MaterialTheme.typography.labelMedium)
+                                    val lockouts = listOf(
+                                        0.25 to TestTags.DRY_FIRE_LOCKOUT_CHIP_25,
+                                        0.45 to TestTags.DRY_FIRE_LOCKOUT_CHIP_45,
+                                        0.60 to TestTags.DRY_FIRE_LOCKOUT_CHIP_60,
+                                        0.80 to TestTags.DRY_FIRE_LOCKOUT_CHIP_80
+                                    )
+                                    lockouts.forEach { (sec, chipTag) ->
+                                        val selected = kotlin.math.abs(drawLockoutSec - sec) < 0.02
+                                        val label = when (sec) {
+                                            0.25 -> "0.25s"
+                                            0.45 -> "0.45s"
+                                            0.60 -> "0.60s"
+                                            else -> "0.80s"
+                                        }
+                                        FilterChip(
+                                            selected = selected,
+                                            enabled = editable,
+                                            onClick = {
+                                                drawLockoutSec = sec
+                                                PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_LOCKOUT_SEC, sec.toString())
+                                            },
+                                            label = { Text(label, maxLines = 1) },
+                                            modifier = Modifier.testTag(chipTag)
+                                        )
+                                    }
                                 }
                             }
 
