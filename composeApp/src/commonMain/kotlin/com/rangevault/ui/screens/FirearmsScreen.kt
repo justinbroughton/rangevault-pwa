@@ -274,15 +274,19 @@ fun FirearmsScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            Text(
-                                text = if (firearm.isBorrowedOrRented) {
-                                    tr("Rounds fired", "Disparos hechos")
-                                } else {
-                                    tr("Baseline: ${formatNumber(firearm.baselineRounds)}", "Iniciales: ${formatNumber(firearm.baselineRounds)}")
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (firearm.isBorrowedOrRented) {
+                                Text(
+                                    text = tr("Rounds fired", "Disparos hechos"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else if (firearm.baselineRounds > 0) {
+                                Text(
+                                    text = tr("Prior: ${formatNumber(firearm.baselineRounds)}", "Previos: ${formatNumber(firearm.baselineRounds)}"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
 
@@ -756,7 +760,15 @@ private fun FirearmEditorDialog(
                     OutlinedTextField(
                         value = baselineText,
                         onValueChange = { baselineText = it.filter(Char::isDigit) },
-                        label = { Text(tr("Baseline Rounds (prior to app)", "Disparos iniciales (antes de la app)")) },
+                        label = { Text(tr("Rounds Before RangeVault Tracking", "Disparos antes de usar RangeVault")) },
+                        supportingText = {
+                            Text(
+                                tr(
+                                    "Estimated rounds fired before using RangeVault — leave 0 if new or importing CSV.",
+                                    "Disparos estimados antes de usar RangeVault — deja 0 si es nueva o importas CSV."
+                                )
+                            )
+                        },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
