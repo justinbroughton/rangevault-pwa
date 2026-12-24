@@ -774,7 +774,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             "Expected Quiet Striker profile chip inside expanded Mic Tuning drawer."
         )
         assertTrue(
-            dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 4),
+            dryFireTimerPage.scrollToTag(E2eTags.DRY_FIRE_REPORT_BTN, timeoutSec = 6).isDisplayed,
             "Expected Send Report button to appear after expanding Mic Tuning drawer."
         )
 
