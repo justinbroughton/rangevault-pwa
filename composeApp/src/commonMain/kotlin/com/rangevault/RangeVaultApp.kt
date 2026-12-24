@@ -276,9 +276,17 @@ fun RangeVaultApp(
                     state.shootingRanges.isEmpty() &&
                     !state.dismissedRangesTabPrompt &&
                     state.activeTab != AppTab.RANGES
+                val rangesStepFinishedOnRangesTab = state.activeTab != AppTab.RANGES ||
+                    state.shootingRanges.isNotEmpty() ||
+                    state.nearbyRangesDismissed ||
+                    state.dismissedLocationPromptThisSession ||
+                    state.dontAskLocationPrompt ||
+                    state.nearbyRangesError != null ||
+                    (!state.nearbyRangesLoading && state.nearbyRangesVisible && state.nearbyRanges.isEmpty())
                 val showImportSessionsCoach = state.hasLoadedInitialData &&
                     state.firearms.isNotEmpty() &&
                     (state.shootingRanges.isNotEmpty() || state.dismissedRangesTabPrompt) &&
+                    rangesStepFinishedOnRangesTab &&
                     state.sessions.isEmpty() &&
                     !state.dismissedImportSessionsPrompt
                 val hasBottomTabCoachOnMobile = !isDesktop && (showFirearmsTabCoach || showRangesTabCoach)
@@ -624,7 +632,7 @@ fun RangeVaultApp(
                                         "Abre la pestaña Armas para agregar tu arma (o una rentada/prestada) y empezar a registrar tus sesiones y disparos."
                                     ),
                                     arrowDirection = if (isDesktop) CoachArrowDirection.LEFT else CoachArrowDirection.DOWN,
-                                    arrowBias = if (isDesktop) 0.5f else 0.70f,
+                                    arrowBias = if (isDesktop) 0.5f else 0.90f,
                                     primaryActionLabel = tr("Open Firearms", "Abrir Armas"),
                                     onPrimaryAction = { viewModel.selectTab(AppTab.FIREARMS) },
                                     dismissLabel = null,
@@ -647,9 +655,12 @@ fun RangeVaultApp(
                                         "Abre la pestaña Campos para encontrar campos de tiro a menos de 50 millas y activar el registro automático al llegar."
                                     ),
                                     arrowDirection = if (isDesktop) CoachArrowDirection.LEFT else CoachArrowDirection.DOWN,
-                                    arrowBias = if (isDesktop) 0.5f else 0.50f,
+                                    arrowBias = if (isDesktop) 0.5f else 0.70f,
                                     primaryActionLabel = tr("Open Ranges", "Abrir Campos"),
-                                    onPrimaryAction = { viewModel.selectTab(AppTab.RANGES) },
+                                    onPrimaryAction = {
+                                        viewModel.dismissRangesTabPrompt()
+                                        viewModel.selectTab(AppTab.RANGES)
+                                    },
                                     dismissLabel = tr("Later", "Después"),
                                     onDismiss = viewModel::dismissRangesTabPrompt,
                                     modifier = if (isDesktop) {

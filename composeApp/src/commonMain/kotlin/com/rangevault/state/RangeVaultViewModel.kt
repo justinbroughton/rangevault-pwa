@@ -769,7 +769,19 @@ class RangeVaultViewModel(
         if (tab == AppTab.DATA) {
             _uiState.update { it.copy(isSettingsOpen = true) }
         } else {
-            _uiState.update { it.copy(activeTab = tab, isSettingsOpen = false) }
+            val markRangesVisited = tab == AppTab.RANGES &&
+                _uiState.value.firearms.isNotEmpty() &&
+                !_uiState.value.dismissedRangesTabPrompt
+            if (markRangesVisited && !_uiState.value.isSandboxMode) {
+                PlatformBridge.setLocalBoolPref(PREF_DISMISSED_RANGES_TAB, true)
+            }
+            _uiState.update {
+                it.copy(
+                    activeTab = tab,
+                    isSettingsOpen = false,
+                    dismissedRangesTabPrompt = it.dismissedRangesTabPrompt || markRangesVisited
+                )
+            }
         }
     }
 

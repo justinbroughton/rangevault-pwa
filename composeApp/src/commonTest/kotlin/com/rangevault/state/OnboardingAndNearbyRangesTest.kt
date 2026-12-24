@@ -158,4 +158,20 @@ class OnboardingAndNearbyRangesTest {
         assertEquals(true to null, resolveBillingUidToSync("u1", demoUser))
         assertEquals(true to "u2", resolveBillingUidToSync("u1", liveUser2))
     }
+
+    @Test
+    fun visitingRangesTabWithFirearmMarksStep2VisitedSoStep3CanAdvanceOffline() = runTest(UnconfinedTestDispatcher()) {
+        PlatformBridge.setLocalBoolPref("onboarding_dismissed_ranges_tab", false)
+        val vm = RangeVaultViewModel(scope = backgroundScope)
+        vm.enterDemoMode()
+        assertTrue(vm.uiState.value.firearms.isNotEmpty())
+        assertFalse(vm.uiState.value.dismissedRangesTabPrompt)
+
+        // Opening Ranges tab even offline without adding a range marks Step 2 visited
+        vm.selectTab(AppTab.RANGES)
+        assertTrue(vm.uiState.value.dismissedRangesTabPrompt)
+
+        // Cleanup shared test pref
+        PlatformBridge.setLocalBoolPref("onboarding_dismissed_ranges_tab", false)
+    }
 }
