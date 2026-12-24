@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -920,7 +921,10 @@ private fun MaintenanceDrawerDialog(
     var serviceType by remember { mutableStateOf(ServiceType.CLEANING) }
     var serviceDate by remember { mutableStateOf(PlatformBridge.todayIsoDate()) }
     var productsUsed by remember { mutableStateOf("") }
+    var productsFieldGen by remember { mutableStateOf(0) }
     var notes by remember { mutableStateOf("") }
+
+    val usesCleaningProducts = serviceType == ServiceType.CLEANING || serviceType == ServiceType.LUBRICATION
 
     fun resetForm() {
         editingLog = null
@@ -928,6 +932,7 @@ private fun MaintenanceDrawerDialog(
         serviceType = ServiceType.CLEANING
         serviceDate = PlatformBridge.todayIsoDate()
         productsUsed = ""
+        productsFieldGen++
         notes = ""
     }
 
@@ -936,8 +941,17 @@ private fun MaintenanceDrawerDialog(
         duplicateCleaningWarningFor = null
         serviceType = log.serviceType
         serviceDate = log.serviceDate
-        productsUsed = log.productsUsed.orEmpty()
-        notes = log.notes.orEmpty()
+        if (log.serviceType == ServiceType.PARTS_REPLACEMENT || log.serviceType == ServiceType.INSPECTION) {
+            productsUsed = ""
+            notes = listOfNotNull(
+                log.productsUsed?.takeIf { it.isNotBlank() },
+                log.notes?.takeIf { it.isNotBlank() }
+            ).joinToString("\n")
+        } else {
+            productsUsed = log.productsUsed.orEmpty()
+            notes = log.notes.orEmpty()
+        }
+        productsFieldGen++
     }
 
     fun commitServiceForm() {
@@ -952,7 +966,7 @@ private fun MaintenanceDrawerDialog(
                 serviceDate = finalDate,
                 serviceType = serviceType,
                 roundCountAtService = roundAtDate,
-                productsUsed = productsUsed.trim().takeIf { it.isNotEmpty() },
+                productsUsed = if (usesCleaningProducts) productsUsed.trim().takeIf { it.isNotEmpty() } else null,
                 notes = notes.trim().takeIf { it.isNotEmpty() },
                 createdAt = currentEdit?.createdAt
             )
@@ -1020,30 +1034,61 @@ private fun MaintenanceDrawerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     fieldTestTag = TestTags.FIREARM_MAINT_DATE_BTN
                 )
-                val maintFocusManager = LocalFocusManager.current
-                val productOptions = remember(allProductHistory) {
-                    RangePresetCatalog.mergeHistoryWithPresets(
-                        history = allProductHistory,
-                        presets = RangePresetCatalog.COMMON_MAINTENANCE_PRODUCTS
-                    )
+                if (usesCleaningProducts) {
+                    val maintFocusManager = LocalFocusManager.current
+                    val productOptions = remember(allProductHistory) {
+                        RangePresetCatalog.mergeHistoryWithPresets(
+                            history = allProductHistory,
+                            presets = RangePresetCatalog.COMMON_MAINTENANCE_PRODUCTS
+                        )
+                    }
+                    key(productsFieldGen) {
+                        SelectOrCustomDropdownField(
+                            value = productsUsed,
+                            onValueChange = { productsUsed = it },
+                            label = tr("Products Used", "Productos usados"),
+                            options = productOptions,
+                            allowClear = true,
+                            clearLabel = tr("None", "Ninguno"),
+                            fieldTestTag = TestTags.FIREARM_MAINT_PRODUCTS_INPUT,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { maintFocusManager.clearFocus() }),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
-                ComboDropdownField(
-                    value = productsUsed,
-                    onValueChange = { productsUsed = it },
-                    label = tr("Products Used", "Productos usados"),
-                    options = productOptions,
-                    allowClear = true,
-                    clearLabel = tr("None", "Ninguno"),
-                    fieldTestTag = TestTags.FIREARM_MAINT_PRODUCTS_INPUT,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { maintFocusManager.clearFocus() }),
-                    modifier = Modifier.fillMaxWidth()
-                )
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text(tr("Wear notes, spring swap, etc.", "Notas de desgaste, cambio de resorte, etc.")) },
-                    minLines = 2,
+                    label = {
+                        Text(
+                            when (serviceType) {
+                                ServiceType.PARTS_REPLACEMENT -> tr("Parts Replaced & Reason", "Piezas reemplazadas y motivo")
+                                ServiceType.INSPECTION -> tr("What Was Inspected & Findings", "Qué se inspeccionó y hallazgos")
+                                else -> tr("Notes (wear, residue, etc.)", "Notas (desgaste, residuos, etc.)")
+                            }
+                        )
+                    },
+                    placeholder = when (serviceType) {
+                        ServiceType.PARTS_REPLACEMENT -> ({
+                            Text(
+                                tr(
+                                    "e.g., Recoil spring @ 5,000 rds, extractor, optic screw...",
+                                    "ej. Resorte recuperador, extractor, tornillo de óptica..."
+                                )
+                            )
+                        })
+                        ServiceType.INSPECTION -> ({
+                            Text(
+                                tr(
+                                    "e.g., Sear/striker wear, slide rails, function check...",
+                                    "ej. Desgaste de aguja/fiador, rieles, prueba de funcionamiento..."
+                                )
+                            )
+                        })
+                        else -> null
+                    },
+                    minLines = if (usesCleaningProducts) 2 else 3,
                     modifier = Modifier.fillMaxWidth().testTag(TestTags.FIREARM_MAINT_NOTES_INPUT)
                 )
                 if (serviceType == ServiceType.CLEANING) {

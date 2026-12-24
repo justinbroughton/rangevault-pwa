@@ -13,6 +13,11 @@ class RangePresetCatalogTest {
     }
 
     @Test
+    fun maintenanceProductsCatalogIncludesFrogLube() {
+        assertTrue(RangePresetCatalog.COMMON_MAINTENANCE_PRODUCTS.contains("FrogLube"))
+    }
+
+    @Test
     fun ammoGrainsAdaptToCaliber() {
         assertEquals(listOf(115, 124, 147, 150), RangePresetCatalog.ammoGrainsForCaliber("9mm"))
         assertEquals(listOf(185, 200, 230), RangePresetCatalog.ammoGrainsForCaliber(".45 ACP"))

@@ -25,6 +25,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.rangevault.i18n.tr
+import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.icons.RangeIcons
 
 /**
@@ -77,7 +78,8 @@ fun ComboDropdownField(
         )
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.enableTestTagsAsResourceId()
         ) {
             if (allowClear && value.isNotBlank()) {
                 DropdownMenuItem(
@@ -122,7 +124,9 @@ fun SelectOrCustomDropdownField(
     allowClear: Boolean = false,
     clearLabel: String = tr("None / Range Only", "Ninguna / Solo campo"),
     digitsOnly: Boolean = false,
-    optionLabel: (String) -> String = { it }
+    optionLabel: (String) -> String = { it },
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
     var expanded by remember { mutableStateOf(false) }
     var customMode by remember {
@@ -150,6 +154,8 @@ fun SelectOrCustomDropdownField(
                 readOnly = true,
                 label = { Text(label) },
                 singleLine = true,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
                 trailingIcon = {
                     Icon(
                         imageVector = RangeIcons.ChevronDown,
@@ -157,14 +163,13 @@ fun SelectOrCustomDropdownField(
                         modifier = Modifier.size(16.dp)
                     )
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (fieldTestTag != null) Modifier.testTag(fieldTestTag) else Modifier)
+                modifier = Modifier.fillMaxWidth()
             )
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .clickable { expanded = true }
+                    .then(if (fieldTestTag != null) Modifier.testTag(fieldTestTag) else Modifier)
             )
         } else {
             OutlinedTextField(
@@ -174,6 +179,8 @@ fun SelectOrCustomDropdownField(
                 },
                 label = { Text(label) },
                 singleLine = true,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
                 trailingIcon = {
                     IconButton(
                         onClick = { expanded = !expanded },
@@ -195,7 +202,8 @@ fun SelectOrCustomDropdownField(
 
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.enableTestTagsAsResourceId()
         ) {
             if (allowClear) {
                 DropdownMenuItem(
@@ -228,7 +236,8 @@ fun SelectOrCustomDropdownField(
                     customMode = true
                     requestCustomFocus = true
                     expanded = false
-                }
+                },
+                modifier = if (fieldTestTag != null) Modifier.testTag("${fieldTestTag}_other") else Modifier
             )
         }
     }

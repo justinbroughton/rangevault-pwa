@@ -76,6 +76,7 @@ object RangePresetCatalog {
         "Hoppe's No. 9 + Oil",
         "Break-Free CLP",
         "Ballistol",
+        "FrogLube",
         "Lucas Extreme Duty Oil",
         "Clenzoil",
         "Shooter Lube"

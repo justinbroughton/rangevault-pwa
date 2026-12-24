@@ -95,8 +95,17 @@ class FirearmsPage(
         waitTag(E2eTags.FIREARM_MAINT_RECORD_BTN, timeoutSec = 10)
     }
 
+    private fun setMaintenanceProducts(products: String) {
+        tapTag(E2eTags.FIREARM_MAINT_PRODUCTS_INPUT)
+        val otherTag = "${E2eTags.FIREARM_MAINT_PRODUCTS_INPUT}_other"
+        if (isTagVisible(otherTag, timeoutSec = 3)) {
+            tapTag(otherTag)
+        }
+        typeIntoTag(E2eTags.FIREARM_MAINT_PRODUCTS_INPUT, products)
+    }
+
     fun recordCleaning(productsUsed: String, notes: String) {
-        typeIntoTag(E2eTags.FIREARM_MAINT_PRODUCTS_INPUT, productsUsed)
+        setMaintenanceProducts(productsUsed)
         typeIntoTag(E2eTags.FIREARM_MAINT_NOTES_INPUT, notes)
         scrollToTag(E2eTags.FIREARM_MAINT_RECORD_BTN).click()
         // Wait for history to show the recorded log (scroll inside dialog if keyboard hides it), then close
@@ -106,7 +115,7 @@ class FirearmsPage(
 
     fun editFirstMaintenance(newProductsUsed: String) {
         scrollToTag(E2eTags.firearmMaintEditButton(0), timeoutSec = 10).click()
-        typeIntoTag(E2eTags.FIREARM_MAINT_PRODUCTS_INPUT, newProductsUsed)
+        setMaintenanceProducts(newProductsUsed)
         scrollToTag(E2eTags.FIREARM_MAINT_RECORD_BTN).click()
         scrollToText(newProductsUsed, timeoutSec = 10)
     }
