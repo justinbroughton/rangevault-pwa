@@ -218,13 +218,13 @@ fun DataImportExportScreen(
                     Text(
                         text = if (isPro) {
                             tr(
-                                "Unlimited Target Photo Analysis, Live & Dry-Fire Analytics, and 500-ft Range Auto-Tracking are unlocked.",
-                                "Análisis ilimitado de blancos, gráficas de tiro real y en seco y rastreo automático de 500 ft están activos."
+                                "Unlimited Target Photo Analysis, Live & Dry-Fire Analytics, and Automatic Range Tracking are unlocked.",
+                                "Análisis ilimitado de blancos, gráficas de tiro real y en seco y rastreo automático de campos están activos."
                             )
                         } else {
                             tr(
-                                "Upgrade to unlock unlimited Target Photo Analysis, Live & Dry-Fire Analytics, and 500-ft Auto-Tracking. 14-day free trial on Annual Pro.",
-                                "Pasa a Pro para análisis ilimitados de blancos, gráficas completas y rastreo automático de 500 ft. Prueba de 14 días en Pro Anual."
+                                "Upgrade to unlock unlimited Target Photo Analysis, Live & Dry-Fire Analytics, and Automatic Range Tracking. 14-day free trial on Annual Pro.",
+                                "Pasa a Pro para análisis ilimitados de blancos, gráficas completas y rastreo automático de campos. Prueba de 14 días en Pro Anual."
                             )
                         },
                         style = MaterialTheme.typography.bodySmall,

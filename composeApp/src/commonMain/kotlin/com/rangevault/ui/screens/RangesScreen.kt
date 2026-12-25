@@ -189,9 +189,9 @@ fun RangesScreen(
                     ) {
                         Text(
                             text = when {
-                                !geo.supported -> tr("Automatic 500-ft Visit Timing (Mobile App)", "Registro automático a 500 ft (App móvil)")
-                                geo.isFullyReady -> tr("500-ft Auto-Tracking Active", "Rastreo automático de 500 ft activo")
-                                else -> tr("Enable 500-ft Auto-Tracking", "Activar rastreo automático (500 ft)")
+                                !geo.supported -> tr("Automatic Range Visit Timing (Mobile App)", "Registro automático de visitas (App móvil)")
+                                geo.isFullyReady -> tr("Automatic Range Tracking Active", "Rastreo automático activo")
+                                else -> tr("Enable Automatic Range Tracking", "Activar rastreo automático")
                             },
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
@@ -210,18 +210,18 @@ fun RangesScreen(
                         text = when {
                             !geo.supported ->
                                 tr(
-                                    "Ranges added here sync straight to your Android and iOS apps. On mobile, arriving within 500 ft for 3 minutes starts the visit clock automatically and leaving stops it.",
-                                    "Los campos agregados aquí se sincronizan con Android y iOS. En el teléfono, llegar a 500 ft por 3 minutos inicia el reloj automáticamente y al salir se detiene."
+                                    "Ranges added here sync straight to your Android and iOS apps. On mobile, arriving within a range's geofence radius for 3 minutes starts the visit clock automatically and leaving stops it.",
+                                    "Los campos agregados aquí se sincronizan con Android y iOS. En el teléfono, permanecer dentro del radio del campo por 3 minutos inicia el reloj automáticamente y al salir se detiene."
                                 )
                             geo.isFullyReady && readyCount == 0 ->
                                 tr(
-                                    "Background location is enabled. Add a map address or GPS coordinates to a range below to start 500-ft arrival/departure tracking.",
+                                    "Background location is enabled. Add a map address or GPS coordinates to a range below to start arrival/departure tracking.",
                                     "La ubicación en segundo plano está activa. Agrega una dirección o GPS a un campo abajo para iniciar el rastreo automático."
                                 )
                             geo.isFullyReady ->
                                 tr(
-                                    "Arriving within 500 ft of a tracked range for 3 minutes automatically starts a live session with your default firearm (0 rds), and leaving stops the clock.",
-                                    "Al permanecer a menos de 500 ft de un campo por 3 minutos se inicia una sesión con tu arma principal (0 disp.) y al salir se detiene el reloj."
+                                    "Arriving within a tracked range's geofence radius for 3 minutes automatically starts a live session with your default firearm (0 rds), and leaving stops the clock. Adjust each range's radius individually below.",
+                                    "Al permanecer dentro del radio de un campo por 3 minutos se inicia una sesión con tu arma principal (0 disp.) y al salir se detiene el reloj. Ajusta el radio de cada campo abajo."
                                 )
                             geo.hasForegroundPermission && !geo.hasBackgroundPermission ->
                                 tr(
@@ -230,8 +230,8 @@ fun RangesScreen(
                                 )
                             else ->
                                 tr(
-                                    "Grant background location permission so RangeVault automatically starts your range clock after 3 minutes within 500 ft and stops it when you leave.",
-                                    "Otorga permiso de ubicación para que RangeVault inicie el reloj tras 3 minutos a 500 ft del campo y lo detenga al salir."
+                                    "Grant background location permission so RangeVault automatically starts your range clock after 3 minutes within a tracked range's geofence and stops it when you leave.",
+                                    "Otorga permiso de ubicación para que RangeVault inicie el reloj tras 3 minutos dentro del radio del campo y lo detenga al salir."
                                 )
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -244,7 +244,7 @@ fun RangesScreen(
                             modifier = Modifier.testTag(TestTags.RANGES_PRO_AUTOTRACK_BTN)
                         ) {
                             Text(
-                                tr("Unlock 500-ft Auto-Tracking (Pro)", "Desbloquear rastreo automático (Pro)"),
+                                tr("Unlock Automatic Range Tracking (Pro)", "Desbloquear rastreo automático (Pro)"),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -403,7 +403,7 @@ fun RangesScreen(
                         Text(tr("No Shooting Ranges Added Yet", "Aún no hay campos de tiro"), style = MaterialTheme.typography.titleSmall)
                         Text(
                             text = tr(
-                                "Tap Add Range to name your range, look up its address & map coordinates, and enable 500-ft auto-timed visits.",
+                                "Tap Add Range to name your range, look up its address & map coordinates, and enable auto-timed visits.",
                                 "Toca Agregar campo o Cerca (50 mi) para guardar tus campos de tiro y activar el registro automático al llegar."
                             ),
                             style = MaterialTheme.typography.bodySmall,
@@ -468,8 +468,8 @@ fun RangesScreen(
                                 } else {
                                     Text(
                                         text = tr(
-                                            "No address set — tap Edit to look up on Google Maps & enable 500-ft auto-tracking",
-                                            "Sin dirección — toca Editar para buscar en mapas y activar el rastreo de 500 ft"
+                                            "No address set — tap Edit to look up on Google Maps & enable auto-tracking",
+                                            "Sin dirección — toca Editar para buscar en mapas y activar el rastreo automático"
                                         ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = RangeColors.TacticalAmber

@@ -653,7 +653,7 @@ fun RangeVaultApp(
                                 CoachmarkBubble(
                                     title = tr("Step 2: Add Your Shooting Ranges", "Paso 2: Agrega tus campos de tiro"),
                                     body = tr(
-                                        "Open the Ranges tab to discover nearby shooting ranges within 50 miles and enable automatic 500-ft visit timing.",
+                                        "Open the Ranges tab to discover nearby shooting ranges within 50 miles and enable automatic visit timing.",
                                         "Abre la pestaña Campos para encontrar campos de tiro a menos de 50 millas y activar el registro automático al llegar."
                                     ),
                                     arrowDirection = if (isDesktop) CoachArrowDirection.LEFT else CoachArrowDirection.DOWN,

@@ -80,8 +80,8 @@ fun PaywallDialog(
             "Mide tu MOA, radio medio, puntaje de anillos, guía de POI y evolución de velocidad en tiro en seco."
         )
         PaywallTrigger.AUTO_GEOFENCING -> tr(
-            "Automatically start your range clock after 3 minutes within 500 ft of your saved ranges and stop it when you leave.",
-            "Inicia tu reloj automáticamente tras 3 minutos a menos de 500 ft de tus campos guardados y detenlo al salir."
+            "Automatically start your range clock after 3 minutes within a saved range's geofence and stop it when you leave.",
+            "Inicia tu reloj automáticamente tras 3 minutos dentro del radio de tus campos guardados y detenlo al salir."
         )
         PaywallTrigger.CSV_IMPORT -> tr(
             "Import years of existing shooting logs from spreadsheets in seconds. CSV & JSON export is always free.",
@@ -193,7 +193,7 @@ fun PaywallDialog(
                                 )
                             )
                             ProFeatureRow(
-                                title = tr("Hands-Free 500-ft Range Auto-Tracking", "Rastreo automático de 500 ft en campos"),
+                                title = tr("Hands-Free Range Auto-Tracking", "Rastreo automático en campos"),
                                 detail = tr(
                                     "Background arrival & departure range clock with pending visit review queue.",
                                     "Reloj automático de llegada y salida en segundo plano con cola de visitas pendientes."

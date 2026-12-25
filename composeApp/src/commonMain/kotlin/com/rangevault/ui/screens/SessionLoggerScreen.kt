@@ -392,8 +392,8 @@ fun SessionLoggerScreen(
                                 )
                                 Text(
                                     text = tr(
-                                        "Elapsed: ${RangeLocationUtils.computeElapsedMinutes(editingSession.startedAt, PlatformBridge.nowIsoTimestamp())} min • Stops automatically when you leave 500 ft.",
-                                        "Transcurrido: ${RangeLocationUtils.computeElapsedMinutes(editingSession.startedAt, PlatformBridge.nowIsoTimestamp())} min • Se detiene al salir de 500 ft."
+                                        "Elapsed: ${RangeLocationUtils.computeElapsedMinutes(editingSession.startedAt, PlatformBridge.nowIsoTimestamp())} min • Stops automatically when you leave the range.",
+                                        "Transcurrido: ${RangeLocationUtils.computeElapsedMinutes(editingSession.startedAt, PlatformBridge.nowIsoTimestamp())} min • Se detiene al salir del campo."
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurface

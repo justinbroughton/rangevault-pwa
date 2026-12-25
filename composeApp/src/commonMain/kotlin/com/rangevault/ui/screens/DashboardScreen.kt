@@ -393,8 +393,8 @@ internal fun ActiveRangeVisitBanner(
             }
             Text(
                 text = tr(
-                    "Clock started on arrival and stops automatically when you leave 500 ft. Tap below to add rounds, ammo, or target photos.",
-                    "El reloj inició al llegar y se detiene automáticamente al salir de 500 ft. Toca abajo para agregar disparos, munición o fotos."
+                    "Clock started on arrival and stops automatically when you leave the range geofence. Tap below to add rounds, ammo, or target photos.",
+                    "El reloj inició al llegar y se detiene automáticamente al salir del radio del campo. Toca abajo para agregar disparos, munición o fotos."
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface

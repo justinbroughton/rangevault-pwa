@@ -1660,8 +1660,8 @@ class RangeVaultViewModel(
                     bannerMessage = when {
                         addedCount > 0 -> tr(
                             isEs,
-                            "Added $addedCount shooting ${if (addedCount == 1) "range" else "ranges"} with 500-ft auto-tracking.",
-                            "Se ${if (addedCount == 1) "agregó 1 campo de tiro" else "agregaron $addedCount campos de tiro"} con rastreo automático de 500 ft."
+                            "Added $addedCount shooting ${if (addedCount == 1) "range" else "ranges"} with automatic tracking (500 ft default).",
+                            "Se ${if (addedCount == 1) "agregó 1 campo de tiro" else "agregaron $addedCount campos de tiro"} con rastreo automático (500 ft por defecto)."
                         )
                         lastError != null -> tr(isEs, "Could not add ranges: $lastError", "No se pudieron agregar los campos: $lastError")
                         else -> current.bannerMessage
@@ -1828,8 +1828,8 @@ class RangeVaultViewModel(
                     bannerMessage = when {
                         status.isFullyReady -> tr(
                             isEs,
-                            "500-ft automatic range tracking enabled (${status.activeGeofenceCount} ranges monitored).",
-                            "Rastreo automático de 500 ft activado (${status.activeGeofenceCount} campos monitoreados)."
+                            "Automatic range tracking enabled (${status.activeGeofenceCount} ranges monitored).",
+                            "Rastreo automático activado (${status.activeGeofenceCount} campos monitoreados)."
                         )
                         status.hasForegroundPermission && !status.hasBackgroundPermission -> tr(
                             isEs,
