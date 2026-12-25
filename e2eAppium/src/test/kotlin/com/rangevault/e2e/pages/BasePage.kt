@@ -89,7 +89,7 @@ open class BasePage(
                             // Tap near the right edge so the caret is at the end, then backspace every character
                             runCatching {
                                 val r = el.rect
-                                tapAt(r.x + (r.width * 0.85).toInt(), r.y + r.height / 2)
+                                tapAt(r.x + (r.width * 0.62).toInt(), r.y + r.height / 2)
                                 Thread.sleep(100)
                                 el.sendKeys("\u0008".repeat(remaining.length + 4))
                             }

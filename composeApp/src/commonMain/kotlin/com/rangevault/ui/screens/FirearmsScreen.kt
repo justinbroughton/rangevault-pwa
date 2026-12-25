@@ -79,7 +79,6 @@ import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.CoachArrowDirection
 import com.rangevault.ui.components.CoachmarkBubble
-import com.rangevault.ui.components.ComboDropdownField
 import com.rangevault.ui.components.IsoDatePickerField
 import com.rangevault.ui.components.SelectOrCustomDropdownField
 import com.rangevault.ui.icons.RangeIcons
@@ -767,7 +766,7 @@ internal fun FirearmEditorDialog(
 
                 // 4. Caliber (+ Clean Interval when owned)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ComboDropdownField(
+                    SelectOrCustomDropdownField(
                         value = caliber,
                         onValueChange = {
                             caliber = it

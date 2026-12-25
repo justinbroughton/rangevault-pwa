@@ -21,6 +21,20 @@ class FirearmsPage(
         waitTag(E2eTags.FIREARM_NICKNAME_INPUT)
     }
 
+    private fun setFirearmCaliber(caliber: String) {
+        if (caliber.equals("9mm", ignoreCase = true)) return
+        tapTag(E2eTags.FIREARM_CALIBER_INPUT)
+        if (isVisible(byExactText(caliber), timeoutSec = 3)) {
+            waitVisible(byExactText(caliber), timeoutSec = 4).click()
+            return
+        }
+        val otherTag = "${E2eTags.FIREARM_CALIBER_INPUT}_other"
+        if (isTagVisible(otherTag, timeoutSec = 3)) {
+            tapTag(otherTag)
+        }
+        typeIntoTag(E2eTags.FIREARM_CALIBER_INPUT, caliber)
+    }
+
     fun addFirearm(
         nickname: String,
         caliber: String = "9mm",
@@ -29,7 +43,7 @@ class FirearmsPage(
     ) {
         openAddFirearmDialog()
         typeIntoTag(E2eTags.FIREARM_NICKNAME_INPUT, nickname)
-        typeIntoTag(E2eTags.FIREARM_CALIBER_INPUT, caliber)
+        setFirearmCaliber(caliber)
         if (borrowedOrRented) {
             hideKeyboardSafe()
             scrollToTag(E2eTags.FIREARM_BORROWED_SWITCH).click()

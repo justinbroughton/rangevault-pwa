@@ -102,7 +102,7 @@ abstract class BaseAppiumTest {
         }
         // If a prior test failed while a full-screen dialog or editor was open, dismiss it
         // cleanly back to the main shell so subsequent tests don't cascade-fail.
-        repeat(3) {
+        repeat(4) {
             shellPage.hideKeyboardSafe()
             if (shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 1) ||
                 authPage.isOnAuthScreen(timeoutSec = 1)
@@ -112,6 +112,10 @@ abstract class BaseAppiumTest {
             when {
                 shellPage.isTagVisible(E2eTags.SESSION_UNSAVED_DISCARD_BTN, timeoutSec = 1) ->
                     shellPage.tapTag(E2eTags.SESSION_UNSAVED_DISCARD_BTN)
+                shellPage.isTagVisible(E2eTags.PAYWALL_CLOSE_BTN, timeoutSec = 1) ->
+                    shellPage.tapTag(E2eTags.PAYWALL_CLOSE_BTN)
+                shellPage.isTagVisible(E2eTags.SETTINGS_CLOSE_BTN, timeoutSec = 1) ->
+                    shellPage.tapTag(E2eTags.SETTINGS_CLOSE_BTN)
                 shellPage.isTagVisible(E2eTags.TARGET_CLOSE_BTN, timeoutSec = 1) ->
                     shellPage.tapTag(E2eTags.TARGET_CLOSE_BTN)
                 shellPage.isTagVisible(E2eTags.DRY_FIRE_SAFETY_CANCEL_BTN, timeoutSec = 1) ->
@@ -128,7 +132,18 @@ abstract class BaseAppiumTest {
                     shellPage.tapTag(E2eTags.FIREARM_CANCEL_BTN)
                 shellPage.isTagVisible(E2eTags.RANGE_CANCEL_BTN, timeoutSec = 1) ->
                     shellPage.tapTag(E2eTags.RANGE_CANCEL_BTN)
-                else -> return
+                else -> {
+                    // Dismiss any leftover popup DropdownMenu covering dialog buttons
+                    if (android != null) {
+                        runCatching { android.navigate().back() }
+                    } else if (ios != null) {
+                        runCatching {
+                            val sz = driver.manage().window().size
+                            shellPage.tapAt((sz.width * 0.95).toInt(), (sz.height * 0.08).toInt())
+                        }
+                    }
+                    Thread.sleep(300)
+                }
             }
         }
     }

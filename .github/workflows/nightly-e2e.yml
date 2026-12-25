@@ -18,11 +18,11 @@ on:
       ios_runner:
         description: "GitHub macOS runner pool for iOS Simulator"
         required: false
-        default: "macos-26"
+        default: "macos-15"
         type: choice
         options:
-          - macos-26
           - macos-15
+          - macos-26
 
 permissions:
   contents: read
@@ -96,7 +96,7 @@ jobs:
     name: iOS Simulator Appium E2E
     # Runs nightly alongside Android on schedule, or anytime manually via workflow_dispatch
     if: ${{ github.event_name == 'schedule' || inputs.platforms == 'ios' || inputs.platforms == 'both' }}
-    runs-on: ${{ inputs.ios_runner || 'macos-26' }}
+    runs-on: ${{ inputs.ios_runner || 'macos-15' }}
     timeout-minutes: 60
 
     steps:
