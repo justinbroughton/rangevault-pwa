@@ -71,7 +71,9 @@ import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.i18n.HandednessSelectorRow
 import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.localizedLabel
 import com.rangevault.i18n.tr
+import com.rangevault.model.FirearmType
 import com.rangevault.model.TargetMetrics
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
@@ -139,6 +141,7 @@ fun AnalyticsScreen(
         DryFireAnalyticsHelper.extractDryFirePoints(state.sessions, state.firearms)
     }
 
+    var selectedFirearmType by remember { mutableStateOf<FirearmType?>(null) }
     var selectedFirearmId by remember { mutableStateOf<String?>(null) }
     var selectedDistanceYds by remember { mutableStateOf<Int?>(null) }
     var metricMode by remember { mutableStateOf(ChartMetricMode.MOA) }
@@ -149,8 +152,7 @@ fun AnalyticsScreen(
     var selectedPointIdx by remember { mutableStateOf<Int?>(null) }
     var inspectingPoint by remember { mutableStateOf<AnalyzedTargetPoint?>(null) }
 
-    // Dry-Fire Analytics filter & chart state
-    var dfSelectedFirearmId by remember { mutableStateOf<String?>(null) }
+    // Dry-Fire Analytics filter & chart state (firearm type & firearm stay synced across both tabs)
     var dfSelectedDrill by remember { mutableStateOf<String?>(null) }
     var dfTimeWindow by remember { mutableStateOf(TimeWindow.ALL) }
     var dfSelectedYear by remember { mutableStateOf<Int?>(null) }
@@ -159,8 +161,40 @@ fun AnalyticsScreen(
     var dfSelectedPointIdx by remember { mutableStateOf<Int?>(null) }
     var dfExpandedStringId by remember { mutableStateOf<String?>(null) }
 
-    val distinctDistances = remember(allPoints) {
-        allPoints.map { it.analysis.distanceYds }.distinct().sorted()
+    val distinctFirearmTypes = remember(state.firearms, allPoints, allDryFirePoints) {
+        buildSet {
+            state.firearms.forEach { add(it.firearmType) }
+            allPoints.forEach { add(it.firearmType) }
+            allDryFirePoints.forEach { add(it.firearmType) }
+        }.sortedBy { it.ordinal }
+    }
+    val firearmsForType = remember(state.firearms, selectedFirearmType) {
+        if (selectedFirearmType == null) state.firearms
+        else state.firearms.filter { it.firearmType == selectedFirearmType }
+    }
+    LaunchedEffect(selectedFirearmType, state.firearms) {
+        if (selectedFirearmType != null && selectedFirearmId != null) {
+            val match = state.firearms.firstOrNull { it.id == selectedFirearmId }
+            if (match == null || match.firearmType != selectedFirearmType) {
+                selectedFirearmId = null
+            }
+        }
+    }
+
+    val distinctDistances = remember(allPoints, selectedFirearmType, selectedFirearmId) {
+        allPoints
+            .filter { pt ->
+                (selectedFirearmType == null || pt.firearmType == selectedFirearmType) &&
+                    (selectedFirearmId == null || pt.firearmId == selectedFirearmId)
+            }
+            .map { it.analysis.distanceYds }
+            .distinct()
+            .sorted()
+    }
+    LaunchedEffect(distinctDistances) {
+        if (selectedDistanceYds != null && selectedDistanceYds !in distinctDistances) {
+            selectedDistanceYds = null
+        }
     }
     val distinctYears = remember(allPoints) {
         SessionHistoryHelper.extractDistinctAnalyticsYears(allPoints)
@@ -186,22 +220,22 @@ fun AnalyticsScreen(
             dfSelectedDrill = null
         }
     }
-    LaunchedEffect(selectedFirearmId, selectedDistanceYds, timeWindow, selectedYear) {
+    LaunchedEffect(selectedFirearmType, selectedFirearmId, selectedDistanceYds, timeWindow, selectedYear) {
         visibleTargetLimit = 25
         selectedPointIdx = null
         bucketModeOverride = null
     }
-    LaunchedEffect(dfSelectedFirearmId, dfSelectedDrill, dfTimeWindow, dfSelectedYear) {
+    LaunchedEffect(selectedFirearmType, selectedFirearmId, dfSelectedDrill, dfTimeWindow, dfSelectedYear) {
         dfVisibleLimit = 25
         dfSelectedPointIdx = null
         dfBucketModeOverride = null
     }
 
-    val filteredPoints = remember(allPoints, selectedFirearmId, selectedDistanceYds, timeWindow, selectedYear) {
+    val filteredPointsByGunAndDate = remember(allPoints, selectedFirearmType, selectedFirearmId, timeWindow, selectedYear) {
         val today = runCatching { LocalDate.parse(PlatformBridge.todayIsoDate()) }.getOrNull()
         allPoints.filter { pt ->
+            val okType = selectedFirearmType == null || pt.firearmType == selectedFirearmType
             val okGun = selectedFirearmId == null || pt.firearmId == selectedFirearmId
-            val okDist = selectedDistanceYds == null || pt.analysis.distanceYds == selectedDistanceYds
             val okDate = if (selectedYear != null) {
                 SessionHistoryHelper.parseYear(pt.sessionDate) == selectedYear
             } else if (today == null || timeWindow == TimeWindow.ALL) {
@@ -216,24 +250,34 @@ fun AnalyticsScreen(
                     TimeWindow.ALL -> true
                 }
             }
-            okGun && okDist && okDate
+            okType && okGun && okDate
         }
     }
+    val filteredPoints = remember(filteredPointsByGunAndDate, selectedDistanceYds) {
+        if (selectedDistanceYds == null) filteredPointsByGunAndDate
+        else filteredPointsByGunAndDate.filter { it.analysis.distanceYds == selectedDistanceYds }
+    }
+    val firearmBreakdowns = remember(filteredPoints) {
+        TargetAnalyzer.summarizeByFirearm(filteredPoints)
+    }
 
-    val filteredDryFirePoints = remember(allDryFirePoints, dfSelectedFirearmId, dfSelectedDrill, dfTimeWindow, dfSelectedYear) {
+    val filteredDryFirePoints = remember(allDryFirePoints, selectedFirearmType, selectedFirearmId, dfSelectedDrill, dfTimeWindow, dfSelectedYear) {
         DryFireAnalyticsHelper.filterPoints(
             points = allDryFirePoints,
-            firearmId = dfSelectedFirearmId,
+            firearmId = selectedFirearmId,
+            firearmType = selectedFirearmType,
             drillName = dfSelectedDrill,
             year = dfSelectedYear,
             daysWindow = dfTimeWindow.days,
             todayIso = PlatformBridge.todayIsoDate()
         )
     }
-    val filteredDryFireMinutes = remember(state.sessions, dfSelectedFirearmId, dfTimeWindow, dfSelectedYear) {
+    val filteredDryFireMinutes = remember(state.sessions, state.firearms, selectedFirearmType, selectedFirearmId, dfTimeWindow, dfSelectedYear) {
         DryFireAnalyticsHelper.computeDryFireMinutes(
             sessions = state.sessions,
-            firearmId = dfSelectedFirearmId,
+            firearmId = selectedFirearmId,
+            firearmType = selectedFirearmType,
+            firearms = state.firearms,
             year = dfSelectedYear,
             daysWindow = dfTimeWindow.days,
             todayIso = PlatformBridge.todayIsoDate()
@@ -433,24 +477,52 @@ fun AnalyticsScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // Firearm chips
+                        // Firearm Type chips (shown when 2+ types exist)
+                        if (distinctFirearmTypes.size >= 2) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                FilterChip(
+                                    selected = selectedFirearmType == null,
+                                    onClick = { selectedFirearmType = null; selectedFirearmId = null; dfSelectedPointIdx = null },
+                                    label = { Text(tr("All Types", "Todos")) },
+                                    modifier = Modifier.testTag(TestTags.ANALYTICS_TYPE_ALL)
+                                )
+                                distinctFirearmTypes.forEach { fType ->
+                                    FilterChip(
+                                        selected = selectedFirearmType == fType,
+                                        onClick = {
+                                            selectedFirearmType = if (selectedFirearmType == fType) null else fType
+                                            dfSelectedPointIdx = null
+                                        },
+                                        label = { Text(fType.localizedLabel(isEs)) },
+                                        modifier = Modifier.testTag(TestTags.analyticsTypeChip(fType.name))
+                                    )
+                                }
+                            }
+                        }
+
+                        // Firearm chips (synced across Target Accuracy & Dry Fire)
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             FilterChip(
-                                selected = dfSelectedFirearmId == null,
-                                onClick = { dfSelectedFirearmId = null; dfSelectedPointIdx = null },
-                                label = { Text(tr("All Firearms", "Todas las armas")) }
+                                selected = selectedFirearmId == null,
+                                onClick = { selectedFirearmId = null; dfSelectedPointIdx = null },
+                                label = { Text(tr("All Firearms", "Todas las armas")) },
+                                modifier = Modifier.testTag(TestTags.ANALYTICS_FIREARM_ALL)
                             )
-                            state.firearms.forEach { gun ->
+                            firearmsForType.forEach { gun ->
                                 FilterChip(
-                                    selected = dfSelectedFirearmId == gun.id,
+                                    selected = selectedFirearmId == gun.id,
                                     onClick = {
-                                        dfSelectedFirearmId = if (dfSelectedFirearmId == gun.id) null else gun.id
+                                        selectedFirearmId = if (selectedFirearmId == gun.id) null else gun.id
                                         dfSelectedPointIdx = null
                                     },
-                                    label = { Text(gun.name) }
+                                    label = { Text(gun.name) },
+                                    modifier = Modifier.testTag(TestTags.analyticsFirearmChip(gun.id))
                                 )
                             }
                         }
@@ -796,7 +868,33 @@ fun AnalyticsScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Firearm chips
+                    // Firearm Type chips (shown when 2+ types exist)
+                    if (distinctFirearmTypes.size >= 2) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = selectedFirearmType == null,
+                                onClick = { selectedFirearmType = null; selectedFirearmId = null; selectedPointIdx = null },
+                                label = { Text(tr("All Types", "Todos")) },
+                                modifier = Modifier.testTag(TestTags.ANALYTICS_TYPE_ALL)
+                            )
+                            distinctFirearmTypes.forEach { fType ->
+                                FilterChip(
+                                    selected = selectedFirearmType == fType,
+                                    onClick = {
+                                        selectedFirearmType = if (selectedFirearmType == fType) null else fType
+                                        selectedPointIdx = null
+                                    },
+                                    label = { Text(fType.localizedLabel(isEs)) },
+                                    modifier = Modifier.testTag(TestTags.analyticsTypeChip(fType.name))
+                                )
+                            }
+                        }
+                    }
+
+                    // Firearm chips (synced across Target Accuracy & Dry Fire)
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -804,16 +902,18 @@ fun AnalyticsScreen(
                         FilterChip(
                             selected = selectedFirearmId == null,
                             onClick = { selectedFirearmId = null; selectedPointIdx = null },
-                            label = { Text(tr("All Firearms", "Todas las armas")) }
+                            label = { Text(tr("All Firearms", "Todas las armas")) },
+                            modifier = Modifier.testTag(TestTags.ANALYTICS_FIREARM_ALL)
                         )
-                        state.firearms.forEach { gun ->
+                        firearmsForType.forEach { gun ->
                             FilterChip(
                                 selected = selectedFirearmId == gun.id,
                                 onClick = {
                                     selectedFirearmId = if (selectedFirearmId == gun.id) null else gun.id
                                     selectedPointIdx = null
                                 },
-                                label = { Text(gun.name) }
+                                label = { Text(gun.name) },
+                                modifier = Modifier.testTag(TestTags.analyticsFirearmChip(gun.id))
                             )
                         }
                     }
@@ -995,6 +1095,114 @@ fun AnalyticsScreen(
                         sub = tr("${summary.targetCount} targets • ${summary.totalShots} shots", "${summary.targetCount} blancos • ${summary.totalShots} tiros"),
                         accent = RangeColors.SkyInfo
                     )
+                }
+            }
+
+            if (selectedFirearmId == null && firearmBreakdowns.size >= 2) {
+                item(key = "by-firearm-comparison") {
+                    var showAllBreakdowns by remember(firearmBreakdowns.size) { mutableStateOf(false) }
+                    val visibleBreakdowns = if (showAllBreakdowns || firearmBreakdowns.size <= 4) {
+                        firearmBreakdowns
+                    } else {
+                        firearmBreakdowns.take(4)
+                    }
+                    Card(
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.ANALYTICS_BY_FIREARM_CARD),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = tr("By Firearm Comparison", "Comparación por arma"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = tr("Tap any firearm to filter analytics to that gun.", "Toca cualquier arma para filtrar sus analíticas."),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            visibleBreakdowns.forEach { row ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = row.firearmId != null) {
+                                            selectedFirearmId = row.firearmId
+                                            selectedPointIdx = null
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = row.firearmName,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                if (distinctFirearmTypes.size >= 2 || row.firearmType != FirearmType.PISTOL) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(5.dp),
+                                                        color = MaterialTheme.colorScheme.secondaryContainer
+                                                    ) {
+                                                        Text(
+                                                            text = row.firearmType.localizedLabel(isEs),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                text = tr(
+                                                    "${row.summary.targetCount} target${if (row.summary.targetCount == 1) "" else "s"} • MR ${TargetAnalyzer.formatDecimal(row.summary.avgMeanRadiusMoa)} MOA • ES ${TargetAnalyzer.formatDecimal(row.summary.avgExtremeSpreadIn)}\"",
+                                                    "${row.summary.targetCount} blanco${if (row.summary.targetCount == 1) "" else "s"} • RM ${TargetAnalyzer.formatDecimal(row.summary.avgMeanRadiusMoa)} MOA • DM ${TargetAnalyzer.formatDecimal(row.summary.avgExtremeSpreadIn)}\""
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            if (row.summary.avgScorePercent > 0.0) {
+                                                Text(
+                                                    text = "${TargetAnalyzer.formatDecimal(row.summary.avgScorePercent, 1)}%",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (firearmBreakdowns.size > 4) {
+                                TextButton(
+                                    onClick = { showAllBreakdowns = !showAllBreakdowns },
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = if (showAllBreakdowns) {
+                                            tr("Show fewer", "Ver menos")
+                                        } else {
+                                            tr("Show all (${firearmBreakdowns.size})", "Ver todas (${firearmBreakdowns.size})")
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

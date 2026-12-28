@@ -953,6 +953,10 @@ internal fun SessionDetailDialog(
                     Text(tr("Analyzed Targets & Photos (${session.photos.size})", "Blancos analizados y fotos (${session.photos.size})"), style = MaterialTheme.typography.labelLarge)
                     session.photos.forEach { photo ->
                         val analysis = photo.analysis
+                        val resolvedGunName = (photo.firearmId ?: session.firearmIds.firstOrNull())?.let { id ->
+                            firearms.firstOrNull { it.id == id }?.name
+                                ?: session.firearmEntries.firstOrNull { it.firearmId == id }?.firearmNameSnapshot
+                        }
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -964,15 +968,30 @@ internal fun SessionDetailDialog(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.Top
                                 ) {
-                                    Text(
-                                        text = listOfNotNull(
-                                            photo.distanceYds?.let { "${it} yds" },
-                                            photo.caption ?: analysis?.preset?.localizedLabel(isEs) ?: tr("Target photo", "Foto de blanco")
-                                        ).joinToString(" — "),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        if (!resolvedGunName.isNullOrBlank()) {
+                                            Surface(
+                                                shape = RoundedCornerShape(5.dp),
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                            ) {
+                                                Text(
+                                                    text = resolvedGunName,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = listOfNotNull(
+                                                photo.distanceYds?.let { "${it} yds" },
+                                                photo.caption ?: analysis?.preset?.localizedLabel(isEs) ?: tr("Target photo", "Foto de blanco")
+                                            ).joinToString(" — "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
                                     Text(
                                         text = tr("Inspect", "Ver"),
                                         style = MaterialTheme.typography.labelSmall,

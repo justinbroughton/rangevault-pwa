@@ -28,6 +28,7 @@ service cloud.firestore {
         && isOptionalString(data.manufacturer, 100)
         && isOptionalString(data.model, 100)
         && isNonEmptyString(data.caliber, 40)
+        && (!('firearmType' in data) || data.firearmType in ['PISTOL', 'RIFLE', 'SHOTGUN'])
         && isNonNegativeInt(data.baselineRounds, 10000000)
         && isNonNegativeInt(data.lifetimeRounds, 10000000)
         && isNonNegativeInt(data.roundsSinceCleaning, 10000000)

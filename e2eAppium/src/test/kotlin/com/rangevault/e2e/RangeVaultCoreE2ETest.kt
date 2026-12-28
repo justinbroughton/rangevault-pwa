@@ -1107,6 +1107,115 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         }
     }
 
+    @Test
+    @Order(18)
+    fun `18 rifle type creation, per-firearm target photo attachment in multi-gun session, and analytics type comparison`() {
+        authPage.ensureSignedIn(config)
+        val rifleName = "0-0-Rifle-$runTag"
+        val rifleSlug = rifleName.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+        val multiNote = "E2E MultiGun Target $runTag"
+        val sampleFile = loadTestResource("sample_splatterburst_12in.png")
+
+        // 1. Create a Rifle firearm
+        shellPage.openFirearms()
+        firearmsPage.addFirearm(
+            nickname = rifleName,
+            caliber = "5.56 / .223",
+            firearmType = "RIFLE"
+        )
+        assertTrue(firearmsPage.hasFirearm(rifleName), "Expected '$rifleName' to be saved.")
+        assertTrue(
+            firearmsPage.isTextVisible("RIFLE", timeoutSec = 4),
+            "Expected 'RIFLE' badge on created rifle card."
+        )
+
+        var sessionSaved = false
+        try {
+            // 2. Open Log Session, add the Rifle as Firearm #2, and attach photo inside the Rifle's card
+            shellPage.openDashboard()
+            shellPage.openNewSessionLogger()
+            sessionLoggerPage.waitOpen()
+            sessionLoggerPage.selectLiveFire()
+            sessionLoggerPage.openAddFirearmMenu()
+            sessionLoggerPage.tapAddFirearmOption(rifleName)
+            assertEquals(2, sessionLoggerPage.readFirearmsUsedCount(), "Expected 2 firearms in multi-gun session.")
+
+            sessionLoggerPage.attachSampleTargetPhoto(
+                sampleFile = sampleFile,
+                pasteButtonTag = E2eTags.sessionEntryPastePhotoBtn(rifleSlug)
+            )
+            targetAnalyzerPage.waitOpen(timeoutSec = 25)
+            targetAnalyzerPage.tapCanvasRelative(0.62, 0.36)
+            Thread.sleep(250)
+            targetAnalyzerPage.tapCanvasRelative(0.66, 0.52)
+            Thread.sleep(250)
+            targetAnalyzerPage.tapCanvasRelative(0.58, 0.66)
+            Thread.sleep(300)
+            val rifleShots = targetAnalyzerPage.readMarkedShotCount()
+            assertTrue(rifleShots >= 3, "Expected >= 3 marked shots on Rifle target (got $rifleShots).")
+            targetAnalyzerPage.tapSaveMetrics()
+            sessionLoggerPage.waitOpen()
+            assertTrue(
+                runCatching { sessionLoggerPage.scrollToText("MOA", timeoutSec = 8); true }.getOrDefault(false),
+                "Expected analyzed target MOA summary inside Session Logger."
+            )
+
+            sessionLoggerPage.setNotes(multiNote)
+            sessionLoggerPage.tapSave()
+            sessionSaved = true
+            assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+
+            // 3. Verify Session Detail shows the Rifle badge on the attached photo
+            shellPage.openSessionDetailByNote(multiNote)
+            assertTrue(
+                shellPage.isTextVisible(rifleName, timeoutSec = 5),
+                "Expected '$rifleName' badge on target photo inside Session Detail."
+            )
+            shellPage.tapTag(E2eTags.SESSION_DETAIL_CLOSE_BTN)
+
+            // 4. Verify Analytics shows Rifle type chip, filtered KPIs, synced Dry Fire filter, and By Firearm Comparison card
+            shellPage.openAnalytics()
+            analyticsPage.waitOpen()
+            assertTrue(
+                analyticsPage.isTagVisible(E2eTags.analyticsTypeChip("RIFLE"), timeoutSec = 6),
+                "Expected Rifle type filter chip on Analytics."
+            )
+            analyticsPage.tapTag(E2eTags.analyticsTypeChip("RIFLE"))
+            Thread.sleep(300)
+            assertTrue(
+                analyticsPage.isKpiStripVisible(),
+                "Expected Analytics KPIs filtered to Rifle."
+            )
+            assertTrue(
+                analyticsPage.scrollFirearmChipIntoView(E2eTags.analyticsFirearmChip(rifleSlug)),
+                "Expected Rifle chip '$rifleSlug' under Rifle type filter."
+            )
+            analyticsPage.tapTag(E2eTags.analyticsFirearmChip(rifleSlug))
+            Thread.sleep(250)
+            // Switch to Dry Fire and verify the Rifle type/firearm filter remains selected
+            analyticsPage.selectDryFireMode()
+            assertTrue(
+                analyticsPage.isTagVisible(E2eTags.analyticsTypeChip("RIFLE"), timeoutSec = 5),
+                "Expected Rifle type chip to stay available in Dry Fire Analytics."
+            )
+            analyticsPage.selectTargetsMode()
+            analyticsPage.tapTag(E2eTags.ANALYTICS_TYPE_ALL)
+            Thread.sleep(300)
+            assertTrue(
+                runCatching { analyticsPage.scrollToTag(E2eTags.ANALYTICS_BY_FIREARM_CARD, timeoutSec = 8); true }.getOrDefault(false),
+                "Expected By Firearm Comparison card on Analytics when multiple firearms have targets."
+            )
+        } finally {
+            if (sessionSaved) {
+                runCatching {
+                    shellPage.openDashboard()
+                    shellPage.openSessionDetailByNote(multiNote)
+                    shellPage.tapDetailDelete()
+                }
+            }
+        }
+    }
+
     private fun loadTestResource(name: String): java.io.File {
         val stream = javaClass.classLoader.getResourceAsStream(name)
             ?: error("Missing test resource '$name' on classpath.")

@@ -113,4 +113,29 @@ class AnalyticsPage(
         scrollToTag(E2eTags.ANALYTICS_BUCKET_TOGGLE, timeoutSec = 8).click()
         Thread.sleep(200)
     }
+
+    fun scrollFirearmChipIntoView(tag: String, maxSwipes: Int = 8): Boolean {
+        if (isTagVisible(tag, timeoutSec = 2)) return true
+        val anchor = waitTag(E2eTags.ANALYTICS_FIREARM_ALL, timeoutSec = 5)
+        val y = anchor.rect.y + anchor.rect.height / 2
+        val w = driver.manage().window().size.width
+        val startX = (w * 0.82).toInt()
+        val endX = (w * 0.22).toInt()
+        repeat(maxSwipes) {
+            val finger = org.openqa.selenium.interactions.PointerInput(
+                org.openqa.selenium.interactions.PointerInput.Kind.TOUCH,
+                "finger"
+            )
+            val seq = org.openqa.selenium.interactions.Sequence(finger, 1).apply {
+                addAction(finger.createPointerMove(java.time.Duration.ZERO, org.openqa.selenium.interactions.PointerInput.Origin.viewport(), startX, y))
+                addAction(finger.createPointerDown(org.openqa.selenium.interactions.PointerInput.MouseButton.LEFT.asArg()))
+                addAction(finger.createPointerMove(java.time.Duration.ofMillis(280), org.openqa.selenium.interactions.PointerInput.Origin.viewport(), endX, y))
+                addAction(finger.createPointerUp(org.openqa.selenium.interactions.PointerInput.MouseButton.LEFT.asArg()))
+            }
+            driver.perform(listOf(seq))
+            Thread.sleep(200)
+            if (isTagVisible(tag, timeoutSec = 1)) return true
+        }
+        return false
+    }
 }

@@ -80,12 +80,31 @@ data class DryFireClickProfile(
 )
 
 @Serializable
+enum class FirearmType(val label: String) {
+    PISTOL("Pistol"),
+    RIFLE("Rifle"),
+    SHOTGUN("Shotgun");
+
+    companion object {
+        fun fromFlexibleString(raw: String?): FirearmType {
+            val normalized = raw?.trim()?.uppercase().orEmpty()
+            return when (normalized) {
+                "RIFLE", "CARBINE", "SBR", "PCC" -> RIFLE
+                "SHOTGUN", "SG" -> SHOTGUN
+                else -> PISTOL
+            }
+        }
+    }
+}
+
+@Serializable
 data class Firearm(
     val id: String = "",
     val name: String = "",
     val manufacturer: String? = null,
     val model: String? = null,
     val caliber: String = "9mm",
+    val firearmType: FirearmType = FirearmType.PISTOL,
     val baselineRounds: Int = 0,
     val lifetimeRounds: Int = 0,
     val roundsSinceCleaning: Int = 0,
@@ -137,12 +156,16 @@ enum class CaliberSpec(
     CAL_9MM("9mm / .380 (.355\")", "9mm", 0.355),
     CAL_38_357(".38 / .357 (.357\")", ".38/.357", 0.357),
     CAL_40_10MM(".40 S&W / 10mm (.400\")", ".40/10mm", 0.400),
-    CAL_45_ACP(".45 ACP (.452\")", ".45 ACP", 0.452);
+    CAL_45_ACP(".45 ACP (.452\")", ".45 ACP", 0.452),
+    CAL_SHOTGUN_20GA("20 ga (.615\")", "20 ga", 0.615),
+    CAL_SHOTGUN_12GA("12 ga (.729\")", "12 ga", 0.729);
 
     companion object {
         fun fromCaliberString(raw: String?): CaliberSpec {
             val s = raw?.trim()?.lowercase().orEmpty()
             return when {
+                s.contains("12 ga") || s.contains("12ga") || s.contains("12 gauge") -> CAL_SHOTGUN_12GA
+                s.contains("20 ga") || s.contains("20ga") || s.contains("20 gauge") -> CAL_SHOTGUN_20GA
                 s.contains("223") || s.contains("5.56") || s.contains("556") -> CAL_223_556
                 s.contains("22") -> CAL_22_LR
                 s.contains("6.5") -> CAL_65

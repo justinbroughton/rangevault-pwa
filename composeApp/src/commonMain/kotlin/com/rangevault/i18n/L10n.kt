@@ -87,6 +87,12 @@ fun ServiceType.localizedLabel(isEs: Boolean): String = when (this) {
     ServiceType.INSPECTION -> tr(isEs, "Inspection", "Inspección")
 }
 
+fun com.rangevault.model.FirearmType.localizedLabel(isEs: Boolean): String = when (this) {
+    com.rangevault.model.FirearmType.PISTOL -> tr(isEs, "Pistol", "Pistola")
+    com.rangevault.model.FirearmType.RIFLE -> tr(isEs, "Rifle", "Rifle")
+    com.rangevault.model.FirearmType.SHOTGUN -> tr(isEs, "Shotgun", "Escopeta")
+}
+
 fun SandboxLocationMode.localizedLabel(isEs: Boolean): String = when (this) {
     SandboxLocationMode.OFF -> tr(isEs, "Loc: Off", "Ubic: No")
     SandboxLocationMode.FOREGROUND -> tr(isEs, "Loc: Foreground", "Ubic: En uso")

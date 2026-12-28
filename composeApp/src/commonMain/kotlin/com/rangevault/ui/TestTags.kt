@@ -254,4 +254,14 @@ object TestTags {
     fun dashMilestoneLogServiceBtn(firearmId: String): String = "${DASH_MILESTONE_LOG_SERVICE_BTN}_$firearmId"
     const val DASH_MILESTONE_DISMISS_BTN = "rv_dash_milestone_dismiss_btn"
     const val DATA_DEMO_PARTNER_BTN = "rv_data_demo_partner_btn"
+
+    // Firearm Type & Multi-Firearm Target/Analytics Filters
+    fun firearmTypeChip(typeName: String): String = "rv_firearm_type_${typeName.lowercase()}"
+    fun sessionEntryAttachPhotoBtn(firearmId: String): String = "rv_session_attach_photo_$firearmId"
+    fun sessionEntryPastePhotoBtn(firearmId: String): String = "rv_session_paste_photo_$firearmId"
+    const val ANALYTICS_TYPE_ALL = "rv_analytics_type_all"
+    fun analyticsTypeChip(typeName: String): String = "rv_analytics_type_${typeName.lowercase()}"
+    const val ANALYTICS_FIREARM_ALL = "rv_analytics_firearm_all"
+    fun analyticsFirearmChip(firearmId: String): String = "rv_analytics_firearm_$firearmId"
+    const val ANALYTICS_BY_FIREARM_CARD = "rv_analytics_by_firearm_card"
 }

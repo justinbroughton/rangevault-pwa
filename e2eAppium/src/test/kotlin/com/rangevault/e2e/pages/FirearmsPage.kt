@@ -39,11 +39,19 @@ class FirearmsPage(
         nickname: String,
         caliber: String = "9mm",
         borrowedOrRented: Boolean = false,
-        setAsDefault: Boolean = false
+        setAsDefault: Boolean = false,
+        firearmType: String? = null
     ) {
         openAddFirearmDialog()
+        if (firearmType != null) {
+            tapTag(E2eTags.firearmTypeChip(firearmType))
+        }
         typeIntoTag(E2eTags.FIREARM_NICKNAME_INPUT, nickname)
-        setFirearmCaliber(caliber)
+        val skipCaliber = (firearmType == "RIFLE" && caliber.equals("5.56 / .223", ignoreCase = true)) ||
+            (firearmType == "SHOTGUN" && caliber.equals("12 ga", ignoreCase = true))
+        if (!skipCaliber) {
+            setFirearmCaliber(caliber)
+        }
         if (borrowedOrRented) {
             hideKeyboardSafe()
             scrollToTag(E2eTags.FIREARM_BORROWED_SWITCH).click()

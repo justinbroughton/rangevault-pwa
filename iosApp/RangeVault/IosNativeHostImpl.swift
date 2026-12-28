@@ -2254,12 +2254,14 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         let isActive = (map["isActive"] as? Bool) ?? true
         let isDefault = ((map["isDefault"] as? Bool) ?? false) && isActive
         let isBorrowedOrRented = (map["isBorrowedOrRented"] as? Bool) ?? false
+        let firearmType = (map["firearmType"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "PISTOL"
         let ref = db.collection("users").document(userId).collection("firearms").document(id)
         let batch = db.batch()
 
         if isNew {
             map["isDefault"] = isDefault
             map["isBorrowedOrRented"] = isBorrowedOrRented
+            map["firearmType"] = firearmType
             map["createdAt"] = FieldValue.serverTimestamp()
             map["updatedAt"] = FieldValue.serverTimestamp()
             batch.setData(map, forDocument: ref)
@@ -2269,6 +2271,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                 "manufacturer": map["manufacturer"] ?? NSNull(),
                 "model": map["model"] ?? NSNull(),
                 "caliber": map["caliber"] ?? NSNull(),
+                "firearmType": firearmType,
                 "baselineRounds": map["baselineRounds"] ?? Int64(0),
                 "cleaningIntervalRounds": map["cleaningIntervalRounds"] ?? Int64(500),
                 "attachmentsConfig": map["attachmentsConfig"] ?? [String: Any](),

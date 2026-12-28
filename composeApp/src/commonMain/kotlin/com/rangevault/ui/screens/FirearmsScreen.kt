@@ -71,6 +71,7 @@ import com.rangevault.i18n.localizedLabel
 import com.rangevault.i18n.tr
 import com.rangevault.model.AttachmentsConfig
 import com.rangevault.model.Firearm
+import com.rangevault.model.FirearmType
 import com.rangevault.model.MaintenanceLog
 import com.rangevault.model.ServiceType
 import com.rangevault.model.Session
@@ -100,6 +101,7 @@ fun FirearmsScreen(
 ) {
     val preferredShop = state.partnerPreference.preferredShop
     var showRetired by remember { mutableStateOf(false) }
+    var selectedTypeFilter by remember { mutableStateOf<FirearmType?>(null) }
     var editingFirearm by remember { mutableStateOf<Firearm?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var maintenanceDrawerFirearm by remember { mutableStateOf<Firearm?>(null) }
@@ -113,7 +115,17 @@ fun FirearmsScreen(
         }
     }
 
-    val displayed = state.firearms.filter { showRetired || it.isActive }
+    val distinctTypes = remember(state.firearms) {
+        state.firearms.map { it.firearmType }.distinct().sortedBy { it.ordinal }
+    }
+    LaunchedEffect(distinctTypes) {
+        if (selectedTypeFilter != null && selectedTypeFilter !in distinctTypes) {
+            selectedTypeFilter = null
+        }
+    }
+    val displayed = state.firearms.filter {
+        (showRetired || it.isActive) && (selectedTypeFilter == null || it.firearmType == selectedTypeFilter)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -176,12 +188,36 @@ fun FirearmsScreen(
         }
 
         item {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Switch(checked = showRetired, onCheckedChange = { showRetired = it })
-                Text(tr("Show retired firearms", "Mostrar armas retiradas"), style = MaterialTheme.typography.bodyMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (distinctTypes.size >= 2) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedTypeFilter == null,
+                            onClick = { selectedTypeFilter = null },
+                            label = { Text(tr("All Types", "Todos")) }
+                        )
+                        distinctTypes.forEach { fType ->
+                            FilterChip(
+                                selected = selectedTypeFilter == fType,
+                                onClick = {
+                                    selectedTypeFilter = if (selectedTypeFilter == fType) null else fType
+                                },
+                                label = { Text(fType.localizedLabel(LocalIsSpanish.current)) },
+                                modifier = Modifier.testTag(TestTags.firearmTypeChip(fType.name))
+                            )
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Switch(checked = showRetired, onCheckedChange = { showRetired = it })
+                    Text(tr("Show retired firearms", "Mostrar armas retiradas"), style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
 
@@ -258,6 +294,21 @@ fun FirearmsScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
+                                    }
+                                }
+                                if (firearm.firearmType != FirearmType.PISTOL) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                                    ) {
+                                        Text(
+                                            text = firearm.firearmType.localizedLabel(LocalIsSpanish.current).uppercase(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
                                     }
                                 }
                                 if (firearm.isBorrowedOrRented) {
@@ -558,6 +609,7 @@ internal fun FirearmEditorDialog(
 
     var caliber by remember { mutableStateOf(initial?.caliber ?: "9mm") }
     var caliberManuallyEdited by remember { mutableStateOf(initial != null) }
+    var firearmType by remember { mutableStateOf(initial?.firearmType ?: FirearmType.PISTOL) }
 
     var isBorrowedOrRented by remember { mutableStateOf(initial?.isBorrowedOrRented ?: defaultBorrowedOrRented) }
     var baselineText by remember { mutableStateOf((initial?.baselineRounds ?: 0).toString()) }
@@ -624,6 +676,35 @@ internal fun FirearmEditorDialog(
             ) {
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+
+                Text(
+                    text = tr("Firearm Type", "Tipo de arma"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val defaultCalibers = setOf(
+                        RangePresetCatalog.defaultCaliberForType(FirearmType.PISTOL),
+                        RangePresetCatalog.defaultCaliberForType(FirearmType.RIFLE),
+                        RangePresetCatalog.defaultCaliberForType(FirearmType.SHOTGUN)
+                    )
+                    FirearmType.entries.forEach { fType ->
+                        FilterChip(
+                            selected = firearmType == fType,
+                            onClick = {
+                                firearmType = fType
+                                if (initial == null && !caliberManuallyEdited && caliber in defaultCalibers) {
+                                    caliber = RangePresetCatalog.defaultCaliberForType(fType)
+                                }
+                            },
+                            label = { Text(fType.localizedLabel(isEs)) },
+                            modifier = Modifier.testTag(TestTags.firearmTypeChip(fType.name))
+                        )
+                    }
                 }
 
                 // 1. Manufacturer Dropdown (+ Other / Custom)
@@ -904,24 +985,28 @@ internal fun FirearmEditorDialog(
                         clearLabel = tr("None", "Ninguna"),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    SelectOrCustomDropdownField(
-                        value = holster,
-                        onValueChange = { holster = it },
-                        label = tr("Holster", "Funda"),
-                        options = holsterOptions,
-                        allowClear = true,
-                        clearLabel = tr("None", "Ninguna"),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    SelectOrCustomDropdownField(
-                        value = carryPosition,
-                        onValueChange = { carryPosition = it },
-                        label = tr("Carry Position", "Posición de porte"),
-                        options = carryPositionOptions,
-                        allowClear = true,
-                        clearLabel = tr("None / Range Only", "Ninguna / Solo campo"),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (firearmType == FirearmType.PISTOL || holster.isNotBlank()) {
+                        SelectOrCustomDropdownField(
+                            value = holster,
+                            onValueChange = { holster = it },
+                            label = tr("Holster", "Funda"),
+                            options = holsterOptions,
+                            allowClear = true,
+                            clearLabel = tr("None", "Ninguna"),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (firearmType == FirearmType.PISTOL || carryPosition.isNotBlank()) {
+                        SelectOrCustomDropdownField(
+                            value = carryPosition,
+                            onValueChange = { carryPosition = it },
+                            label = tr("Carry Position", "Posición de porte"),
+                            options = carryPositionOptions,
+                            allowClear = true,
+                            clearLabel = tr("None / Range Only", "Ninguna / Solo campo"),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -968,7 +1053,8 @@ internal fun FirearmEditorDialog(
                         name = finalNickname,
                         manufacturer = resolvedManufacturer.takeIf { it.isNotEmpty() },
                         model = resolvedModel.takeIf { it.isNotEmpty() },
-                        caliber = caliber.trim().ifEmpty { "9mm" },
+                        caliber = caliber.trim().ifEmpty { RangePresetCatalog.defaultCaliberForType(firearmType) },
+                        firearmType = firearmType,
                         baselineRounds = parsedBaseline.coerceAtLeast(0),
                         cleaningIntervalRounds = (intervalText.toIntOrNull() ?: 500).coerceAtLeast(1),
                         attachmentsConfig = if (isBorrowedOrRented) {

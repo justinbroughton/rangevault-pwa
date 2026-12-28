@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.RangePresetCatalog
@@ -204,8 +205,6 @@ fun SessionLoggerScreen(
         }
     }
 
-    var photoDistanceDraft by remember { mutableStateOf("25") }
-    var photoCaptionDraft by remember { mutableStateOf("") }
     var showAddPistolMenu by remember { mutableStateOf(false) }
     var inlineFirearmRequest by remember { mutableStateOf<InlineFirearmRequest?>(null) }
     var analyzingPhotoIndex by remember { mutableStateOf<Int?>(null) }
@@ -662,6 +661,14 @@ fun SessionLoggerScreen(
                 }
                 val switchCandidates = SessionFirearmSelectionHelper.switchableForEntry(activeFirearms, entries, idx)
                 val otherUsedFirearmIds = entries.filterIndexed { i, _ -> i != idx }.mapTo(HashSet()) { it.firearmId }
+                val cardPhotos = photos.withIndex().filter { (_, p) ->
+                    p.firearmId == entry.firearmId || (p.firearmId == null && entries.size == 1 && idx == 0)
+                }.map { it.index to it.value }
+                val reassignTargets = entries.mapNotNull { e ->
+                    state.firearms.firstOrNull { it.id == e.firearmId }
+                }.distinctBy { it.id }.let { entryGuns ->
+                    if (entryGuns.size >= 2) entryGuns else activeFirearms
+                }
                 PistolEntryEditorCard(
                     entry = entry,
                     firearmCaliber = matchedGun?.caliber,
@@ -672,9 +679,71 @@ fun SessionLoggerScreen(
                     canSetDefault = matchedGun?.isActive == true && !matchedGun.isDefault,
                     switchCandidates = switchCandidates,
                     autocomplete = state.autocomplete,
+                    isPrimaryPhotoTarget = idx == 0,
+                    attachedPhotos = cardPhotos,
+                    reassignTargets = reassignTargets,
+                    showGooglePhotos = state.isFirebaseConfigured && state.user?.isDemoMode != true,
+                    photoPickerBusy = state.photoPickerBusy,
+                    isPro = state.proState.isPro,
+                    canAnalyzeNewTarget = state.proState.canAnalyzeNewTarget,
+                    remainingFreeTargets = state.proState.remainingFreeTargets,
+                    freeTargetLimit = state.proState.freeTargetLimit,
+                    onRequestUpgrade = onRequestUpgrade,
+                    onCapturePhoto = { dist, cap, clearCap ->
+                        onCapturePhoto(draftSessionId, entry.firearmId, dist, cap) { added, autoCal, ragged ->
+                            photos.add(added.copy(firearmId = entry.firearmId))
+                            clearCap()
+                            analyzingAutoHint = autoCal
+                            analyzingRaggedHint = ragged
+                            analyzingPhotoIndex = photos.lastIndex
+                        }
+                    },
+                    onPickGooglePhotos = { dist, cap, clearCap ->
+                        onPickGooglePhotos(draftSessionId, entry.firearmId, dist, cap) { added, autoCal, ragged ->
+                            photos.add(added.copy(firearmId = entry.firearmId))
+                            clearCap()
+                            analyzingAutoHint = autoCal
+                            analyzingRaggedHint = ragged
+                            analyzingPhotoIndex = photos.lastIndex
+                        }
+                    },
+                    onCancelGooglePhotos = onCancelGooglePhotos,
+                    onPastePhoto = { dist, cap, clearCap ->
+                        onPasteClipboardPhoto(draftSessionId, entry.firearmId, dist, cap) { added, autoCal, ragged ->
+                            photos.add(added.copy(firearmId = entry.firearmId))
+                            clearCap()
+                            analyzingAutoHint = autoCal
+                            analyzingRaggedHint = ragged
+                            analyzingPhotoIndex = photos.lastIndex
+                        }
+                    },
+                    onAnalyzePhoto = { pIdx ->
+                        analyzingAutoHint = false
+                        analyzingRaggedHint = false
+                        analyzingPhotoIndex = pIdx
+                    },
+                    onReassignPhoto = { pIdx, newFirearmId ->
+                        if (pIdx in photos.indices) {
+                            photos[pIdx] = photos[pIdx].copy(firearmId = newFirearmId)
+                        }
+                    },
+                    onDeletePhoto = { pIdx ->
+                        if (pIdx in photos.indices) {
+                            PlatformBridge.deletePendingPhoto(photos[pIdx].photoId)
+                            photos.removeAt(pIdx)
+                        }
+                    },
                     onChange = { updated ->
-                        if (updated.firearmId == entry.firearmId || updated.firearmId !in otherUsedFirearmIds) {
+                        val oldId = entry.firearmId
+                        if (updated.firearmId == oldId || updated.firearmId !in otherUsedFirearmIds) {
                             entries[idx] = updated
+                            if (updated.firearmId != oldId && oldId !in otherUsedFirearmIds) {
+                                for (pIdx in photos.indices) {
+                                    if (photos[pIdx].firearmId == oldId) {
+                                        photos[pIdx] = photos[pIdx].copy(firearmId = updated.firearmId)
+                                    }
+                                }
+                            }
                         }
                     },
                     onSetDefault = { onSetDefaultFirearm(entry.firearmId) },
@@ -688,272 +757,102 @@ fun SessionLoggerScreen(
                 )
             }
 
-            // Target Photo Capture
-            item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Shared photo status banner (visible once when picker / clipboard reports feedback)
+            state.photoStatusMessage?.let { statusMsg ->
+                item {
+                    val statusColor = when {
+                        state.photoStatusIsError -> MaterialTheme.colorScheme.error
+                        state.photoPickerBusy -> MaterialTheme.colorScheme.primary
+                        else -> RangeColors.TacticalAmber
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = statusColor.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = tr("Target Photos & Accuracy (${photos.size})", "Fotos de blancos y precisión (${photos.size})"),
-                                style = MaterialTheme.typography.titleSmall,
+                                text = statusMsg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = statusColor,
                                 modifier = Modifier.weight(1f)
                             )
-                            Text(
-                                text = tr("Offline Target CV + Sync", "Análisis sin conexión"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-
-                        state.photoStatusMessage?.let { statusMsg ->
-                            val statusColor = when {
-                                state.photoStatusIsError -> MaterialTheme.colorScheme.error
-                                state.photoPickerBusy -> MaterialTheme.colorScheme.primary
-                                else -> RangeColors.TacticalAmber
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = statusColor.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.45f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                            if (state.photoPickerBusy) {
+                                TextButton(onClick = onCancelGooglePhotos) {
+                                    Text(tr("Cancel", "Cancelar"), color = statusColor, fontWeight = FontWeight.Bold)
+                                }
+                            } else {
+                                IconButton(
+                                    onClick = onDismissPhotoStatus,
+                                    modifier = Modifier.size(28.dp)
                                 ) {
-                                    Text(
-                                        text = statusMsg,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = statusColor,
-                                        modifier = Modifier.weight(1f)
+                                    Icon(
+                                        imageVector = RangeIcons.Close,
+                                        contentDescription = tr("Dismiss message", "Cerrar mensaje"),
+                                        tint = statusColor,
+                                        modifier = Modifier.size(16.dp)
                                     )
-                                    if (state.photoPickerBusy) {
-                                        TextButton(onClick = onCancelGooglePhotos) {
-                                            Text(tr("Cancel", "Cancelar"), color = statusColor, fontWeight = FontWeight.Bold)
-                                        }
-                                    } else {
-                                        IconButton(
-                                            onClick = onDismissPhotoStatus,
-                                            modifier = Modifier.size(28.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = RangeIcons.Close,
-                                                contentDescription = tr("Dismiss message", "Cerrar mensaje"),
-                                                tint = statusColor,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
                                 }
                             }
                         }
+                    }
+                }
+            }
 
-                        val distanceOptions = remember(state.autocomplete.targetDistancesYds) {
-                            RangePresetCatalog.mergeNumericHistoryWithPresets(
-                                history = state.autocomplete.targetDistancesYds,
-                                presets = RangePresetCatalog.TARGET_DISTANCES_YDS
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ComboDropdownField(
-                                value = photoDistanceDraft,
-                                onValueChange = { photoDistanceDraft = it },
-                                label = tr("Yds", "Yds"),
-                                options = distanceOptions,
-                                digitsOnly = true,
-                                optionLabel = { "${it} yds" },
-                                modifier = Modifier.width(114.dp)
-                            )
-                            OutlinedTextField(
-                                value = photoCaptionDraft,
-                                onValueChange = { photoCaptionDraft = it },
-                                label = { Text(tr("Caption (optional)", "Descripción (opcional)")) },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        if (!state.proState.isPro) {
-                            val rem = state.proState.remainingFreeTargets
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (rem > 0) RangeColors.SkyInfo.copy(alpha = 0.14f) else RangeColors.TacticalAmber.copy(alpha = 0.16f),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (rem > 0) RangeColors.SkyInfo.copy(alpha = 0.45f) else RangeColors.TacticalAmber.copy(alpha = 0.55f)
+            // Fallback card for legacy unassigned photos or photos whose firearm was removed from this session
+            val unassignedPhotos = photos.withIndex().filter { (_, p) ->
+                val fId = p.firearmId
+                if (fId == null) entries.size > 1 else entries.none { it.firearmId == fId }
+            }.map { it.index to it.value }
+            if (unassignedPhotos.isNotEmpty()) {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.5f))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = tr(
+                                    "Unassigned Target Photos (${unassignedPhotos.size})",
+                                    "Fotos de blancos sin asignar (${unassignedPhotos.size})"
                                 ),
-                                modifier = Modifier.fillMaxWidth().testTag(TestTags.SESSION_FREE_TARGETS_BADGE)
-                            ) {
-                                Text(
-                                    text = if (rem > 0) {
-                                        tr(
-                                            "$rem of ${state.proState.freeTargetLimit} free target analyses remaining • Upgrade to Pro for unlimited",
-                                            "Te quedan $rem de ${state.proState.freeTargetLimit} análisis gratis • Pasa a Pro para ilimitados"
-                                        )
-                                    } else {
-                                        tr(
-                                            "All ${state.proState.freeTargetLimit} free target analyses used • Tap below to unlock RangeVault Pro",
-                                            "Usaste tus ${state.proState.freeTargetLimit} análisis gratis • Toca abajo para desbloquear RangeVault Pro"
-                                        )
+                                style = MaterialTheme.typography.titleSmall,
+                                color = RangeColors.TacticalAmber
+                            )
+                            unassignedPhotos.forEach { (pIdx, photo) ->
+                                val reassignTargets = entries.mapNotNull { e ->
+                                    state.firearms.firstOrNull { it.id == e.firearmId }
+                                }.distinctBy { it.id }
+                                SessionPhotoRow(
+                                    photo = photo,
+                                    fallbackIndex = pIdx,
+                                    firearmName = photo.firearmId?.let { id ->
+                                        state.firearms.firstOrNull { it.id == id }?.name
                                     },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (rem > 0) RangeColors.SkyInfo else RangeColors.TacticalAmber,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-
-                        Button(
-                            onClick = {
-                                if (!state.proState.canAnalyzeNewTarget) {
-                                    onRequestUpgrade()
-                                    return@Button
-                                }
-                                onCapturePhoto(
-                                    draftSessionId,
-                                    entries.firstOrNull()?.firearmId,
-                                    photoDistanceDraft.toIntOrNull(),
-                                    photoCaptionDraft.takeIf { it.isNotBlank() }
-                                ) { added, autoCal, ragged ->
-                                    photos.add(added)
-                                    photoCaptionDraft = ""
-                                    analyzingAutoHint = autoCal
-                                    analyzingRaggedHint = ragged
-                                    analyzingPhotoIndex = photos.lastIndex
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().testTag(TestTags.SESSION_ATTACH_PHOTO_BTN),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Icon(RangeIcons.Camera, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(tr("Attach & Analyze Target Photo", "Adjuntar y analizar blanco"), fontWeight = FontWeight.Bold)
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (state.isFirebaseConfigured && state.user?.isDemoMode != true) {
-                                OutlinedButton(
-                                    onClick = {
-                                        if (!state.proState.canAnalyzeNewTarget) {
-                                            onRequestUpgrade()
-                                            return@OutlinedButton
-                                        }
-                                        if (state.photoPickerBusy) {
-                                            onCancelGooglePhotos()
-                                        } else {
-                                            onPickGooglePhotos(
-                                                draftSessionId,
-                                                entries.firstOrNull()?.firearmId,
-                                                photoDistanceDraft.toIntOrNull(),
-                                                photoCaptionDraft.takeIf { it.isNotBlank() }
-                                            ) { added, autoCal, ragged ->
-                                                photos.add(added)
-                                                photoCaptionDraft = ""
-                                                analyzingAutoHint = autoCal
-                                                analyzingRaggedHint = ragged
-                                                analyzingPhotoIndex = photos.lastIndex
-                                            }
+                                    reassignTargets = reassignTargets,
+                                    onReassign = { newId ->
+                                        if (pIdx in photos.indices) {
+                                            photos[pIdx] = photos[pIdx].copy(firearmId = newId)
                                         }
                                     },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text(if (state.photoPickerBusy) tr("Cancel Picker", "Cancelar") else "Google Photos")
-                                }
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    if (!state.proState.canAnalyzeNewTarget) {
-                                        onRequestUpgrade()
-                                        return@OutlinedButton
-                                    }
-                                    onPasteClipboardPhoto(
-                                        draftSessionId,
-                                        entries.firstOrNull()?.firearmId,
-                                        photoDistanceDraft.toIntOrNull(),
-                                        photoCaptionDraft.takeIf { it.isNotBlank() }
-                                    ) { added, autoCal, ragged ->
-                                        photos.add(added)
-                                        photoCaptionDraft = ""
-                                        analyzingAutoHint = autoCal
-                                        analyzingRaggedHint = ragged
-                                        analyzingPhotoIndex = photos.lastIndex
-                                    }
-                                },
-                                modifier = Modifier.weight(1f).testTag(TestTags.SESSION_PASTE_PHOTO_BTN),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text(tr("Paste Image", "Pegar imagen"))
-                            }
-                        }
-
-                        photos.forEachIndexed { pIdx, photo ->
-                            val analysis = photo.analysis
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            text = listOfNotNull(
-                                                photo.distanceYds?.let { "${it} yds" },
-                                                photo.caption ?: analysis?.preset?.localizedLabel(isEs) ?: tr("Target photo #${pIdx + 1}", "Foto de blanco #${pIdx + 1}")
-                                            ).joinToString(" • "),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        if (analysis != null && analysis.metrics.shotCount > 0) {
-                                            val m = analysis.metrics
-                                            Text(
-                                                text = tr(
-                                                    "${m.shotCount} shots • ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA MR (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" ES) • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
-                                                    "${m.shotCount} tiros • ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA RM (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" DM) • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%"
-                                                ),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        } else {
-                                            Text(
-                                                text = tr("Tap Analyze to mark shots & calculate MOA", "Toca Analizar para marcar tiros y calcular MOA"),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = RangeColors.TacticalAmber
-                                            )
-                                        }
-                                    }
-                                    TextButton(onClick = {
+                                    onAnalyze = {
                                         analyzingAutoHint = false
                                         analyzingRaggedHint = false
                                         analyzingPhotoIndex = pIdx
-                                    }) {
-                                        Text(tr("Analyze", "Analizar"))
+                                    },
+                                    onDelete = {
+                                        if (pIdx in photos.indices) {
+                                            PlatformBridge.deletePendingPhoto(photos[pIdx].photoId)
+                                            photos.removeAt(pIdx)
+                                        }
                                     }
-                                    IconButton(onClick = {
-                                        PlatformBridge.deletePendingPhoto(photo.photoId)
-                                        photos.removeAt(pIdx)
-                                    }) {
-                                        Icon(RangeIcons.Delete, contentDescription = tr("Remove photo", "Quitar foto"), tint = MaterialTheme.colorScheme.error)
-                                    }
-                                }
+                                )
                             }
                         }
                     }
@@ -1264,6 +1163,23 @@ private fun PistolEntryEditorCard(
     canSetDefault: Boolean,
     switchCandidates: List<Firearm>,
     autocomplete: com.rangevault.domain.AutocompleteMemory,
+    isPrimaryPhotoTarget: Boolean = false,
+    attachedPhotos: List<Pair<Int, SessionPhoto>> = emptyList(),
+    reassignTargets: List<Firearm> = emptyList(),
+    showGooglePhotos: Boolean = false,
+    photoPickerBusy: Boolean = false,
+    isPro: Boolean = true,
+    canAnalyzeNewTarget: Boolean = true,
+    remainingFreeTargets: Int = 3,
+    freeTargetLimit: Int = 3,
+    onRequestUpgrade: () -> Unit = {},
+    onCapturePhoto: (distanceYds: Int?, caption: String?, clearCaption: () -> Unit) -> Unit = { _, _, _ -> },
+    onPickGooglePhotos: (distanceYds: Int?, caption: String?, clearCaption: () -> Unit) -> Unit = { _, _, _ -> },
+    onCancelGooglePhotos: () -> Unit = {},
+    onPastePhoto: (distanceYds: Int?, caption: String?, clearCaption: () -> Unit) -> Unit = { _, _, _ -> },
+    onAnalyzePhoto: (photoIndex: Int) -> Unit = {},
+    onReassignPhoto: (photoIndex: Int, newFirearmId: String) -> Unit = { _, _ -> },
+    onDeletePhoto: (photoIndex: Int) -> Unit = {},
     onChange: (FirearmEntry) -> Unit,
     onSetDefault: () -> Unit,
     onRemove: () -> Unit,
@@ -1271,6 +1187,8 @@ private fun PistolEntryEditorCard(
 ) {
     var drillsExpanded by remember { mutableStateOf(entry.drills.isNotEmpty()) }
     var switchMenuOpen by remember { mutableStateOf(false) }
+    var photoDistanceDraft by remember(entry.firearmId) { mutableStateOf("25") }
+    var photoCaptionDraft by remember(entry.firearmId) { mutableStateOf("") }
 
     Card(
         shape = RoundedCornerShape(14.dp),
@@ -1635,6 +1553,295 @@ private fun PistolEntryEditorCard(
                             )
                         }
                     }
+                }
+            }
+
+            // Per-Firearm Target Photos & Accuracy
+            if (!isDryFire || attachedPhotos.isNotEmpty()) {
+                val distanceOptions = remember(autocomplete.targetDistancesYds) {
+                    RangePresetCatalog.mergeNumericHistoryWithPresets(
+                        history = autocomplete.targetDistancesYds,
+                        presets = RangePresetCatalog.TARGET_DISTANCES_YDS
+                    )
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = tr(
+                            "Target Photos (${attachedPhotos.size})",
+                            "Fotos de blancos (${attachedPhotos.size})"
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = entry.firearmNameSnapshot,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ComboDropdownField(
+                        value = photoDistanceDraft,
+                        onValueChange = { photoDistanceDraft = it },
+                        label = tr("Yds", "Yds"),
+                        options = distanceOptions,
+                        digitsOnly = true,
+                        optionLabel = { "${it} yds" },
+                        modifier = Modifier.width(108.dp)
+                    )
+                    OutlinedTextField(
+                        value = photoCaptionDraft,
+                        onValueChange = { photoCaptionDraft = it },
+                        label = { Text(tr("Caption (optional)", "Descripción (opcional)")) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (!isPro && isPrimaryPhotoTarget) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (remainingFreeTargets > 0) RangeColors.SkyInfo.copy(alpha = 0.14f) else RangeColors.TacticalAmber.copy(alpha = 0.16f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (remainingFreeTargets > 0) RangeColors.SkyInfo.copy(alpha = 0.45f) else RangeColors.TacticalAmber.copy(alpha = 0.55f)
+                        ),
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.SESSION_FREE_TARGETS_BADGE)
+                    ) {
+                        Text(
+                            text = if (remainingFreeTargets > 0) {
+                                tr(
+                                    "$remainingFreeTargets of $freeTargetLimit free target analyses remaining • Upgrade to Pro for unlimited",
+                                    "Te quedan $remainingFreeTargets de $freeTargetLimit análisis gratis • Pasa a Pro para ilimitados"
+                                )
+                            } else {
+                                tr(
+                                    "All $freeTargetLimit free target analyses used • Tap below to unlock RangeVault Pro",
+                                    "Usaste tus $freeTargetLimit análisis gratis • Toca abajo para desbloquear RangeVault Pro"
+                                )
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (remainingFreeTargets > 0) RangeColors.SkyInfo else RangeColors.TacticalAmber,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(TestTags.sessionEntryAttachPhotoBtn(entry.firearmId))
+                ) {
+                    Button(
+                        onClick = {
+                            if (!canAnalyzeNewTarget) {
+                                onRequestUpgrade()
+                                return@Button
+                            }
+                            onCapturePhoto(
+                                photoDistanceDraft.toIntOrNull(),
+                                photoCaptionDraft.takeIf { it.isNotBlank() }
+                            ) { photoCaptionDraft = "" }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .let { if (isPrimaryPhotoTarget) it.testTag(TestTags.SESSION_ATTACH_PHOTO_BTN) else it },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(RangeIcons.Camera, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            tr("Attach & Analyze Target Photo", "Adjuntar y analizar blanco"),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (showGooglePhotos) {
+                        OutlinedButton(
+                            onClick = {
+                                if (!canAnalyzeNewTarget) {
+                                    onRequestUpgrade()
+                                    return@OutlinedButton
+                                }
+                                if (photoPickerBusy) {
+                                    onCancelGooglePhotos()
+                                } else {
+                                    onPickGooglePhotos(
+                                        photoDistanceDraft.toIntOrNull(),
+                                        photoCaptionDraft.takeIf { it.isNotBlank() }
+                                    ) { photoCaptionDraft = "" }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                if (photoPickerBusy) tr("Cancel Picker", "Cancelar") else "Google Photos",
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(TestTags.sessionEntryPastePhotoBtn(entry.firearmId))
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                if (!canAnalyzeNewTarget) {
+                                    onRequestUpgrade()
+                                    return@OutlinedButton
+                                }
+                                onPastePhoto(
+                                    photoDistanceDraft.toIntOrNull(),
+                                    photoCaptionDraft.takeIf { it.isNotBlank() }
+                                ) { photoCaptionDraft = "" }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .let { if (isPrimaryPhotoTarget) it.testTag(TestTags.SESSION_PASTE_PHOTO_BTN) else it },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(tr("Paste Image", "Pegar imagen"), maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+
+                attachedPhotos.forEach { (pIdx, photo) ->
+                    SessionPhotoRow(
+                        photo = photo,
+                        fallbackIndex = pIdx,
+                        firearmName = entry.firearmNameSnapshot,
+                        reassignTargets = reassignTargets,
+                        onReassign = { newId -> onReassignPhoto(pIdx, newId) },
+                        onAnalyze = { onAnalyzePhoto(pIdx) },
+                        onDelete = { onDeletePhoto(pIdx) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionPhotoRow(
+    photo: SessionPhoto,
+    fallbackIndex: Int,
+    firearmName: String?,
+    reassignTargets: List<Firearm>,
+    onReassign: (String) -> Unit,
+    onAnalyze: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val isEs = LocalIsSpanish.current
+    val analysis = photo.analysis
+    var reassignMenuOpen by remember { mutableStateOf(false) }
+
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (!firearmName.isNullOrBlank() || reassignTargets.size > 1) {
+                            androidx.compose.foundation.layout.Box {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                                    modifier = Modifier.let {
+                                        if (reassignTargets.size > 1) it.clickable { reassignMenuOpen = true } else it
+                                    }
+                                ) {
+                                    Text(
+                                        text = (firearmName ?: tr("Assign", "Asignar")) + if (reassignTargets.size > 1) " ▾" else "",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                if (reassignTargets.size > 1) {
+                                    DropdownMenu(
+                                        expanded = reassignMenuOpen,
+                                        onDismissRequest = { reassignMenuOpen = false }
+                                    ) {
+                                        reassignTargets.forEach { target ->
+                                            DropdownMenuItem(
+                                                text = { Text("${target.name} (${target.caliber})") },
+                                                onClick = {
+                                                    onReassign(target.id)
+                                                    reassignMenuOpen = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = listOfNotNull(
+                                photo.distanceYds?.let { "${it} yds" },
+                                photo.caption ?: analysis?.preset?.localizedLabel(isEs) ?: tr("Target photo #${fallbackIndex + 1}", "Foto de blanco #${fallbackIndex + 1}")
+                            ).joinToString(" • "),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (analysis != null && analysis.metrics.shotCount > 0) {
+                        val m = analysis.metrics
+                        Text(
+                            text = tr(
+                                "${m.shotCount} shots • ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA MR (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" ES) • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
+                                "${m.shotCount} tiros • ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA RM (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" DM) • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%"
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        Text(
+                            text = tr("Tap Analyze to mark shots & calculate MOA", "Toca Analizar para marcar tiros y calcular MOA"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = RangeColors.TacticalAmber
+                        )
+                    }
+                }
+                TextButton(onClick = onAnalyze) {
+                    Text(tr("Analyze", "Analizar"))
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(RangeIcons.Delete, contentDescription = tr("Remove photo", "Quitar foto"), tint = MaterialTheme.colorScheme.error)
                 }
             }
         }

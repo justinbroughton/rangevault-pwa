@@ -32,8 +32,10 @@ object RangePresetCatalog {
         ".300 BLK",
         "6.5 Creedmoor",
         ".308 Win",
+        "7.62x39",
         "12 ga",
-        "20 ga"
+        "20 ga",
+        ".410 Bore"
     )
 
     val AMMO_TYPES: List<String> = listOf(
@@ -67,7 +69,13 @@ object RangePresetCatalog {
 
     val CLEANING_INTERVALS_RDS: List<Int> = listOf(250, 500, 750, 1000, 1500, 2000)
 
-    val TARGET_DISTANCES_YDS: List<Int> = listOf(3, 5, 7, 10, 15, 25, 50, 100)
+    val TARGET_DISTANCES_YDS: List<Int> = listOf(3, 5, 7, 10, 15, 25, 50, 100, 200, 300)
+
+    fun defaultCaliberForType(type: com.rangevault.model.FirearmType): String = when (type) {
+        com.rangevault.model.FirearmType.PISTOL -> "9mm"
+        com.rangevault.model.FirearmType.RIFLE -> "5.56 / .223"
+        com.rangevault.model.FirearmType.SHOTGUN -> "12 ga"
+    }
 
     val GEOFENCE_RADII_FT: List<Int> = listOf(300, 500, 750, 1000, 1500)
 

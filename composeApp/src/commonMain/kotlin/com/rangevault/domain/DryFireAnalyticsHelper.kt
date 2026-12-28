@@ -2,6 +2,7 @@ package com.rangevault.domain
 
 import com.rangevault.model.DrillEntry
 import com.rangevault.model.Firearm
+import com.rangevault.model.FirearmType
 import com.rangevault.model.Session
 import com.rangevault.model.SessionType
 import kotlinx.datetime.DateTimeUnit
@@ -15,6 +16,7 @@ data class DryFireStringPoint(
     val sessionDate: String,
     val firearmId: String,
     val firearmName: String,
+    val firearmType: FirearmType = FirearmType.PISTOL,
     val drillName: String,
     val repTimesSec: List<Double>,
     val repCount: Int,
@@ -99,6 +101,7 @@ object DryFireAnalyticsHelper {
         firearms: List<Firearm>
     ): List<DryFireStringPoint> {
         val firearmNameById = firearms.associate { it.id to it.name }
+        val firearmTypeById = firearms.associate { it.id to it.firearmType }
         val points = mutableListOf<DryFireStringPoint>()
 
         sessions
@@ -133,6 +136,7 @@ object DryFireAnalyticsHelper {
                             sessionDate = session.sessionDate,
                             firearmId = entry.firearmId,
                             firearmName = gunName,
+                            firearmType = firearmTypeById[entry.firearmId] ?: FirearmType.PISTOL,
                             drillName = drill.name.trim().ifBlank { "Dry-Fire Par Timer" },
                             repTimesSec = times,
                             repCount = reps,
@@ -161,6 +165,7 @@ object DryFireAnalyticsHelper {
     fun filterPoints(
         points: List<DryFireStringPoint>,
         firearmId: String? = null,
+        firearmType: FirearmType? = null,
         drillName: String? = null,
         year: Int? = null,
         daysWindow: Int? = null,
@@ -168,25 +173,32 @@ object DryFireAnalyticsHelper {
     ): List<DryFireStringPoint> {
         val today = todayIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         return points.filter { pt ->
+            val okType = firearmType == null || pt.firearmType == firearmType
             val okGun = firearmId == null || pt.firearmId == firearmId
             val okDrill = drillName == null || pt.drillName.equals(drillName, ignoreCase = true)
             val okDate = matchesDateFilter(pt.sessionDate, year, daysWindow, today)
-            okGun && okDrill && okDate
+            okType && okGun && okDrill && okDate
         }
     }
 
     fun computeDryFireMinutes(
         sessions: List<Session>,
         firearmId: String? = null,
+        firearmType: FirearmType? = null,
+        firearms: List<Firearm> = emptyList(),
         year: Int? = null,
         daysWindow: Int? = null,
         todayIso: String? = null
     ): Int {
         val today = todayIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val typeIds = if (firearmType != null && firearms.isNotEmpty()) {
+            firearms.filter { it.firearmType == firearmType }.mapTo(HashSet()) { it.id }
+        } else null
         return sessions
             .filter { s ->
                 s.sessionType == SessionType.DRY_FIRE &&
                     (firearmId == null || firearmId in s.firearmIds || s.firearmEntries.any { it.firearmId == firearmId }) &&
+                    (typeIds == null || s.firearmIds.any { it in typeIds } || s.firearmEntries.any { it.firearmId in typeIds }) &&
                     matchesDateFilter(s.sessionDate, year, daysWindow, today)
             }
             .sumOf { it.durationMinutes ?: 0 }

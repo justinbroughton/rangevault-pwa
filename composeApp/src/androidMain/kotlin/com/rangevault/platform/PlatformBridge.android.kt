@@ -1689,12 +1689,14 @@ actual object PlatformBridge {
             val isActive = map["isActive"] as? Boolean ?: true
             val isDefault = (map["isDefault"] as? Boolean ?: false) && isActive
             val isBorrowedOrRented = map["isBorrowedOrRented"] as? Boolean ?: false
+            val firearmType = (map["firearmType"] as? String)?.takeIf { it.isNotBlank() } ?: "PISTOL"
             val ref = db.collection("users").document(userId).collection("firearms").document(id)
             val batch = db.batch()
 
             if (isNew) {
                 map["isDefault"] = isDefault
                 map["isBorrowedOrRented"] = isBorrowedOrRented
+                map["firearmType"] = firearmType
                 map["createdAt"] = FieldValue.serverTimestamp()
                 map["updatedAt"] = FieldValue.serverTimestamp()
                 batch.set(ref, map)
@@ -1704,6 +1706,7 @@ actual object PlatformBridge {
                     "manufacturer" to map["manufacturer"],
                     "model" to map["model"],
                     "caliber" to map["caliber"],
+                    "firearmType" to firearmType,
                     "baselineRounds" to map["baselineRounds"],
                     "cleaningIntervalRounds" to map["cleaningIntervalRounds"],
                     "attachmentsConfig" to (map["attachmentsConfig"] ?: emptyMap<String, Any?>()),

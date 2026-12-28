@@ -1117,9 +1117,11 @@ export function saveFirearm(userId, firearmJson, baselineDelta, isNew, onSuccess
     const batch = writeBatch(fbDb);
     const resolvedDefault = Boolean(firearm.isDefault && firearm.isActive);
     const isBorrowedOrRented = Boolean(firearm.isBorrowedOrRented);
+    const firearmType = firearm.firearmType || "PISTOL";
     if (isNew) {
       batch.set(ref, {
         ...firearm,
+        firearmType,
         isDefault: resolvedDefault,
         isBorrowedOrRented,
         createdAt: serverTimestamp(),
@@ -1131,6 +1133,7 @@ export function saveFirearm(userId, firearmJson, baselineDelta, isNew, onSuccess
         manufacturer: firearm.manufacturer ?? null,
         model: firearm.model ?? null,
         caliber: firearm.caliber,
+        firearmType,
         baselineRounds: firearm.baselineRounds,
         cleaningIntervalRounds: firearm.cleaningIntervalRounds,
         attachmentsConfig: firearm.attachmentsConfig || {},

@@ -56,19 +56,22 @@ class SessionLoggerPage(
         waitTag(E2eTags.DRY_FIRE_START_BTN)
     }
 
-    fun attachSampleTargetPhoto(sampleFile: File) {
+    fun attachSampleTargetPhoto(
+        sampleFile: File,
+        pasteButtonTag: String = E2eTags.SESSION_PASTE_PHOTO_BTN
+    ) {
         val bytes = sampleFile.readBytes()
         val b64 = Base64.getEncoder().encodeToString(bytes)
         when (platform) {
             TargetPlatform.ANDROID -> {
                 val android = driver as AndroidDriver
                 android.setClipboardText("data:image/png;base64,$b64")
-                scrollToTag(E2eTags.SESSION_PASTE_PHOTO_BTN).click()
+                scrollToTag(pasteButtonTag).click()
             }
             TargetPlatform.IOS -> {
                 val ios = driver as IOSDriver
                 ios.setClipboardText("data:image/png;base64,$b64")
-                scrollToTag(E2eTags.SESSION_PASTE_PHOTO_BTN).click()
+                scrollToTag(pasteButtonTag).click()
                 // Accept iOS 16+ SpringBoard "Allow Paste" permission alert if it appears
                 val deadline = System.currentTimeMillis() + 6_000L
                 while (System.currentTimeMillis() < deadline) {

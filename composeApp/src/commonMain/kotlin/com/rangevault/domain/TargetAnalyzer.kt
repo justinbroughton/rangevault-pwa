@@ -2,6 +2,7 @@ package com.rangevault.domain
 
 import com.rangevault.model.CalibrationMode
 import com.rangevault.model.Firearm
+import com.rangevault.model.FirearmType
 import com.rangevault.model.Session
 import com.rangevault.model.SessionPhoto
 import com.rangevault.model.ShotMarker
@@ -40,8 +41,16 @@ data class AnalyzedTargetPoint(
     val location: String?,
     val firearmId: String?,
     val firearmName: String,
+    val firearmType: FirearmType = FirearmType.PISTOL,
     val photo: SessionPhoto,
     val analysis: TargetAnalysis
+)
+
+data class FirearmAccuracyBreakdown(
+    val firearmId: String?,
+    val firearmName: String,
+    val firearmType: FirearmType,
+    val summary: AccuracySummary
 )
 
 data class AccuracySummary(
@@ -579,6 +588,7 @@ object TargetAnalyzer {
         firearms: List<Firearm>
     ): List<AnalyzedTargetPoint> {
         val firearmNames = firearms.associate { it.id to it.name }
+        val firearmTypes = firearms.associate { it.id to it.firearmType }
         val points = mutableListOf<AnalyzedTargetPoint>()
 
         for (session in sessions) {
@@ -590,6 +600,7 @@ object TargetAnalyzer {
                     firearmNames[id]
                         ?: session.firearmEntries.firstOrNull { it.firearmId == id }?.firearmNameSnapshot
                 } ?: session.firearmEntries.firstOrNull()?.firearmNameSnapshot ?: "Unspecified"
+                val fType = fId?.let { firearmTypes[it] } ?: FirearmType.PISTOL
 
                 points.add(
                     AnalyzedTargetPoint(
@@ -598,6 +609,7 @@ object TargetAnalyzer {
                         location = session.location,
                         firearmId = fId,
                         firearmName = fName,
+                        firearmType = fType,
                         photo = photo,
                         analysis = analysis
                     )
@@ -605,6 +617,26 @@ object TargetAnalyzer {
             }
         }
         return points.sortedBy { it.sessionDate }
+    }
+
+    fun summarizeByFirearm(points: List<AnalyzedTargetPoint>): List<FirearmAccuracyBreakdown> {
+        if (points.isEmpty()) return emptyList()
+        return points
+            .groupBy { it.firearmId ?: it.firearmName }
+            .values
+            .map { group ->
+                val sample = group.first()
+                FirearmAccuracyBreakdown(
+                    firearmId = sample.firearmId,
+                    firearmName = sample.firearmName,
+                    firearmType = sample.firearmType,
+                    summary = summarizePoints(group)
+                )
+            }
+            .sortedWith(
+                compareByDescending<FirearmAccuracyBreakdown> { it.summary.targetCount }
+                    .thenBy { it.summary.avgMeanRadiusMoa }
+            )
     }
 
     fun summarizePoints(points: List<AnalyzedTargetPoint>): AccuracySummary {
