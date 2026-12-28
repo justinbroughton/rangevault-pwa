@@ -97,7 +97,7 @@ fun DashboardScreen(
     onOpenDryFireTimer: () -> Unit = {},
     onOpenSessionsLog: () -> Unit = {},
     onOpenCsvImport: () -> Unit = {},
-    onOpenFirearmsTab: () -> Unit = {},
+    onOpenFirearmMaintenance: (String) -> Unit = {},
     onOpenExternalUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
     onDismissMilestone: (String) -> Unit = {}
 ) {
@@ -149,7 +149,7 @@ fun DashboardScreen(
                         val target = preferredShop.website ?: preferredShop.effectiveMapsUrl() ?: preferredShop.telUrl()
                         if (target != null) onOpenExternalUrl(target)
                     },
-                    onOpenFirearms = onOpenFirearmsTab,
+                    onLogService = { onOpenFirearmMaintenance(milestoneAlert.firearm.id) },
                     onDismiss = { onDismissMilestone(milestoneAlert.key) }
                 )
             }

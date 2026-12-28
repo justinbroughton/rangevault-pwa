@@ -136,6 +136,7 @@ data class RangeVaultUiState(
     val isLookingUpPartnerCode: Boolean = false,
     val dismissedMilestoneThisSession: Boolean = false,
     val partnerCodeAppliedCount: Int = 0,
+    val pendingMaintenanceFirearmId: String? = null,
     val rollups: ActivityRollup = RoundCountCalculator.calculateRollups(emptyList(), PlatformBridge.todayIsoDate()),
     val autocomplete: AutocompleteMemory = RoundCountCalculator.buildAutocompleteMemory(emptyList()),
     val selectedFirearmFilterId: String? = null,
@@ -325,6 +326,7 @@ class RangeVaultViewModel(
                 partnerCodeError = null,
                 isLookingUpPartnerCode = false,
                 dismissedMilestoneThisSession = false,
+                pendingMaintenanceFirearmId = null,
                 proState = it.proState.copy(
                     partnerTrialEndsAt = null,
                     partnerShopName = null,
@@ -389,6 +391,7 @@ class RangeVaultViewModel(
                     partnerCodeError = null,
                     isLookingUpPartnerCode = false,
                     dismissedMilestoneThisSession = false,
+                    pendingMaintenanceFirearmId = null,
                     proState = applyPartnerTrialToProState(it.proState, loadCachedPartnerPref()),
                     dontAskLocationPrompt = PlatformBridge.getLocalBoolPref(PREF_DONT_ASK_LOCATION, false),
                     dismissedLocationPromptThisSession = false,
@@ -443,14 +446,19 @@ class RangeVaultViewModel(
             PlatformBridge.setLocalBoolPref(PREF_DISMISSED_RANGES_TAB, false)
             PlatformBridge.setLocalBoolPref(PREF_DISMISSED_IMPORT_PROMPT, false)
         }
+        val curPartnerPref = _uiState.value.partnerPreference
+        if (curPartnerPref.dismissedMilestones.isNotEmpty()) {
+            persistPartnerPreference(curPartnerPref.copy(dismissedMilestones = emptyList()))
+        }
         _uiState.update {
             it.copy(
                 dontAskLocationPrompt = false,
                 dismissedLocationPromptThisSession = false,
                 dismissedRangesTabPrompt = false,
                 dismissedImportSessionsPrompt = false,
+                dismissedMilestoneThisSession = false,
                 nearbyRangesDismissed = false,
-                bannerMessage = "Onboarding tips & 'Don't ask me again' flags reset."
+                bannerMessage = "Onboarding tips, milestone reminders & 'Don't ask me again' flags reset."
             )
         }
     }
@@ -1257,6 +1265,20 @@ class RangeVaultViewModel(
         _uiState.update { it.copy(dismissedMilestoneThisSession = true) }
         if (milestoneKey in cur.dismissedMilestones) return
         persistPartnerPreference(cur.copy(dismissedMilestones = cur.dismissedMilestones + milestoneKey))
+    }
+
+    fun openFirearmMaintenance(firearmId: String) {
+        _uiState.update {
+            it.copy(
+                activeTab = AppTab.FIREARMS,
+                isSettingsOpen = false,
+                pendingMaintenanceFirearmId = firearmId
+            )
+        }
+    }
+
+    fun clearPendingFirearmMaintenance() {
+        _uiState.update { it.copy(pendingMaintenanceFirearmId = null) }
     }
 
     fun launchE2PartnerDemoInSandbox() {
@@ -2164,6 +2186,18 @@ class RangeVaultViewModel(
                         )
                     }
                     _uiState.update { it.copy(bannerMessage = msg) }
+                    if (!isEdit) {
+                        val firearm = _uiState.value.firearms.firstOrNull { it.id == saved.firearmId }
+                        val curPref = _uiState.value.partnerPreference
+                        val active = firearm?.let {
+                            PartnerShopCatalog.highestActiveMilestone(listOf(it), curPref.dismissedMilestones)
+                        }
+                        if (active != null) {
+                            persistPartnerPreference(
+                                curPref.copy(dismissedMilestones = curPref.dismissedMilestones + active.key)
+                            )
+                        }
+                    }
                 }
                 .onFailure { err ->
                     val isEs = _uiState.value.isSpanish

@@ -250,6 +250,7 @@ object TestTags {
     const val PARTNER_REMOVE_SHOP_BTN = "rv_partner_remove_shop_btn"
     const val MAINT_PREFERRED_SHOP_CARD = "rv_maint_preferred_shop_card"
     const val DASH_MILESTONE_CARD = "rv_dash_milestone_card"
+    const val DASH_MILESTONE_LOG_SERVICE_BTN = "rv_dash_milestone_log_service_btn"
     const val DASH_MILESTONE_DISMISS_BTN = "rv_dash_milestone_dismiss_btn"
     const val DATA_DEMO_PARTNER_BTN = "rv_data_demo_partner_btn"
 }

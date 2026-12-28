@@ -1032,11 +1032,28 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             assertTrue(shellPage.isTagVisible(E2eTags.PARTNER_OPT_IN_SWITCH, timeoutSec = 5), "Expected preferred shop opt-in switch.")
             shellPage.tapTag(E2eTags.PARTNER_ACTIVATE_BTN)
 
-            // 2. Dashboard shows one-time gunsmithing milestone card -> dismiss it and verify it disappears
+            // 2. Dashboard shows one-time gunsmithing milestone card -> tap Log Service opens Maintenance directly
             shellPage.waitTag(E2eTags.NAV_DASHBOARD, timeoutSec = 10)
             assertTrue(
                 runCatching { shellPage.scrollToTag(E2eTags.DASH_MILESTONE_CARD, timeoutSec = 10); true }.getOrDefault(false),
                 "Expected gunsmithing milestone card on Dashboard after activating E2 Gun Vault demo."
+            )
+            shellPage.tapTag(E2eTags.DASH_MILESTONE_LOG_SERVICE_BTN)
+
+            // 3. Maintenance dialog opens immediately with compact Preferred Shop card for E2 Gun Vault
+            firearmsPage.waitTag(E2eTags.FIREARM_MAINT_DONE_BTN, timeoutSec = 8)
+            assertTrue(
+                runCatching { firearmsPage.scrollToTag(E2eTags.MAINT_PREFERRED_SHOP_CARD, timeoutSec = 8); true }.getOrDefault(false),
+                "Expected Preferred Shop card inside Maintenance dialog opened from Log Service."
+            )
+            assertTrue(firearmsPage.isTextVisible("E2 Gun Vault", timeoutSec = 4), "Expected E2 Gun Vault inside Maintenance.")
+            firearmsPage.tapTag(E2eTags.FIREARM_MAINT_DONE_BTN)
+
+            // 4. Returning to Dashboard without logging a service keeps milestone card visible -> Dismiss hides it
+            shellPage.openDashboard()
+            assertTrue(
+                runCatching { shellPage.scrollToTag(E2eTags.DASH_MILESTONE_CARD, timeoutSec = 8); true }.getOrDefault(false),
+                "Expected milestone card to stay visible after opening Log Service without saving."
             )
             shellPage.tapTag(E2eTags.DASH_MILESTONE_DISMISS_BTN)
             Thread.sleep(300)
@@ -1045,17 +1062,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
                 "Expected dismissed milestone card to stay hidden."
             )
 
-            // 3. Firearms -> Maintenance shows compact Preferred Shop card for E2 Gun Vault
-            shellPage.openFirearms()
-            firearmsPage.openMaintenanceFor("Staccato HD P4")
-            assertTrue(
-                runCatching { firearmsPage.scrollToTag(E2eTags.MAINT_PREFERRED_SHOP_CARD, timeoutSec = 8); true }.getOrDefault(false),
-                "Expected Preferred Shop card inside Maintenance dialog."
-            )
-            assertTrue(firearmsPage.isTextVisible("E2 Gun Vault", timeoutSec = 4), "Expected E2 Gun Vault inside Maintenance.")
-            firearmsPage.tapTag(E2eTags.FIREARM_MAINT_DONE_BTN)
-
-            // 4. Settings shows Partner Pro badge and Preferred Shop card -> remove shop cleanly
+            // 5. Settings shows Partner Pro badge and Preferred Shop card -> remove shop cleanly
             shellPage.openDataSettings()
             assertTrue(
                 runCatching { dataSettingsPage.scrollToTag(E2eTags.PARTNER_PREFERRED_SHOP_CARD, timeoutSec = 8); true }.getOrDefault(false),
@@ -1067,6 +1074,22 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             assertFalse(
                 dataSettingsPage.isTagVisible(E2eTags.PARTNER_PREFERRED_SHOP_CARD, timeoutSec = 2),
                 "Expected Preferred Shop card to disappear after removing shop."
+            )
+
+            // 6. Re-applying E2VAULT clears the code input box after confirmation
+            dataSettingsPage.scrollToTag(E2eTags.PARTNER_CODE_INPUT, timeoutSec = 8)
+            dataSettingsPage.typeIntoTag(E2eTags.PARTNER_CODE_INPUT, "E2VAULT")
+            dataSettingsPage.tapTag(E2eTags.PARTNER_CODE_APPLY_BTN)
+            shellPage.waitTag(E2eTags.PARTNER_WELCOME_DIALOG, timeoutSec = 10)
+            shellPage.tapTag(E2eTags.PARTNER_ACTIVATE_BTN)
+            assertTrue(
+                runCatching { dataSettingsPage.scrollToTag(E2eTags.PARTNER_CODE_INPUT, timeoutSec = 8); true }.getOrDefault(false),
+                "Expected partner code input to remain visible for switching shops."
+            )
+            val afterApplyText = dataSettingsPage.getTextOfTag(E2eTags.PARTNER_CODE_INPUT, timeoutSec = 5)
+            assertFalse(
+                afterApplyText.contains("E2VAULT", ignoreCase = true),
+                "Expected partner code input to be cleared after confirming code, got '$afterApplyText'."
             )
         } finally {
             runCatching {

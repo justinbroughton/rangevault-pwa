@@ -44,6 +44,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -94,13 +95,23 @@ fun FirearmsScreen(
     onSetDefaultFirearm: (String) -> Unit,
     onLogMaintenance: (MaintenanceLog) -> Unit,
     onDeleteMaintenance: (String) -> Unit = {},
-    onOpenExternalUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) }
+    onOpenExternalUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
+    onConsumedPendingMaintenance: () -> Unit = {}
 ) {
     val preferredShop = state.partnerPreference.preferredShop
     var showRetired by remember { mutableStateOf(false) }
     var editingFirearm by remember { mutableStateOf<Firearm?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var maintenanceDrawerFirearm by remember { mutableStateOf<Firearm?>(null) }
+
+    LaunchedEffect(state.pendingMaintenanceFirearmId, state.firearms) {
+        val targetId = state.pendingMaintenanceFirearmId ?: return@LaunchedEffect
+        val match = state.firearms.firstOrNull { it.id == targetId }
+        if (match != null) {
+            maintenanceDrawerFirearm = match
+            onConsumedPendingMaintenance()
+        }
+    }
 
     val displayed = state.firearms.filter { showRetired || it.isActive }
 

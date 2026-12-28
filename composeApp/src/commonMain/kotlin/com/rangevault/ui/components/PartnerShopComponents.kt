@@ -297,7 +297,7 @@ fun GunsmithMilestoneCard(
     alert: GunsmithMilestoneAlert,
     shop: PartnerShop,
     onContactShop: () -> Unit,
-    onOpenFirearms: () -> Unit,
+    onLogService: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val formattedMilestone = alert.milestoneRounds.toString()
@@ -334,6 +334,13 @@ fun GunsmithMilestoneCard(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
+                TextButton(
+                    onClick = onDismiss,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                    modifier = Modifier.testTag(TestTags.DASH_MILESTONE_DISMISS_BTN)
+                ) {
+                    Text(tr("Dismiss", "Descartar"), style = MaterialTheme.typography.labelSmall)
+                }
             }
             Text(
                 text = tr(
@@ -359,18 +366,12 @@ fun GunsmithMilestoneCard(
                     )
                 }
                 OutlinedButton(
-                    onClick = onOpenFirearms,
+                    onClick = onLogService,
                     shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.testTag(TestTags.DASH_MILESTONE_LOG_SERVICE_BTN)
                 ) {
                     Text(tr("Log Service", "Registrar servicio"), style = MaterialTheme.typography.labelSmall)
-                }
-                TextButton(
-                    onClick = onDismiss,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    modifier = Modifier.testTag(TestTags.DASH_MILESTONE_DISMISS_BTN)
-                ) {
-                    Text(tr("Dismiss", "Descartar"), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
