@@ -1032,16 +1032,19 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             assertTrue(shellPage.isTagVisible(E2eTags.PARTNER_OPT_IN_SWITCH, timeoutSec = 5), "Expected preferred shop opt-in switch.")
             shellPage.tapTag(E2eTags.PARTNER_ACTIVATE_BTN)
 
-            // 2. Dashboard shows one-time gunsmithing milestone card -> tap Log Service opens Maintenance directly
+            // 2. Dashboard shows combined milestone card listing both high-mileage firearms -> tap Log Service on HK VP9
             shellPage.waitTag(E2eTags.NAV_DASHBOARD, timeoutSec = 10)
             assertTrue(
                 runCatching { shellPage.scrollToTag(E2eTags.DASH_MILESTONE_CARD, timeoutSec = 10); true }.getOrDefault(false),
                 "Expected gunsmithing milestone card on Dashboard after activating E2 Gun Vault demo."
             )
-            shellPage.tapTag(E2eTags.DASH_MILESTONE_LOG_SERVICE_BTN)
+            assertTrue(shellPage.isTextVisible("Staccato HD P4", timeoutSec = 4), "Expected Staccato HD P4 in combined milestone card.")
+            assertTrue(shellPage.isTextVisible("HK VP9", timeoutSec = 4), "Expected HK VP9 in combined milestone card.")
+            shellPage.tapTag(E2eTags.dashMilestoneLogServiceBtn("hk-vp9"))
 
-            // 3. Maintenance dialog opens immediately with compact Preferred Shop card for E2 Gun Vault
+            // 3. Maintenance dialog opens directly for HK VP9 with compact Preferred Shop card for E2 Gun Vault
             firearmsPage.waitTag(E2eTags.FIREARM_MAINT_DONE_BTN, timeoutSec = 8)
+            assertTrue(firearmsPage.isTextVisible("HK VP9", timeoutSec = 4), "Expected HK VP9 Maintenance dialog to open.")
             assertTrue(
                 runCatching { firearmsPage.scrollToTag(E2eTags.MAINT_PREFERRED_SHOP_CARD, timeoutSec = 8); true }.getOrDefault(false),
                 "Expected Preferred Shop card inside Maintenance dialog opened from Log Service."
@@ -1049,12 +1052,14 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             assertTrue(firearmsPage.isTextVisible("E2 Gun Vault", timeoutSec = 4), "Expected E2 Gun Vault inside Maintenance.")
             firearmsPage.tapTag(E2eTags.FIREARM_MAINT_DONE_BTN)
 
-            // 4. Returning to Dashboard without logging a service keeps milestone card visible -> Dismiss hides it
+            // 4. Returning to Dashboard without logging a service keeps combined milestone card visible -> Dismiss All hides it
             shellPage.openDashboard()
             assertTrue(
                 runCatching { shellPage.scrollToTag(E2eTags.DASH_MILESTONE_CARD, timeoutSec = 8); true }.getOrDefault(false),
                 "Expected milestone card to stay visible after opening Log Service without saving."
             )
+            assertTrue(shellPage.isTextVisible("Staccato HD P4", timeoutSec = 4), "Expected Staccato HD P4 to remain visible.")
+            assertTrue(shellPage.isTextVisible("HK VP9", timeoutSec = 4), "Expected HK VP9 to remain visible.")
             shellPage.tapTag(E2eTags.DASH_MILESTONE_DISMISS_BTN)
             Thread.sleep(300)
             assertFalse(

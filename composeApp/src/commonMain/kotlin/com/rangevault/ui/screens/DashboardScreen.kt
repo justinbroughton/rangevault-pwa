@@ -99,18 +99,18 @@ fun DashboardScreen(
     onOpenCsvImport: () -> Unit = {},
     onOpenFirearmMaintenance: (String) -> Unit = {},
     onOpenExternalUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
-    onDismissMilestone: (String) -> Unit = {}
+    onDismissMilestones: (List<String>) -> Unit = {}
 ) {
     val activeFirearms = state.firearms.filter { it.isActive }
     val preferredShop = state.partnerPreference.preferredShop
-    val milestoneAlert = remember(
+    val milestoneAlerts = remember(
         state.firearms,
         state.partnerPreference.dismissedMilestones,
         preferredShop,
         state.dismissedMilestoneThisSession
     ) {
-        if (preferredShop == null || state.dismissedMilestoneThisSession) null
-        else PartnerShopCatalog.highestActiveMilestone(state.firearms, state.partnerPreference.dismissedMilestones)
+        if (preferredShop == null || state.dismissedMilestoneThisSession) emptyList()
+        else PartnerShopCatalog.activeMilestones(state.firearms, state.partnerPreference.dismissedMilestones)
     }
     var showAllFirearms by remember { mutableStateOf(false) }
 
@@ -139,18 +139,18 @@ fun DashboardScreen(
             }
         }
 
-        // One-Time High-Mileage Gunsmithing Milestone Card (when user opted into a preferred shop)
-        if (preferredShop != null && milestoneAlert != null) {
-            item(key = "milestone-${milestoneAlert.key}") {
+        // High-Mileage Gunsmithing Milestone Card (combined when multiple firearms qualify)
+        if (preferredShop != null && milestoneAlerts.isNotEmpty()) {
+            item(key = "milestone-${milestoneAlerts.joinToString(",") { it.key }}") {
                 GunsmithMilestoneCard(
-                    alert = milestoneAlert,
+                    alerts = milestoneAlerts,
                     shop = preferredShop,
                     onContactShop = {
                         val target = preferredShop.website ?: preferredShop.effectiveMapsUrl() ?: preferredShop.telUrl()
                         if (target != null) onOpenExternalUrl(target)
                     },
-                    onLogService = { onOpenFirearmMaintenance(milestoneAlert.firearm.id) },
-                    onDismiss = { onDismissMilestone(milestoneAlert.key) }
+                    onLogService = { gun -> onOpenFirearmMaintenance(gun.id) },
+                    onDismissAll = { onDismissMilestones(milestoneAlerts.map { it.key }) }
                 )
             }
         }

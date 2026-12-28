@@ -35,10 +35,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.GunsmithMilestoneAlert
 import com.rangevault.domain.PartnerShop
 import com.rangevault.i18n.tr
+import com.rangevault.model.Firearm
 import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.icons.RangeIcons
@@ -291,20 +293,22 @@ fun PreferredShopCard(
     }
 }
 
+private fun formatRoundsCount(rounds: Int): String =
+    rounds.toString().reversed().chunked(3).joinToString(",").reversed()
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GunsmithMilestoneCard(
-    alert: GunsmithMilestoneAlert,
+    alerts: List<GunsmithMilestoneAlert>,
     shop: PartnerShop,
     onContactShop: () -> Unit,
-    onLogService: () -> Unit,
-    onDismiss: () -> Unit
+    onLogService: (Firearm) -> Unit,
+    onDismissAll: () -> Unit
 ) {
-    val formattedMilestone = alert.milestoneRounds.toString()
-        .reversed()
-        .chunked(3)
-        .joinToString(",")
-        .reversed()
+    if (alerts.isEmpty()) return
+
+    val single = alerts.singleOrNull()
+    var showAll by remember(alerts.size) { mutableStateOf(false) }
 
     Card(
         shape = RoundedCornerShape(14.dp),
@@ -313,65 +317,189 @@ fun GunsmithMilestoneCard(
         modifier = Modifier.fillMaxWidth().testTag(TestTags.DASH_MILESTONE_CARD)
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = RangeIcons.Wrench,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
+            if (single != null) {
+                val formattedMilestone = formatRoundsCount(single.milestoneRounds)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = RangeIcons.Wrench,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = tr(
+                            "${formattedMilestone}-Round Checkup Recommended",
+                            "Revisión recomendada (${formattedMilestone} disp.)"
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = onDismissAll,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.testTag(TestTags.DASH_MILESTONE_DISMISS_BTN)
+                    ) {
+                        Text(tr("Dismiss", "Descartar"), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
                 Text(
                     text = tr(
-                        "${formattedMilestone}-Round Checkup Recommended",
-                        "Revisión recomendada (${formattedMilestone} disp.)"
+                        "Your ${single.firearm.name} has passed $formattedMilestone rounds — a good time for a recoil spring check, optic torque check, or deep clean.",
+                        "Tu ${single.firearm.name} superó los $formattedMilestone disparos — buen momento para revisar resortes, óptica o hacer una limpieza profunda."
                     ),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f)
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                TextButton(
-                    onClick = onDismiss,
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                    modifier = Modifier.testTag(TestTags.DASH_MILESTONE_DISMISS_BTN)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(tr("Dismiss", "Descartar"), style = MaterialTheme.typography.labelSmall)
+                    Button(
+                        onClick = onContactShop,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            tr("Contact ${shop.name}", "Contactar ${shop.name}"),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { onLogService(single.firearm) },
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag(TestTags.DASH_MILESTONE_LOG_SERVICE_BTN)
+                    ) {
+                        Text(tr("Log Service", "Registrar servicio"), style = MaterialTheme.typography.labelSmall)
+                    }
                 }
-            }
-            Text(
-                text = tr(
-                    "Your ${alert.firearm.name} has passed $formattedMilestone rounds — a good time for a recoil spring check, optic torque check, or deep clean.",
-                    "Tu ${alert.firearm.name} superó los $formattedMilestone disparos — buen momento para revisar resortes, óptica o hacer una limpieza profunda."
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Button(
-                    onClick = onContactShop,
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        tr("Contact ${shop.name}", "Contactar ${shop.name}"),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
+                    Icon(
+                        imageVector = RangeIcons.Wrench,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
                     )
+                    Text(
+                        text = tr(
+                            "Checkups Recommended (${alerts.size} Firearms)",
+                            "Revisiones recomendadas (${alerts.size} armas)"
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = onDismissAll,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.testTag(TestTags.DASH_MILESTONE_DISMISS_BTN)
+                    ) {
+                        Text(tr("Dismiss All", "Descartar"), style = MaterialTheme.typography.labelSmall)
+                    }
                 }
-                OutlinedButton(
-                    onClick = onLogService,
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier.testTag(TestTags.DASH_MILESTONE_LOG_SERVICE_BTN)
+                Text(
+                    text = tr(
+                        "Good time for a recoil spring check, optic torque check, or deep clean:",
+                        "Buen momento para revisar resortes, óptica o hacer limpieza profunda:"
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val visibleAlerts = if (showAll || alerts.size <= 4) alerts else alerts.take(4)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    visibleAlerts.forEach { alert ->
+                        val formattedMilestone = formatRoundsCount(alert.milestoneRounds)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = alert.firearm.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = tr(
+                                            "${formattedMilestone}+ rounds",
+                                            "${formattedMilestone}+ disparos"
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { onLogService(alert.firearm) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.testTag(TestTags.dashMilestoneLogServiceBtn(alert.firearm.id))
+                                ) {
+                                    Text(
+                                        text = tr("Log Service", "Registrar servicio"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (alerts.size > 4) {
+                    TextButton(
+                        onClick = { showAll = !showAll },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = if (showAll) {
+                                tr("Show fewer", "Ver menos")
+                            } else {
+                                tr("Show all (${alerts.size})", "Ver todas (${alerts.size})")
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(tr("Log Service", "Registrar servicio"), style = MaterialTheme.typography.labelSmall)
+                    Button(
+                        onClick = onContactShop,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            tr("Contact ${shop.name}", "Contactar ${shop.name}"),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

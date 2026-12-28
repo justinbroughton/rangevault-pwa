@@ -92,20 +92,25 @@ object PartnerShopCatalog {
         return if (diff >= 0) diff + 1 else 0
     }
 
-    fun highestActiveMilestone(
+    fun activeMilestones(
         firearms: List<Firearm>,
         dismissedKeys: List<String>
-    ): GunsmithMilestoneAlert? {
+    ): List<GunsmithMilestoneAlert> {
         val dismissed = dismissedKeys.toSet()
         return firearms
             .filter { it.isActive && !it.isBorrowedOrRented }
             .sortedByDescending { it.lifetimeRounds }
-            .firstNotNullOfOrNull { gun ->
+            .mapNotNull { gun ->
                 val highestCrossed = MILESTONE_THRESHOLDS
                     .filter { gun.lifetimeRounds >= it }
-                    .maxOrNull() ?: return@firstNotNullOfOrNull null
+                    .maxOrNull() ?: return@mapNotNull null
                 val key = "${gun.id}:$highestCrossed"
                 if (key in dismissed) null else GunsmithMilestoneAlert(gun, highestCrossed, key)
             }
     }
+
+    fun highestActiveMilestone(
+        firearms: List<Firearm>,
+        dismissedKeys: List<String>
+    ): GunsmithMilestoneAlert? = activeMilestones(firearms, dismissedKeys).firstOrNull()
 }

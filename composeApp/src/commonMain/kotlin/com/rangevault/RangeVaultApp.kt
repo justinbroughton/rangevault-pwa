@@ -592,7 +592,7 @@ fun RangeVaultApp(
                                     onOpenCsvImport = { viewModel.openSettings(focusCsvImport = true) },
                                     onOpenFirearmMaintenance = viewModel::openFirearmMaintenance,
                                     onOpenExternalUrl = viewModel::openExternalUrl,
-                                    onDismissMilestone = viewModel::dismissGunsmithMilestone
+                                    onDismissMilestones = viewModel::dismissGunsmithMilestones
                                 )
 
                                 AppTab.LOG -> SessionsLogScreen(

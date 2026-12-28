@@ -1260,12 +1260,16 @@ class RangeVaultViewModel(
         }
     }
 
-    fun dismissGunsmithMilestone(milestoneKey: String) {
+    fun dismissGunsmithMilestones(milestoneKeys: List<String>) {
         val cur = _uiState.value.partnerPreference
         _uiState.update { it.copy(dismissedMilestoneThisSession = true) }
-        if (milestoneKey in cur.dismissedMilestones) return
-        persistPartnerPreference(cur.copy(dismissedMilestones = cur.dismissedMilestones + milestoneKey))
+        val newKeys = milestoneKeys.filter { it.isNotBlank() && it !in cur.dismissedMilestones }
+        if (newKeys.isEmpty()) return
+        persistPartnerPreference(cur.copy(dismissedMilestones = cur.dismissedMilestones + newKeys))
     }
+
+    fun dismissGunsmithMilestone(milestoneKey: String) =
+        dismissGunsmithMilestones(listOf(milestoneKey))
 
     fun openFirearmMaintenance(firearmId: String) {
         _uiState.update {

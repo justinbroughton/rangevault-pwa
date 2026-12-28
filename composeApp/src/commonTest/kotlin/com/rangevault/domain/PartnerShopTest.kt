@@ -76,4 +76,24 @@ class PartnerShopTest {
         val none = PartnerShopCatalog.highestActiveMilestone(firearms, listOf("owned-1:2500", "owned-2:1000"))
         assertNull(none)
     }
+
+    @Test
+    fun activeMilestonesReturnsAllOwnedActiveFirearmsSortedDescendingAndRespectsDismissals() {
+        val firearms = listOf(
+            Firearm(id = "rented-1", name = "Rental", lifetimeRounds = 5000, isActive = true, isBorrowedOrRented = true),
+            Firearm(id = "retired-1", name = "Retired", lifetimeRounds = 3000, isActive = false),
+            Firearm(id = "owned-2", name = "Glock 19", lifetimeRounds = 1200, isActive = true),
+            Firearm(id = "owned-1", name = "Staccato", lifetimeRounds = 5200, isActive = true),
+            Firearm(id = "low-1", name = "New Gun", lifetimeRounds = 400, isActive = true)
+        )
+
+        val all = PartnerShopCatalog.activeMilestones(firearms, emptyList())
+        assertEquals(listOf("owned-1:5000", "owned-2:1000"), all.map { it.key })
+
+        val afterOneDismissed = PartnerShopCatalog.activeMilestones(firearms, listOf("owned-1:5000"))
+        assertEquals(listOf("owned-2:1000"), afterOneDismissed.map { it.key })
+
+        val afterBothDismissed = PartnerShopCatalog.activeMilestones(firearms, listOf("owned-1:5000", "owned-2:1000"))
+        assertTrue(afterBothDismissed.isEmpty())
+    }
 }
