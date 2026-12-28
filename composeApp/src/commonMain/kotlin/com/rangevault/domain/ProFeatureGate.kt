@@ -53,6 +53,9 @@ data class ProEntitlementState(
     val activePlanLabel: String? = null,
     val expirationIso: String? = null,
     val managementUrl: String? = null,
+    val partnerTrialEndsAt: String? = null,
+    val partnerShopName: String? = null,
+    val partnerTrialDaysRemaining: Int = 0,
     val analyzedTargetCount: Int = 0,
     val freeTargetLimit: Int = FREE_TARGET_ANALYSIS_LIMIT,
     val packages: List<PaywallPackage> = ProFeatureGate.defaultFallbackPackages(false),
@@ -90,9 +93,23 @@ object ProFeatureGate {
     fun isProEffective(state: ProEntitlementState): Boolean {
         if (state.simulateFreeTier) return false
         return state.hasActiveSubscription ||
+            state.partnerTrialDaysRemaining > 0 ||
             state.isDeveloper ||
             state.isDemoOrSandbox ||
             !state.isBillingConfigured
+    }
+
+    fun effectivePlanBadge(state: ProEntitlementState, isEs: Boolean): String? {
+        if (state.hasActiveSubscription) return state.activePlanLabel
+        if (state.partnerTrialDaysRemaining > 0) {
+            val shop = state.partnerShopName?.takeIf { it.isNotBlank() } ?: tr(isEs, "Shop", "Tienda")
+            return tr(
+                isEs,
+                "Partner Pro ($shop) • ${state.partnerTrialDaysRemaining}d",
+                "Pro Socio ($shop) • ${state.partnerTrialDaysRemaining}d"
+            )
+        }
+        return state.activePlanLabel
     }
 
     fun countAnalyzedTargets(sessions: List<Session>): Int =

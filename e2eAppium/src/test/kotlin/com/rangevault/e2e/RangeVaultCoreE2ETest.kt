@@ -1015,6 +1015,70 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
     }
 
+    @Test
+    @Order(17)
+    fun `17 partner shop code unlocks 90-day pro, shows preferred gunsmith in maintenance and milestone card, and can be removed`() {
+        authPage.ensureSignedIn(config)
+        shellPage.openDataSettings()
+
+        val startedDemo = dataSettingsPage.tapDemoPartnerCard()
+        assertTrue(startedDemo, "Expected 'Demo Partner Card (E2 Gun Vault)' button in Developer/Demo tools.")
+
+        try {
+            // 1. Partner Welcome Dialog opens with E2 Gun Vault, 90-day Pro perk, and opt-in switch
+            shellPage.waitTag(E2eTags.PARTNER_WELCOME_DIALOG, timeoutSec = 10)
+            assertTrue(shellPage.isTextVisible("E2 Gun Vault", timeoutSec = 5), "Expected E2 Gun Vault title.")
+            assertTrue(shellPage.isTextVisible("90", timeoutSec = 5), "Expected 90-day Pro trial copy.")
+            assertTrue(shellPage.isTagVisible(E2eTags.PARTNER_OPT_IN_SWITCH, timeoutSec = 5), "Expected preferred shop opt-in switch.")
+            shellPage.tapTag(E2eTags.PARTNER_ACTIVATE_BTN)
+
+            // 2. Dashboard shows one-time gunsmithing milestone card -> dismiss it and verify it disappears
+            shellPage.waitTag(E2eTags.NAV_DASHBOARD, timeoutSec = 10)
+            assertTrue(
+                runCatching { shellPage.scrollToTag(E2eTags.DASH_MILESTONE_CARD, timeoutSec = 10); true }.getOrDefault(false),
+                "Expected gunsmithing milestone card on Dashboard after activating E2 Gun Vault demo."
+            )
+            shellPage.tapTag(E2eTags.DASH_MILESTONE_DISMISS_BTN)
+            Thread.sleep(300)
+            assertFalse(
+                shellPage.isTagVisible(E2eTags.DASH_MILESTONE_CARD, timeoutSec = 2),
+                "Expected dismissed milestone card to stay hidden."
+            )
+
+            // 3. Firearms -> Maintenance shows compact Preferred Shop card for E2 Gun Vault
+            shellPage.openFirearms()
+            firearmsPage.openMaintenanceFor("Staccato HD P4")
+            assertTrue(
+                runCatching { firearmsPage.scrollToTag(E2eTags.MAINT_PREFERRED_SHOP_CARD, timeoutSec = 8); true }.getOrDefault(false),
+                "Expected Preferred Shop card inside Maintenance dialog."
+            )
+            assertTrue(firearmsPage.isTextVisible("E2 Gun Vault", timeoutSec = 4), "Expected E2 Gun Vault inside Maintenance.")
+            firearmsPage.tapTag(E2eTags.FIREARM_MAINT_DONE_BTN)
+
+            // 4. Settings shows Partner Pro badge and Preferred Shop card -> remove shop cleanly
+            shellPage.openDataSettings()
+            assertTrue(
+                runCatching { dataSettingsPage.scrollToTag(E2eTags.PARTNER_PREFERRED_SHOP_CARD, timeoutSec = 8); true }.getOrDefault(false),
+                "Expected Preferred Shop card in Settings."
+            )
+            assertTrue(dataSettingsPage.isTextVisible("Partner Pro", timeoutSec = 4), "Expected Partner Pro badge in Settings.")
+            dataSettingsPage.tapTag(E2eTags.PARTNER_REMOVE_SHOP_BTN)
+            Thread.sleep(300)
+            assertFalse(
+                dataSettingsPage.isTagVisible(E2eTags.PARTNER_PREFERRED_SHOP_CARD, timeoutSec = 2),
+                "Expected Preferred Shop card to disappear after removing shop."
+            )
+        } finally {
+            runCatching {
+                if (!dataSettingsPage.isTagVisible(E2eTags.SETTINGS_CLOSE_BTN, timeoutSec = 1)) {
+                    shellPage.openDataSettings()
+                }
+                dataSettingsPage.exitSandboxIfActive()
+                dataSettingsPage.closeIfOpen()
+            }
+        }
+    }
+
     private fun loadTestResource(name: String): java.io.File {
         val stream = javaClass.classLoader.getResourceAsStream(name)
             ?: error("Missing test resource '$name' on classpath.")

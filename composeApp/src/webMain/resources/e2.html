@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RangeVault × E2 Gun Vault — Free Firearm Logbook + 90 Days Pro</title>
+  <meta name="description" content="Track your new firearm free forever with RangeVault. Compliments of E2 Gun Vault, enter code E2VAULT for 90 days of Pro free — no credit card, no auto-charge." />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #121212;
+      --surface: #1a1c1e;
+      --surface-2: #24272b;
+      --border: #3a3f47;
+      --text: #f2f4f7;
+      --muted: #b3bac5;
+      --orange: #ff7043;
+      --orange-dark: #140a07;
+      --emerald: #4caf50;
+      --emerald-soft: #81c784;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(circle at 80% 10%, rgba(255, 112, 67, 0.14) 0%, rgba(255, 112, 67, 0) 45%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px 16px 40px;
+    }
+    .wrap {
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+    .shop-pill {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: #dde3ea;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .free-pill {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(76, 175, 80, 0.18);
+      border: 1px solid rgba(76, 175, 80, 0.55);
+      color: var(--emerald-soft);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+    }
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    .lead {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+    .features {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 14px;
+    }
+    .features li {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .check {
+      color: var(--emerald-soft);
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .bonus {
+      background: rgba(255, 112, 67, 0.12);
+      border: 1px solid rgba(255, 112, 67, 0.45);
+      border-left: 4px solid var(--orange);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .bonus-title {
+      font-weight: 800;
+      font-size: 15px;
+      color: #ffab91;
+    }
+    .code-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .code-box {
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: #121212;
+      border: 1px solid var(--border);
+      color: var(--orange);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn-primary {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: var(--orange-dark);
+      font-weight: 800;
+    }
+    .btn-sm {
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+    .downloads {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .steps {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .shop-card {
+      font-size: 13px;
+      color: var(--muted);
+      gap: 8px;
+    }
+    .shop-card strong {
+      color: var(--text);
+      font-size: 15px;
+    }
+    .shop-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .privacy {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .privacy a { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="brand-row">
+      <div class="brand">
+        <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <circle cx="16" cy="16" r="13" stroke="#FF7043" stroke-width="2.5" />
+          <circle cx="16" cy="16" r="7" stroke="#FF7043" stroke-width="2" />
+          <circle cx="16" cy="16" r="2.5" fill="#FF7043" />
+          <line x1="16" y1="1" x2="16" y2="6" stroke="#FF7043" stroke-width="2.2" stroke-linecap="round" />
+          <line x1="16" y1="26" x2="16" y2="31" stroke="#FF7043" stroke-width="2.2" stroke-linecap="round" />
+          <line x1="1" y1="16" x2="6" y2="16" stroke="#FF7043" stroke-width="2.2" stroke-linecap="round" />
+          <line x1="26" y1="16" x2="31" y2="16" stroke="#FF7043" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+        RangeVault
+      </div>
+      <span class="shop-pill">Compliments of E2 Gun Vault</span>
+    </div>
+
+    <section class="card">
+      <span class="free-pill"><span class="dot"></span>100% FREE FOREVER</span>
+      <h1>Track Your New Firearm</h1>
+      <p class="lead">
+        A private, offline-first digital logbook for shooters — free forever with no credit card required.
+      </p>
+
+      <ul class="features">
+        <li><span class="check">&#10003;</span><span><strong>Round Counts &amp; Cleaning Alerts</strong> — know when it&rsquo;s due for a clean or spring check</span></li>
+        <li><span class="check">&#10003;</span><span><strong>Range Log &amp; Ammo Notes</strong> — log sessions, loads &amp; takeaways offline</span></li>
+        <li><span class="check">&#10003;</span><span><strong>Dry-Fire Par Timer</strong> — built-in practice timer with click detection</span></li>
+        <li><span class="check">&#10003;</span><span><strong>100% Private</strong> — your firearm list is never shared with any shop</span></li>
+      </ul>
+
+      <div class="bonus">
+        <div class="bonus-title">Bonus from E2 Gun Vault: 90 Days of Pro Free</div>
+        <div style="font-size: 13px; color: #e2e6ec;">
+          Try AI target measuring, accuracy trends &amp; automatic range timing.
+          <strong>No credit card. No auto-charge.</strong> Your logbook stays free forever after.
+        </div>
+        <div class="code-row">
+          <span class="code-box" id="partnerCode">E2VAULT</span>
+          <button type="button" class="btn btn-sm" id="copyCodeBtn">Copy Code</button>
+        </div>
+        <ol class="steps">
+          <li>Download RangeVault below and sign in.</li>
+          <li>Open <strong>Settings (&#9881;) &rarr; Partner Shop</strong> and enter <strong>E2VAULT</strong>.</li>
+          <li>Activate 90 days of Pro free (optional: save E2 Gun Vault as your preferred gunsmith).</li>
+        </ol>
+      </div>
+
+      <div class="downloads">
+        <a id="iosBtn" class="btn btn-primary" href="https://apps.apple.com/us/app/id6847267125" rel="noopener noreferrer">
+          Download on the App Store (iPhone)
+        </a>
+        <a id="androidBtn" class="btn" href="https://play.google.com/store/apps/details?id=com.rangevault.app" rel="noopener noreferrer">
+          Get it on Google Play (Android)
+        </a>
+        <a class="btn btn-sm" href="/">
+          Open RangeVault Web App
+        </a>
+      </div>
+    </section>
+
+    <section class="card shop-card">
+      <strong>E2 Gun Vault &bull; Mountain View, CA</strong>
+      <div>363 West El Camino Real, Mountain View, CA 94040</div>
+      <div>Gunsmithing &bull; Deep Cleaning &bull; Optic &amp; Sight Installs &bull; Ammo</div>
+      <div class="shop-links">
+        <a class="btn btn-sm" href="tel:+16509603006">Call (650) 960-3006</a>
+        <a class="btn btn-sm" href="https://www.google.com/maps/search/?api=1&query=E2+Gun+Vault+363+West+El+Camino+Real+Mountain+View+CA+94040" rel="noopener noreferrer">Directions</a>
+        <a class="btn btn-sm" href="https://e2gunvault.com/" rel="noopener noreferrer">e2gunvault.com</a>
+      </div>
+    </section>
+
+    <p class="privacy">
+      RangeVault never shares your firearm list or personal data with any shop.<br />
+      <a href="/privacy">Privacy Policy</a> &bull; <a href="/terms">Terms</a> &bull; <a href="/support">Support</a>
+    </p>
+  </main>
+  <script src="/e2.js"></script>
+</body>
+</html>

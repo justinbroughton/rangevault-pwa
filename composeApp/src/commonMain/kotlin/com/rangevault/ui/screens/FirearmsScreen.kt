@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.rangevault.domain.CleaningHealthStatus
 import com.rangevault.domain.FirearmCatalog
 import com.rangevault.domain.FirearmModelOption
+import com.rangevault.domain.PartnerShop
 import com.rangevault.domain.RangePresetCatalog
 import com.rangevault.domain.RoundCountCalculator
 import com.rangevault.i18n.LocalIsSpanish
@@ -80,6 +81,7 @@ import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.CoachArrowDirection
 import com.rangevault.ui.components.CoachmarkBubble
 import com.rangevault.ui.components.IsoDatePickerField
+import com.rangevault.ui.components.PreferredShopCard
 import com.rangevault.ui.components.SelectOrCustomDropdownField
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -91,8 +93,10 @@ fun FirearmsScreen(
     onSaveFirearm: (Firearm) -> Unit,
     onSetDefaultFirearm: (String) -> Unit,
     onLogMaintenance: (MaintenanceLog) -> Unit,
-    onDeleteMaintenance: (String) -> Unit = {}
+    onDeleteMaintenance: (String) -> Unit = {},
+    onOpenExternalUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) }
 ) {
+    val preferredShop = state.partnerPreference.preferredShop
     var showRetired by remember { mutableStateOf(false) }
     var editingFirearm by remember { mutableStateOf<Firearm?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -331,6 +335,23 @@ fun FirearmsScreen(
                                 color = healthColor,
                                 trackColor = MaterialTheme.colorScheme.surfaceVariant
                             )
+                            if (health.status == CleaningHealthStatus.DUE && preferredShop != null) {
+                                val shopTarget = preferredShop.website ?: preferredShop.effectiveMapsUrl() ?: preferredShop.telUrl()
+                                if (shopTarget != null) {
+                                    Text(
+                                        text = tr(
+                                            "Need a deep clean? → ${preferredShop.name}",
+                                            "¿Necesitas limpieza profunda? → ${preferredShop.name}"
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .clickable { onOpenExternalUrl(shopTarget) }
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -420,6 +441,8 @@ fun FirearmsScreen(
             logs = gunLogs,
             sessions = state.sessions,
             allProductHistory = allProductHistory,
+            preferredShop = preferredShop,
+            onOpenExternalUrl = onOpenExternalUrl,
             onDismiss = { maintenanceDrawerFirearm = null },
             onSaveService = onLogMaintenance,
             onDeleteService = onDeleteMaintenance
@@ -971,6 +994,8 @@ private fun MaintenanceDrawerDialog(
     logs: List<MaintenanceLog>,
     sessions: List<Session>,
     allProductHistory: List<String> = emptyList(),
+    preferredShop: PartnerShop? = null,
+    onOpenExternalUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
     onDismiss: () -> Unit,
     onSaveService: (MaintenanceLog) -> Unit,
     onDeleteService: (String) -> Unit
@@ -1255,6 +1280,15 @@ private fun MaintenanceDrawerDialog(
                             Text(tr("Save Changes", "Guardar"))
                         }
                     }
+                }
+
+                if (preferredShop != null) {
+                    PreferredShopCard(
+                        shop = preferredShop,
+                        compact = true,
+                        cardTestTag = TestTags.MAINT_PREFERRED_SHOP_CARD,
+                        onOpenUrl = onOpenExternalUrl
+                    )
                 }
 
                 HorizontalDivider()

@@ -288,4 +288,42 @@ actual object PlatformBridge {
         cloudShooterHandednessByUid[userId] = handednessKey
         prefListenersByUid[userId]?.toList()?.forEach { it(handednessKey) }
     }
+
+    private val partnerPrefJsonByUid = mutableMapOf<String, String>()
+    private val partnerPrefListenersByUid = mutableMapOf<String, MutableList<(String) -> Unit>>()
+
+    actual fun subscribePartnerPreference(
+        userId: String,
+        onUpdate: (partnerJson: String) -> Unit
+    ): () -> Unit {
+        val list = partnerPrefListenersByUid.getOrPut(userId) { mutableListOf() }
+        list.add(onUpdate)
+        onUpdate(partnerPrefJsonByUid[userId].orEmpty())
+        return { list.remove(onUpdate) }
+    }
+
+    actual fun savePartnerPreference(
+        userId: String,
+        partnerJson: String,
+        trialCode: String?,
+        trialEndsAt: String?,
+        updatedAt: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        partnerPrefJsonByUid[userId] = partnerJson
+        partnerPrefListenersByUid[userId]?.toList()?.forEach { it(partnerJson) }
+        onSuccess()
+    }
+
+    actual fun fetchPartnerShop(
+        code: String,
+        onResult: (shopJson: String?) -> Unit
+    ) = onResult(null)
+
+    actual fun recordPartnerRedemption(
+        shopCode: String,
+        redeemedDate: String,
+        platform: String
+    ) {}
 }

@@ -677,4 +677,62 @@ actual object PlatformBridge {
         if (userId.isBlank()) return
         h.saveShooterHandednessPref(userId, handednessKey, updatedAt)
     }
+
+    actual fun subscribePartnerPreference(
+        userId: String,
+        onUpdate: (partnerJson: String) -> Unit
+    ): () -> Unit {
+        val h = host() ?: return {}
+        if (userId.isBlank()) return {}
+        return h.subscribePartnerPreference(userId, onUpdate)
+    }
+
+    actual fun savePartnerPreference(
+        userId: String,
+        partnerJson: String,
+        trialCode: String?,
+        trialEndsAt: String?,
+        updatedAt: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val h = host() ?: run { onSuccess(); return }
+        if (userId.isBlank()) {
+            onSuccess()
+            return
+        }
+        h.savePartnerPreference(
+            userId,
+            partnerJson,
+            trialCode.orEmpty(),
+            trialEndsAt.orEmpty(),
+            updatedAt,
+            onSuccess,
+            onError
+        )
+    }
+
+    actual fun fetchPartnerShop(
+        code: String,
+        onResult: (shopJson: String?) -> Unit
+    ) {
+        val h = host() ?: run { onResult(null); return }
+        if (code.isBlank()) {
+            onResult(null)
+            return
+        }
+        h.fetchPartnerShop(code) { raw ->
+            onResult(raw.takeIf { it.isNotBlank() })
+        }
+    }
+
+    actual fun recordPartnerRedemption(
+        shopCode: String,
+        redeemedDate: String,
+        platform: String
+    ) {
+        val h = host() ?: return
+        if (shopCode.isBlank() || redeemedDate.isBlank()) return
+        h.recordPartnerRedemption(shopCode, redeemedDate, platform)
+    }
 }

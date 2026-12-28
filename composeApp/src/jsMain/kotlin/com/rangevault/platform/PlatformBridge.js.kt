@@ -76,6 +76,10 @@ private external object NativeRangeBridge {
     fun fetchDryFireModelBetaFlag(userId: String, onResult: (Boolean) -> Unit)
     fun subscribeUserPreferences(userId: String, onUpdate: (String) -> Unit): () -> Unit
     fun saveShooterHandednessPref(userId: String, handednessKey: String, updatedAt: String)
+    fun subscribePartnerPreference(userId: String, onUpdate: (String) -> Unit): () -> Unit
+    fun savePartnerPreference(userId: String, partnerJson: String, trialCode: String, trialEndsAt: String, updatedAt: String, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun fetchPartnerShop(code: String, onResult: (String) -> Unit)
+    fun recordPartnerRedemption(shopCode: String, redeemedDate: String, platform: String)
 }
 
 actual object PlatformBridge {
@@ -471,4 +475,40 @@ actual object PlatformBridge {
         handednessKey: String,
         updatedAt: String
     ) = NativeRangeBridge.saveShooterHandednessPref(userId, handednessKey, updatedAt)
+
+    actual fun subscribePartnerPreference(
+        userId: String,
+        onUpdate: (partnerJson: String) -> Unit
+    ): () -> Unit = NativeRangeBridge.subscribePartnerPreference(userId, onUpdate)
+
+    actual fun savePartnerPreference(
+        userId: String,
+        partnerJson: String,
+        trialCode: String?,
+        trialEndsAt: String?,
+        updatedAt: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) = NativeRangeBridge.savePartnerPreference(
+        userId,
+        partnerJson,
+        trialCode.orEmpty(),
+        trialEndsAt.orEmpty(),
+        updatedAt,
+        onSuccess,
+        onError
+    )
+
+    actual fun fetchPartnerShop(
+        code: String,
+        onResult: (shopJson: String?) -> Unit
+    ) = NativeRangeBridge.fetchPartnerShop(code) { raw ->
+        onResult(raw.takeIf { it.isNotBlank() })
+    }
+
+    actual fun recordPartnerRedemption(
+        shopCode: String,
+        redeemedDate: String,
+        platform: String
+    ) = NativeRangeBridge.recordPartnerRedemption(shopCode, redeemedDate, platform)
 }

@@ -60,6 +60,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.ActivityCounts
 import com.rangevault.domain.CleaningHealthStatus
+import com.rangevault.domain.PartnerShop
+import com.rangevault.domain.PartnerShopCatalog
 import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.RoundCountCalculator
 import com.rangevault.domain.SessionHistoryHelper
@@ -78,6 +80,7 @@ import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
+import com.rangevault.ui.components.GunsmithMilestoneCard
 import com.rangevault.ui.components.TargetAnalyzerDialog
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -93,9 +96,22 @@ fun DashboardScreen(
     onQuickLogCleaning: (Firearm) -> Unit,
     onOpenDryFireTimer: () -> Unit = {},
     onOpenSessionsLog: () -> Unit = {},
-    onOpenCsvImport: () -> Unit = {}
+    onOpenCsvImport: () -> Unit = {},
+    onOpenFirearmsTab: () -> Unit = {},
+    onOpenExternalUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
+    onDismissMilestone: (String) -> Unit = {}
 ) {
     val activeFirearms = state.firearms.filter { it.isActive }
+    val preferredShop = state.partnerPreference.preferredShop
+    val milestoneAlert = remember(
+        state.firearms,
+        state.partnerPreference.dismissedMilestones,
+        preferredShop,
+        state.dismissedMilestoneThisSession
+    ) {
+        if (preferredShop == null || state.dismissedMilestoneThisSession) null
+        else PartnerShopCatalog.highestActiveMilestone(state.firearms, state.partnerPreference.dismissedMilestones)
+    }
     var showAllFirearms by remember { mutableStateOf(false) }
 
     val recentSessions = remember(state.sessions) {
@@ -119,6 +135,22 @@ fun DashboardScreen(
                     session = activeVisit,
                     onAddDetails = { onEditSession(activeVisit) },
                     onStopClock = { onFinishActiveVisit(activeVisit.id) }
+                )
+            }
+        }
+
+        // One-Time High-Mileage Gunsmithing Milestone Card (when user opted into a preferred shop)
+        if (preferredShop != null && milestoneAlert != null) {
+            item(key = "milestone-${milestoneAlert.key}") {
+                GunsmithMilestoneCard(
+                    alert = milestoneAlert,
+                    shop = preferredShop,
+                    onContactShop = {
+                        val target = preferredShop.website ?: preferredShop.effectiveMapsUrl() ?: preferredShop.telUrl()
+                        if (target != null) onOpenExternalUrl(target)
+                    },
+                    onOpenFirearms = onOpenFirearmsTab,
+                    onDismiss = { onDismissMilestone(milestoneAlert.key) }
                 )
             }
         }
@@ -296,11 +328,13 @@ fun DashboardScreen(
             items(visibleFirearms, key = { it.id }) { firearm ->
                 FirearmSummaryCard(
                     firearm = firearm,
+                    preferredShop = preferredShop,
                     isSelectedFilter = state.selectedFirearmFilterId == firearm.id,
                     onClick = {
                         onSelectFirearmFilter(if (state.selectedFirearmFilterId == firearm.id) null else firearm.id)
                     },
-                    onQuickClean = { onQuickLogCleaning(firearm) }
+                    onQuickClean = { onQuickLogCleaning(firearm) },
+                    onOpenExternalUrl = onOpenExternalUrl
                 )
             }
             if (activeFirearms.size > 4) {
@@ -485,9 +519,11 @@ private fun RollupColumn(
 @Composable
 private fun FirearmSummaryCard(
     firearm: Firearm,
+    preferredShop: PartnerShop? = null,
     isSelectedFilter: Boolean,
     onClick: () -> Unit,
-    onQuickClean: () -> Unit
+    onQuickClean: () -> Unit,
+    onOpenExternalUrl: (String) -> Unit = {}
 ) {
     val health = RoundCountCalculator.cleaningHealth(firearm)
     val healthColor = when (health.status) {
@@ -681,6 +717,23 @@ private fun FirearmSummaryCard(
                         color = healthColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
+                    if (health.status == CleaningHealthStatus.DUE && preferredShop != null) {
+                        val shopTarget = preferredShop.website ?: preferredShop.effectiveMapsUrl() ?: preferredShop.telUrl()
+                        if (shopTarget != null) {
+                            Text(
+                                text = tr(
+                                    "Need a deep clean? → ${preferredShop.name}",
+                                    "¿Necesitas limpieza profunda? → ${preferredShop.name}"
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .clickable { onOpenExternalUrl(shopTarget) }
+                            )
+                        }
+                    }
                 }
             }
         }

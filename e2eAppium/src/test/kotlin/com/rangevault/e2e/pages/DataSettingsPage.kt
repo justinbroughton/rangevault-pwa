@@ -61,6 +61,14 @@ class DataSettingsPage(
         if (btn != null) Thread.sleep(500)
     }
 
+    fun tapDemoPartnerCard(): Boolean {
+        val btn = runCatching { scrollToTag(E2eTags.DATA_DEMO_PARTNER_BTN, timeoutSec = 10) }.getOrNull()
+            ?: return false
+        btn.click()
+        Thread.sleep(350)
+        return true
+    }
+
     fun deleteAccountAndConfirm() {
         scrollToTag(E2eTags.DATA_DELETE_ACCOUNT_BTN).click()
         waitTag(E2eTags.DELETE_CONFIRM_CHECKBOX).click()

@@ -230,4 +230,18 @@ object E2eTags {
     const val ANALYTICS_UNLOCK_PRO_BTN = "rv_analytics_unlock_pro_btn"
     const val RANGES_PRO_AUTOTRACK_BTN = "rv_ranges_pro_autotrack_btn"
     const val SESSION_FREE_TARGETS_BADGE = "rv_session_free_targets_badge"
+
+    // Partner Shop & Preferred Gunsmith Co-Marketing
+    const val PARTNER_CODE_INPUT = "rv_partner_code_input"
+    const val PARTNER_CODE_APPLY_BTN = "rv_partner_code_apply_btn"
+    const val PARTNER_WELCOME_DIALOG = "rv_partner_welcome_dialog"
+    const val PARTNER_OPT_IN_SWITCH = "rv_partner_opt_in_switch"
+    const val PARTNER_ACTIVATE_BTN = "rv_partner_activate_btn"
+    const val PARTNER_CANCEL_BTN = "rv_partner_cancel_btn"
+    const val PARTNER_PREFERRED_SHOP_CARD = "rv_partner_preferred_shop_card"
+    const val PARTNER_REMOVE_SHOP_BTN = "rv_partner_remove_shop_btn"
+    const val MAINT_PREFERRED_SHOP_CARD = "rv_maint_preferred_shop_card"
+    const val DASH_MILESTONE_CARD = "rv_dash_milestone_card"
+    const val DASH_MILESTONE_DISMISS_BTN = "rv_dash_milestone_dismiss_btn"
+    const val DATA_DEMO_PARTNER_BTN = "rv_data_demo_partner_btn"
 }

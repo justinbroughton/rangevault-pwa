@@ -328,4 +328,30 @@ expect object PlatformBridge {
         handednessKey: String,
         updatedAt: String
     )
+
+    fun subscribePartnerPreference(
+        userId: String,
+        onUpdate: (partnerJson: String) -> Unit
+    ): () -> Unit
+
+    fun savePartnerPreference(
+        userId: String,
+        partnerJson: String,
+        trialCode: String?,
+        trialEndsAt: String?,
+        updatedAt: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+
+    fun fetchPartnerShop(
+        code: String,
+        onResult: (shopJson: String?) -> Unit
+    )
+
+    fun recordPartnerRedemption(
+        shopCode: String,
+        redeemedDate: String,
+        platform: String
+    )
 }

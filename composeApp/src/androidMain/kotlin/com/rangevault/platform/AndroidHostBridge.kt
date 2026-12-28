@@ -354,12 +354,15 @@ object AndroidHostBridge {
     }
 
     fun openExternalUrl(url: String) {
-        if (!url.startsWith("https://", ignoreCase = true) && !url.startsWith("http://", ignoreCase = true)) return
+        val isTel = url.startsWith("tel:", ignoreCase = true)
+        val isWeb = url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
+        if (!isTel && !isWeb) return
         val act = currentActivity()
         val ctx = act ?: contextOrNull() ?: return
         runOnMain {
             runCatching {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                val action = if (isTel) Intent.ACTION_DIAL else Intent.ACTION_VIEW
+                val intent = Intent(action, Uri.parse(url)).apply {
                     if (act == null) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 ctx.startActivity(intent)

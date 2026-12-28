@@ -112,6 +112,8 @@ abstract class BaseAppiumTest {
             when {
                 shellPage.isTagVisible(E2eTags.SESSION_UNSAVED_DISCARD_BTN, timeoutSec = 1) ->
                     shellPage.tapTag(E2eTags.SESSION_UNSAVED_DISCARD_BTN)
+                shellPage.isTagVisible(E2eTags.PARTNER_CANCEL_BTN, timeoutSec = 1) ->
+                    shellPage.tapTag(E2eTags.PARTNER_CANCEL_BTN)
                 shellPage.isTagVisible(E2eTags.PAYWALL_CLOSE_BTN, timeoutSec = 1) ->
                     shellPage.tapTag(E2eTags.PAYWALL_CLOSE_BTN)
                 shellPage.isTagVisible(E2eTags.SETTINGS_CLOSE_BTN, timeoutSec = 1) ->

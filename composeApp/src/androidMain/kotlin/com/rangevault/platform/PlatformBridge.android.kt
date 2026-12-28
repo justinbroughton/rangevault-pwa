@@ -1520,6 +1520,111 @@ actual object PlatformBridge {
             )
     }
 
+    actual fun subscribePartnerPreference(
+        userId: String,
+        onUpdate: (partnerJson: String) -> Unit
+    ): () -> Unit {
+        val db = getDb() ?: return {}
+        if (userId.isBlank()) return {}
+        val reg = db.collection("users").document(userId)
+            .collection("preferences").document("partner")
+            .addSnapshotListener { snap, err ->
+                if (err != null) return@addSnapshotListener
+                val raw = snap?.getString("partnerJson")?.trim().orEmpty()
+                AndroidHostBridge.runOnMain { onUpdate(raw) }
+            }
+        return { reg.remove() }
+    }
+
+    actual fun savePartnerPreference(
+        userId: String,
+        partnerJson: String,
+        trialCode: String?,
+        trialEndsAt: String?,
+        updatedAt: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val db = getDb() ?: run { onSuccess(); return }
+        if (userId.isBlank()) {
+            onSuccess()
+            return
+        }
+        val payload = mutableMapOf<String, Any?>(
+            "partnerJson" to partnerJson,
+            "updatedAt" to updatedAt
+        )
+        if (!trialCode.isNullOrBlank()) payload["partnerTrialCode"] = trialCode
+        if (!trialEndsAt.isNullOrBlank()) payload["partnerTrialEndsAt"] = trialEndsAt
+        db.collection("users").document(userId)
+            .collection("preferences").document("partner")
+            .set(payload, SetOptions.merge())
+            .addOnSuccessListener { AndroidHostBridge.runOnMain { onSuccess() } }
+            .addOnFailureListener { err ->
+                AndroidHostBridge.runOnMain { onError(err.message ?: "Could not save partner preference.") }
+            }
+    }
+
+    actual fun fetchPartnerShop(
+        code: String,
+        onResult: (shopJson: String?) -> Unit
+    ) {
+        val db = getDb() ?: run { onResult(null); return }
+        if (code.isBlank()) {
+            onResult(null)
+            return
+        }
+        db.collection("partner_shops").document(code)
+            .get()
+            .addOnSuccessListener { snap ->
+                val data = snap.data
+                if (!snap.exists() || data == null || data["active"] == false) {
+                    AndroidHostBridge.runOnMain { onResult(null) }
+                    return@addOnSuccessListener
+                }
+                val encoded = runCatching {
+                    val obj = org.json.JSONObject()
+                    obj.put("code", (data["code"] as? String)?.ifBlank { code } ?: code)
+                    obj.put("name", (data["name"] as? String).orEmpty())
+                    obj.put("city", (data["city"] as? String).orEmpty())
+                    obj.put("tagline", (data["tagline"] as? String).orEmpty())
+                    (data["phone"] as? String)?.let { obj.put("phone", it) }
+                    (data["address"] as? String)?.let { obj.put("address", it) }
+                    (data["website"] as? String)?.let { obj.put("website", it) }
+                    (data["mapsUrl"] as? String)?.let { obj.put("mapsUrl", it) }
+                    obj.put("trialDays", (data["trialDays"] as? Number)?.toInt() ?: 90)
+                    obj.put("active", (data["active"] as? Boolean) ?: true)
+                    obj.toString()
+                }.getOrNull()
+                AndroidHostBridge.runOnMain { onResult(encoded) }
+            }
+            .addOnFailureListener {
+                AndroidHostBridge.runOnMain { onResult(null) }
+            }
+    }
+
+    actual fun recordPartnerRedemption(
+        shopCode: String,
+        redeemedDate: String,
+        platform: String
+    ) {
+        val db = getDb() ?: return
+        if (shopCode.isBlank() || redeemedDate.isBlank()) return
+        val safePlatform = when (platform.lowercase()) {
+            "ios" -> "ios"
+            "web" -> "web"
+            else -> "android"
+        }
+        db.collection("partner_redemptions")
+            .add(
+                mapOf(
+                    "shopCode" to shopCode,
+                    "redeemedDate" to redeemedDate,
+                    "platform" to safePlatform
+                )
+            )
+    }
+
     actual fun loadPhotoBlob(
         userId: String,
         photoId: String,

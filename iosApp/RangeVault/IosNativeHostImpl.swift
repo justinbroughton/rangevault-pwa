@@ -1533,6 +1533,89 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             ], merge: true)
     }
 
+    func subscribePartnerPreference(userId: String, onUpdate: @escaping (String) -> Void) -> () -> Void {
+        guard let db = getDb(), !userId.isEmpty else { return {} }
+        let reg = db.collection("users").document(userId)
+            .collection("preferences").document("partner")
+            .addSnapshotListener { snap, err in
+                if err != nil { return }
+                let raw = (snap?.data()?["partnerJson"] as? String)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                DispatchQueue.main.async { onUpdate(raw) }
+            }
+        return { reg.remove() }
+    }
+
+    func savePartnerPreference(
+        userId: String,
+        partnerJson: String,
+        trialCode: String,
+        trialEndsAt: String,
+        updatedAt: String,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let db = getDb(), !userId.isEmpty else {
+            DispatchQueue.main.async { onSuccess() }
+            return
+        }
+        var payload: [String: Any] = [
+            "partnerJson": partnerJson,
+            "updatedAt": updatedAt
+        ]
+        if !trialCode.isEmpty { payload["partnerTrialCode"] = trialCode }
+        if !trialEndsAt.isEmpty { payload["partnerTrialEndsAt"] = trialEndsAt }
+        db.collection("users").document(userId)
+            .collection("preferences").document("partner")
+            .setData(payload, merge: true) { err in
+                DispatchQueue.main.async {
+                    if let err = err {
+                        onError(err.localizedDescription)
+                    } else {
+                        onSuccess()
+                    }
+                }
+            }
+    }
+
+    func fetchPartnerShop(code: String, onResult: @escaping (String) -> Void) {
+        guard let db = getDb(), !code.isEmpty else {
+            DispatchQueue.main.async { onResult("") }
+            return
+        }
+        db.collection("partner_shops").document(code).getDocument { snap, _ in
+            guard let snap = snap, snap.exists, let data = snap.data(), (data["active"] as? Bool) != false else {
+                DispatchQueue.main.async { onResult("") }
+                return
+            }
+            var obj: [String: Any] = [
+                "code": ((data["code"] as? String)?.isEmpty == false ? (data["code"] as! String) : code),
+                "name": (data["name"] as? String) ?? "",
+                "city": (data["city"] as? String) ?? "",
+                "tagline": (data["tagline"] as? String) ?? "",
+                "trialDays": (data["trialDays"] as? NSNumber)?.intValue ?? 90,
+                "active": (data["active"] as? Bool) ?? true
+            ]
+            if let phone = data["phone"] as? String { obj["phone"] = phone }
+            if let address = data["address"] as? String { obj["address"] = address }
+            if let website = data["website"] as? String { obj["website"] = website }
+            if let mapsUrl = data["mapsUrl"] as? String { obj["mapsUrl"] = mapsUrl }
+            let encoded = (try? JSONSerialization.data(withJSONObject: obj))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            DispatchQueue.main.async { onResult(encoded) }
+        }
+    }
+
+    func recordPartnerRedemption(shopCode: String, redeemedDate: String, platform: String) {
+        guard let db = getDb(), !shopCode.isEmpty, !redeemedDate.isEmpty else { return }
+        let safePlatform = ["android", "ios", "web"].contains(platform.lowercased()) ? platform.lowercased() : "ios"
+        db.collection("partner_redemptions").addDocument(data: [
+            "shopCode": shopCode,
+            "redeemedDate": redeemedDate,
+            "platform": safePlatform
+        ])
+    }
+
     func fetchPhotoBlob(userId: String, photoId: String, onLoaded: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
         guard let db = getDb() else {
             DispatchQueue.main.async { onLoaded("") }
@@ -1884,7 +1967,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
 
     func openBrowserLink(targetUrl: String) {
         let lower = targetUrl.lowercased()
-        guard lower.hasPrefix("https://") || lower.hasPrefix("http://"),
+        guard lower.hasPrefix("https://") || lower.hasPrefix("http://") || lower.hasPrefix("tel:"),
               let url = URL(string: targetUrl) else { return }
         DispatchQueue.main.async {
             UIApplication.shared.open(url)

@@ -71,7 +71,7 @@
         ]
       },
       {
-        "source": "/@(index.html|boot.js|styles.css|firebase-config.js|manifest.json|rangevault-wasm.js)",
+        "source": "/@(index.html|boot.js|styles.css|firebase-config.js|manifest.json|rangevault-wasm.js|e2.html|e2.js)",
         "headers": [
           {
             "key": "Cache-Control",
@@ -110,6 +110,14 @@
       {
         "source": "/support",
         "destination": "/support.html"
+      },
+      {
+        "source": "/e2",
+        "destination": "/e2.html"
+      },
+      {
+        "source": "/shop/e2",
+        "destination": "/e2.html"
       },
       {
         "source": "**",

@@ -9,6 +9,9 @@ import com.rangevault.data.FirebaseRangeRepository
 import com.rangevault.data.RangeRepository
 import com.rangevault.domain.ActivityRollup
 import com.rangevault.domain.AutocompleteMemory
+import com.rangevault.domain.PartnerShop
+import com.rangevault.domain.PartnerShopCatalog
+import com.rangevault.domain.PartnerShopPreference
 import com.rangevault.domain.PaywallTrigger
 import com.rangevault.domain.PREF_SHOOTER_HANDEDNESS
 import com.rangevault.domain.ProEntitlementState
@@ -127,6 +130,11 @@ data class RangeVaultUiState(
     val nearbyRangesDismissed: Boolean = false,
     val isSandboxMode: Boolean = false,
     val sandboxLocationMode: SandboxLocationMode = SandboxLocationMode.OFF,
+    val partnerPreference: PartnerShopPreference = PartnerShopPreference(),
+    val pendingPartnerWelcomeShop: PartnerShop? = null,
+    val partnerCodeError: String? = null,
+    val isLookingUpPartnerCode: Boolean = false,
+    val dismissedMilestoneThisSession: Boolean = false,
     val rollups: ActivityRollup = RoundCountCalculator.calculateRollups(emptyList(), PlatformBridge.todayIsoDate()),
     val autocomplete: AutocompleteMemory = RoundCountCalculator.buildAutocompleteMemory(emptyList()),
     val selectedFirearmFilterId: String? = null,
@@ -170,6 +178,7 @@ data class RangeVaultUiState(
 private const val PREF_DONT_ASK_LOCATION = "onboarding_dont_ask_location"
 private const val PREF_DISMISSED_RANGES_TAB = "onboarding_dismissed_ranges_tab"
 private const val PREF_DISMISSED_IMPORT_PROMPT = "onboarding_dismissed_import_prompt"
+private const val PREF_PARTNER_PREF_JSON = "partner_shop_preference_json"
 
 internal fun resolveBillingUidToSync(previousSyncedUid: String?, user: UserProfile?): Pair<Boolean, String?> {
     val nextUid = if (user != null && !user.isDemoMode) user.uid else null
@@ -195,7 +204,9 @@ class RangeVaultViewModel(
     private var lastSyncedBillingUid: String? = null
     private var lastSyncedPrefsUid: String? = null
     private var unsubUserPrefs: (() -> Unit)? = null
+    private var unsubPartnerPrefs: (() -> Unit)? = null
     private var pendingBannerAction: (() -> Unit)? = null
+    private val partnerJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     init {
         PlatformBridge.requestPersistentStorage { granted ->
@@ -308,6 +319,16 @@ class RangeVaultViewModel(
                 isSettingsOpen = false,
                 settingsFocusCsvImport = false,
                 viewingSession = null,
+                partnerPreference = PartnerShopPreference(),
+                pendingPartnerWelcomeShop = null,
+                partnerCodeError = null,
+                isLookingUpPartnerCode = false,
+                dismissedMilestoneThisSession = false,
+                proState = it.proState.copy(
+                    partnerTrialEndsAt = null,
+                    partnerShopName = null,
+                    partnerTrialDaysRemaining = 0
+                ),
                 bannerMessage = if (startEmpty) {
                     "New-User Sandbox active (local only — everything is deleted when you tap Exit)."
                 } else {
@@ -362,6 +383,12 @@ class RangeVaultViewModel(
                     isSandboxMode = false,
                     sandboxLocationMode = SandboxLocationMode.OFF,
                     geofenceStatus = PlatformBridge.getGeofenceStatus(),
+                    partnerPreference = loadCachedPartnerPref(),
+                    pendingPartnerWelcomeShop = null,
+                    partnerCodeError = null,
+                    isLookingUpPartnerCode = false,
+                    dismissedMilestoneThisSession = false,
+                    proState = applyPartnerTrialToProState(it.proState, loadCachedPartnerPref()),
                     dontAskLocationPrompt = PlatformBridge.getLocalBoolPref(PREF_DONT_ASK_LOCATION, false),
                     dismissedLocationPromptThisSession = false,
                     dismissedRangesTabPrompt = PlatformBridge.getLocalBoolPref(PREF_DISMISSED_RANGES_TAB, false),
@@ -991,8 +1018,35 @@ class RangeVaultViewModel(
         if (nextUid == lastSyncedPrefsUid) return
         unsubUserPrefs?.invoke()
         unsubUserPrefs = null
+        unsubPartnerPrefs?.invoke()
+        unsubPartnerPrefs = null
         lastSyncedPrefsUid = nextUid
         if (nextUid == null) return
+
+        val cachedPartner = loadCachedPartnerPref()
+        _uiState.update {
+            it.copy(
+                partnerPreference = cachedPartner,
+                proState = applyPartnerTrialToProState(it.proState, cachedPartner)
+            )
+        }
+
+        unsubPartnerPrefs = PlatformBridge.subscribePartnerPreference(nextUid) { remoteJson ->
+            if (lastSyncedPrefsUid != nextUid) return@subscribePartnerPreference
+            val trimmed = remoteJson.trim()
+            if (trimmed.isNotEmpty()) {
+                val decoded = runCatching {
+                    partnerJson.decodeFromString<PartnerShopPreference>(trimmed)
+                }.getOrNull() ?: return@subscribePartnerPreference
+                PlatformBridge.setLocalStringPref(PREF_PARTNER_PREF_JSON, trimmed)
+                _uiState.update {
+                    it.copy(
+                        partnerPreference = decoded,
+                        proState = applyPartnerTrialToProState(it.proState, decoded)
+                    )
+                }
+            }
+        }
 
         unsubUserPrefs = PlatformBridge.subscribeUserPreferences(nextUid) { remoteKey ->
             if (lastSyncedPrefsUid != nextUid) return@subscribeUserPreferences
@@ -1032,6 +1086,209 @@ class RangeVaultViewModel(
                     it.isSpanish,
                     "Shooter handedness set to ${if (handedness == ShooterHandedness.LEFT) "Left-Handed" else "Right-Handed"}.",
                     "Mano dominante cambiada a ${if (handedness == ShooterHandedness.LEFT) "Zurdo" else "Diestro"}."
+                )
+            )
+        }
+    }
+
+    // --- Partner Shop & Preferred Gunsmith Actions ---
+
+    private fun loadCachedPartnerPref(): PartnerShopPreference {
+        val raw = PlatformBridge.getLocalStringPref(PREF_PARTNER_PREF_JSON, "").trim()
+        if (raw.isEmpty()) return PartnerShopPreference()
+        return runCatching { partnerJson.decodeFromString<PartnerShopPreference>(raw) }
+            .getOrDefault(PartnerShopPreference())
+    }
+
+    private fun applyPartnerTrialToProState(
+        pro: ProEntitlementState,
+        pref: PartnerShopPreference
+    ): ProEntitlementState {
+        val daysLeft = PartnerShopCatalog.daysRemaining(
+            todayIso = PlatformBridge.todayIsoDate(),
+            endsAtIso = pref.partnerTrialEndsAt
+        )
+        return pro.copy(
+            partnerTrialEndsAt = pref.partnerTrialEndsAt,
+            partnerShopName = pref.preferredShop?.name
+                ?: pref.partnerTrialCode?.let { PartnerShopCatalog.findBundled(it)?.name },
+            partnerTrialDaysRemaining = daysLeft
+        )
+    }
+
+    private fun persistPartnerPreference(next: PartnerShopPreference) {
+        val isLocalOnly = _uiState.value.isSandboxMode || _uiState.value.user?.isDemoMode == true
+        val encoded = partnerJson.encodeToString(PartnerShopPreference.serializer(), next)
+        _uiState.update {
+            it.copy(
+                partnerPreference = next,
+                proState = applyPartnerTrialToProState(it.proState, next)
+            )
+        }
+        if (isLocalOnly) return
+        PlatformBridge.setLocalStringPref(PREF_PARTNER_PREF_JSON, encoded)
+        val liveUid = _uiState.value.user?.uid ?: return
+        PlatformBridge.savePartnerPreference(
+            userId = liveUid,
+            partnerJson = encoded,
+            trialCode = next.partnerTrialCode,
+            trialEndsAt = next.partnerTrialEndsAt,
+            updatedAt = PlatformBridge.nowIsoTimestamp(),
+            onSuccess = {},
+            onError = { err ->
+                _uiState.update { it.copy(bannerMessage = "Could not sync partner preference: $err") }
+            }
+        )
+    }
+
+    fun clearPartnerCodeError() {
+        _uiState.update { it.copy(partnerCodeError = null) }
+    }
+
+    fun lookupPartnerCode(rawCode: String) {
+        val code = PartnerShopCatalog.normalizeCode(rawCode)
+        val isEs = _uiState.value.isSpanish
+        if (code.isEmpty()) {
+            _uiState.update {
+                it.copy(partnerCodeError = tr(isEs, "Enter a partner shop code (e.g., E2VAULT).", "Ingresa un código de tienda (ej. E2VAULT)."))
+            }
+            return
+        }
+        val isLocalOnly = _uiState.value.isSandboxMode || _uiState.value.user?.isDemoMode == true
+        val bundled = PartnerShopCatalog.findBundled(code)
+        if (isLocalOnly || !PlatformBridge.isFirebaseConfigured()) {
+            if (bundled != null) {
+                _uiState.update { it.copy(pendingPartnerWelcomeShop = bundled, partnerCodeError = null) }
+            } else {
+                _uiState.update {
+                    it.copy(partnerCodeError = tr(isEs, "Partner code '$code' not found.", "No se encontró el código '$code'."))
+                }
+            }
+            return
+        }
+        _uiState.update { it.copy(isLookingUpPartnerCode = true, partnerCodeError = null) }
+        PlatformBridge.fetchPartnerShop(code) { shopJson ->
+            val resolved = shopJson?.let {
+                runCatching { partnerJson.decodeFromString<PartnerShop>(it) }.getOrNull()
+            } ?: bundled
+            _uiState.update { st ->
+                if (resolved != null) {
+                    st.copy(
+                        isLookingUpPartnerCode = false,
+                        pendingPartnerWelcomeShop = resolved,
+                        partnerCodeError = null
+                    )
+                } else {
+                    st.copy(
+                        isLookingUpPartnerCode = false,
+                        partnerCodeError = tr(st.isSpanish, "Partner code '$code' not found.", "No se encontró el código '$code'.")
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissPartnerWelcome() {
+        _uiState.update { it.copy(pendingPartnerWelcomeShop = null) }
+    }
+
+    fun confirmPartnerActivation(shop: PartnerShop, optInPreferredShop: Boolean) {
+        val cur = _uiState.value.partnerPreference
+        val today = PlatformBridge.todayIsoDate()
+        val grantingTrial = cur.partnerTrialCode == null
+        val trialEnds = if (grantingTrial) PartnerShopCatalog.addDaysIso(today, shop.trialDays.coerceAtLeast(1)) else cur.partnerTrialEndsAt
+        val next = cur.copy(
+            preferredShop = if (optInPreferredShop) shop else cur.preferredShop,
+            partnerTrialCode = if (grantingTrial) shop.code else cur.partnerTrialCode,
+            partnerTrialActivatedAt = if (grantingTrial) today else cur.partnerTrialActivatedAt,
+            partnerTrialEndsAt = trialEnds
+        )
+        persistPartnerPreference(next)
+        val isLocalOnly = _uiState.value.isSandboxMode || _uiState.value.user?.isDemoMode == true
+        if (grantingTrial && !isLocalOnly && PlatformBridge.isFirebaseConfigured()) {
+            PlatformBridge.recordPartnerRedemption(
+                shopCode = shop.code,
+                redeemedDate = today,
+                platform = PlatformBridge.getPlatformName()
+            )
+        }
+        val isEs = _uiState.value.isSpanish
+        val msg = when {
+            grantingTrial && optInPreferredShop -> tr(
+                isEs,
+                "${shop.trialDays}-day RangeVault Pro unlocked! ${shop.name} saved as preferred shop.",
+                "¡${shop.trialDays} días de RangeVault Pro activados! ${shop.name} guardada como tu tienda preferida."
+            )
+            grantingTrial -> tr(
+                isEs,
+                "${shop.trialDays}-day RangeVault Pro unlocked (compliments of ${shop.name}).",
+                "¡${shop.trialDays} días de RangeVault Pro activados (cortesía de ${shop.name})!"
+            )
+            optInPreferredShop -> tr(
+                isEs,
+                "${shop.name} saved as your preferred gunsmith & maintenance shop.",
+                "${shop.name} guardada como tu tienda y armería preferida."
+            )
+            else -> tr(isEs, "Partner preferences updated.", "Preferencias de tienda actualizadas.")
+        }
+        _uiState.update {
+            it.copy(
+                pendingPartnerWelcomeShop = null,
+                partnerCodeError = null,
+                bannerMessage = msg
+            )
+        }
+    }
+
+    fun removePreferredShop() {
+        val cur = _uiState.value.partnerPreference
+        if (cur.preferredShop == null) return
+        persistPartnerPreference(cur.copy(preferredShop = null))
+        val isEs = _uiState.value.isSpanish
+        _uiState.update {
+            it.copy(bannerMessage = tr(isEs, "Preferred shop removed.", "Tienda preferida eliminada."))
+        }
+    }
+
+    fun dismissGunsmithMilestone(milestoneKey: String) {
+        val cur = _uiState.value.partnerPreference
+        _uiState.update { it.copy(dismissedMilestoneThisSession = true) }
+        if (milestoneKey in cur.dismissedMilestones) return
+        persistPartnerPreference(cur.copy(dismissedMilestones = cur.dismissedMilestones + milestoneKey))
+    }
+
+    fun launchE2PartnerDemoInSandbox() {
+        val current = _uiState.value
+        if (current.user?.isDeveloper != true && current.user?.isDemoMode != true && !current.isSandboxMode) return
+        if (!current.isSandboxMode && current.user?.isDeveloper == true) {
+            enterDeveloperSandbox(startEmpty = false)
+        }
+        val repo = repository
+        scope.launch {
+            val gun = repo?.firearms?.value?.firstOrNull { it.isActive && !it.isBorrowedOrRented }
+                ?: _uiState.value.firearms.firstOrNull { it.isActive && !it.isBorrowedOrRented }
+            if (repo != null && gun != null && gun.lifetimeRounds < 2550) {
+                repo.saveFirearm(
+                    gun.copy(
+                        lifetimeRounds = 2550,
+                        roundsSinceCleaning = 550,
+                        cleaningIntervalRounds = 500
+                    )
+                )
+            }
+        }
+        _uiState.update {
+            it.copy(
+                isSettingsOpen = false,
+                activeTab = AppTab.DASHBOARD,
+                partnerPreference = PartnerShopPreference(),
+                pendingPartnerWelcomeShop = PartnerShopCatalog.E2_GUN_VAULT,
+                partnerCodeError = null,
+                dismissedMilestoneThisSession = false,
+                proState = it.proState.copy(
+                    partnerTrialEndsAt = null,
+                    partnerShopName = null,
+                    partnerTrialDaysRemaining = 0
                 )
             )
         }

@@ -179,6 +179,18 @@ interface IosNativeHost {
     fun fetchDryFireModelBetaFlag(userId: String, onResult: (String) -> Unit)
     fun subscribeUserPreferences(userId: String, onUpdate: (String) -> Unit): () -> Unit
     fun saveShooterHandednessPref(userId: String, handednessKey: String, updatedAt: String)
+    fun subscribePartnerPreference(userId: String, onUpdate: (String) -> Unit): () -> Unit
+    fun savePartnerPreference(
+        userId: String,
+        partnerJson: String,
+        trialCode: String,
+        trialEndsAt: String,
+        updatedAt: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
+    fun fetchPartnerShop(code: String, onResult: (String) -> Unit)
+    fun recordPartnerRedemption(shopCode: String, redeemedDate: String, platform: String)
 }
 
 object IosHostRegistry {

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.rangevault.csv.CsvEngine
 import com.rangevault.csv.CsvTargetField
 import com.rangevault.domain.PaywallTrigger
+import com.rangevault.domain.ProFeatureGate
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.i18n.AppLanguage
 import com.rangevault.i18n.HandednessSelectorRow
@@ -63,6 +64,7 @@ import com.rangevault.i18n.tr
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.TestTags
+import com.rangevault.ui.components.PreferredShopCard
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -96,11 +98,16 @@ fun DataImportExportScreen(
     onSeedMultiYearSessions: () -> Unit = {},
     onResetSandbox: () -> Unit = {},
     onExitSandbox: () -> Unit = {},
-    onResetOnboardingTips: () -> Unit = {}
+    onResetOnboardingTips: () -> Unit = {},
+    onApplyPartnerCode: (String) -> Unit = {},
+    onClearPartnerCodeError: () -> Unit = {},
+    onRemovePreferredShop: () -> Unit = {},
+    onDemoPartnerCard: () -> Unit = {}
 ) {
     val isEs = LocalIsSpanish.current
     val importState = state.csvImport
     var pasteText by remember(importState.rawText) { mutableStateOf(importState.rawText) }
+    var partnerCodeDraft by remember { mutableStateOf("") }
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
     var deleteConfirmChecked by remember { mutableStateOf(false) }
     var deleteConfirmText by remember { mutableStateOf("") }
@@ -108,7 +115,7 @@ fun DataImportExportScreen(
 
     LaunchedEffect(focusCsvImport) {
         if (focusCsvImport) {
-            listState.scrollToItem(index = 5)
+            listState.scrollToItem(index = 6)
             onConsumedFocusCsvImport()
         }
     }
@@ -204,7 +211,7 @@ fun DataImportExportScreen(
                         ) {
                             Text(
                                 text = if (isPro) {
-                                    pro.activePlanLabel ?: tr("PRO ACTIVE", "PRO ACTIVO")
+                                    ProFeatureGate.effectivePlanBadge(pro, isEs) ?: tr("PRO ACTIVE", "PRO ACTIVO")
                                 } else {
                                     tr("FREE PLAN", "PLAN GRATIS")
                                 },
@@ -249,6 +256,74 @@ fun DataImportExportScreen(
                                 Text(tr("Manage Subscription", "Administrar suscripción"))
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Partner Shop & Preferred Gunsmith Card
+        item {
+            val partnerPref = state.partnerPreference
+            val activeShop = partnerPref.preferredShop
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = tr("Partner Shop & Preferred Gunsmith", "Tienda socia y armería preferida"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = tr(
+                            "Have a partner shop card? Enter the code below for your free Pro bonus and optional preferred gunsmith access. Your firearm list is never shared.",
+                            "¿Tienes una tarjeta de tienda socia? Ingresa el código para tu bono Pro gratis y acceso opcional a armería. Tu lista de armas nunca se comparte."
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (activeShop != null) {
+                        PreferredShopCard(
+                            shop = activeShop,
+                            compact = false,
+                            cardTestTag = TestTags.PARTNER_PREFERRED_SHOP_CARD,
+                            onOpenUrl = onOpenUrl,
+                            onRemove = onRemovePreferredShop
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = partnerCodeDraft,
+                            onValueChange = {
+                                partnerCodeDraft = it.uppercase()
+                                if (state.partnerCodeError != null) onClearPartnerCodeError()
+                            },
+                            label = { Text(tr("Partner Code", "Código de tienda")) },
+                            placeholder = { Text("E2VAULT") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag(TestTags.PARTNER_CODE_INPUT)
+                        )
+                        Button(
+                            onClick = { onApplyPartnerCode(partnerCodeDraft) },
+                            enabled = !state.isLookingUpPartnerCode,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag(TestTags.PARTNER_CODE_APPLY_BTN)
+                        ) {
+                            Text(
+                                if (state.isLookingUpPartnerCode) tr("...", "...") else tr("Apply", "Aplicar"),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    state.partnerCodeError?.let { err ->
+                        Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -828,6 +903,13 @@ fun DataImportExportScreen(
                                 OutlinedButton(onClick = onResetOnboardingTips, shape = RoundedCornerShape(10.dp)) {
                                     Text("Reset Onboarding Prompts")
                                 }
+                            }
+                            OutlinedButton(
+                                onClick = onDemoPartnerCard,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.testTag(TestTags.DATA_DEMO_PARTNER_BTN)
+                            ) {
+                                Text(tr("Demo Partner Card (E2 Gun Vault)", "Demo tarjeta E2 Gun Vault"))
                             }
                         }
 

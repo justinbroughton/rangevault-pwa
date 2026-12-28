@@ -65,6 +65,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.rangevault.domain.PaywallTrigger
+import com.rangevault.ui.components.PartnerShopWelcomeDialog
 import com.rangevault.i18n.LocalIsSpanish
 import com.rangevault.i18n.localizedDisplayText
 import com.rangevault.i18n.localizedLabel
@@ -247,7 +248,11 @@ fun RangeVaultApp(
                         onSeedMultiYearSessions = { viewModel.seedMultiYearDemoSessions(200) },
                         onResetSandbox = viewModel::resetDeveloperSandbox,
                         onExitSandbox = viewModel::exitDeveloperSandbox,
-                        onResetOnboardingTips = viewModel::resetOnboardingTips
+                        onResetOnboardingTips = viewModel::resetOnboardingTips,
+                        onApplyPartnerCode = viewModel::lookupPartnerCode,
+                        onClearPartnerCodeError = viewModel::clearPartnerCodeError,
+                        onRemovePreferredShop = viewModel::removePreferredShop,
+                        onDemoPartnerCard = viewModel::launchE2PartnerDemoInSandbox
                     )
                     SwipeableSnackbarHost(
                         hostState = snackbarHostState,
@@ -261,6 +266,14 @@ fun RangeVaultApp(
                             onPurchase = viewModel::purchaseProPackage,
                             onRestore = viewModel::restoreProPurchases,
                             onOpenUrl = viewModel::openExternalUrl
+                        )
+                    }
+                    state.pendingPartnerWelcomeShop?.let { shop ->
+                        PartnerShopWelcomeDialog(
+                            shop = shop,
+                            alreadyUsedTrial = state.partnerPreference.partnerTrialCode != null,
+                            onDismiss = viewModel::dismissPartnerWelcome,
+                            onConfirm = { optIn -> viewModel.confirmPartnerActivation(shop, optIn) }
                         )
                     }
                 }
@@ -576,7 +589,10 @@ fun RangeVaultApp(
                                     },
                                     onOpenDryFireTimer = viewModel::openDryFireTimer,
                                     onOpenSessionsLog = { viewModel.selectTab(AppTab.LOG) },
-                                    onOpenCsvImport = { viewModel.openSettings(focusCsvImport = true) }
+                                    onOpenCsvImport = { viewModel.openSettings(focusCsvImport = true) },
+                                    onOpenFirearmsTab = { viewModel.selectTab(AppTab.FIREARMS) },
+                                    onOpenExternalUrl = viewModel::openExternalUrl,
+                                    onDismissMilestone = viewModel::dismissGunsmithMilestone
                                 )
 
                                 AppTab.LOG -> SessionsLogScreen(
@@ -620,7 +636,8 @@ fun RangeVaultApp(
                                     onSaveFirearm = viewModel::saveFirearm,
                                     onSetDefaultFirearm = viewModel::setDefaultFirearm,
                                     onLogMaintenance = viewModel::saveMaintenance,
-                                    onDeleteMaintenance = viewModel::deleteMaintenance
+                                    onDeleteMaintenance = viewModel::deleteMaintenance,
+                                    onOpenExternalUrl = viewModel::openExternalUrl
                                 )
 
                                 AppTab.DATA -> Unit
@@ -744,6 +761,15 @@ fun RangeVaultApp(
                         onPurchase = viewModel::purchaseProPackage,
                         onRestore = viewModel::restoreProPurchases,
                         onOpenUrl = viewModel::openExternalUrl
+                    )
+                }
+
+                state.pendingPartnerWelcomeShop?.let { shop ->
+                    PartnerShopWelcomeDialog(
+                        shop = shop,
+                        alreadyUsedTrial = state.partnerPreference.partnerTrialCode != null,
+                        onDismiss = viewModel::dismissPartnerWelcome,
+                        onConfirm = { optIn -> viewModel.confirmPartnerActivation(shop, optIn) }
                     )
                 }
             }

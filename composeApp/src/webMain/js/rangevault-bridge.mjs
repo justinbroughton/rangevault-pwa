@@ -32,6 +32,7 @@ import {
   getDoc,
   getDocs,
   setDoc,
+  addDoc,
   deleteDoc,
   updateDoc
 } from "firebase/firestore";
@@ -1489,6 +1490,10 @@ export function searchAddress(queryText, onResults, onError) {
 
 export function openExternalUrl(url) {
   if (typeof window === "undefined" || !url) return;
+  if (/^tel:/i.test(url)) {
+    window.location.href = url;
+    return;
+  }
   if (!/^https?:\/\//i.test(url)) return;
   window.open(url, "_blank", "noopener,noreferrer");
 }
@@ -2064,4 +2069,76 @@ export function saveShooterHandednessPref(userId, handednessKey, updatedAt) {
     { shooterHandedness: handednessKey, updatedAt },
     { merge: true }
   ).catch(() => {});
+}
+
+export function subscribePartnerPreference(userId, onUpdate) {
+  if (!fbDb || !userId) { return () => {}; }
+  return onSnapshot(
+    doc(fbDb, "users", userId, "preferences", "partner"),
+    (snap) => {
+      const raw = snap.exists() && typeof snap.data()?.partnerJson === "string"
+        ? snap.data().partnerJson.trim()
+        : "";
+      onUpdate(raw);
+    },
+    () => {}
+  );
+}
+
+export function savePartnerPreference(userId, partnerJson, trialCode, trialEndsAt, updatedAt, onSuccess, onError) {
+  if (!fbDb || !userId) {
+    if (onSuccess) onSuccess();
+    return;
+  }
+  const payload = { partnerJson, updatedAt };
+  if (trialCode) payload.partnerTrialCode = trialCode;
+  if (trialEndsAt) payload.partnerTrialEndsAt = trialEndsAt;
+  setDoc(doc(fbDb, "users", userId, "preferences", "partner"), payload, { merge: true })
+    .then(() => { if (onSuccess) onSuccess(); })
+    .catch((err) => { if (onError) onError(err?.message || "Could not save partner preference."); });
+}
+
+export function fetchPartnerShop(code, onResult) {
+  if (!fbDb || !code) {
+    onResult("");
+    return;
+  }
+  getDoc(doc(fbDb, "partner_shops", code))
+    .then((snap) => {
+      if (!snap.exists()) {
+        onResult("");
+        return;
+      }
+      const data = snap.data() || {};
+      if (data.active === false) {
+        onResult("");
+        return;
+      }
+      const obj = {
+        code: typeof data.code === "string" && data.code ? data.code : code,
+        name: typeof data.name === "string" ? data.name : "",
+        city: typeof data.city === "string" ? data.city : "",
+        tagline: typeof data.tagline === "string" ? data.tagline : "",
+        trialDays: typeof data.trialDays === "number" ? data.trialDays : 90,
+        active: true
+      };
+      if (typeof data.phone === "string") obj.phone = data.phone;
+      if (typeof data.address === "string") obj.address = data.address;
+      if (typeof data.website === "string") obj.website = data.website;
+      if (typeof data.mapsUrl === "string") obj.mapsUrl = data.mapsUrl;
+      onResult(JSON.stringify(obj));
+    })
+    .catch(() => onResult(""));
+}
+
+export function recordPartnerRedemption(shopCode, redeemedDate, platform) {
+  if (!fbDb || !shopCode || !redeemedDate) return;
+  const safePlatform = ["android", "ios", "web"].includes(String(platform).toLowerCase())
+    ? String(platform).toLowerCase()
+    : "web";
+  addDoc(collection(fbDb, "partner_redemptions"), {
+    shopCode,
+    redeemedDate,
+    platform: safePlatform
+  }).catch(() => {});
 }
