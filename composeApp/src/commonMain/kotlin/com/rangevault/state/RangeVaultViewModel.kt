@@ -135,6 +135,7 @@ data class RangeVaultUiState(
     val partnerCodeError: String? = null,
     val isLookingUpPartnerCode: Boolean = false,
     val dismissedMilestoneThisSession: Boolean = false,
+    val partnerCodeAppliedCount: Int = 0,
     val rollups: ActivityRollup = RoundCountCalculator.calculateRollups(emptyList(), PlatformBridge.todayIsoDate()),
     val autocomplete: AutocompleteMemory = RoundCountCalculator.buildAutocompleteMemory(emptyList()),
     val selectedFirearmFilterId: String? = null,
@@ -1235,6 +1236,7 @@ class RangeVaultViewModel(
             it.copy(
                 pendingPartnerWelcomeShop = null,
                 partnerCodeError = null,
+                partnerCodeAppliedCount = it.partnerCodeAppliedCount + 1,
                 bannerMessage = msg
             )
         }

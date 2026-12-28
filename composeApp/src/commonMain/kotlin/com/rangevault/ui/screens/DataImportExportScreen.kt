@@ -120,6 +120,12 @@ fun DataImportExportScreen(
         }
     }
 
+    LaunchedEffect(state.partnerCodeAppliedCount) {
+        if (state.partnerCodeAppliedCount > 0) {
+            partnerCodeDraft = ""
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Surface(
             color = MaterialTheme.colorScheme.surface,
@@ -305,8 +311,13 @@ fun DataImportExportScreen(
                                 partnerCodeDraft = it.uppercase()
                                 if (state.partnerCodeError != null) onClearPartnerCodeError()
                             },
-                            label = { Text(tr("Partner Code", "Código de tienda")) },
-                            placeholder = { Text("E2VAULT") },
+                            label = {
+                                Text(
+                                    if (activeShop != null) tr("Switch Partner Code", "Cambiar código de tienda")
+                                    else tr("Partner Code", "Código de tienda")
+                                )
+                            },
+                            placeholder = if (activeShop == null) ({ Text("E2VAULT") }) else null,
                             singleLine = true,
                             modifier = Modifier.weight(1f).testTag(TestTags.PARTNER_CODE_INPUT)
                         )
