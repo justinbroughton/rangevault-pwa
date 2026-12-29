@@ -300,7 +300,8 @@ fun FirearmsScreen(
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
                                         color = MaterialTheme.colorScheme.secondaryContainer,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                                        modifier = Modifier.testTag(TestTags.firearmTypeBadge(firearm.name))
                                     ) {
                                         Text(
                                             text = firearm.firearmType.localizedLabel(LocalAppLocale.current).uppercase(),

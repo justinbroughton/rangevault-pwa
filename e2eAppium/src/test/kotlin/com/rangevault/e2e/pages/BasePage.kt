@@ -244,7 +244,7 @@ open class BasePage(
                 }
             }
             TargetPlatform.IOS -> {
-                repeat(4) {
+                repeat(6) {
                     swipeVertical(startRatio = 0.26, endRatio = 0.78, durationMs = 240)
                     Thread.sleep(100)
                 }

@@ -312,11 +312,12 @@ class DryFireTimerPage(
         iosBundleId: String,
         onNextParBeep: Boolean = false
     ) {
-        val stream = javaClass.classLoader.getResourceAsStream("dryfire_audio/$resourceName")
-            ?: error("Missing dryfire_audio/$resourceName in test resources")
-        val bytes = stream.use { it.readBytes() }
         // Appium java-client pushFile(String, ByteArray) expects Base64-encoded bytes.
-        val b64Bytes = java.util.Base64.getEncoder().encode(bytes)
+        val b64Bytes = pcmBase64Cache.computeIfAbsent(resourceName) { name ->
+            val stream = javaClass.classLoader.getResourceAsStream("dryfire_audio/$name")
+                ?: error("Missing dryfire_audio/$name in test resources")
+            java.util.Base64.getEncoder().encode(stream.use { it.readBytes() })
+        }
         val targetName = if (onNextParBeep) "rv_debug_inject_par.pcm" else "rv_debug_inject.pcm"
         when (platform) {
             TargetPlatform.ANDROID -> {
@@ -374,5 +375,9 @@ class DryFireTimerPage(
                 break
             }
         } while (System.currentTimeMillis() < deadline)
+    }
+
+    companion object {
+        private val pcmBase64Cache = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
     }
 }

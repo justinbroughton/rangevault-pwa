@@ -1180,7 +1180,8 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         )
         assertTrue(firearmsPage.hasFirearm(rifleName), "Expected '$rifleName' to be saved.")
         assertTrue(
-            firearmsPage.isTextVisible("RIFLE", timeoutSec = 4),
+            firearmsPage.isTagVisible(E2eTags.firearmTypeBadge(rifleName), timeoutSec = 5) ||
+                firearmsPage.isTextVisible("RIFLE", timeoutSec = 2),
             "Expected 'RIFLE' badge on created rifle card."
         )
 

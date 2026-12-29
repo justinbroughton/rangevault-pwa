@@ -108,6 +108,9 @@ object TestTags {
     fun firearmSetDefaultButton(firearmName: String): String =
         "rv_firearm_default_${firearmName.filter { it.isLetterOrDigit() }.take(32)}"
 
+    fun firearmTypeBadge(firearmName: String): String =
+        "rv_firearm_type_badge_${firearmName.filter { it.isLetterOrDigit() }.take(32)}"
+
     // Ranges
     const val RANGE_ADD_BTN = "rv_range_add_btn"
     const val RANGE_NAME_INPUT = "rv_range_name_input"

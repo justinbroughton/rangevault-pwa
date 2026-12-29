@@ -99,7 +99,11 @@ class AnalyticsPage(
     }
 
     fun selectYear(year: Int) {
-        scrollToTag(E2eTags.analyticsYearChip(year), timeoutSec = 10).click()
+        val tag = E2eTags.analyticsYearChip(year)
+        if (!isTagVisible(tag, timeoutSec = 2)) {
+            scrollToTop()
+        }
+        scrollToTag(tag, timeoutSec = 10).click()
         Thread.sleep(250)
     }
 
