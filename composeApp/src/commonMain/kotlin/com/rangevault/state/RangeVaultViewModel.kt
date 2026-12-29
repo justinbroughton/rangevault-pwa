@@ -1917,7 +1917,8 @@ class RangeVaultViewModel(
                 .onSuccess { saved ->
                     val locale = _uiState.value.activeLocale
                     val hint = if (!saved.isHome && saved.autoTrackEnabled && saved.hasCoordinates) {
-                        L10n.str(locale, "vm.ft_auto_track_ready", saved.radiusFeet)
+                        val radiusLabel = UnitFormatter.formatGeofenceRadius(saved.radiusFeet, _uiState.value.activeMeasurementSystem)
+                        " ($radiusLabel • ${L10n.str(locale, "ranges.auto_track_visits")})"
                     } else ""
                     _uiState.update {
                         it.copy(bannerMessage = L10n.str(locale, "vm.saved_location", saved.name, hint))

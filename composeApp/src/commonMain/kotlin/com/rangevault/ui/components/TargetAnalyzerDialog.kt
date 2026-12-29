@@ -75,6 +75,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rangevault.domain.PaperTargetCv
 import com.rangevault.domain.RangePresetCatalog
+import com.rangevault.domain.ActiveUnitSystem
 import com.rangevault.domain.LocalMeasurementSystem
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.UnitFormatter
@@ -148,7 +149,11 @@ fun TargetAnalyzerDialog(
     val unitSystem = LocalMeasurementSystem.current
     val existing = photo.analysis
     var preset by remember { mutableStateOf(existing?.preset ?: TargetPreset.SPLATTERBURST_12) }
-    var diameterText by remember { mutableStateOf((existing?.targetDiameterIn ?: preset.defaultDiameterIn).toString()) }
+    fun formatSmallInput(inches: Double): String {
+        val display = UnitFormatter.inchesToDisplaySmallLength(inches, unitSystem)
+        return TargetAnalyzer.formatDecimal(display, if (display % 1.0 == 0.0) 0 else 1)
+    }
+    var diameterText by remember { mutableStateOf(formatSmallInput(existing?.targetDiameterIn ?: preset.defaultDiameterIn)) }
     var distanceText by remember { mutableStateOf(UnitFormatter.formatDistanceNumber((existing?.distanceYds ?: photo.distanceYds ?: 25).toDouble(), unitSystem)) }
     var selectedFirearmId by remember {
         mutableStateOf(
@@ -172,7 +177,7 @@ fun TargetAnalyzerDialog(
     }
     var rulerLengthText by remember {
         mutableStateOf(
-            (existing?.calibration?.rulerLengthIn ?: preset.defaultRulerLengthIn).toString()
+            formatSmallInput(existing?.calibration?.rulerLengthIn ?: preset.defaultRulerLengthIn)
         )
     }
     val shots = remember {
@@ -228,9 +233,15 @@ fun TargetAnalyzerDialog(
         }
     }
 
-    val effectiveDiameter = (diameterText.toDoubleOrNull() ?: preset.defaultDiameterIn).coerceIn(1.0, 48.0)
+    val effectiveDiameter = (
+        diameterText.toDoubleOrNull()?.let { UnitFormatter.displaySmallLengthToInches(it, unitSystem) }
+            ?: preset.defaultDiameterIn
+        ).coerceIn(1.0, 48.0)
     val effectiveDistance = (UnitFormatter.parseDistanceToYards(distanceText, unitSystem)?.let { kotlin.math.round(it).toInt() } ?: 25).coerceIn(1, 1000)
-    val effectiveRulerLength = (rulerLengthText.toDoubleOrNull() ?: preset.defaultRulerLengthIn).coerceIn(0.25, 48.0)
+    val effectiveRulerLength = (
+        rulerLengthText.toDoubleOrNull()?.let { UnitFormatter.displaySmallLengthToInches(it, unitSystem) }
+            ?: preset.defaultRulerLengthIn
+        ).coerceIn(0.25, 48.0)
 
     val effectiveCalibration = remember(calibration, effectiveRulerLength) {
         if (calibration.calibrationMode == CalibrationMode.TWO_POINT_RULER) {
@@ -262,7 +273,7 @@ fun TargetAnalyzerDialog(
         selectedShotIndex = null
         val len = defaultLengthIn ?: effectiveRulerLength
         if (defaultLengthIn != null) {
-            rulerLengthText = TargetAnalyzer.formatDecimal(len, if (len % 1.0 == 0.0) 0 else 2)
+            rulerLengthText = formatSmallInput(len)
         }
         val hasExisting = calibration.rulerX1 != null && calibration.rulerY1 != null &&
             calibration.rulerX2 != null && calibration.rulerY2 != null
@@ -760,7 +771,7 @@ fun TargetAnalyzerDialog(
                                             onValueChange = { raw ->
                                                 rulerLengthText = raw.filter { c -> c.isDigit() || c == '.' }
                                             },
-                                            label = { Text(t("target.ruler_in")) },
+                                            label = { Text("${t("target.ruler")} (${UnitFormatter.groupSizeUnitShort(unitSystem)})") },
                                             singleLine = true,
                                             modifier = Modifier.width(116.dp)
                                         )
@@ -768,18 +779,29 @@ fun TargetAnalyzerDialog(
                                             modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            listOf(
-                                                "1\" Grid" to 1.0,
-                                                "2\"" to 2.0,
-                                                "5.54\" B-8" to 5.54,
-                                                "6\" USPSA A" to 6.0,
-                                                "8\" IDPA -0" to 8.0,
-                                                "8.5\" Letter" to 8.5,
-                                                "11\"" to 11.0
-                                            ).forEach { (chipLabel, inches) ->
+                                            val rulerChips = if (unitSystem == ActiveUnitSystem.METRIC) {
+                                                listOf(
+                                                    "2.5 cm" to UnitFormatter.cmToInches(2.5),
+                                                    "10 cm" to UnitFormatter.cmToInches(10.0),
+                                                    "15 cm" to UnitFormatter.cmToInches(15.0),
+                                                    "20 cm" to UnitFormatter.cmToInches(20.0),
+                                                    "30 cm" to UnitFormatter.cmToInches(30.0)
+                                                )
+                                            } else {
+                                                listOf(
+                                                    "1\" Grid" to 1.0,
+                                                    "2\"" to 2.0,
+                                                    "5.54\" B-8" to 5.54,
+                                                    "6\" USPSA A" to 6.0,
+                                                    "8\" IDPA -0" to 8.0,
+                                                    "8.5\" Letter" to 8.5,
+                                                    "11\"" to 11.0
+                                                )
+                                            }
+                                            rulerChips.forEach { (chipLabel, inches) ->
                                                 AssistChip(
                                                     onClick = {
-                                                        rulerLengthText = if (inches % 1.0 == 0.0) inches.toInt().toString() else inches.toString()
+                                                        rulerLengthText = formatSmallInput(inches)
                                                     },
                                                     label = { Text(chipLabel) }
                                                 )
@@ -856,9 +878,9 @@ fun TargetAnalyzerDialog(
                                 Text(t("target.target_parameters"), style = MaterialTheme.typography.titleSmall)
 
                                 // Quick distance chips + input
-                                val distanceOptions = remember(customDistancesYds) {
+                                val distanceOptions = remember(customDistancesYds, unitSystem) {
                                     RangePresetCatalog.mergeNumericHistoryWithPresets(
-                                        history = customDistancesYds,
+                                        history = customDistancesYds.map { UnitFormatter.yardsToDisplayInt(it.toDouble(), unitSystem) },
                                         presets = UnitFormatter.distancePresetsForSystem(unitSystem)
                                     )
                                 }
@@ -869,7 +891,7 @@ fun TargetAnalyzerDialog(
                                         label = "${t("target.distance_yds").substringBefore("(").trim()} (${UnitFormatter.distanceUnitShort(unitSystem)})",
                                         options = distanceOptions,
                                         digitsOnly = true,
-                                        optionLabel = { "${it} yds" },
+                                        optionLabel = { "$it ${UnitFormatter.distanceUnitShort(unitSystem)}" },
                                         fieldTestTag = TestTags.TARGET_DISTANCE_INPUT,
                                         modifier = Modifier.width(142.dp)
                                     )
@@ -924,7 +946,7 @@ fun TargetAnalyzerDialog(
                                                     },
                                                     onClick = {
                                                         preset = p
-                                                        diameterText = p.defaultDiameterIn.toString()
+                                                        diameterText = formatSmallInput(p.defaultDiameterIn)
                                                         presetMenuOpen = false
                                                         when (p.geometry) {
                                                             TargetGeometryType.USPSA_METRIC,
@@ -1001,7 +1023,7 @@ fun TargetAnalyzerDialog(
                                     OutlinedTextField(
                                         value = diameterText,
                                         onValueChange = { diameterText = it.filter { c -> c.isDigit() || c == '.' } },
-                                        label = { Text(t("target.outer_target_diameter_inches")) },
+                                        label = { Text("${t("target.outer_target_diameter_inches").substringBefore("(").trim()} (${UnitFormatter.groupSizeUnitShort(unitSystem)})") },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -1320,8 +1342,8 @@ fun MetricsSummaryPanel(
                         }
                         TargetGeometryType.SIGHT_IN_GRID -> {
                             StatTile(
-                                label = t("target.poi_shift_moa"),
-                                primary = "${TargetAnalyzer.formatDecimal(abs(m.poiOffsetYMoa), 1)}V / ${TargetAnalyzer.formatDecimal(abs(m.poiOffsetXMoa), 1)}H",
+                                label = "POI (${UnitFormatter.angleUnitLabel(unitSystem)})",
+                                primary = "${TargetAnalyzer.formatDecimal(abs(UnitFormatter.angleValue(m.poiOffsetYMoa, unitSystem)), 1)}V / ${TargetAnalyzer.formatDecimal(abs(UnitFormatter.angleValue(m.poiOffsetXMoa, unitSystem)), 1)}H",
                                 secondary = t("target.sight_in_grid"),
                                 accent = RangeColors.SyncEmerald
                             )

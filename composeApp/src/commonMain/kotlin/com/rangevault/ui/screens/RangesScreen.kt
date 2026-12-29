@@ -51,10 +51,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rangevault.domain.ActiveUnitSystem
 import com.rangevault.domain.LocalMeasurementSystem
 import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.RangePresetCatalog
 import com.rangevault.domain.UnitFormatter
+import kotlin.math.abs
 import com.rangevault.i18n.LocalAppLocale
 import com.rangevault.i18n.t
 import com.rangevault.i18n.L10n
@@ -489,7 +491,7 @@ fun RangesScreen(
                         ) {
                             Text(
                                 text = if (range.hasCoordinates) {
-                                    UnitFormatter.formatGeofenceRadius(range.radiusFeet, unitSystem)
+                                    "${t("ranges.auto_track_visits")} (${UnitFormatter.formatGeofenceRadius(range.radiusFeet, unitSystem)})"
                                 } else {
                                     t("ranges.add_map_coordinates_to_auto_track")
                                 },
@@ -621,7 +623,22 @@ private fun RangeEditorDialog(
     var lngText by remember { mutableStateOf(initial?.longitude?.let { RangeLocationUtils.formatCoord(it) }.orEmpty()) }
     val unitSystem = LocalMeasurementSystem.current
     val radiusPresets = remember(unitSystem) { UnitFormatter.geofenceRadiiForSystem(unitSystem) }
-    var radiusText by remember { mutableStateOf(UnitFormatter.geofenceFeetToDisplay(initial?.radiusFeet ?: RangeLocation.DEFAULT_RADIUS_FEET, unitSystem).toString()) }
+    val initialRadiusDisplay = remember(initial?.radiusFeet, unitSystem) {
+        if (initial == null) {
+            if (unitSystem == ActiveUnitSystem.METRIC) 150 else RangeLocation.DEFAULT_RADIUS_FEET
+        } else {
+            val raw = UnitFormatter.geofenceFeetToDisplay(initial.radiusFeet, unitSystem)
+            if (unitSystem == ActiveUnitSystem.METRIC) {
+                radiusPresets.firstOrNull { abs(it - raw) <= 3 } ?: raw
+            } else {
+                raw
+            }
+        }
+    }
+    val radiusOptions = remember(radiusPresets, initialRadiusDisplay) {
+        (radiusPresets + initialRadiusDisplay).distinct().sorted().map { it.toString() }
+    }
+    var radiusText by remember(initialRadiusDisplay) { mutableStateOf(initialRadiusDisplay.toString()) }
     var autoTrack by remember { mutableStateOf(initial?.autoTrackEnabled ?: true) }
     var notes by remember { mutableStateOf(initial?.notes.orEmpty()) }
 
@@ -644,7 +661,10 @@ private fun RangeEditorDialog(
                 address = if (isHome) null else cleanAddr,
                 latitude = if (isHome) null else resolvedLat,
                 longitude = if (isHome) null else resolvedLng,
-                radiusFeet = UnitFormatter.geofenceDisplayToFeet(radiusText.toIntOrNull() ?: UnitFormatter.geofenceFeetToDisplay(RangeLocation.DEFAULT_RADIUS_FEET, unitSystem), unitSystem).coerceIn(100, 5000),
+                radiusFeet = UnitFormatter.geofenceDisplayToFeet(
+                    radiusText.toIntOrNull() ?: initialRadiusDisplay,
+                    unitSystem
+                ).coerceIn(100, 5000),
                 mapsUrl = if (isHome) null else RangeLocationUtils.buildGoogleMapsUrl(resolvedName, cleanAddr, resolvedLat, resolvedLng),
                 isHome = isHome,
                 autoTrackEnabled = if (isHome) false else autoTrack,
@@ -878,11 +898,11 @@ private fun RangeEditorDialog(
                         SelectOrCustomDropdownField(
                             value = radiusText,
                             onValueChange = { radiusText = it },
-                            label = t("ranges.radius_ft"),
-                            options = radiusPresets.map { it.toString() },
+                            label = "${t("ranges.radius_label")} (${UnitFormatter.geofenceUnitShort(unitSystem)})",
+                            options = radiusOptions,
                             digitsOnly = true,
                             allowCustom = false,
-                            optionLabel = { "$it ft" },
+                            optionLabel = { "$it ${UnitFormatter.geofenceUnitShort(unitSystem)}" },
                             modifier = Modifier.width(142.dp)
                         )
                         Row(
@@ -1000,8 +1020,13 @@ private fun NearbyRangesDiscoveryCard(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
+                    val unitSystem = LocalMeasurementSystem.current
                     Text(
-                        text = t("ranges.shooting_ranges_within_50_miles"),
+                        text = if (unitSystem == ActiveUnitSystem.METRIC) {
+                            t("ranges.nearby_btn_fmt", UnitFormatter.formatNearbyDistance(50.0, unitSystem, 0))
+                        } else {
+                            t("ranges.shooting_ranges_within_50_miles")
+                        },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -1051,8 +1076,12 @@ private fun NearbyRangesDiscoveryCard(
                 }
 
                 results.isEmpty() -> {
+                    val unitSystem = LocalMeasurementSystem.current
                     Text(
-                        text = t("ranges.no_new_shooting_ranges_were_found_with"),
+                        text = t(
+                            "ranges.no_ranges_nearby",
+                            UnitFormatter.formatNearbyDistance(50.0, unitSystem, 0)
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -58,6 +58,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.ActiveUnitSystem
@@ -105,9 +106,9 @@ private enum class ChartMetricMode {
     SCORE;
 
     fun localizedLabel(locale: AppLocale, unitSystem: ActiveUnitSystem): String = when (this) {
-        MOA -> L10n.str(locale, "analytics.metric_angle_mr", UnitFormatter.angleUnitLabel(unitSystem))
-        INCHES -> L10n.str(locale, "analytics.metric_size", UnitFormatter.groupSizeUnitShort(unitSystem))
-        SCORE -> L10n.str(locale, "analytics.metric_score")
+        MOA -> UnitFormatter.angleUnitLabel(unitSystem)
+        INCHES -> if (unitSystem == ActiveUnitSystem.METRIC) "cm" else L10n.str(locale, "analytics.inches")
+        SCORE -> L10n.str(locale, "analytics.ring_score")
     }
 }
 
@@ -900,7 +901,13 @@ fun AnalyticsScreen(
                         FilterChip(
                             selected = selectedDistanceYds == null,
                             onClick = { selectedDistanceYds = null; selectedPointIdx = null },
-                            label = { Text(t("analytics.all_yds")) }
+                            label = {
+                                Text(
+                                    text = "${t("analytics.all")} ${UnitFormatter.distanceUnitShort(unitSystem)}",
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
                         distinctDistances.forEach { yds ->
                             FilterChip(
@@ -948,7 +955,10 @@ fun AnalyticsScreen(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         ChartMetricMode.entries.forEach { mode ->
                             val chipTag = when (mode) {
                                 ChartMetricMode.MOA -> TestTags.ANALYTICS_METRIC_MOA
@@ -958,7 +968,14 @@ fun AnalyticsScreen(
                             FilterChip(
                                 selected = metricMode == mode,
                                 onClick = { metricMode = mode },
-                                label = { Text(mode.localizedLabel(locale, unitSystem)) },
+                                label = {
+                                    Text(
+                                        text = mode.localizedLabel(locale, unitSystem),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
                                 modifier = Modifier.testTag(chipTag)
                             )
                         }
@@ -1061,7 +1078,11 @@ fun AnalyticsScreen(
                     KpiCard(
                         title = t("analytics.avg_ring_score"),
                         value = "${TargetAnalyzer.formatDecimal(summary.avgScorePercent, 1)}%",
-                        sub = t("analytics.targets_shots", summary.targetCount, summary.totalShots),
+                        sub = if (summary.targetCount == 1 && locale == AppLocale.EN) {
+                            "1 target • ${summary.totalShots} ${if (summary.totalShots == 1) "shot" else "shots"}"
+                        } else {
+                            t("analytics.targets_shots", summary.targetCount, summary.totalShots)
+                        },
                         accent = RangeColors.SkyInfo
                     )
                 }
@@ -1437,14 +1458,14 @@ private fun AccuracyTrendChartCard(
             // Y-axis top / mid / bottom labels alongside Canvas
             Row(modifier = Modifier.fillMaxWidth().height(210.dp)) {
                 Column(
-                    modifier = Modifier.width(54.dp).fillMaxSize().padding(vertical = 8.dp),
+                    modifier = Modifier.width(68.dp).fillMaxSize().padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.End
                 ) {
                     val midVal = (maxVal + minVal) / 2.0
-                    Text("${TargetAnalyzer.formatDecimal(maxVal, 1)}$unitSuffix", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("${TargetAnalyzer.formatDecimal(midVal, 1)}$unitSuffix", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("${TargetAnalyzer.formatDecimal(minVal, 1)}$unitSuffix", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${TargetAnalyzer.formatDecimal(maxVal, 1)}$unitSuffix", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                    Text("${TargetAnalyzer.formatDecimal(midVal, 1)}$unitSuffix", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                    Text("${TargetAnalyzer.formatDecimal(minVal, 1)}$unitSuffix", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
                 }
 
                 Spacer(Modifier.width(8.dp))
