@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_PL {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(1904)
+        val map = HashMap<String, String>(1910)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -114,6 +114,9 @@ internal object Strings_PL {
         m["app.sandbox"] = "SANDBOX"
         m["app.settings_data"] = "Ustawienia i dane"
         m["app.sign_out"] = "Wyloguj"
+        m["app.sign_out_confirm_body"] = "Twoje zsynchronizowane dane pozostaną bezpieczne w chmurze. Możesz zalogować się ponownie w dowolnym momencie."
+        m["app.sign_out_confirm_btn"] = "Wyloguj"
+        m["app.sign_out_confirm_title"] = "Wylogować się z RangeVault?"
         m["app.step_1_add_your_first_firearm"] = "Krok 1: Dodaj pierwszą broń"
         m["app.step_2_add_your_shooting_ranges"] = "Krok 2: Dodaj strzelnice"
         m["app.step_3_log_or_import_sessions"] = "Krok 3: Zapisz lub zaimportuj sesje"
@@ -133,12 +136,12 @@ internal object Strings_PL {
         m["clicks.right"] = "{0} w prawo"
         m["clicks.up"] = "{0} w górę"
         m["clicks.zeroed"] = "Wyzerowany"
-        m["coachmark.don_t_ask_me_again"] = "Nie pytaj ponownie"
-        m["combo.choose"] = "Wybierz: {0}"
-        m["combo.none"] = "Brak"
     }
 
     private fun fillChunk1(m: HashMap<String, String>) {
+        m["coachmark.don_t_ask_me_again"] = "Nie pytaj ponownie"
+        m["combo.choose"] = "Wybierz: {0}"
+        m["combo.none"] = "Brak"
         m["combo.none_range_only"] = "Brak / tylko strzelnica"
         m["combo.other_custom"] = "Inne / własne..."
         m["common.avg_mr_short"] = "śr. MR"
@@ -256,12 +259,12 @@ internal object Strings_PL {
         m["dfreport.sending"] = "Wysyłanie..."
         m["dfreport.skip"] = "Pomiń"
         m["dfreport.start_guided_check"] = "Rozpocznij test"
-        m["dfreport.start_step_1_s"] = "Start kroku 1 ({0}s)"
-        m["dfreport.start_step_2_s"] = "Start kroku 2 ({0}s)"
-        m["dfreport.start_step_3_s"] = "Start kroku 3 ({0}s)"
     }
 
     private fun fillChunk2(m: HashMap<String, String>) {
+        m["dfreport.start_step_1_s"] = "Start kroku 1 ({0}s)"
+        m["dfreport.start_step_2_s"] = "Start kroku 2 ({0}s)"
+        m["dfreport.start_step_3_s"] = "Start kroku 3 ({0}s)"
         m["dfreport.step_1_3_trigger_clicks"] = "KROK 1/3 • KLIKNIĘCIA SPUSTU"
         m["dfreport.step_2_3_holster_draws"] = "KROK 2/3 • DOBYCIA Z KABURY"
         m["dfreport.step_3_3_safety_clicks"] = "KROK 3/3 • KLIKNIĘCIA BEZPIECZNIKA"
@@ -379,12 +382,12 @@ internal object Strings_PL {
         m["firearms.caliber"] = "Kaliber"
         m["firearms.cancel_edit"] = "Anuluj"
         m["firearms.carry_position"] = "Pozycja noszenia"
-        m["firearms.clean_interval"] = "Interwał czyszczenia"
-        m["firearms.counts_only_rounds_fired_after_rds"] = "Liczy tylko strzały oddane po {0} ({1} szt.)."
-        m["firearms.custom_manufacturer"] = "Własny producent"
     }
 
     private fun fillChunk3(m: HashMap<String, String>) {
+        m["firearms.clean_interval"] = "Interwał czyszczenia"
+        m["firearms.counts_only_rounds_fired_after_rds"] = "Liczy tylko strzały oddane po {0} ({1} szt.)."
+        m["firearms.custom_manufacturer"] = "Własny producent"
         m["firearms.custom_model"] = "Własny model"
         m["firearms.default_firearm_when_logging_new_sessi"] = "Domyślna broń dla nowych sesji"
         m["firearms.defaults_to"] = "Domyślnie: „{0}”"
@@ -502,12 +505,12 @@ internal object Strings_PL {
         m["paywall.cv_bullet_hole_auto_detect_2_pt_ruler"] = "Automatyczne wykrywanie przestrzelin, linijka 2-punktowa i kalibracja pierścieni, MOA, wynik % i korekty klików."
         m["paywall.flexible_monthly_billing_cancel_anytim"] = "Elastyczna opłata miesięczna • anuluj w dowolnej chwili"
         m["paywall.hands_free_range_auto_tracking"] = "Automatyczne śledzenie wizyt"
-        m["paywall.import_years_of_existing_shooting_logs"] = "Zaimportuj wieloletnie dzienniki z arkuszy w kilka sekund. Eksport CSV i JSON jest zawsze darmowy."
-        m["paywall.lifetime_unlock"] = "Dostęp dożywotni"
-        m["paywall.live_dry_fire_analytics"] = "Analityka ostra i na sucho"
     }
 
     private fun fillChunk4(m: HashMap<String, String>) {
+        m["paywall.import_years_of_existing_shooting_logs"] = "Zaimportuj wieloletnie dzienniki z arkuszy w kilka sekund. Eksport CSV i JSON jest zawsze darmowy."
+        m["paywall.lifetime_unlock"] = "Dostęp dożywotni"
+        m["paywall.live_dry_fire_analytics"] = "Analityka ostra i na sucho"
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "Wykresy trendów MOA i wyników, zbiorcza diagnostyka POI oraz trendy tempa na sucho."
         m["paywall.monthly_pro"] = "Pro Miesięczny"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Zapłać raz — korzystaj z RangeVault Pro na zawsze"
@@ -625,12 +628,12 @@ internal object Strings_PL {
         m["ranges.ranges_locations"] = "Strzelnice i miejsca"
         m["ranges.remove"] = "Usunąć {0}?"
         m["ranges.remove_2"] = "Usuń"
-        m["ranges.retry"] = "Ponów"
-        m["ranges.save_range"] = "Zapisz strzelnicę"
-        m["ranges.search_again"] = "Szukaj ponownie"
     }
 
     private fun fillChunk5(m: HashMap<String, String>) {
+        m["ranges.retry"] = "Ponów"
+        m["ranges.save_range"] = "Zapisz strzelnicę"
+        m["ranges.search_again"] = "Szukaj ponownie"
         m["ranges.search_name_or_street_address"] = "Szukaj nazwy lub adresu"
         m["ranges.searching"] = "Szukanie..."
         m["ranges.select_all"] = "Zaznacz wszystko"
@@ -748,12 +751,12 @@ internal object Strings_PL {
         m["settings.bulk_csv_importer"] = "Zbiorczy import CSV"
         m["settings.commit_sessions_fmt"] = "Zapisz {0} sesji ({1} operacji {2})"
         m["settings.consecutive_rows_sharing_date_session"] = "Kolejne wiersze z tym samym (date, session_type, location) są łączone w jedną sesję i deduplikowane przez SHA-256 importHash."
-        m["settings.dark_mode"] = "Tryb ciemny"
-        m["settings.delete"] = "USUŃ"
-        m["settings.delete_account_all_data"] = "Usuń konto i wszystkie dane"
     }
 
     private fun fillChunk6(m: HashMap<String, String>) {
+        m["settings.dark_mode"] = "Tryb ciemny"
+        m["settings.delete"] = "USUŃ"
+        m["settings.delete_account_all_data"] = "Usuń konto i wszystkie dane"
         m["settings.delete_account_all_data_2"] = "Usunąć konto i wszystkie dane?"
         m["settings.delete_account_sign_in_required"] = "Usuń konto (wymaga logowania)"
         m["settings.deleting_account"] = "Usuwanie konta..."
@@ -871,12 +874,12 @@ internal object Strings_PL {
         m["target.point_of_impact_poi"] = "Punkt trafienia (POI)"
         m["target.preset_label"] = "Tarcza: {0}"
         m["target.ragged_cluster_detected_tap_to_add_ove"] = " Wykryto ciasne skupienie — stuknij, aby dodać nakładające się strzały, i popraw z lupą."
-        m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Wykryto ciasne skupienie — przybliż, stuknij nakładające się przestrzeliny i popraw z lupą."
-        m["target.re_detect"] = "Wykryj ponownie"
-        m["target.re_detect_holes"] = "Wykryj przestrzeliny"
     }
 
     private fun fillChunk7(m: HashMap<String, String>) {
+        m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Wykryto ciasne skupienie — przybliż, stuknij nakładające się przestrzeliny i popraw z lupą."
+        m["target.re_detect"] = "Wykryj ponownie"
+        m["target.re_detect_holes"] = "Wykryj przestrzeliny"
         m["target.ring"] = "Okrąg"
         m["target.ring_score_gauge"] = "Wynik (kaliber)"
         m["target.ruler"] = "Linijka"
@@ -909,7 +912,7 @@ internal object Strings_PL {
         m["units.auto"] = "Auto"
         m["units.imperial"] = "Imperialne"
         m["units.metric"] = "Metryczne"
-        m["units.subtitle"] = "Wybierz imperialne (yd, in, ft, MOA) lub metryczne (m, cm, MRAD). Auto używa regionu urządzenia."
+        m["units.subtitle"] = "Wybierz imperialne (yd, in, ft, MOA) lub metryczne (m, cm, MRAD). Auto używa ustawienia urządzenia."
         m["units.title"] = "Jednostki miary"
         m["units.updated"] = "Jednostki miary ustawiono na {0}."
         m["visits.bg_active_many"] = "{0} • minęło {1} min. Uzupełnij poprzednie wizyty poniżej, aby kontynuować dzisiejszą sesję."

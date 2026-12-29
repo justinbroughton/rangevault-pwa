@@ -89,6 +89,7 @@ interface IosNativeHost {
     fun writeLocalText(prefKey: String, textValue: String)
     fun readDeviceLanguageCode(): String
     fun readDeviceRegionCode(): String
+    fun readDeviceMeasurementSystem(): String
     fun openBrowserLink(targetUrl: String)
 
     // RevenueCat Subscriptions & RangeVault Pro Entitlements

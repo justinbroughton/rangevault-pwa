@@ -18,16 +18,26 @@ enum class MeasurementSystem(val storageKey: String) {
     IMPERIAL("imperial"),
     METRIC("metric");
 
-    fun resolve(regionCode: String, languageCode: String = "en"): ActiveUnitSystem = when (this) {
+    fun resolve(
+        regionCode: String,
+        languageCode: String = "en",
+        osMeasurementSystem: String = ""
+    ): ActiveUnitSystem = when (this) {
         IMPERIAL -> ActiveUnitSystem.IMPERIAL
         METRIC -> ActiveUnitSystem.METRIC
         AUTO -> {
-            val region = regionCode.trim().uppercase()
-            when {
-                region in IMPERIAL_REGIONS -> ActiveUnitSystem.IMPERIAL
-                region.isNotEmpty() -> ActiveUnitSystem.METRIC
-                languageCode.trim().lowercase().startsWith("en") -> ActiveUnitSystem.IMPERIAL
-                else -> ActiveUnitSystem.METRIC
+            when (osMeasurementSystem.trim().lowercase()) {
+                "metric" -> ActiveUnitSystem.METRIC
+                "imperial", "us", "uk", "ussystem", "uksystem" -> ActiveUnitSystem.IMPERIAL
+                else -> {
+                    val region = regionCode.trim().uppercase()
+                    when {
+                        region in IMPERIAL_REGIONS -> ActiveUnitSystem.IMPERIAL
+                        region.isNotEmpty() -> ActiveUnitSystem.METRIC
+                        languageCode.trim().lowercase().startsWith("en") -> ActiveUnitSystem.IMPERIAL
+                        else -> ActiveUnitSystem.METRIC
+                    }
+                }
             }
         }
     }

@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_SV {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(1904)
+        val map = HashMap<String, String>(1910)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -114,6 +114,9 @@ internal object Strings_SV {
         m["app.sandbox"] = "SANDBOX"
         m["app.settings_data"] = "Inställningar & data"
         m["app.sign_out"] = "Logga ut"
+        m["app.sign_out_confirm_body"] = "Dina synkroniserade data ligger säkert i molnet. Du kan logga in igen när som helst."
+        m["app.sign_out_confirm_btn"] = "Logga ut"
+        m["app.sign_out_confirm_title"] = "Logga ut från RangeVault?"
         m["app.step_1_add_your_first_firearm"] = "Steg 1: Lägg till ditt första skjutvapen"
         m["app.step_2_add_your_shooting_ranges"] = "Steg 2: Lägg till dina skjutbanor"
         m["app.step_3_log_or_import_sessions"] = "Steg 3: Logga eller importera pass"
@@ -133,12 +136,12 @@ internal object Strings_SV {
         m["clicks.right"] = "{0} Höger"
         m["clicks.up"] = "{0} Upp"
         m["clicks.zeroed"] = "Inskjuten"
-        m["coachmark.don_t_ask_me_again"] = "Fråga inte igen"
-        m["combo.choose"] = "Välj {0}"
-        m["combo.none"] = "Ingen"
     }
 
     private fun fillChunk1(m: HashMap<String, String>) {
+        m["coachmark.don_t_ask_me_again"] = "Fråga inte igen"
+        m["combo.choose"] = "Välj {0}"
+        m["combo.none"] = "Ingen"
         m["combo.none_range_only"] = "Ingen / endast bana"
         m["combo.other_custom"] = "Annan / egen..."
         m["common.avg_mr_short"] = "snitt MR"
@@ -256,12 +259,12 @@ internal object Strings_SV {
         m["dfreport.sending"] = "Skickar..."
         m["dfreport.skip"] = "Hoppa över"
         m["dfreport.start_guided_check"] = "Starta guidad kontroll"
-        m["dfreport.start_step_1_s"] = "Starta steg 1 ({0}s)"
-        m["dfreport.start_step_2_s"] = "Starta steg 2 ({0}s)"
-        m["dfreport.start_step_3_s"] = "Starta steg 3 ({0}s)"
     }
 
     private fun fillChunk2(m: HashMap<String, String>) {
+        m["dfreport.start_step_1_s"] = "Starta steg 1 ({0}s)"
+        m["dfreport.start_step_2_s"] = "Starta steg 2 ({0}s)"
+        m["dfreport.start_step_3_s"] = "Starta steg 3 ({0}s)"
         m["dfreport.step_1_3_trigger_clicks"] = "STEG 1/3 • AVTRYCKARKLICK"
         m["dfreport.step_2_3_holster_draws"] = "STEG 2/3 • HÖLSTERDRAG"
         m["dfreport.step_3_3_safety_clicks"] = "STEG 3/3 • SÄKRINGSKLICK"
@@ -379,12 +382,12 @@ internal object Strings_SV {
         m["firearms.caliber"] = "Kaliber"
         m["firearms.cancel_edit"] = "Avbryt redigering"
         m["firearms.carry_position"] = "Bärposition"
-        m["firearms.clean_interval"] = "Rengöringsintervall"
-        m["firearms.counts_only_rounds_fired_after_rds"] = "Räknar endast skott avfyrade efter {0} ({1} skott)."
-        m["firearms.custom_manufacturer"] = "Egen tillverkare"
     }
 
     private fun fillChunk3(m: HashMap<String, String>) {
+        m["firearms.clean_interval"] = "Rengöringsintervall"
+        m["firearms.counts_only_rounds_fired_after_rds"] = "Räknar endast skott avfyrade efter {0} ({1} skott)."
+        m["firearms.custom_manufacturer"] = "Egen tillverkare"
         m["firearms.custom_model"] = "Egen modell"
         m["firearms.default_firearm_when_logging_new_sessi"] = "Standardskjutvapen vid nya pass"
         m["firearms.defaults_to"] = "Standard: \"{0}\""
@@ -502,12 +505,12 @@ internal object Strings_SV {
         m["paywall.cv_bullet_hole_auto_detect_2_pt_ruler"] = "Automatisk kulhålsdetektering, 2-punktslinjal & ringkalibrering, MOA, poäng % och siktesklick."
         m["paywall.flexible_monthly_billing_cancel_anytim"] = "Flexibel månadsbetalning • avsluta när som helst"
         m["paywall.hands_free_range_auto_tracking"] = "Automatisk banspårning"
-        m["paywall.import_years_of_existing_shooting_logs"] = "Importera år av befintliga skjutloggar från kalkylark på några sekunder. CSV- och JSON-export är alltid gratis."
-        m["paywall.lifetime_unlock"] = "Livstidsupplåsning"
-        m["paywall.live_dry_fire_analytics"] = "Analys för skarpskytte & torrklickning"
     }
 
     private fun fillChunk4(m: HashMap<String, String>) {
+        m["paywall.import_years_of_existing_shooting_logs"] = "Importera år av befintliga skjutloggar från kalkylark på några sekunder. CSV- och JSON-export är alltid gratis."
+        m["paywall.lifetime_unlock"] = "Livstidsupplåsning"
+        m["paywall.live_dry_fire_analytics"] = "Analys för skarpskytte & torrklickning"
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "Trenddiagram för MOA & poäng, samlad POI-coaching samt bästa och genomsnittliga torrklickningstider."
         m["paywall.monthly_pro"] = "Månatlig Pro"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Betala en gång — äg RangeVault Pro för alltid"
@@ -625,12 +628,12 @@ internal object Strings_SV {
         m["ranges.ranges_locations"] = "Skjutbanor & platser"
         m["ranges.remove"] = "Ta bort {0}?"
         m["ranges.remove_2"] = "Ta bort"
-        m["ranges.retry"] = "Försök igen"
-        m["ranges.save_range"] = "Spara skjutbana"
-        m["ranges.search_again"] = "Sök igen"
     }
 
     private fun fillChunk5(m: HashMap<String, String>) {
+        m["ranges.retry"] = "Försök igen"
+        m["ranges.save_range"] = "Spara skjutbana"
+        m["ranges.search_again"] = "Sök igen"
         m["ranges.search_name_or_street_address"] = "Sök namn eller gatuadress"
         m["ranges.searching"] = "Söker..."
         m["ranges.select_all"] = "Välj alla"
@@ -748,12 +751,12 @@ internal object Strings_SV {
         m["settings.bulk_csv_importer"] = "Bulkimport av CSV"
         m["settings.commit_sessions_fmt"] = "Importera {0} pass ({1} Firestore {2})"
         m["settings.consecutive_rows_sharing_date_session"] = "Följande rader med samma (date, session_type, location) grupperas till ett pass med flera vapen/övningar och dedupliceras deterministiskt via SHA-256 importHash."
-        m["settings.dark_mode"] = "Mörkt läge"
-        m["settings.delete"] = "RADERA"
-        m["settings.delete_account_all_data"] = "Radera konto & all data"
     }
 
     private fun fillChunk6(m: HashMap<String, String>) {
+        m["settings.dark_mode"] = "Mörkt läge"
+        m["settings.delete"] = "RADERA"
+        m["settings.delete_account_all_data"] = "Radera konto & all data"
         m["settings.delete_account_all_data_2"] = "Radera konto & all data?"
         m["settings.delete_account_sign_in_required"] = "Radera konto (inloggning krävs)"
         m["settings.deleting_account"] = "Raderar konto..."
@@ -871,12 +874,12 @@ internal object Strings_SV {
         m["target.point_of_impact_poi"] = "Träffpunkt (POI)"
         m["target.preset_label"] = "Tavla: {0}"
         m["target.ragged_cluster_detected_tap_to_add_ove"] = " Trasig träffgrupp upptäckt — tryck för att lägga till överlappande skott och dra sedan för att finjustera med hörnzoom."
-        m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Trasig träffgrupp upptäckt — zooma in, tryck på överlappande hål och dra skott för att sikta med hörnzoom."
-        m["target.re_detect"] = "Detektera igen"
-        m["target.re_detect_holes"] = "Detektera hål igen"
     }
 
     private fun fillChunk7(m: HashMap<String, String>) {
+        m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Trasig träffgrupp upptäckt — zooma in, tryck på överlappande hål och dra skott för att sikta med hörnzoom."
+        m["target.re_detect"] = "Detektera igen"
+        m["target.re_detect_holes"] = "Detektera hål igen"
         m["target.ring"] = "Ring"
         m["target.ring_score_gauge"] = "Poäng (mätare)"
         m["target.ruler"] = "Linjal"
@@ -909,7 +912,7 @@ internal object Strings_SV {
         m["units.auto"] = "Auto"
         m["units.imperial"] = "Imperiskt"
         m["units.metric"] = "Metriskt"
-        m["units.subtitle"] = "Välj imperiskt (yd, in, ft, MOA) eller metriskt (m, cm, MRAD). Auto följer enhetens region."
+        m["units.subtitle"] = "Välj imperial (yd, in, ft, MOA) eller metrisk (m, cm, MRAD). Auto följer enhetens inställning."
         m["units.title"] = "Måttenheter"
         m["units.updated"] = "Måttenheter ändrade till {0}."
         m["visits.bg_active_many"] = "{0} • {1} min har gått. Slutför dina tidigare besök nedan för att fortsätta med dagens pass."

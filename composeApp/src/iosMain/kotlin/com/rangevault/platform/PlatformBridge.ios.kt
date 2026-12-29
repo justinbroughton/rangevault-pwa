@@ -422,6 +422,9 @@ actual object PlatformBridge {
     actual fun getDeviceRegionCode(): String =
         host()?.readDeviceRegionCode() ?: ""
 
+    actual fun getDeviceMeasurementSystem(): String =
+        host()?.readDeviceMeasurementSystem() ?: ""
+
     actual fun openExternalUrl(url: String) {
         host()?.openBrowserLink(url)
     }

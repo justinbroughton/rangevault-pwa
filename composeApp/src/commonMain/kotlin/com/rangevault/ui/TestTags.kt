@@ -23,6 +23,8 @@ object TestTags {
 
     // App Shell & Navigation
     const val TOP_SIGN_OUT_BTN = "rv_top_sign_out_btn"
+    const val SIGN_OUT_CONFIRM_BTN = "rv_sign_out_confirm_btn"
+    const val SIGN_OUT_CANCEL_BTN = "rv_sign_out_cancel_btn"
     const val TOP_THEME_BTN = "rv_top_theme_btn"
     const val FAB_LOG_SESSION = "rv_fab_log_session"
     const val NAV_DASHBOARD = "rv_nav_dashboard"

@@ -1555,6 +1555,20 @@ export function getDeviceRegionCode() {
   }
 }
 
+export function getDeviceMeasurementSystem() {
+  try {
+    const lang = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+    if (!lang || typeof Intl === "undefined" || typeof Intl.Locale !== "function") return "";
+    const loc = new Intl.Locale(String(lang));
+    const ms = loc.measurementSystem || (typeof loc.getMeasurementSystem === "function" ? loc.getMeasurementSystem() : "");
+    if (ms === "metric") return "metric";
+    if (ms === "ussystem" || ms === "uksystem") return "imperial";
+    return "";
+  } catch (_) {
+    return "";
+  }
+}
+
 function haversineMiles(lat1, lon1, lat2, lon2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);

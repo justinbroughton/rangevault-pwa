@@ -205,6 +205,7 @@ expect object PlatformBridge {
     fun setLocalStringPref(key: String, value: String)
     fun getDeviceLanguageCode(): String
     fun getDeviceRegionCode(): String
+    fun getDeviceMeasurementSystem(): String
 
     fun openExternalUrl(url: String)
 

@@ -62,6 +62,7 @@ private external object NativeRangeBridge {
     fun setLocalStringPref(key: String, value: String)
     fun getDeviceLanguageCode(): String
     fun getDeviceRegionCode(): String
+    fun getDeviceMeasurementSystem(): String
     fun openExternalUrl(url: String)
     fun getCurrentLocation(onLocation: (Double, Double) -> Unit, onError: (String) -> Unit)
     fun saveFirearm(userId: String, firearmJson: String, baselineDelta: Int, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
@@ -340,6 +341,9 @@ actual object PlatformBridge {
 
     actual fun getDeviceRegionCode(): String =
         NativeRangeBridge.getDeviceRegionCode()
+
+    actual fun getDeviceMeasurementSystem(): String =
+        NativeRangeBridge.getDeviceMeasurementSystem()
 
     actual fun openExternalUrl(url: String) = NativeRangeBridge.openExternalUrl(url)
 

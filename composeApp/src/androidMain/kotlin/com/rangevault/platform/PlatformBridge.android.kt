@@ -1102,6 +1102,26 @@ actual object PlatformBridge {
     actual fun getDeviceRegionCode(): String =
         java.util.Locale.getDefault().country.uppercase()
 
+    actual fun getDeviceMeasurementSystem(): String {
+        val locale = java.util.Locale.getDefault()
+        // Explicit Android 13+/14+ Regional Preferences ("ms" Unicode extension: metric / ussystem / uksystem)
+        val msExt = locale.getUnicodeLocaleType("ms")?.lowercase()
+        when (msExt) {
+            "metric" -> return "metric"
+            "ussystem", "uksystem" -> return "imperial"
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            val uLocale = android.icu.util.ULocale.forLocale(locale)
+            return when (android.icu.util.LocaleData.getMeasurementSystem(uLocale)) {
+                android.icu.util.LocaleData.MeasurementSystem.SI -> "metric"
+                android.icu.util.LocaleData.MeasurementSystem.US,
+                android.icu.util.LocaleData.MeasurementSystem.UK -> "imperial"
+                else -> ""
+            }
+        }
+        return ""
+    }
+
     actual fun openExternalUrl(url: String) = AndroidHostBridge.openExternalUrl(url)
 
     // --- RevenueCat Subscriptions & RangeVault Pro Entitlements ---

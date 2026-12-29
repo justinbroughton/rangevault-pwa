@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_NL {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(1904)
+        val map = HashMap<String, String>(1910)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -114,6 +114,9 @@ internal object Strings_NL {
         m["app.sandbox"] = "SANDBOX"
         m["app.settings_data"] = "Instellingen & data"
         m["app.sign_out"] = "Uitloggen"
+        m["app.sign_out_confirm_body"] = "Je gesynchroniseerde gegevens blijven veilig in de cloud. Je kunt altijd weer inloggen."
+        m["app.sign_out_confirm_btn"] = "Uitloggen"
+        m["app.sign_out_confirm_title"] = "Uitloggen bij RangeVault?"
         m["app.step_1_add_your_first_firearm"] = "Stap 1: Voeg je eerste wapen toe"
         m["app.step_2_add_your_shooting_ranges"] = "Stap 2: Voeg je schietbanen toe"
         m["app.step_3_log_or_import_sessions"] = "Stap 3: Log of importeer sessies"
@@ -133,12 +136,12 @@ internal object Strings_NL {
         m["clicks.right"] = "{0} rechts"
         m["clicks.up"] = "{0} omhoog"
         m["clicks.zeroed"] = "Ingeschoten"
-        m["coachmark.don_t_ask_me_again"] = "Niet meer vragen"
-        m["combo.choose"] = "Kies {0}"
-        m["combo.none"] = "Geen"
     }
 
     private fun fillChunk1(m: HashMap<String, String>) {
+        m["coachmark.don_t_ask_me_again"] = "Niet meer vragen"
+        m["combo.choose"] = "Kies {0}"
+        m["combo.none"] = "Geen"
         m["combo.none_range_only"] = "Geen / Alleen baan"
         m["combo.other_custom"] = "Anders / Aangepast..."
         m["common.avg_mr_short"] = "gem. MR"
@@ -256,12 +259,12 @@ internal object Strings_NL {
         m["dfreport.sending"] = "Verzenden..."
         m["dfreport.skip"] = "Overslaan"
         m["dfreport.start_guided_check"] = "Start begeleide test"
-        m["dfreport.start_step_1_s"] = "Start stap 1 ({0}s)"
-        m["dfreport.start_step_2_s"] = "Start stap 2 ({0}s)"
-        m["dfreport.start_step_3_s"] = "Start stap 3 ({0}s)"
     }
 
     private fun fillChunk2(m: HashMap<String, String>) {
+        m["dfreport.start_step_1_s"] = "Start stap 1 ({0}s)"
+        m["dfreport.start_step_2_s"] = "Start stap 2 ({0}s)"
+        m["dfreport.start_step_3_s"] = "Start stap 3 ({0}s)"
         m["dfreport.step_1_3_trigger_clicks"] = "STAP 1/3 • TREKKERKLIKKEN"
         m["dfreport.step_2_3_holster_draws"] = "STAP 2/3 • HOLSTER-DRAWS"
         m["dfreport.step_3_3_safety_clicks"] = "STAP 3/3 • VEILIGHEIDSKLIKKEN"
@@ -379,12 +382,12 @@ internal object Strings_NL {
         m["firearms.caliber"] = "Kaliber"
         m["firearms.cancel_edit"] = "Annuleren"
         m["firearms.carry_position"] = "Draagpositie"
-        m["firearms.clean_interval"] = "Reinigingsinterval"
-        m["firearms.counts_only_rounds_fired_after_rds"] = "Telt alleen patronen verschoten na {0} ({1} patr.)."
-        m["firearms.custom_manufacturer"] = "Eigen fabrikant"
     }
 
     private fun fillChunk3(m: HashMap<String, String>) {
+        m["firearms.clean_interval"] = "Reinigingsinterval"
+        m["firearms.counts_only_rounds_fired_after_rds"] = "Telt alleen patronen verschoten na {0} ({1} patr.)."
+        m["firearms.custom_manufacturer"] = "Eigen fabrikant"
         m["firearms.custom_model"] = "Eigen model"
         m["firearms.default_firearm_when_logging_new_sessi"] = "Standaardwapen bij nieuwe sessies"
         m["firearms.defaults_to"] = "Standaard: \"{0}\""
@@ -502,12 +505,12 @@ internal object Strings_NL {
         m["paywall.cv_bullet_hole_auto_detect_2_pt_ruler"] = "Auto-detectie van kogelgaten, 2-punts liniaal & ringkalibratie, MOA, ringscore % en optiek-klikken."
         m["paywall.flexible_monthly_billing_cancel_anytim"] = "Flexibel maandelijks • altijd opzegbaar"
         m["paywall.hands_free_range_auto_tracking"] = "Handsfree auto-baantracking"
-        m["paywall.import_years_of_existing_shooting_logs"] = "Importeer jaren aan schietlogboeken uit spreadsheets in seconden. CSV- & JSON-export is altijd gratis."
-        m["paywall.lifetime_unlock"] = "Levenslange toegang"
-        m["paywall.live_dry_fire_analytics"] = "Scherp- & droogvuuranalyses"
     }
 
     private fun fillChunk4(m: HashMap<String, String>) {
+        m["paywall.import_years_of_existing_shooting_logs"] = "Importeer jaren aan schietlogboeken uit spreadsheets in seconden. CSV- & JSON-export is altijd gratis."
+        m["paywall.lifetime_unlock"] = "Levenslange toegang"
+        m["paywall.live_dry_fire_analytics"] = "Scherp- & droogvuuranalyses"
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "MOA- & scoregrafieken, gecombineerde POI-coaching en droogvuur Beste/Gem.-snelheidstrends."
         m["paywall.monthly_pro"] = "Maand Pro"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Eenmalig betalen — voor altijd RangeVault Pro"
@@ -625,12 +628,12 @@ internal object Strings_NL {
         m["ranges.ranges_locations"] = "Banen & locaties"
         m["ranges.remove"] = "{0} verwijderen?"
         m["ranges.remove_2"] = "Verwijderen"
-        m["ranges.retry"] = "Opnieuw"
-        m["ranges.save_range"] = "Baan opslaan"
-        m["ranges.search_again"] = "Opnieuw zoeken"
     }
 
     private fun fillChunk5(m: HashMap<String, String>) {
+        m["ranges.retry"] = "Opnieuw"
+        m["ranges.save_range"] = "Baan opslaan"
+        m["ranges.search_again"] = "Opnieuw zoeken"
         m["ranges.search_name_or_street_address"] = "Zoek naam of straatadres"
         m["ranges.searching"] = "Zoeken..."
         m["ranges.select_all"] = "Alles kiezen"
@@ -748,12 +751,12 @@ internal object Strings_NL {
         m["settings.bulk_csv_importer"] = "Bulk CSV-importer"
         m["settings.commit_sessions_fmt"] = "{0} sessies opslaan ({1} Firestore {2})"
         m["settings.consecutive_rows_sharing_date_session"] = "Opeenvolgende rijen met dezelfde (date, session_type, location) worden samengevoegd tot één sessie en ontdubbeld via SHA-256 importHash."
-        m["settings.dark_mode"] = "Donkere modus"
-        m["settings.delete"] = "VERWIJDEREN"
-        m["settings.delete_account_all_data"] = "Account & alle data verwijderen"
     }
 
     private fun fillChunk6(m: HashMap<String, String>) {
+        m["settings.dark_mode"] = "Donkere modus"
+        m["settings.delete"] = "VERWIJDEREN"
+        m["settings.delete_account_all_data"] = "Account & alle data verwijderen"
         m["settings.delete_account_all_data_2"] = "Account & alle data verwijderen?"
         m["settings.delete_account_sign_in_required"] = "Account verwijderen (inloggen vereist)"
         m["settings.deleting_account"] = "Account verwijderen..."
@@ -871,12 +874,12 @@ internal object Strings_NL {
         m["target.point_of_impact_poi"] = "Trefpunt (POI)"
         m["target.preset_label"] = "Doel: {0}"
         m["target.ragged_cluster_detected_tap_to_add_ove"] = " Gescheurd cluster gevonden — tik om overlappende schoten toe te voegen en sleep om met hoekzoom bij te stellen."
-        m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Gescheurd cluster gevonden — zoom in, tik overlappende gaten aan en sleep met hoekzoom."
-        m["target.re_detect"] = "Opnieuw"
-        m["target.re_detect_holes"] = "Gaten herdetecteren"
     }
 
     private fun fillChunk7(m: HashMap<String, String>) {
+        m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Gescheurd cluster gevonden — zoom in, tik overlappende gaten aan en sleep met hoekzoom."
+        m["target.re_detect"] = "Opnieuw"
+        m["target.re_detect_holes"] = "Gaten herdetecteren"
         m["target.ring"] = "Ring"
         m["target.ring_score_gauge"] = "Ringscore (mal)"
         m["target.ruler"] = "Liniaal"
@@ -909,7 +912,7 @@ internal object Strings_NL {
         m["units.auto"] = "Auto"
         m["units.imperial"] = "Imperiaal"
         m["units.metric"] = "Metrisch"
-        m["units.subtitle"] = "Kies Imperiaal (yd, in, ft, MOA) of Metrisch (m, cm, MRAD). Auto volgt de regio van je apparaat."
+        m["units.subtitle"] = "Kies Imperiaal (yd, in, ft, MOA) of Metrisch (m, cm, MRAD). Auto volgt de apparaatinstelling."
         m["units.title"] = "Meeteenheden"
         m["units.updated"] = "Meeteenheden ingesteld op {0}."
         m["visits.bg_active_many"] = "{0} • {1} min verstreken. Werk je eerdere bezoeken hieronder bij om door te gaan."

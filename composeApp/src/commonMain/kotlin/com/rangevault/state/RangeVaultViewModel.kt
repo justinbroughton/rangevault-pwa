@@ -107,6 +107,7 @@ data class RangeVaultUiState(
         PlatformBridge.getLocalStringPref(PREF_MEASUREMENT_SYSTEM, MeasurementSystem.AUTO.storageKey)
     ),
     val deviceRegionCode: String = PlatformBridge.getDeviceRegionCode(),
+    val deviceMeasurementSystem: String = PlatformBridge.getDeviceMeasurementSystem(),
     val shooterHandedness: ShooterHandedness = ShooterHandedness.fromStorageKey(
         PlatformBridge.getLocalStringPref(PREF_SHOOTER_HANDEDNESS, ShooterHandedness.RIGHT.storageKey)
     ),
@@ -171,7 +172,7 @@ data class RangeVaultUiState(
         get() = appLanguage.resolve(deviceLanguageCode)
 
     val activeMeasurementSystem: ActiveUnitSystem
-        get() = measurementSystem.resolve(deviceRegionCode, deviceLanguageCode)
+        get() = measurementSystem.resolve(deviceRegionCode, deviceLanguageCode, deviceMeasurementSystem)
 
     val activeVisitSession: Session?
         get() = sessions.firstOrNull { it.isActiveVisit }

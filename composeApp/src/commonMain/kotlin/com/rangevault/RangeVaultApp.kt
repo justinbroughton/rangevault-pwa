@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -48,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -106,6 +109,7 @@ fun RangeVaultApp(
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    var showSignOutConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.bannerMessage, state.bannerSeq) {
         val msg = state.bannerMessage ?: return@LaunchedEffect
@@ -398,7 +402,7 @@ fun RangeVaultApp(
                                     }
 
                                     IconButton(
-                                        onClick = viewModel::signOut,
+                                        onClick = { showSignOutConfirm = true },
                                         modifier = Modifier.testTag(TestTags.TOP_SIGN_OUT_BTN)
                                     ) {
                                         Icon(
@@ -749,7 +753,35 @@ fun RangeVaultApp(
                     )
                 }
 
-                if (state.isPaywallOpen) {
+                if (showSignOutConfirm) {
+                AlertDialog(
+                    modifier = Modifier.enableTestTagsAsResourceId(),
+                    onDismissRequest = { showSignOutConfirm = false },
+                    title = { Text(t("app.sign_out_confirm_title"), fontWeight = FontWeight.Bold) },
+                    text = { Text(t("app.sign_out_confirm_body"), style = MaterialTheme.typography.bodyMedium) },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                showSignOutConfirm = false
+                                viewModel.signOut()
+                            },
+                            modifier = Modifier.testTag(TestTags.SIGN_OUT_CONFIRM_BTN)
+                        ) {
+                            Text(t("app.sign_out_confirm_btn"), fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = { showSignOutConfirm = false },
+                            modifier = Modifier.testTag(TestTags.SIGN_OUT_CANCEL_BTN)
+                        ) {
+                            Text(t("dfreport.cancel"))
+                        }
+                    }
+                )
+            }
+
+            if (state.isPaywallOpen) {
                     PaywallDialog(
                         proState = state.proState,
                         trigger = state.paywallTrigger,

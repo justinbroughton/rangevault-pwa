@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_CS {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(1904)
+        val map = HashMap<String, String>(1910)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -114,6 +114,9 @@ internal object Strings_CS {
         m["app.sandbox"] = "SANDBOX"
         m["app.settings_data"] = "Nastavení a data"
         m["app.sign_out"] = "Odhlásit se"
+        m["app.sign_out_confirm_body"] = "Vaše synchronizovaná data zůstanou v bezpečí v cloudu. Kdykoli se můžete znovu přihlásit."
+        m["app.sign_out_confirm_btn"] = "Odhlásit se"
+        m["app.sign_out_confirm_title"] = "Odhlásit se z RangeVault?"
         m["app.step_1_add_your_first_firearm"] = "Krok 1: Přidejte první zbraň"
         m["app.step_2_add_your_shooting_ranges"] = "Krok 2: Přidejte své střelnice"
         m["app.step_3_log_or_import_sessions"] = "Krok 3: Zapište nebo importujte tréninky"
@@ -133,12 +136,12 @@ internal object Strings_CS {
         m["clicks.right"] = "{0} Vpravo"
         m["clicks.up"] = "{0} Nahoru"
         m["clicks.zeroed"] = "Nastřeleno"
-        m["coachmark.don_t_ask_me_again"] = "Znovu se neptat"
-        m["combo.choose"] = "Vybrat {0}"
-        m["combo.none"] = "Žádné"
     }
 
     private fun fillChunk1(m: HashMap<String, String>) {
+        m["coachmark.don_t_ask_me_again"] = "Znovu se neptat"
+        m["combo.choose"] = "Vybrat {0}"
+        m["combo.none"] = "Žádné"
         m["combo.none_range_only"] = "Žádné / jen střelnice"
         m["combo.other_custom"] = "Jiné / vlastní..."
         m["common.avg_mr_short"] = "prům. MR"
@@ -256,12 +259,12 @@ internal object Strings_CS {
         m["dfreport.sending"] = "Odesílání..."
         m["dfreport.skip"] = "Přeskočit"
         m["dfreport.start_guided_check"] = "Spustit průvodce kontrolou"
-        m["dfreport.start_step_1_s"] = "Spustit krok 1 ({0}s)"
-        m["dfreport.start_step_2_s"] = "Spustit krok 2 ({0}s)"
-        m["dfreport.start_step_3_s"] = "Spustit krok 3 ({0}s)"
     }
 
     private fun fillChunk2(m: HashMap<String, String>) {
+        m["dfreport.start_step_1_s"] = "Spustit krok 1 ({0}s)"
+        m["dfreport.start_step_2_s"] = "Spustit krok 2 ({0}s)"
+        m["dfreport.start_step_3_s"] = "Spustit krok 3 ({0}s)"
         m["dfreport.step_1_3_trigger_clicks"] = "KROK 1/3 • CVAKNUTÍ SPOUŠTĚ"
         m["dfreport.step_2_3_holster_draws"] = "KROK 2/3 • TASENÍ Z POUZDRA"
         m["dfreport.step_3_3_safety_clicks"] = "KROK 3/3 • CVAKNUTÍ POJISTKY"
@@ -379,12 +382,12 @@ internal object Strings_CS {
         m["firearms.caliber"] = "Ráže"
         m["firearms.cancel_edit"] = "Zrušit úpravu"
         m["firearms.carry_position"] = "Pozice nošení"
-        m["firearms.clean_interval"] = "Interval čištění"
-        m["firearms.counts_only_rounds_fired_after_rds"] = "Počítá jen rány vystřelené po {0} ({1} ran)."
-        m["firearms.custom_manufacturer"] = "Vlastní výrobce"
     }
 
     private fun fillChunk3(m: HashMap<String, String>) {
+        m["firearms.clean_interval"] = "Interval čištění"
+        m["firearms.counts_only_rounds_fired_after_rds"] = "Počítá jen rány vystřelené po {0} ({1} ran)."
+        m["firearms.custom_manufacturer"] = "Vlastní výrobce"
         m["firearms.custom_model"] = "Vlastní model"
         m["firearms.default_firearm_when_logging_new_sessi"] = "Výchozí zbraň pro nové tréninky"
         m["firearms.defaults_to"] = "Výchozí: „{0}“"
@@ -502,12 +505,12 @@ internal object Strings_CS {
         m["paywall.cv_bullet_hole_auto_detect_2_pt_ruler"] = "Automatická detekce zásahů, kalibrace 2bodovým pravítkem a kruhem, MOA, skóre % a klikání optiky."
         m["paywall.flexible_monthly_billing_cancel_anytim"] = "Flexibilní měsíční platba • lze kdykoli zrušit"
         m["paywall.hands_free_range_auto_tracking"] = "Automatické sledování střelnice"
-        m["paywall.import_years_of_existing_shooting_logs"] = "Importujte roky dosavadních střeleckých záznamů z tabulek během sekund. Export CSV a JSON je vždy zdarma."
-        m["paywall.lifetime_unlock"] = "Doživotní odemčení"
-        m["paywall.live_dry_fire_analytics"] = "Analytika ostré střelby a sušení"
     }
 
     private fun fillChunk4(m: HashMap<String, String>) {
+        m["paywall.import_years_of_existing_shooting_logs"] = "Importujte roky dosavadních střeleckých záznamů z tabulek během sekund. Export CSV a JSON je vždy zdarma."
+        m["paywall.lifetime_unlock"] = "Doživotní odemčení"
+        m["paywall.live_dry_fire_analytics"] = "Analytika ostré střelby a sušení"
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "Grafy trendů MOA a skóre, souhrnná diagnostika POI a vývoj nejlepšího i průměrného času sušení."
         m["paywall.monthly_pro"] = "Měsíční Pro"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Zaplaťte jednou — RangeVault Pro navždy"
@@ -625,12 +628,12 @@ internal object Strings_CS {
         m["ranges.ranges_locations"] = "Střelnice a místa"
         m["ranges.remove"] = "Odebrat {0}?"
         m["ranges.remove_2"] = "Odebrat"
-        m["ranges.retry"] = "Zkusit znovu"
-        m["ranges.save_range"] = "Uložit střelnici"
-        m["ranges.search_again"] = "Hledat znovu"
     }
 
     private fun fillChunk5(m: HashMap<String, String>) {
+        m["ranges.retry"] = "Zkusit znovu"
+        m["ranges.save_range"] = "Uložit střelnici"
+        m["ranges.search_again"] = "Hledat znovu"
         m["ranges.search_name_or_street_address"] = "Hledat název nebo adresu"
         m["ranges.searching"] = "Hledání..."
         m["ranges.select_all"] = "Vybrat vše"
@@ -748,12 +751,12 @@ internal object Strings_CS {
         m["settings.bulk_csv_importer"] = "Hromadný import CSV"
         m["settings.commit_sessions_fmt"] = "Uložit {0} tréninků ({1} Firestore {2})"
         m["settings.consecutive_rows_sharing_date_session"] = "Po sobě jdoucí řádky se stejným (date, session_type, location) se seskupí do jednoho tréninku s více zbraněmi/cvičeními a deterministicky se deduplikují pomocí SHA-256 importHash."
-        m["settings.dark_mode"] = "Tmavý režim"
-        m["settings.delete"] = "SMAZAT"
-        m["settings.delete_account_all_data"] = "Smazat účet a všechna data"
     }
 
     private fun fillChunk6(m: HashMap<String, String>) {
+        m["settings.dark_mode"] = "Tmavý režim"
+        m["settings.delete"] = "SMAZAT"
+        m["settings.delete_account_all_data"] = "Smazat účet a všechna data"
         m["settings.delete_account_all_data_2"] = "Smazat účet a všechna data?"
         m["settings.delete_account_sign_in_required"] = "Smazat účet (vyžadováno přihlášení)"
         m["settings.deleting_account"] = "Mazání účtu..."
@@ -871,12 +874,12 @@ internal object Strings_CS {
         m["target.point_of_impact_poi"] = "Bod zásahu (POI)"
         m["target.preset_label"] = "Terč: {0}"
         m["target.ragged_cluster_detected_tap_to_add_ove"] = " Detekován roztrhaný shluk — klepnutím přidejte překrývající se zásahy a přetažením je dolaďte pomocí lupy."
-        m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Detekován roztrhaný shluk — přibližte obraz, klepněte na překrývající se díry a přetažením zásahu zamiřte pomocí lupy."
-        m["target.re_detect"] = "Znovu detekovat"
-        m["target.re_detect_holes"] = "Znovu detekovat zásahy"
     }
 
     private fun fillChunk7(m: HashMap<String, String>) {
+        m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Detekován roztrhaný shluk — přibližte obraz, klepněte na překrývající se díry a přetažením zásahu zamiřte pomocí lupy."
+        m["target.re_detect"] = "Znovu detekovat"
+        m["target.re_detect_holes"] = "Znovu detekovat zásahy"
         m["target.ring"] = "Kruh"
         m["target.ring_score_gauge"] = "Skóre (ukazatel)"
         m["target.ruler"] = "Pravítko"
@@ -909,7 +912,7 @@ internal object Strings_CS {
         m["units.auto"] = "Auto"
         m["units.imperial"] = "Imperiální"
         m["units.metric"] = "Metrické"
-        m["units.subtitle"] = "Vyberte imperiální (yd, in, ft, MOA) nebo metrické (m, cm, MRAD). Auto se řídí regionem zařízení."
+        m["units.subtitle"] = "Zvolte imperiální (yd, in, ft, MOA) nebo metrické (m, cm, MRAD). Auto sleduje nastavení zařízení."
         m["units.title"] = "Jednotky měření"
         m["units.updated"] = "Jednotky měření nastaveny na {0}."
         m["visits.bg_active_many"] = "{0} • uplynulo {1} min. Dokončete níže předchozí návštěvy, abyste mohli pokračovat dnešním tréninkem."

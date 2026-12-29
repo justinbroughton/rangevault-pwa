@@ -1894,6 +1894,16 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         return Locale.current.regionCode?.uppercased() ?? ""
     }
 
+    func readDeviceMeasurementSystem() -> String {
+        if #available(iOS 16, *) {
+            let sys = Locale.current.measurementSystem
+            if sys == .metric { return "metric" }
+            if sys == .us || sys == .uk { return "imperial" }
+            return ""
+        }
+        return Locale.current.usesMetricSystem ? "metric" : "imperial"
+    }
+
     func findNearbyRanges(
         latitude: Double,
         longitude: Double,

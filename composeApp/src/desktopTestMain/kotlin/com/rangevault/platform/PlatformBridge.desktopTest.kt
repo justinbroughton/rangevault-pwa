@@ -125,6 +125,7 @@ actual object PlatformBridge {
     private val prefListenersByUid = mutableMapOf<String, MutableList<(String, String) -> Unit>>()
     var testDeviceLanguageCode: String = "en"
     var testDeviceRegionCode: String = "US"
+    var testDeviceMeasurementSystem: String = ""
 
     actual fun searchAddress(
         query: String,
@@ -156,6 +157,7 @@ actual object PlatformBridge {
 
     actual fun getDeviceLanguageCode(): String = testDeviceLanguageCode
     actual fun getDeviceRegionCode(): String = testDeviceRegionCode
+    actual fun getDeviceMeasurementSystem(): String = testDeviceMeasurementSystem
 
     actual fun openExternalUrl(url: String) {}
 

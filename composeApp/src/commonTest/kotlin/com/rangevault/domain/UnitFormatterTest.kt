@@ -21,6 +21,11 @@ class UnitFormatterTest {
         assertEquals(ActiveUnitSystem.METRIC, MeasurementSystem.AUTO.resolve("", "es"))
         assertEquals(ActiveUnitSystem.METRIC, MeasurementSystem.METRIC.resolve("US", "en"))
         assertEquals(ActiveUnitSystem.IMPERIAL, MeasurementSystem.IMPERIAL.resolve("DE", "de"))
+        // Explicit OS measurement system overrides region heuristic when Auto is selected
+        assertEquals(ActiveUnitSystem.METRIC, MeasurementSystem.AUTO.resolve("US", "en", osMeasurementSystem = "metric"))
+        assertEquals(ActiveUnitSystem.IMPERIAL, MeasurementSystem.AUTO.resolve("GB", "en", osMeasurementSystem = "imperial"))
+        assertEquals(ActiveUnitSystem.IMPERIAL, MeasurementSystem.AUTO.resolve("DE", "de", osMeasurementSystem = "ussystem"))
+        assertEquals(ActiveUnitSystem.METRIC, MeasurementSystem.AUTO.resolve("DE", "de", osMeasurementSystem = ""))
     }
 
     @Test

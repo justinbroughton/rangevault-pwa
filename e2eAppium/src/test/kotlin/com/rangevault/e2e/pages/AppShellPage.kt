@@ -113,6 +113,7 @@ class AppShellPage(
 
     fun signOut() {
         tapTag(E2eTags.TOP_SIGN_OUT_BTN)
+        waitTag(E2eTags.SIGN_OUT_CONFIRM_BTN, timeoutSec = 6).click()
         waitTag(E2eTags.AUTH_DEMO_BTN, timeoutSec = 15)
     }
 

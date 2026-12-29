@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_FI {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(1904)
+        val map = HashMap<String, String>(1910)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -114,6 +114,9 @@ internal object Strings_FI {
         m["app.sandbox"] = "HIEKKALAATIKKO"
         m["app.settings_data"] = "Asetukset ja tiedot"
         m["app.sign_out"] = "Kirjaudu ulos"
+        m["app.sign_out_confirm_body"] = "Synkronoidut tietosi pysyvät turvassa pilvessä. Voit kirjautua takaisin milloin tahansa."
+        m["app.sign_out_confirm_btn"] = "Kirjaudu ulos"
+        m["app.sign_out_confirm_title"] = "Kirjaudutaanko ulos RangeVaultista?"
         m["app.step_1_add_your_first_firearm"] = "Vaihe 1: Lisää ensimmäinen ase"
         m["app.step_2_add_your_shooting_ranges"] = "Vaihe 2: Lisää ampumaratasi"
         m["app.step_3_log_or_import_sessions"] = "Vaihe 3: Kirjaa tai tuo kerrat"
@@ -133,12 +136,12 @@ internal object Strings_FI {
         m["clicks.right"] = "{0} oik."
         m["clicks.up"] = "{0} ylös"
         m["clicks.zeroed"] = "Kohdistettu"
-        m["coachmark.don_t_ask_me_again"] = "Älä kysy uudelleen"
-        m["combo.choose"] = "Valitse {0}"
-        m["combo.none"] = "Ei mitään"
     }
 
     private fun fillChunk1(m: HashMap<String, String>) {
+        m["coachmark.don_t_ask_me_again"] = "Älä kysy uudelleen"
+        m["combo.choose"] = "Valitse {0}"
+        m["combo.none"] = "Ei mitään"
         m["combo.none_range_only"] = "Ei / vain rata"
         m["combo.other_custom"] = "Muu / oma..."
         m["common.avg_mr_short"] = "ka. MR"
@@ -256,12 +259,12 @@ internal object Strings_FI {
         m["dfreport.sending"] = "Lähetetään..."
         m["dfreport.skip"] = "Ohita"
         m["dfreport.start_guided_check"] = "Aloita ohjattu testi"
-        m["dfreport.start_step_1_s"] = "Aloita vaihe 1 ({0}s)"
-        m["dfreport.start_step_2_s"] = "Aloita vaihe 2 ({0}s)"
-        m["dfreport.start_step_3_s"] = "Aloita vaihe 3 ({0}s)"
     }
 
     private fun fillChunk2(m: HashMap<String, String>) {
+        m["dfreport.start_step_1_s"] = "Aloita vaihe 1 ({0}s)"
+        m["dfreport.start_step_2_s"] = "Aloita vaihe 2 ({0}s)"
+        m["dfreport.start_step_3_s"] = "Aloita vaihe 3 ({0}s)"
         m["dfreport.step_1_3_trigger_clicks"] = "VAIHE 1/3 • LAUKAISUNAKSAUKSET"
         m["dfreport.step_2_3_holster_draws"] = "VAIHE 2/3 • KOTELOVEDOT"
         m["dfreport.step_3_3_safety_clicks"] = "VAIHE 3/3 • VARMISTINNAKSAUKSET"
@@ -379,12 +382,12 @@ internal object Strings_FI {
         m["firearms.caliber"] = "Kaliiperi"
         m["firearms.cancel_edit"] = "Peruuta muokkaus"
         m["firearms.carry_position"] = "Kantoasento"
-        m["firearms.clean_interval"] = "Puhdistusväli"
-        m["firearms.counts_only_rounds_fired_after_rds"] = "Laskee vain {0} jälkeen ammutut laukaukset ({1} lauk.)."
-        m["firearms.custom_manufacturer"] = "Oma valmistaja"
     }
 
     private fun fillChunk3(m: HashMap<String, String>) {
+        m["firearms.clean_interval"] = "Puhdistusväli"
+        m["firearms.counts_only_rounds_fired_after_rds"] = "Laskee vain {0} jälkeen ammutut laukaukset ({1} lauk.)."
+        m["firearms.custom_manufacturer"] = "Oma valmistaja"
         m["firearms.custom_model"] = "Oma malli"
         m["firearms.default_firearm_when_logging_new_sessi"] = "Oletusase uusia kertoja kirjattaessa"
         m["firearms.defaults_to"] = "Oletuksena \"{0}\""
@@ -502,12 +505,12 @@ internal object Strings_FI {
         m["paywall.cv_bullet_hole_auto_detect_2_pt_ruler"] = "Automaattinen reiäntunnistus, 2-pisteviivain ja rengaskalibrointi, MOA, piste-% ja tähtäinnaksut."
         m["paywall.flexible_monthly_billing_cancel_anytim"] = "Joustava kuukausilaskutus • peru milloin vain"
         m["paywall.hands_free_range_auto_tracking"] = "Automaattinen rataseuranta"
-        m["paywall.import_years_of_existing_shooting_logs"] = "Tuo vuosien ammuntalokit taulukoista sekunneissa. CSV- ja JSON-vienti on aina ilmaista."
-        m["paywall.lifetime_unlock"] = "Elinikäinen"
-        m["paywall.live_dry_fire_analytics"] = "Kova- ja kylmäharj. analytiikka"
     }
 
     private fun fillChunk4(m: HashMap<String, String>) {
+        m["paywall.import_years_of_existing_shooting_logs"] = "Tuo vuosien ammuntalokit taulukoista sekunneissa. CSV- ja JSON-vienti on aina ilmaista."
+        m["paywall.lifetime_unlock"] = "Elinikäinen"
+        m["paywall.live_dry_fire_analytics"] = "Kova- ja kylmäharj. analytiikka"
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "MOA- ja pistetrendit, yhdistetty POI-ohjaus sekä kylmäharjoittelun paras ja ka. nopeuskehitys."
         m["paywall.monthly_pro"] = "Kuukausi-Pro"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Maksa kerran — omista RangeVault Pro ikuisesti"
@@ -625,12 +628,12 @@ internal object Strings_FI {
         m["ranges.ranges_locations"] = "Radat ja paikat"
         m["ranges.remove"] = "Poistetaanko {0}?"
         m["ranges.remove_2"] = "Poista"
-        m["ranges.retry"] = "Yritä uudelleen"
-        m["ranges.save_range"] = "Tallenna rata"
-        m["ranges.search_again"] = "Hae uudelleen"
     }
 
     private fun fillChunk5(m: HashMap<String, String>) {
+        m["ranges.retry"] = "Yritä uudelleen"
+        m["ranges.save_range"] = "Tallenna rata"
+        m["ranges.search_again"] = "Hae uudelleen"
         m["ranges.search_name_or_street_address"] = "Hae nimellä tai katuosoitteella"
         m["ranges.searching"] = "Haetaan..."
         m["ranges.select_all"] = "Valitse kaikki"
@@ -748,12 +751,12 @@ internal object Strings_FI {
         m["settings.bulk_csv_importer"] = "CSV-massatuonti"
         m["settings.commit_sessions_fmt"] = "Tuo {0} kertaa ({1} Firestore {2})"
         m["settings.consecutive_rows_sharing_date_session"] = "Peräkkäiset rivit samalla (päivä, tyyppi, sijainti) yhdistetään yhdeksi kerraksi ja kaksoiskappaleet poistetaan SHA-256 importHash -tiivisteellä."
-        m["settings.dark_mode"] = "Tumma tila"
-        m["settings.delete"] = "POISTA"
-        m["settings.delete_account_all_data"] = "Poista tili ja kaikki tiedot"
     }
 
     private fun fillChunk6(m: HashMap<String, String>) {
+        m["settings.dark_mode"] = "Tumma tila"
+        m["settings.delete"] = "POISTA"
+        m["settings.delete_account_all_data"] = "Poista tili ja kaikki tiedot"
         m["settings.delete_account_all_data_2"] = "Poistetaanko tili ja kaikki tiedot?"
         m["settings.delete_account_sign_in_required"] = "Poista tili (kirjautuminen vaaditaan)"
         m["settings.deleting_account"] = "Poistetaan tiliä..."
@@ -871,12 +874,12 @@ internal object Strings_FI {
         m["target.point_of_impact_poi"] = "Osumapiste (POI)"
         m["target.preset_label"] = "Taulu: {0}"
         m["target.ragged_cluster_detected_tap_to_add_ove"] = " Repaleinen reikäryhmä havaittu — lisää päällekkäiset osumat napauttamalla ja hienosäädä kulmazoomilla."
-        m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Repaleinen reikäryhmä havaittu — lähennä, napauta päällekkäisiä reikiä ja hienosäädä kulmazoomilla."
-        m["target.re_detect"] = "Tunnista uud."
-        m["target.re_detect_holes"] = "Tunnista reiät uud."
     }
 
     private fun fillChunk7(m: HashMap<String, String>) {
+        m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Repaleinen reikäryhmä havaittu — lähennä, napauta päällekkäisiä reikiä ja hienosäädä kulmazoomilla."
+        m["target.re_detect"] = "Tunnista uud."
+        m["target.re_detect_holes"] = "Tunnista reiät uud."
         m["target.ring"] = "Kehä"
         m["target.ring_score_gauge"] = "Pisteet (tulkki)"
         m["target.ruler"] = "Viivain"
@@ -909,7 +912,7 @@ internal object Strings_FI {
         m["units.auto"] = "Auto"
         m["units.imperial"] = "Imperial"
         m["units.metric"] = "Metrinen"
-        m["units.subtitle"] = "Valitse Imperial (yd, in, ft, MOA) tai Metrinen (m, cm, MRAD). Auto seuraa laitteen aluetta."
+        m["units.subtitle"] = "Valitse imperiaalinen (yd, in, ft, MOA) tai metrinen (m, cm, MRAD). Auto seuraa laitteen asetusta."
         m["units.title"] = "Mittayksiköt"
         m["units.updated"] = "Mittayksiköt: {0}."
         m["visits.bg_active_many"] = "{0} • {1} min kulunut. Viimeistele aiemmat käynnit alta jatkaaksesi tämän päivän kertaa."

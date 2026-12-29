@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_PT {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(1904)
+        val map = HashMap<String, String>(1910)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -114,6 +114,9 @@ internal object Strings_PT {
         m["app.sandbox"] = "SANDBOX"
         m["app.settings_data"] = "Ajustes e dados"
         m["app.sign_out"] = "Sair"
+        m["app.sign_out_confirm_body"] = "Seus dados sincronizados permanecem seguros na nuvem. Você pode entrar novamente quando quiser."
+        m["app.sign_out_confirm_btn"] = "Sair"
+        m["app.sign_out_confirm_title"] = "Sair do RangeVault?"
         m["app.step_1_add_your_first_firearm"] = "Passo 1: Adicione sua primeira arma"
         m["app.step_2_add_your_shooting_ranges"] = "Passo 2: Adicione seus estandes"
         m["app.step_3_log_or_import_sessions"] = "Passo 3: Registre ou importe sessões"
@@ -133,12 +136,12 @@ internal object Strings_PT {
         m["clicks.right"] = "{0} p/ dir."
         m["clicks.up"] = "{0} p/ cima"
         m["clicks.zeroed"] = "Zerado"
-        m["coachmark.don_t_ask_me_again"] = "Não perguntar novamente"
-        m["combo.choose"] = "Escolher {0}"
-        m["combo.none"] = "Nenhum"
     }
 
     private fun fillChunk1(m: HashMap<String, String>) {
+        m["coachmark.don_t_ask_me_again"] = "Não perguntar novamente"
+        m["combo.choose"] = "Escolher {0}"
+        m["combo.none"] = "Nenhum"
         m["combo.none_range_only"] = "Nenhum / Só estande"
         m["combo.other_custom"] = "Outro / Personalizar..."
         m["common.avg_mr_short"] = "RM méd."
@@ -256,12 +259,12 @@ internal object Strings_PT {
         m["dfreport.sending"] = "Enviando..."
         m["dfreport.skip"] = "Pular"
         m["dfreport.start_guided_check"] = "Iniciar checagem guiada"
-        m["dfreport.start_step_1_s"] = "Iniciar passo 1 ({0}s)"
-        m["dfreport.start_step_2_s"] = "Iniciar passo 2 ({0}s)"
-        m["dfreport.start_step_3_s"] = "Iniciar passo 3 ({0}s)"
     }
 
     private fun fillChunk2(m: HashMap<String, String>) {
+        m["dfreport.start_step_1_s"] = "Iniciar passo 1 ({0}s)"
+        m["dfreport.start_step_2_s"] = "Iniciar passo 2 ({0}s)"
+        m["dfreport.start_step_3_s"] = "Iniciar passo 3 ({0}s)"
         m["dfreport.step_1_3_trigger_clicks"] = "PASSO 1/3 • CLIQUES DO GATILHO"
         m["dfreport.step_2_3_holster_draws"] = "PASSO 2/3 • SAQUES DO COLDRE"
         m["dfreport.step_3_3_safety_clicks"] = "PASSO 3/3 • CLIQUES DA TRAVA"
@@ -379,12 +382,12 @@ internal object Strings_PT {
         m["firearms.caliber"] = "Calibre"
         m["firearms.cancel_edit"] = "Cancelar edição"
         m["firearms.carry_position"] = "Posição de porte"
-        m["firearms.clean_interval"] = "Intervalo de limpeza"
-        m["firearms.counts_only_rounds_fired_after_rds"] = "Conta apenas tiros disparados após {0} ({1} tiros)."
-        m["firearms.custom_manufacturer"] = "Fabricante personalizado"
     }
 
     private fun fillChunk3(m: HashMap<String, String>) {
+        m["firearms.clean_interval"] = "Intervalo de limpeza"
+        m["firearms.counts_only_rounds_fired_after_rds"] = "Conta apenas tiros disparados após {0} ({1} tiros)."
+        m["firearms.custom_manufacturer"] = "Fabricante personalizado"
         m["firearms.custom_model"] = "Modelo personalizado"
         m["firearms.default_firearm_when_logging_new_sessi"] = "Arma padrão ao registrar novas sessões"
         m["firearms.defaults_to"] = "Padrão: \"{0}\""
@@ -502,12 +505,12 @@ internal object Strings_PT {
         m["paywall.cv_bullet_hole_auto_detect_2_pt_ruler"] = "Detecção automática de furos, régua de 2 pontos, calibração por anel, MOA, pontuação % e cliques de mira."
         m["paywall.flexible_monthly_billing_cancel_anytim"] = "Cobrança mensal flexível • cancele quando quiser"
         m["paywall.hands_free_range_auto_tracking"] = "Rastreamento automático de estande"
-        m["paywall.import_years_of_existing_shooting_logs"] = "Importe anos de registros de planilhas em segundos. Exportação CSV e JSON é sempre grátis."
-        m["paywall.lifetime_unlock"] = "Acesso vitalício"
-        m["paywall.live_dry_fire_analytics"] = "Análise de tiro real e seco"
     }
 
     private fun fillChunk4(m: HashMap<String, String>) {
+        m["paywall.import_years_of_existing_shooting_logs"] = "Importe anos de registros de planilhas em segundos. Exportação CSV e JSON é sempre grátis."
+        m["paywall.lifetime_unlock"] = "Acesso vitalício"
+        m["paywall.live_dry_fire_analytics"] = "Análise de tiro real e seco"
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "Gráficos de MOA e pontuação, diagnóstico POI combinado e tendências de velocidade no tiro a seco."
         m["paywall.monthly_pro"] = "Pro Mensal"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Pague uma vez — tenha o RangeVault Pro para sempre"
@@ -625,12 +628,12 @@ internal object Strings_PT {
         m["ranges.ranges_locations"] = "Estandes e locais"
         m["ranges.remove"] = "Remover {0}?"
         m["ranges.remove_2"] = "Remover"
-        m["ranges.retry"] = "Tentar novamente"
-        m["ranges.save_range"] = "Salvar estande"
-        m["ranges.search_again"] = "Buscar novamente"
     }
 
     private fun fillChunk5(m: HashMap<String, String>) {
+        m["ranges.retry"] = "Tentar novamente"
+        m["ranges.save_range"] = "Salvar estande"
+        m["ranges.search_again"] = "Buscar novamente"
         m["ranges.search_name_or_street_address"] = "Buscar nome ou endereço"
         m["ranges.searching"] = "Buscando..."
         m["ranges.select_all"] = "Selecionar tudo"
@@ -748,12 +751,12 @@ internal object Strings_PT {
         m["settings.bulk_csv_importer"] = "Importador CSV em massa"
         m["settings.commit_sessions_fmt"] = "Importar {0} sessões ({1} {2} no Firestore)"
         m["settings.consecutive_rows_sharing_date_session"] = "Linhas consecutivas com mesma (data, tipo, local) são agrupadas em uma única sessão com várias armas/exerc. e deduplicadas via SHA-256 importHash."
-        m["settings.dark_mode"] = "Modo escuro"
-        m["settings.delete"] = "EXCLUIR"
-        m["settings.delete_account_all_data"] = "Excluir conta e todos os dados"
     }
 
     private fun fillChunk6(m: HashMap<String, String>) {
+        m["settings.dark_mode"] = "Modo escuro"
+        m["settings.delete"] = "EXCLUIR"
+        m["settings.delete_account_all_data"] = "Excluir conta e todos os dados"
         m["settings.delete_account_all_data_2"] = "Excluir conta e todos os dados?"
         m["settings.delete_account_sign_in_required"] = "Excluir conta (requer login)"
         m["settings.deleting_account"] = "Excluindo conta..."
@@ -871,12 +874,12 @@ internal object Strings_PT {
         m["target.point_of_impact_poi"] = "Ponto de impacto (POI)"
         m["target.preset_label"] = "Alvo: {0}"
         m["target.ragged_cluster_detected_tap_to_add_ove"] = " Agrupamento sobreposto detectado — toque para adicionar tiros e arraste para ajustar com o zoom de canto."
-        m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Agrupamento sobreposto detectado — dê zoom, toque nos furos sobrepostos e arraste com o zoom de canto."
-        m["target.re_detect"] = "Redetectar"
-        m["target.re_detect_holes"] = "Redetectar furos"
     }
 
     private fun fillChunk7(m: HashMap<String, String>) {
+        m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Agrupamento sobreposto detectado — dê zoom, toque nos furos sobrepostos e arraste com o zoom de canto."
+        m["target.re_detect"] = "Redetectar"
+        m["target.re_detect_holes"] = "Redetectar furos"
         m["target.ring"] = "Anel"
         m["target.ring_score_gauge"] = "Pontuação (anel)"
         m["target.ruler"] = "Régua"
@@ -909,7 +912,7 @@ internal object Strings_PT {
         m["units.auto"] = "Auto"
         m["units.imperial"] = "Imperial"
         m["units.metric"] = "Métrico"
-        m["units.subtitle"] = "Escolha Imperial (yd, in, ft, MOA) ou Métrico (m, cm, MRAD). Auto segue a região do dispositivo."
+        m["units.subtitle"] = "Escolha Imperial (yd, in, ft, MOA) ou Métrico (m, cm, MRAD). Auto segue a configuração do dispositivo."
         m["units.title"] = "Unidades de medida"
         m["units.updated"] = "Unidades definidas para {0}."
         m["visits.bg_active_many"] = "{0} • {1} min decorridos. Conclua suas visitas anteriores abaixo para continuar com a sessão de hoje."
