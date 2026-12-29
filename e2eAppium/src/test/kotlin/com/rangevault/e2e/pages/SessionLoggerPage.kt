@@ -110,7 +110,20 @@ class SessionLoggerPage(
         isTagVisible(E2eTags.sessionAddFirearmOption(firearmName), timeoutSec)
 
     fun tapAddFirearmOption(firearmName: String) {
-        tapTag(E2eTags.sessionAddFirearmOption(firearmName), timeoutSec = 8)
+        val tag = E2eTags.sessionAddFirearmOption(firearmName)
+        val el = scrollToTag(tag, timeoutSec = 10, xRatio = 0.65)
+        val winHeight = driver.manage().window().size.height
+        if (el.rect.y > (winHeight * 0.82).toInt()) {
+            swipeVertical(startRatio = 0.72, endRatio = 0.48, durationMs = 280, xRatio = 0.65)
+            Thread.sleep(200)
+        }
+        waitTag(tag, timeoutSec = 8).click()
+        // If menu remained open (e.g. tap grazed bottom gesture bar), nudge and click once more
+        if (isTagVisible(tag, timeoutSec = 2)) {
+            swipeVertical(startRatio = 0.70, endRatio = 0.45, durationMs = 280, xRatio = 0.65)
+            Thread.sleep(200)
+            waitTag(tag, timeoutSec = 6).click()
+        }
     }
 
     fun tapAddNewRentedFirearm() {
