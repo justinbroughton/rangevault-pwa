@@ -1,0 +1,3 @@
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "RangeVault bruker posisjon i bakgrunnen for å starte øktklokken automatisk når du ankommer lagrede skytebaner og stoppe den når du drar.";
+"NSLocationWhenInUseUsageDescription" = "RangeVault bruker posisjonen din til å lagre skytebaner og oppdage når du ankommer eller forlater dem.";
+"NSMicrophoneUsageDescription" = "RangeVault bruker valgfritt mikrofonen i tørrtreningstimeren til å oppdage avtrekkerklikket. Ingen lyd blir tatt opp, lagret eller lastet opp.";

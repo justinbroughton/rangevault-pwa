@@ -1,6 +1,7 @@
 package com.rangevault.domain
 
 import com.rangevault.model.Firearm
+import com.rangevault.i18n.AppLocale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -46,7 +47,7 @@ class PartnerShopTest {
             partnerTrialDaysRemaining = 90
         )
         assertTrue(ProFeatureGate.isProEffective(activeTrial))
-        assertEquals("Partner Pro (E2 Gun Vault) • 90d", ProFeatureGate.effectivePlanBadge(activeTrial, isEs = false))
+        assertEquals("Partner Pro (E2 Gun Vault) • 90d", ProFeatureGate.effectivePlanBadge(activeTrial, locale = AppLocale.EN))
 
         val expiredTrial = activeTrial.copy(partnerTrialDaysRemaining = 0)
         assertFalse(ProFeatureGate.isProEffective(expiredTrial))

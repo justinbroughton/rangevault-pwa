@@ -194,10 +194,12 @@ object E2eTags {
     fun dryFireSavedStringRemove(index: Int): String = "rv_dry_fire_saved_remove_$index"
     fun dryFireDrillPreset(index: Int): String = "rv_dry_fire_preset_$index"
 
-    // Language & Handedness Selectors
-    const val LANG_AUTO = "rv_lang_auto"
-    const val LANG_EN = "rv_lang_en"
-    const val LANG_ES = "rv_lang_es"
+    // Language Override (Dev Tools), Units & Handedness Selectors
+    const val DEV_LANGUAGE_DROPDOWN = "rv_dev_lang_dropdown"
+    fun devLanguageOption(code: String): String = "rv_dev_lang_$code"
+    const val UNITS_AUTO = "rv_units_auto"
+    const val UNITS_IMPERIAL = "rv_units_imperial"
+    const val UNITS_METRIC = "rv_units_metric"
     const val HAND_RIGHT = "rv_hand_right"
     const val HAND_LEFT = "rv_hand_left"
 

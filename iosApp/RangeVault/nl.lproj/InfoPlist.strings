@@ -1,0 +1,3 @@
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "RangeVault gebruikt locatie op de achtergrond om je sessietimer automatisch te starten bij aankomst op een opgeslagen schietbaan en te stoppen bij vertrek.";
+"NSLocationWhenInUseUsageDescription" = "RangeVault gebruikt je locatie om schietbanen vast te leggen en aankomst of vertrek te herkennen.";
+"NSMicrophoneUsageDescription" = "RangeVault gebruikt optioneel de microfoon bij de droogvuurtimer om de trekkerklik te detecteren. Er wordt nooit audio opgenomen, opgeslagen of geüpload.";

@@ -1,5 +1,6 @@
 package com.rangevault.domain
 
+import com.rangevault.i18n.AppLocale
 import com.rangevault.model.DrillEntry
 import com.rangevault.model.Firearm
 import com.rangevault.model.FirearmType
@@ -235,7 +236,7 @@ object DryFireAnalyticsHelper {
     fun buildChartBuckets(
         points: List<DryFireStringPoint>,
         bucketMonthly: Boolean,
-        isEs: Boolean
+        locale: AppLocale
     ): List<DryFireChartBucket> {
         if (points.isEmpty()) return emptyList()
         if (!bucketMonthly) {
@@ -262,8 +263,8 @@ object DryFireAnalyticsHelper {
         return byMonth.entries.map { (monthKey, list) ->
             val yr = SessionHistoryHelper.parseYear(list.first().sessionDate) ?: 0
             val mo = SessionHistoryHelper.parseMonth(list.first().sessionDate) ?: 1
-            val shortLabel = SessionHistoryHelper.shortMonthYear(yr, mo, isEs)
-            val fullLabel = SessionHistoryHelper.localizedMonthYear(yr, mo, isEs)
+            val shortLabel = SessionHistoryHelper.shortMonthYear(yr, mo, locale)
+            val fullLabel = SessionHistoryHelper.localizedMonthYear(yr, mo, locale)
             val totalReps = list.sumOf { it.repCount }.coerceAtLeast(1)
             val weightedAvg = list.sumOf { it.avgTimeSec * it.repCount } / totalReps
             val avgPar = list.mapNotNull { it.parTimeSec }.takeIf { it.isNotEmpty() }?.average()

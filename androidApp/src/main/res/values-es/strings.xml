@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_recording_title">Registrando: %1$s</string>
+    <string name="notif_recording_body">Reloj activo en el campo de tiro. Toca para agregar disparos, munición y fotos.</string>
+    <string name="notif_finished_title">Finalizada: %1$s (%2$d min)</string>
+    <string name="notif_finished_body">El reloj se detuvo al salir del campo. Toca para completar tu registro.</string>
+    <string name="notif_unfilled_title">%1$d visitas pendientes por completar</string>
+    <string name="notif_unfilled_body">Toca para completar tus visitas anteriores: %2$s</string>
+    <string name="notif_saved_title">Visita guardada: %1$s (%2$d min)</string>
+    <string name="notif_saved_body">El reloj se detuvo al salir. Toca para ver tu sesión completa.</string>
+</resources>

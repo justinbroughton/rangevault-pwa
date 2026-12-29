@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_recording_title">Enregistrement : %1$s</string>
+    <string name="notif_recording_body">Chrono actif au stand. Touchez pour ajouter tirs, munitions et photos.</string>
+    <string name="notif_finished_title">Terminé : %1$s (%2$d min)</string>
+    <string name="notif_finished_body">Chrono arrêté à votre départ. Touchez pour compléter votre session.</string>
+    <string name="notif_unfilled_title">%1$d visites à compléter</string>
+    <string name="notif_unfilled_body">Touchez pour compléter vos visites passées : %2$s</string>
+    <string name="notif_saved_title">Visite enregistrée : %1$s (%2$d min)</string>
+    <string name="notif_saved_body">Chrono arrêté au départ. Touchez pour voir votre session.</string>
+</resources>

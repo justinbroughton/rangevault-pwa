@@ -8,12 +8,28 @@ class DataSettingsPage(
     platform: TargetPlatform
 ) : BasePage(driver, platform) {
 
-    fun selectSpanish() {
-        scrollToTag(E2eTags.LANG_ES, timeoutSec = 8).click()
+    fun selectDevLanguage(code: String): Boolean {
+        val dropdown = runCatching { scrollToTag(E2eTags.DEV_LANGUAGE_DROPDOWN, timeoutSec = 10) }.getOrNull()
+            ?: return false
+        dropdown.click()
+        waitTag(E2eTags.devLanguageOption(code), timeoutSec = 6).click()
+        Thread.sleep(300)
+        return true
     }
 
-    fun selectEnglish() {
-        scrollToTag(E2eTags.LANG_EN, timeoutSec = 8).click()
+    fun selectUnitsAuto() {
+        scrollToTag(E2eTags.UNITS_AUTO, timeoutSec = 8).click()
+        Thread.sleep(250)
+    }
+
+    fun selectUnitsImperial() {
+        scrollToTag(E2eTags.UNITS_IMPERIAL, timeoutSec = 8).click()
+        Thread.sleep(250)
+    }
+
+    fun selectUnitsMetric() {
+        scrollToTag(E2eTags.UNITS_METRIC, timeoutSec = 8).click()
+        Thread.sleep(250)
     }
 
     fun selectLeftHanded() {

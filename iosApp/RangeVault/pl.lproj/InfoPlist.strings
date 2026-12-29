@@ -1,0 +1,3 @@
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "RangeVault używa lokalizacji w tle, aby automatycznie uruchamiać stoper po przybyciu na zapisaną strzelnicę i zatrzymywać go po wyjściu.";
+"NSLocationWhenInUseUsageDescription" = "RangeVault używa Twojej lokalizacji do oznaczania strzelnic i wykrywania przybycia oraz wyjścia.";
+"NSMicrophoneUsageDescription" = "RangeVault opcjonalnie używa mikrofonu w timerze strzelania na sucho do wykrywania kliknięcia spustu. Żaden dźwięk nie jest nagrywany, zapisywany ani wysyłany.";

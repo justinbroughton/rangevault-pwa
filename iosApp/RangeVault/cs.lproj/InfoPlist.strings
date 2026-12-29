@@ -1,0 +1,3 @@
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "RangeVault využívá polohu na pozadí, aby při příjezdu na uloženou střelnici automaticky spustil stopky a při odjezdu je zastavil.";
+"NSLocationWhenInUseUsageDescription" = "RangeVault používá vaši polohu k ukládání střelnic a rozpoznání příjezdu i odjezdu.";
+"NSMicrophoneUsageDescription" = "RangeVault volitelně používá mikrofon v časovači sušení k detekci cvaknutí spouště. Žádný zvuk se nenahrává, neukládá ani neodesílá.";

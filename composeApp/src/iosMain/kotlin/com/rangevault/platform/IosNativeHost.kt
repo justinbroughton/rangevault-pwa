@@ -88,6 +88,7 @@ interface IosNativeHost {
     fun readLocalText(prefKey: String, defaultText: String): String
     fun writeLocalText(prefKey: String, textValue: String)
     fun readDeviceLanguageCode(): String
+    fun readDeviceRegionCode(): String
     fun openBrowserLink(targetUrl: String)
 
     // RevenueCat Subscriptions & RangeVault Pro Entitlements
@@ -179,6 +180,7 @@ interface IosNativeHost {
     fun fetchDryFireModelBetaFlag(userId: String, onResult: (String) -> Unit)
     fun subscribeUserPreferences(userId: String, onUpdate: (String) -> Unit): () -> Unit
     fun saveShooterHandednessPref(userId: String, handednessKey: String, updatedAt: String)
+    fun saveMeasurementSystemPref(userId: String, systemKey: String, updatedAt: String)
     fun subscribePartnerPreference(userId: String, onUpdate: (String) -> Unit): () -> Unit
     fun savePartnerPreference(
         userId: String,

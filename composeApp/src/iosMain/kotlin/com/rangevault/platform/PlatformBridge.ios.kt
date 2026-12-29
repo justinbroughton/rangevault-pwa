@@ -419,6 +419,9 @@ actual object PlatformBridge {
     actual fun getDeviceLanguageCode(): String =
         host()?.readDeviceLanguageCode() ?: "en"
 
+    actual fun getDeviceRegionCode(): String =
+        host()?.readDeviceRegionCode() ?: ""
+
     actual fun openExternalUrl(url: String) {
         host()?.openBrowserLink(url)
     }
@@ -661,11 +664,14 @@ actual object PlatformBridge {
 
     actual fun subscribeUserPreferences(
         userId: String,
-        onUpdate: (shooterHandednessKey: String) -> Unit
+        onUpdate: (shooterHandednessKey: String, measurementSystemKey: String) -> Unit
     ): () -> Unit {
         val h = host() ?: return {}
         if (userId.isBlank()) return {}
-        return h.subscribeUserPreferences(userId, onUpdate)
+        return h.subscribeUserPreferences(userId) { packed ->
+            val parts = packed.split('|', limit = 2)
+            onUpdate(parts.getOrElse(0) { "" }, parts.getOrElse(1) { "" })
+        }
     }
 
     actual fun saveShooterHandednessPref(
@@ -676,6 +682,16 @@ actual object PlatformBridge {
         val h = host() ?: return
         if (userId.isBlank()) return
         h.saveShooterHandednessPref(userId, handednessKey, updatedAt)
+    }
+
+    actual fun saveMeasurementSystemPref(
+        userId: String,
+        systemKey: String,
+        updatedAt: String
+    ) {
+        val h = host() ?: return
+        if (userId.isBlank()) return
+        h.saveMeasurementSystemPref(userId, systemKey, updatedAt)
     }
 
     actual fun subscribePartnerPreference(

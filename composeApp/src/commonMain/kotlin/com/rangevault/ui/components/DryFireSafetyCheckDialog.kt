@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.t
 import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.icons.RangeIcons
@@ -48,7 +48,7 @@ fun DryFireSafetyCheckDialog(
                     modifier = Modifier.size(22.dp)
                 )
                 Text(
-                    text = tr("Dry-Fire Safety Confirmation", "Confirmación de seguridad"),
+                    text = t("dfsafety.dry_fire_safety_confirmation"),
                     color = RangeColors.AlertCrimson,
                     fontWeight = FontWeight.Bold
                 )
@@ -57,32 +57,20 @@ fun DryFireSafetyCheckDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = tr(
-                        "Before starting dry-fire practice, confirm all three rules:",
-                        "Antes de iniciar el tiro en seco, confirma las tres reglas:"
-                    ),
+                    text = t("dfsafety.before_starting_dry_fire_practice_conf"),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = tr(
-                        "1. Chamber is visually & physically verified EMPTY, and any magazine inserted (e.g., for magazine-disconnect firearms) is verified completely EMPTY.",
-                        "1. La recámara está verificada visual y físicamente VACÍA, y cualquier cargador insertado está completamente VACÍO."
-                    ),
+                    text = t("dfsafety.1_chamber_is_visually_physically_verif"),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    text = tr(
-                        "2. ALL live ammunition and loaded magazines are completely out of the room.",
-                        "2. TODA munición real y cargadores abastecidos están fuera de la habitación."
-                    ),
+                    text = t("dfsafety.2_all_live_ammunition_and_loaded_magaz"),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
-                    text = tr(
-                        "3. Muzzle will remain pointed strictly at a safe backstop at all times.",
-                        "3. El cañón apuntará siempre únicamente hacia un respaldo seguro."
-                    ),
+                    text = t("dfsafety.3_muzzle_will_remain_pointed_strictly"),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -97,7 +85,7 @@ fun DryFireSafetyCheckDialog(
                 )
             ) {
                 Text(
-                    text = tr("I Confirm — Firearm & Room Clear", "Confirmo — Arma y sala seguras"),
+                    text = t("dfsafety.i_confirm_firearm_room_clear"),
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -107,7 +95,7 @@ fun DryFireSafetyCheckDialog(
                 modifier = Modifier.testTag(TestTags.DRY_FIRE_SAFETY_CANCEL_BTN),
                 onClick = onCancel
             ) {
-                Text(tr("Cancel", "Cancelar"))
+                Text(t("dfreport.cancel"))
             }
         }
     )

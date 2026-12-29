@@ -1,0 +1,3 @@
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "RangeVault usa la posizione in background per avviare automaticamente il timer all'arrivo nei poligoni salvati e fermarlo all'uscita.";
+"NSLocationWhenInUseUsageDescription" = "RangeVault usa la tua posizione per salvare i poligoni di tiro e rilevare quando arrivi o te ne vai.";
+"NSMicrophoneUsageDescription" = "RangeVault usa facoltativamente il microfono nel timer di tiro in bianco per rilevare il clic del grilletto. Nessun audio viene registrato, salvato o caricato.";

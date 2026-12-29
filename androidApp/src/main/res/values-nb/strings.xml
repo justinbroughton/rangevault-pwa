@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_recording_title">Pågår: %1$s</string>
+    <string name="notif_recording_body">Timeren går på skytebanen. Trykk for å fylle inn skudd, ammunisjon og bilder.</string>
+    <string name="notif_finished_title">Fullført: %1$s (%2$d min)</string>
+    <string name="notif_finished_body">Timeren stoppet da du dro. Trykk for å fylle inn økten.</string>
+    <string name="notif_unfilled_title">%1$d ufullførte besøk</string>
+    <string name="notif_unfilled_body">Trykk for å fylle inn tidligere besøk: %2$s</string>
+    <string name="notif_saved_title">Besøk lagret: %1$s (%2$d min)</string>
+    <string name="notif_saved_body">Timeren stoppet ved avreise. Trykk for å vise økten.</string>
+</resources>

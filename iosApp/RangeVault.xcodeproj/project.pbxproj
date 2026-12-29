@@ -12,6 +12,7 @@
 		D10000000000000000000003 /* IosGeofenceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000003 /* IosGeofenceManager.swift */; };
 		D10000000000000000000004 /* IosTargetPhotoHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000004 /* IosTargetPhotoHelper.swift */; };
 		D10000000000000000000005 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000005 /* Assets.xcassets */; };
+		D10000000000000000000006 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* InfoPlist.strings */; };
 		D20000000000000000000001 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = E20000000000000000000001 /* FirebaseAuth */; };
 		D20000000000000000000002 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = E20000000000000000000002 /* FirebaseFirestore */; };
 		D20000000000000000000003 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = E20000000000000000000003 /* GoogleSignIn */; };
@@ -26,6 +27,18 @@
 		C10000000000000000000004 /* IosTargetPhotoHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosTargetPhotoHelper.swift; sourceTree = "<group>"; };
 		C10000000000000000000005 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C10000000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F20000000000000000000001 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F20000000000000000000002 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F20000000000000000000003 /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pt; path = pt.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F20000000000000000000004 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F20000000000000000000005 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F20000000000000000000006 /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F20000000000000000000007 /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pl; path = pl.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F20000000000000000000008 /* cs */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = cs; path = cs.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F20000000000000000000009 /* nl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = nl; path = nl.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F20000000000000000000010 /* sv */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = sv; path = sv.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F20000000000000000000011 /* nb */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = nb; path = nb.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F20000000000000000000012 /* fi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fi; path = fi.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -68,6 +81,7 @@
 				C10000000000000000000004 /* IosTargetPhotoHelper.swift */,
 				C10000000000000000000005 /* Assets.xcassets */,
 				C10000000000000000000006 /* Info.plist */,
+				F10000000000000000000001 /* InfoPlist.strings */,
 			);
 			path = RangeVault;
 			sourceTree = "<group>";
@@ -122,6 +136,17 @@
 			knownRegions = (
 				en,
 				Base,
+				es,
+				pt,
+				fr,
+				de,
+				it,
+				pl,
+				cs,
+				nl,
+				sv,
+				nb,
+				fi,
 			);
 			mainGroup = A10000000000000000000002;
 			packageReferences = (
@@ -144,6 +169,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D10000000000000000000005 /* Assets.xcassets in Resources */,
+				D10000000000000000000006 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -189,6 +215,28 @@
 			shellScript = "PLIST=\"${SRCROOT}/RangeVault/GoogleService-Info.plist\"\nTARGET_RES=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist\"\nTARGET_PLIST=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nif [ -f \"$PLIST\" ]; then\n  cp \"$PLIST\" \"$TARGET_RES\"\n  REVERSED_ID=$(/usr/libexec/PlistBuddy -c \"Print :REVERSED_CLIENT_ID\" \"$PLIST\" 2>/dev/null || true)\n  if [ -n \"$REVERSED_ID\" ] && [ -f \"$TARGET_PLIST\" ]; then\n    /usr/libexec/PlistBuddy -c \"Delete :CFBundleURLTypes\" \"$TARGET_PLIST\" 2>/dev/null || true\n    /usr/libexec/PlistBuddy -c \"Add :CFBundleURLTypes array\" \"$TARGET_PLIST\"\n    /usr/libexec/PlistBuddy -c \"Add :CFBundleURLTypes:0 dict\" \"$TARGET_PLIST\"\n    /usr/libexec/PlistBuddy -c \"Add :CFBundleURLTypes:0:CFBundleTypeRole string Editor\" \"$TARGET_PLIST\"\n    /usr/libexec/PlistBuddy -c \"Add :CFBundleURLTypes:0:CFBundleURLName string GoogleSignIn\" \"$TARGET_PLIST\"\n    /usr/libexec/PlistBuddy -c \"Add :CFBundleURLTypes:0:CFBundleURLSchemes array\" \"$TARGET_PLIST\"\n    /usr/libexec/PlistBuddy -c \"Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string ${REVERSED_ID}\" \"$TARGET_PLIST\"\n  fi\nelse\n  echo \"warning: iosApp/RangeVault/GoogleService-Info.plist not found. RangeVault will launch in Demo Mode until you download it from Firebase Console.\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		F10000000000000000000001 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				F20000000000000000000001 /* en */,
+				F20000000000000000000002 /* es */,
+				F20000000000000000000003 /* pt */,
+				F20000000000000000000004 /* fr */,
+				F20000000000000000000005 /* de */,
+				F20000000000000000000006 /* it */,
+				F20000000000000000000007 /* pl */,
+				F20000000000000000000008 /* cs */,
+				F20000000000000000000009 /* nl */,
+				F20000000000000000000010 /* sv */,
+				F20000000000000000000011 /* nb */,
+				F20000000000000000000012 /* fi */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin PBXSourcesBuildPhase section */
 		B10000000000000000000002 /* Sources */ = {
@@ -264,7 +312,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.12.49;
+				MARKETING_VERSION = 2.12.50;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -301,7 +349,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.12.49;
+				MARKETING_VERSION = 2.12.50;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",

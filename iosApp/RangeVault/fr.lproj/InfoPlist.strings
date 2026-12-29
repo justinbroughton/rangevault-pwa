@@ -1,0 +1,3 @@
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "RangeVault utilise la localisation en arrière-plan pour démarrer automatiquement votre chronomètre à l'arrivée sur vos stands enregistrés et l'arrêter à votre départ.";
+"NSLocationWhenInUseUsageDescription" = "RangeVault utilise votre position pour localiser les stands de tir et détecter vos arrivées et départs.";
+"NSMicrophoneUsageDescription" = "RangeVault utilise en option le microphone pendant le chronomètre de tir à sec pour détecter le clic de détente. Aucun audio n'est enregistré, sauvegardé ni envoyé.";

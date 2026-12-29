@@ -1516,9 +1516,12 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             .collection("preferences").document("profile")
             .addSnapshotListener { snap, err in
                 if err != nil { return }
-                let raw = (snap?.data()?["shooterHandedness"] as? String)?
+                let data = snap?.data()
+                let hand = (data?["shooterHandedness"] as? String)?
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                DispatchQueue.main.async { onUpdate(raw) }
+                let units = (data?["measurementSystem"] as? String)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                DispatchQueue.main.async { onUpdate("\(hand)|\(units)") }
             }
         return { reg.remove() }
     }
@@ -1529,6 +1532,16 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             .collection("preferences").document("profile")
             .setData([
                 "shooterHandedness": handednessKey,
+                "updatedAt": updatedAt
+            ], merge: true)
+    }
+
+    func saveMeasurementSystemPref(userId: String, systemKey: String, updatedAt: String) {
+        guard let db = getDb(), !userId.isEmpty else { return }
+        db.collection("users").document(userId)
+            .collection("preferences").document("profile")
+            .setData([
+                "measurementSystem": systemKey,
                 "updatedAt": updatedAt
             ], merge: true)
     }
@@ -1872,6 +1885,13 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
         let code = preferred.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? "en"
         return code.lowercased()
+    }
+
+    func readDeviceRegionCode() -> String {
+        if #available(iOS 16, *) {
+            return Locale.current.region?.identifier.uppercased() ?? ""
+        }
+        return Locale.current.regionCode?.uppercased() ?? ""
     }
 
     func findNearbyRanges(

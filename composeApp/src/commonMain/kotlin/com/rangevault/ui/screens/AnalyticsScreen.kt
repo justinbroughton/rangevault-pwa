@@ -60,19 +60,24 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.rangevault.domain.ActiveUnitSystem
 import com.rangevault.domain.AnalyticsChartBucket
 import com.rangevault.domain.AnalyzedTargetPoint
 import com.rangevault.domain.DryFireAnalyticsHelper
 import com.rangevault.domain.DryFireChartBucket
 import com.rangevault.domain.DryFireStringPoint
 import com.rangevault.domain.DryFireTimerEngine
+import com.rangevault.domain.LocalMeasurementSystem
 import com.rangevault.domain.SessionHistoryHelper
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
+import com.rangevault.domain.UnitFormatter
+import com.rangevault.i18n.AppLocale
 import com.rangevault.i18n.HandednessSelectorRow
-import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.L10n
+import com.rangevault.i18n.LocalAppLocale
 import com.rangevault.i18n.localizedLabel
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.t
 import com.rangevault.model.FirearmType
 import com.rangevault.model.TargetMetrics
 import com.rangevault.platform.PlatformBridge
@@ -99,10 +104,10 @@ private enum class ChartMetricMode {
     INCHES,
     SCORE;
 
-    fun localizedLabel(isEs: Boolean): String = when (this) {
-        MOA -> "MOA"
-        INCHES -> tr(isEs, "Inches", "Pulgadas")
-        SCORE -> tr(isEs, "Ring Score %", "Puntaje %")
+    fun localizedLabel(locale: AppLocale, unitSystem: ActiveUnitSystem): String = when (this) {
+        MOA -> L10n.str(locale, "analytics.metric_angle_mr", UnitFormatter.angleUnitLabel(unitSystem))
+        INCHES -> L10n.str(locale, "analytics.metric_size", UnitFormatter.groupSizeUnitShort(unitSystem))
+        SCORE -> L10n.str(locale, "analytics.metric_score")
     }
 }
 
@@ -112,11 +117,11 @@ private enum class TimeWindow(val days: Int?) {
     YTD(-1),
     ALL(null);
 
-    fun localizedLabel(isEs: Boolean): String = when (this) {
+    fun localizedLabel(locale: AppLocale): String = when (this) {
         D30 -> "30D"
         D90 -> "90D"
-        YTD -> tr(isEs, "YTD", "Año")
-        ALL -> tr(isEs, "All", "Todo")
+        YTD -> L10n.str(locale, "analytics.ytd")
+        ALL -> L10n.str(locale, "analytics.all")
     }
 }
 
@@ -131,7 +136,8 @@ fun AnalyticsScreen(
     onLoadPhotoBlob: (photoId: String, onLoaded: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
     onRequestUpgrade: () -> Unit = {}
 ) {
-    val isEs = LocalIsSpanish.current
+    val locale = LocalAppLocale.current
+    val unitSystem = LocalMeasurementSystem.current
     var activeSection by remember { mutableStateOf(AnalyticsSection.TARGETS) }
 
     val allPoints = remember(state.sessions, state.firearms) {
@@ -288,11 +294,11 @@ fun AnalyticsScreen(
     }
     val dfAutoBucketMonthly = filteredDryFirePoints.size > 40
     val dfUseMonthlyBuckets = dfBucketModeOverride ?: dfAutoBucketMonthly
-    val dryFireChartBuckets = remember(filteredDryFirePoints, dfUseMonthlyBuckets, isEs) {
+    val dryFireChartBuckets = remember(filteredDryFirePoints, dfUseMonthlyBuckets, locale) {
         DryFireAnalyticsHelper.buildChartBuckets(
             points = filteredDryFirePoints,
             bucketMonthly = dfUseMonthlyBuckets,
-            isEs = isEs
+            locale = locale
         )
     }
     val pagedDryFireStrings = remember(filteredDryFirePoints, dfVisibleLimit) {
@@ -301,11 +307,11 @@ fun AnalyticsScreen(
 
     val autoBucketMonthly = filteredPoints.size > 40
     val useMonthlyBuckets = bucketModeOverride ?: autoBucketMonthly
-    val chartBuckets = remember(filteredPoints, useMonthlyBuckets, isEs) {
+    val chartBuckets = remember(filteredPoints, useMonthlyBuckets, locale) {
         SessionHistoryHelper.buildAnalyticsChartBuckets(
             points = filteredPoints,
             bucketMonthly = useMonthlyBuckets,
-            isEs = isEs
+            locale = locale
         )
     }
     val pagedTargets = remember(filteredPoints, visibleTargetLimit) {
@@ -323,24 +329,18 @@ fun AnalyticsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = if (activeSection == AnalyticsSection.TARGETS) {
-                        tr("Accuracy & Target Analytics", "Precisión y gráficas de blancos")
+                        t("analytics.accuracy_target_analytics")
                     } else {
-                        tr("Dry-Fire Speed & Consistency", "Velocidad y constancia en tiro en seco")
+                        t("analytics.dry_fire_speed_consistency")
                     },
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.testTag(TestTags.ANALYTICS_HEADER)
                 )
                 Text(
                     text = if (activeSection == AnalyticsSection.TARGETS) {
-                        tr(
-                            "Track MOA, Mean Radius, Extreme Spread, Splatterburst & bullseye ring scores, and POI drift over time.",
-                            "Mide MOA, radio medio, dispersión máxima, puntaje de anillos y desviación del punto de impacto (POI) en el tiempo."
-                        )
+                        t("analytics.track_moa_mean_radius_extreme_spread_s")
                     } else {
-                        tr(
-                            "Track Best & Average rep times, par-time hit rate, and drill progression over time.",
-                            "Mide tus mejores y promedios de tiempo por repetición, aciertos bajo tiempo Par y progreso por ejercicio."
-                        )
+                        t("analytics.track_best_average_rep_times_par_time")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -376,23 +376,17 @@ fun AnalyticsScreen(
                                 }
                             }
                             Text(
-                                text = tr("Unlock Target & Dry-Fire Analytics", "Desbloquea gráficas de blancos y tiro en seco"),
+                                text = t("analytics.unlock_target_dry_fire_analytics"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = tr(
-                                    "See MOA, Mean Radius, Ring Score % trends, Composite POI coaching (Right/Left-handed), and Dry-Fire speed progression across your entire history.",
-                                    "Consulta gráficas de MOA, radio medio, puntaje, diagnóstico compuesto de POI y evolución de velocidad en tiro en seco."
-                                ),
+                                text = t("analytics.see_moa_mean_radius_ring_score_trends"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = tr(
-                                    "Your logbook currently has ${allPoints.size} analyzed targets and ${allDryFirePoints.size} timed dry-fire strings ready to chart.",
-                                    "Tu bitácora ya tiene ${allPoints.size} blancos analizados y ${allDryFirePoints.size} series de tiro en seco listos para graficar."
-                                ),
+                                text = t("analytics.your_logbook_currently_has_analyzed_ta", allPoints.size, allDryFirePoints.size),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = RangeColors.SkyInfo,
                                 fontWeight = FontWeight.SemiBold
@@ -402,7 +396,7 @@ fun AnalyticsScreen(
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.fillMaxWidth().testTag(TestTags.ANALYTICS_UNLOCK_PRO_BTN)
                             ) {
-                                Text(tr("Unlock Full Analytics with Pro", "Desbloquear analíticas con Pro"), fontWeight = FontWeight.Bold)
+                                Text(t("analytics.unlock_full_analytics_with_pro"), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -432,7 +426,7 @@ fun AnalyticsScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = tr("Target Accuracy", "Precisión"),
+                                    text = t("analytics.target_accuracy"),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = if (targetsSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -453,7 +447,7 @@ fun AnalyticsScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = tr("Dry Fire", "Tiro en seco"),
+                                    text = t("analytics.dry_fire"),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = if (drySelected) Color(0xFF0A1016) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -486,7 +480,7 @@ fun AnalyticsScreen(
                                 FilterChip(
                                     selected = selectedFirearmType == null,
                                     onClick = { selectedFirearmType = null; selectedFirearmId = null; dfSelectedPointIdx = null },
-                                    label = { Text(tr("All Types", "Todos")) },
+                                    label = { Text(t("analytics.all_types")) },
                                     modifier = Modifier.testTag(TestTags.ANALYTICS_TYPE_ALL)
                                 )
                                 distinctFirearmTypes.forEach { fType ->
@@ -496,7 +490,7 @@ fun AnalyticsScreen(
                                             selectedFirearmType = if (selectedFirearmType == fType) null else fType
                                             dfSelectedPointIdx = null
                                         },
-                                        label = { Text(fType.localizedLabel(isEs)) },
+                                        label = { Text(fType.localizedLabel(locale)) },
                                         modifier = Modifier.testTag(TestTags.analyticsTypeChip(fType.name))
                                     )
                                 }
@@ -511,7 +505,7 @@ fun AnalyticsScreen(
                             FilterChip(
                                 selected = selectedFirearmId == null,
                                 onClick = { selectedFirearmId = null; dfSelectedPointIdx = null },
-                                label = { Text(tr("All Firearms", "Todas las armas")) },
+                                label = { Text(t("analytics.all_firearms")) },
                                 modifier = Modifier.testTag(TestTags.ANALYTICS_FIREARM_ALL)
                             )
                             firearmsForType.forEach { gun ->
@@ -536,7 +530,7 @@ fun AnalyticsScreen(
                                 FilterChip(
                                     selected = dfSelectedDrill == null,
                                     onClick = { dfSelectedDrill = null; dfSelectedPointIdx = null },
-                                    label = { Text(tr("All Drills", "Todos los ejercicios")) }
+                                    label = { Text(t("analytics.all_drills")) }
                                 )
                                 dfDistinctDrills.forEach { drill ->
                                     FilterChip(
@@ -562,7 +556,7 @@ fun AnalyticsScreen(
                                 FilterChip(
                                     selected = dfSelectedYear == null && dfTimeWindow == tw,
                                     onClick = { dfSelectedYear = null; dfTimeWindow = tw; dfSelectedPointIdx = null },
-                                    label = { Text(tw.localizedLabel(isEs)) }
+                                    label = { Text(tw.localizedLabel(locale)) }
                                 )
                             }
                         }
@@ -577,7 +571,7 @@ fun AnalyticsScreen(
                                 FilterChip(
                                     selected = dfSelectedYear == null,
                                     onClick = { dfSelectedYear = null; dfSelectedPointIdx = null },
-                                    label = { Text(tr("All Years", "Todos")) }
+                                    label = { Text(t("analytics.all_years")) }
                                 )
                                 dfDistinctYears.forEach { yr ->
                                     FilterChip(
@@ -601,10 +595,7 @@ fun AnalyticsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = tr(
-                                        "Showing newest ${state.sessions.size} sessions",
-                                        "Mostrando las ${state.sessions.size} sesiones más recientes"
-                                    ),
+                                    text = t("analytics.showing_newest_sessions", state.sessions.size),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = RangeColors.SkyInfo,
                                     modifier = Modifier.weight(1f)
@@ -619,9 +610,9 @@ fun AnalyticsScreen(
                                 ) {
                                     Text(
                                         text = if (state.isLoadingFullHistory) {
-                                            tr("Loading...", "Cargando...")
+                                            t("analytics.loading")
                                         } else {
-                                            tr("Load Full History", "Cargar historial")
+                                            t("analytics.load_full_history")
                                         },
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
@@ -644,21 +635,18 @@ fun AnalyticsScreen(
                     ) {
                         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = tr("No Timed Dry-Fire Strings Yet", "Aún no hay series de tiro en seco registradas"),
+                                text = t("analytics.no_timed_dry_fire_strings_yet"),
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = tr(
-                                    "Open the Dry-Fire Par Timer, run a string, tap Save String to keep your best strings, and watch your Best & Average times improve over time.",
-                                    "Abre el temporizador de tiro en seco, realiza una serie, toca Guardar serie y sigue la evolución de tus tiempos en el tiempo."
-                                ),
+                                text = t("analytics.open_the_dry_fire_par_timer_run_a_stri"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Button(onClick = onOpenDryFireTimer, shape = RoundedCornerShape(10.dp)) {
                                 Icon(RangeIcons.Timer, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(tr("Open Dry-Fire Par Timer", "Abrir temporizador"), fontWeight = FontWeight.Bold)
+                                Text(t("analytics.open_dry_fire_par_timer"), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -672,30 +660,30 @@ fun AnalyticsScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         KpiCard(
-                            title = tr("Best Time PR", "Mejor tiempo PR"),
+                            title = t("analytics.best_time_pr"),
                             value = dryFireSummary.bestTimeSec?.let { "${DryFireTimerEngine.formatSeconds(it)}s" } ?: "—",
-                            sub = tr("fastest rep", "rep. más rápida"),
+                            sub = t("analytics.fastest_rep"),
                             accent = RangeColors.SyncEmerald
                         )
                         KpiCard(
-                            title = tr("Avg Rep Time", "Tiempo promedio"),
+                            title = t("analytics.avg_rep_time"),
                             value = dryFireSummary.averageTimeSec?.let { "${DryFireTimerEngine.formatSeconds(it)}s" } ?: "—",
-                            sub = tr("${dryFireSummary.totalReps} reps", "${dryFireSummary.totalReps} reps"),
+                            sub = t("analytics.reps", dryFireSummary.totalReps),
                             accent = RangeColors.SkyInfo
                         )
                         val underParPct = dryFireSummary.underParPercent
                         if (underParPct != null) {
                             KpiCard(
-                                title = tr("Under Par Rate", "Bajo tiempo Par"),
+                                title = t("analytics.under_par_rate"),
                                 value = "${TargetAnalyzer.formatDecimal(underParPct, 0)}%",
                                 sub = "${dryFireSummary.underParCount}/${dryFireSummary.parTrackedReps} reps",
                                 accent = RangeColors.TacticalOrange
                             )
                         } else {
                             KpiCard(
-                                title = tr("Saved Strings", "Series guardadas"),
+                                title = t("analytics.saved_strings"),
                                 value = dryFireSummary.stringCount.toString(),
-                                sub = tr("${dryFireSummary.totalReps} total reps", "${dryFireSummary.totalReps} reps totales"),
+                                sub = t("analytics.total_reps", dryFireSummary.totalReps),
                                 accent = RangeColors.TacticalOrange
                             )
                         }
@@ -705,9 +693,9 @@ fun AnalyticsScreen(
                             "${dryFireSummary.totalMinutes}m"
                         }
                         KpiCard(
-                            title = tr("Dry-Fire Time", "Tiempo en seco"),
+                            title = t("analytics.dry_fire_time"),
                             value = timeValue,
-                            sub = tr("${dryFireSummary.stringCount} strings", "${dryFireSummary.stringCount} series"),
+                            sub = t("analytics.strings", dryFireSummary.stringCount),
                             accent = RangeColors.PurpleMatch
                         )
                     }
@@ -732,10 +720,7 @@ fun AnalyticsScreen(
                 // Recent Timed Dry-Fire Strings List
                 item(key = "df-list-header") {
                     Text(
-                        text = tr(
-                            "Recorded Dry-Fire Strings (${filteredDryFirePoints.size})",
-                            "Series de tiro en seco (${filteredDryFirePoints.size})"
-                        ),
+                        text = t("analytics.recorded_dry_fire_strings", filteredDryFirePoints.size),
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
@@ -775,19 +760,13 @@ fun AnalyticsScreen(
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
-                                        text = tr(
-                                            "Best ${DryFireTimerEngine.formatSeconds(pt.bestTimeSec)}s",
-                                            "Mejor ${DryFireTimerEngine.formatSeconds(pt.bestTimeSec)}s"
-                                        ),
+                                        text = t("analytics.best_s", DryFireTimerEngine.formatSeconds(pt.bestTimeSec)),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = RangeColors.SyncEmerald
                                     )
                                     Text(
-                                        text = tr(
-                                            "Avg ${DryFireTimerEngine.formatSeconds(pt.avgTimeSec)}s",
-                                            "Prom. ${DryFireTimerEngine.formatSeconds(pt.avgTimeSec)}s"
-                                        ),
+                                        text = t("analytics.avg_s", DryFireTimerEngine.formatSeconds(pt.avgTimeSec)),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = RangeColors.SkyInfo
                                     )
@@ -796,10 +775,7 @@ fun AnalyticsScreen(
                             if (pt.parTimeSec != null && pt.underParCount != null) {
                                 val hitColor = if (pt.underParCount == pt.repCount) RangeColors.SyncEmerald else RangeColors.TacticalAmber
                                 Text(
-                                    text = tr(
-                                        "Par ${DryFireTimerEngine.formatSeconds(pt.parTimeSec)}s • ${pt.underParCount}/${pt.repCount} under par",
-                                        "Par ${DryFireTimerEngine.formatSeconds(pt.parTimeSec)}s • ${pt.underParCount}/${pt.repCount} bajo par"
-                                    ),
+                                    text = t("analytics.par_s_under_par", DryFireTimerEngine.formatSeconds(pt.parTimeSec), pt.underParCount, pt.repCount),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = hitColor,
                                     fontWeight = FontWeight.SemiBold
@@ -849,10 +825,7 @@ fun AnalyticsScreen(
                             modifier = Modifier.fillMaxWidth().testTag(TestTags.ANALYTICS_DRY_FIRE_LOAD_MORE_BTN)
                         ) {
                             Text(
-                                tr(
-                                    "Load $step more strings ($remaining remaining)",
-                                    "Cargar $step series más ($remaining restantes)"
-                                ),
+                                t("analytics.load_more_strings_remaining", step, remaining),
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -877,7 +850,7 @@ fun AnalyticsScreen(
                             FilterChip(
                                 selected = selectedFirearmType == null,
                                 onClick = { selectedFirearmType = null; selectedFirearmId = null; selectedPointIdx = null },
-                                label = { Text(tr("All Types", "Todos")) },
+                                label = { Text(t("analytics.all_types")) },
                                 modifier = Modifier.testTag(TestTags.ANALYTICS_TYPE_ALL)
                             )
                             distinctFirearmTypes.forEach { fType ->
@@ -887,7 +860,7 @@ fun AnalyticsScreen(
                                         selectedFirearmType = if (selectedFirearmType == fType) null else fType
                                         selectedPointIdx = null
                                     },
-                                    label = { Text(fType.localizedLabel(isEs)) },
+                                    label = { Text(fType.localizedLabel(locale)) },
                                     modifier = Modifier.testTag(TestTags.analyticsTypeChip(fType.name))
                                 )
                             }
@@ -902,7 +875,7 @@ fun AnalyticsScreen(
                         FilterChip(
                             selected = selectedFirearmId == null,
                             onClick = { selectedFirearmId = null; selectedPointIdx = null },
-                            label = { Text(tr("All Firearms", "Todas las armas")) },
+                            label = { Text(t("analytics.all_firearms")) },
                             modifier = Modifier.testTag(TestTags.ANALYTICS_FIREARM_ALL)
                         )
                         firearmsForType.forEach { gun ->
@@ -927,7 +900,7 @@ fun AnalyticsScreen(
                         FilterChip(
                             selected = selectedDistanceYds == null,
                             onClick = { selectedDistanceYds = null; selectedPointIdx = null },
-                            label = { Text(tr("All Yds", "Todas yds")) }
+                            label = { Text(t("analytics.all_yds")) }
                         )
                         distinctDistances.forEach { yds ->
                             FilterChip(
@@ -936,7 +909,7 @@ fun AnalyticsScreen(
                                     selectedDistanceYds = if (selectedDistanceYds == yds) null else yds
                                     selectedPointIdx = null
                                 },
-                                label = { Text("${yds}yd") }
+                                label = { Text(UnitFormatter.formatDistance(yds.toDouble(), unitSystem)) }
                             )
                         }
                         Spacer(Modifier.width(8.dp))
@@ -944,7 +917,7 @@ fun AnalyticsScreen(
                             FilterChip(
                                 selected = selectedYear == null && timeWindow == tw,
                                 onClick = { selectedYear = null; timeWindow = tw; selectedPointIdx = null },
-                                label = { Text(tw.localizedLabel(isEs)) }
+                                label = { Text(tw.localizedLabel(locale)) }
                             )
                         }
                     }
@@ -959,7 +932,7 @@ fun AnalyticsScreen(
                             FilterChip(
                                 selected = selectedYear == null,
                                 onClick = { selectedYear = null; selectedPointIdx = null },
-                                label = { Text(tr("All Years", "Todos")) }
+                                label = { Text(t("analytics.all_years")) }
                             )
                             distinctYears.forEach { yr ->
                                 FilterChip(
@@ -985,7 +958,7 @@ fun AnalyticsScreen(
                             FilterChip(
                                 selected = metricMode == mode,
                                 onClick = { metricMode = mode },
-                                label = { Text(mode.localizedLabel(isEs)) },
+                                label = { Text(mode.localizedLabel(locale, unitSystem)) },
                                 modifier = Modifier.testTag(chipTag)
                             )
                         }
@@ -999,10 +972,7 @@ fun AnalyticsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = tr(
-                                    "Showing newest ${state.sessions.size} sessions",
-                                    "Mostrando las ${state.sessions.size} sesiones más recientes"
-                                ),
+                                text = t("analytics.showing_newest_sessions", state.sessions.size),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = RangeColors.SkyInfo,
                                 modifier = Modifier.weight(1f)
@@ -1017,9 +987,9 @@ fun AnalyticsScreen(
                             ) {
                                 Text(
                                     text = if (state.isLoadingFullHistory) {
-                                        tr("Loading...", "Cargando...")
+                                        t("analytics.loading")
                                     } else {
-                                        tr("Load Full History", "Cargar historial")
+                                        t("analytics.load_full_history")
                                     },
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
@@ -1051,19 +1021,16 @@ fun AnalyticsScreen(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(40.dp)
                         )
-                        Text(tr("No analyzed targets yet for this filter", "Aún no hay blancos analizados para este filtro"), style = MaterialTheme.typography.titleMedium)
+                        Text(t("analytics.no_analyzed_targets_yet_for_this_filte"), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = tr(
-                                "Tap + Log Session (or edit any past range visit) and use \"Attach & Analyze Target Photo\" to score a target and chart your accuracy over time.",
-                                "Toca + Registrar (o edita una visita anterior) y usa \"Adjuntar y analizar blanco\" para medir tus agrupaciones y ver tu progreso."
-                            ),
+                            text = t("analytics.tap_log_session_or_edit_any_past_range"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Button(onClick = onOpenNewSession, shape = RoundedCornerShape(10.dp)) {
                             Icon(RangeIcons.Camera, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(tr("Log Session with Target Photo", "Registrar sesión con foto de blanco"))
+                            Text(t("analytics.log_session_with_target_photo"))
                         }
                     }
                 }
@@ -1078,21 +1045,23 @@ fun AnalyticsScreen(
                 ) {
                     val bestPt = summary.bestGroupPoint
                     KpiCard(
-                        title = tr("Best Group PR", "Mejor agrupación"),
-                        value = bestPt?.let { "${TargetAnalyzer.formatDecimal(it.analysis.metrics.meanRadiusMoa)} MOA" } ?: "—",
-                        sub = bestPt?.let { "${TargetAnalyzer.formatDecimal(it.analysis.metrics.extremeSpreadIn)}\" ${tr(isEs, "ES", "DM")} @ ${it.analysis.distanceYds}yd" } ?: "",
+                        title = t("analytics.best_group_pr"),
+                        value = bestPt?.let { UnitFormatter.formatAngle(it.analysis.metrics.meanRadiusMoa, unitSystem) } ?: "—",
+                        sub = bestPt?.let {
+                            "${UnitFormatter.formatGroupSize(it.analysis.metrics.extremeSpreadIn, unitSystem)} ${t("common.es_short")} @ ${UnitFormatter.formatDistance(it.analysis.distanceYds.toDouble(), unitSystem)}"
+                        } ?: "",
                         accent = RangeColors.SyncEmerald
                     )
                     KpiCard(
-                        title = tr("Avg Mean Radius", "Radio medio prom."),
-                        value = "${TargetAnalyzer.formatDecimal(summary.avgMeanRadiusMoa)} MOA",
-                        sub = "${TargetAnalyzer.formatDecimal(summary.avgMeanRadiusIn)}\" ${tr(isEs, "avg MR", "RM prom.")}",
+                        title = t("analytics.avg_mean_radius"),
+                        value = UnitFormatter.formatAngle(summary.avgMeanRadiusMoa, unitSystem),
+                        sub = "${UnitFormatter.formatGroupSize(summary.avgMeanRadiusIn, unitSystem)} ${t("common.avg_mr_short")}",
                         accent = RangeColors.TacticalOrange
                     )
                     KpiCard(
-                        title = tr("Avg Ring Score", "Puntaje prom."),
+                        title = t("analytics.avg_ring_score"),
                         value = "${TargetAnalyzer.formatDecimal(summary.avgScorePercent, 1)}%",
-                        sub = tr("${summary.targetCount} targets • ${summary.totalShots} shots", "${summary.targetCount} blancos • ${summary.totalShots} tiros"),
+                        sub = t("analytics.targets_shots", summary.targetCount, summary.totalShots),
                         accent = RangeColors.SkyInfo
                     )
                 }
@@ -1114,12 +1083,12 @@ fun AnalyticsScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = tr("By Firearm Comparison", "Comparación por arma"),
+                                text = t("analytics.by_firearm_comparison"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = tr("Tap any firearm to filter analytics to that gun.", "Toca cualquier arma para filtrar sus analíticas."),
+                                text = t("analytics.tap_any_firearm_to_filter_analytics_to"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1155,7 +1124,7 @@ fun AnalyticsScreen(
                                                         color = MaterialTheme.colorScheme.secondaryContainer
                                                     ) {
                                                         Text(
-                                                            text = row.firearmType.localizedLabel(isEs),
+                                                            text = row.firearmType.localizedLabel(locale),
                                                             style = MaterialTheme.typography.labelSmall,
                                                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                                                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
@@ -1164,10 +1133,21 @@ fun AnalyticsScreen(
                                                 }
                                             }
                                             Text(
-                                                text = tr(
-                                                    "${row.summary.targetCount} target${if (row.summary.targetCount == 1) "" else "s"} • MR ${TargetAnalyzer.formatDecimal(row.summary.avgMeanRadiusMoa)} MOA • ES ${TargetAnalyzer.formatDecimal(row.summary.avgExtremeSpreadIn)}\"",
-                                                    "${row.summary.targetCount} blanco${if (row.summary.targetCount == 1) "" else "s"} • RM ${TargetAnalyzer.formatDecimal(row.summary.avgMeanRadiusMoa)} MOA • DM ${TargetAnalyzer.formatDecimal(row.summary.avgExtremeSpreadIn)}\""
-                                                ),
+                                                text = if (row.summary.targetCount == 1) {
+                                                    t(
+                                                        "analytics.firearm_row_stats_one",
+                                                        row.summary.targetCount,
+                                                        UnitFormatter.formatAngle(row.summary.avgMeanRadiusMoa, unitSystem),
+                                                        UnitFormatter.formatGroupSize(row.summary.avgExtremeSpreadIn, unitSystem)
+                                                    )
+                                                } else {
+                                                    t(
+                                                        "analytics.firearm_row_stats_many",
+                                                        row.summary.targetCount,
+                                                        UnitFormatter.formatAngle(row.summary.avgMeanRadiusMoa, unitSystem),
+                                                        UnitFormatter.formatGroupSize(row.summary.avgExtremeSpreadIn, unitSystem)
+                                                    )
+                                                },
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -1192,9 +1172,9 @@ fun AnalyticsScreen(
                                 ) {
                                     Text(
                                         text = if (showAllBreakdowns) {
-                                            tr("Show fewer", "Ver menos")
+                                            t("partner.show_fewer")
                                         } else {
-                                            tr("Show all (${firearmBreakdowns.size})", "Ver todas (${firearmBreakdowns.size})")
+                                            t("partner.show_all", firearmBreakdowns.size)
                                         },
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold
@@ -1240,7 +1220,7 @@ fun AnalyticsScreen(
             // Chronological Analyzed Targets List
             item {
                 Text(
-                    text = tr("Analyzed Targets (${filteredPoints.size})", "Blancos analizados (${filteredPoints.size})"),
+                    text = t("analytics.analyzed_targets", filteredPoints.size),
                     style = MaterialTheme.typography.titleMedium
                 )
             }
@@ -1260,7 +1240,7 @@ fun AnalyticsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${pt.sessionDate} • ${pt.firearmName} • ${pt.analysis.distanceYds} yds",
+                                text = "${pt.sessionDate} • ${pt.firearmName} • ${UnitFormatter.formatDistance(pt.analysis.distanceYds.toDouble(), unitSystem)}",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.weight(1f)
@@ -1281,15 +1261,12 @@ fun AnalyticsScreen(
                             }
                         }
                         Text(
-                            text = tr(
-                                "Mean Radius: ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA (${TargetAnalyzer.formatDecimal(m.meanRadiusIn)}\")  •  Extreme Spread: ${TargetAnalyzer.formatDecimal(m.extremeSpreadMoa)} MOA (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\")  •  ${m.shotCount} shots",
-                                "Radio medio: ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA (${TargetAnalyzer.formatDecimal(m.meanRadiusIn)}\")  •  Dispersión máx.: ${TargetAnalyzer.formatDecimal(m.extremeSpreadMoa)} MOA (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\")  •  ${m.shotCount} tiros"
-                            ),
+                            text = "MR ${UnitFormatter.formatAngle(m.meanRadiusMoa, unitSystem)} (${UnitFormatter.formatGroupSize(m.meanRadiusIn, unitSystem)}) • ES ${UnitFormatter.formatAngle(m.extremeSpreadMoa, unitSystem)} (${UnitFormatter.formatGroupSize(m.extremeSpreadIn, unitSystem)}) • ${m.shotCount} shots",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "POI: ${TargetAnalyzer.formatPoiSummary(m, isEs)}",
+                            text = "POI: ${TargetAnalyzer.formatPoiSummary(m, locale, unitSystem)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1310,10 +1287,7 @@ fun AnalyticsScreen(
                         modifier = Modifier.fillMaxWidth().testTag(TestTags.ANALYTICS_LOAD_MORE_BTN)
                     ) {
                         Text(
-                            tr(
-                                "Load $step more targets ($remaining remaining)",
-                                "Cargar $step blancos más ($remaining restantes)"
-                            ),
+                            t("analytics.load_more_targets_remaining", step, remaining),
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -1366,17 +1340,18 @@ private fun AccuracyTrendChartCard(
     onSelectIndex: (Int) -> Unit,
     onInspectPoint: (AnalyzedTargetPoint) -> Unit
 ) {
+    val unitSystem = LocalMeasurementSystem.current
     val primaryValues = buckets.map { b ->
         when (metricMode) {
-            ChartMetricMode.MOA -> b.avgMeanRadiusMoa
-            ChartMetricMode.INCHES -> b.avgMeanRadiusIn
+            ChartMetricMode.MOA -> UnitFormatter.angleValue(b.avgMeanRadiusMoa, unitSystem)
+            ChartMetricMode.INCHES -> UnitFormatter.groupSizeValue(b.avgMeanRadiusIn, unitSystem)
             ChartMetricMode.SCORE -> b.avgRingScorePercent
         }
     }
     val secondaryValues = buckets.map { b ->
         when (metricMode) {
-            ChartMetricMode.MOA -> b.avgExtremeSpreadMoa
-            ChartMetricMode.INCHES -> b.avgExtremeSpreadIn
+            ChartMetricMode.MOA -> UnitFormatter.angleValue(b.avgExtremeSpreadMoa, unitSystem)
+            ChartMetricMode.INCHES -> UnitFormatter.groupSizeValue(b.avgExtremeSpreadIn, unitSystem)
             ChartMetricMode.SCORE -> null
         }
     }
@@ -1396,8 +1371,8 @@ private fun AccuracyTrendChartCard(
 
     var chartSize by remember { mutableStateOf(IntSize(1, 1)) }
     val unitSuffix = when (metricMode) {
-        ChartMetricMode.MOA -> " MOA"
-        ChartMetricMode.INCHES -> "\""
+        ChartMetricMode.MOA -> " ${UnitFormatter.angleUnitLabel(unitSystem)}"
+        ChartMetricMode.INCHES -> if (unitSystem == ActiveUnitSystem.METRIC) " cm" else "\""
         ChartMetricMode.SCORE -> "%"
     }
 
@@ -1408,19 +1383,19 @@ private fun AccuracyTrendChartCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val isEs = LocalIsSpanish.current
+            val locale = LocalAppLocale.current
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    tr("Accuracy Over Time (${metricMode.localizedLabel(false)})", "Precisión en el tiempo (${metricMode.localizedLabel(true)})"),
+                    t("analytics.accuracy_over_time_fmt", metricMode.localizedLabel(locale, unitSystem)),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = if (metricMode == ChartMetricMode.SCORE) tr("Higher is better", "Mayor es mejor") else tr("Lower is tighter", "Menor es mejor"),
+                    text = if (metricMode == ChartMetricMode.SCORE) t("analytics.higher_is_better") else t("analytics.lower_is_tighter"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1434,10 +1409,10 @@ private fun AccuracyTrendChartCard(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (metricMode == ChartMetricMode.SCORE) {
-                        LegendDot(RangeColors.SyncEmerald, tr("Ring Score %", "Puntaje %"))
+                        LegendDot(RangeColors.SyncEmerald, t("analytics.ring_score"))
                     } else {
-                        LegendDot(RangeColors.TacticalOrange, tr("Mean Radius (solid)", "Radio medio (sólida)"))
-                        LegendDot(RangeColors.SkyInfo, tr("Extreme Spread (dashed)", "Dispersión máx. (punteada)"))
+                        LegendDot(RangeColors.TacticalOrange, t("analytics.mean_radius_solid"))
+                        LegendDot(RangeColors.SkyInfo, t("analytics.extreme_spread_dashed"))
                     }
                 }
                 if (showBucketToggle) {
@@ -1447,9 +1422,9 @@ private fun AccuracyTrendChartCard(
                         label = {
                             Text(
                                 if (isMonthlyBucketed) {
-                                    tr("Monthly Avg (${buckets.size})", "Prom. mensual (${buckets.size})")
+                                    t("analytics.monthly_avg", buckets.size)
                                 } else {
-                                    tr("All Points ($totalRawPoints)", "Todos ($totalRawPoints)")
+                                    t("analytics.all_points", totalRawPoints)
                                 },
                                 style = MaterialTheme.typography.labelSmall
                             )
@@ -1596,20 +1571,20 @@ private fun AccuracyTrendChartCard(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = if (activeBucket.pointCount > 1) {
-                                "${activeBucket.label} • ${activeBucket.pointCount} ${tr("targets avg", "blancos prom.")}"
+                                "${activeBucket.label} • ${activeBucket.pointCount} ${t("common.targets_avg")}"
                             } else {
-                                "${activePt.sessionDate} • ${activePt.firearmName} @ ${activePt.analysis.distanceYds} yds"
+                                "${activePt.sessionDate} • ${activePt.firearmName} @ ${UnitFormatter.formatDistance(activePt.analysis.distanceYds.toDouble(), unitSystem)}"
                             },
                             style = MaterialTheme.typography.labelLarge
                         )
                         Text(
-                            text = "MR: ${TargetAnalyzer.formatDecimal(activeBucket.avgMeanRadiusMoa)} MOA (${TargetAnalyzer.formatDecimal(activeBucket.avgMeanRadiusIn)}\") • ES: ${TargetAnalyzer.formatDecimal(activeBucket.avgExtremeSpreadMoa)} MOA (${TargetAnalyzer.formatDecimal(activeBucket.avgExtremeSpreadIn)}\") • Score: ${TargetAnalyzer.formatDecimal(activeBucket.avgRingScorePercent, 1)}%",
+                            text = "MR: ${UnitFormatter.formatAngle(activeBucket.avgMeanRadiusMoa, unitSystem)} (${UnitFormatter.formatGroupSize(activeBucket.avgMeanRadiusIn, unitSystem)}) • ES: ${UnitFormatter.formatAngle(activeBucket.avgExtremeSpreadMoa, unitSystem)} (${UnitFormatter.formatGroupSize(activeBucket.avgExtremeSpreadIn, unitSystem)}) • Score: ${TargetAnalyzer.formatDecimal(activeBucket.avgRingScorePercent, 1)}%",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     TextButton(onClick = { onInspectPoint(activePt) }) {
-                        Text(tr("Inspect", "Ver"))
+                        Text(t("analytics.inspect"))
                     }
                 }
             }
@@ -1627,7 +1602,8 @@ private fun CompositePoiBullseyeCard(
     handedness: ShooterHandedness = ShooterHandedness.RIGHT,
     onSelectHandedness: (ShooterHandedness) -> Unit = {}
 ) {
-    val isEs = LocalIsSpanish.current
+    val locale = LocalAppLocale.current
+    val unitSystem = LocalMeasurementSystem.current
     val compositeMetrics = remember(avgPoiXIn, avgPoiYIn, avgPoiXMoa, avgPoiYMoa) {
         TargetMetrics(
             poiOffsetXIn = avgPoiXIn,
@@ -1636,8 +1612,8 @@ private fun CompositePoiBullseyeCard(
             poiOffsetYMoa = avgPoiYMoa
         )
     }
-    val coaching = remember(compositeMetrics, handedness, isEs) {
-        TargetAnalyzer.diagnosePoiCoaching(compositeMetrics, handedness, isEs)
+    val coaching = remember(compositeMetrics, handedness, locale) {
+        TargetAnalyzer.diagnosePoiCoaching(compositeMetrics, handedness, locale)
     }
 
     Card(
@@ -1647,12 +1623,9 @@ private fun CompositePoiBullseyeCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(tr("Composite POI Diagnostic (12\" Splatterburst Scale)", "Diagnóstico compuesto de POI (Escala 12\")"), style = MaterialTheme.typography.titleMedium)
+            Text(t("analytics.composite_poi_diagnostic_12_splatterbu"), style = MaterialTheme.typography.titleMedium)
             Text(
-                text = tr(
-                    "Plots each analyzed target's group center (MPI) relative to the red bullseye to spot systematic windage/elevation bias.",
-                    "Muestra el centro de agrupación (MPI) de cada blanco respecto al centro para detectar tendencias de deriva o elevación."
-                ),
+                text = t("analytics.plots_each_analyzed_target_s_group_cen"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1710,9 +1683,9 @@ private fun CompositePoiBullseyeCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(tr("Average POI Offset", "Desviación promedio del POI"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(t("analytics.average_poi_offset"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
-                            text = TargetAnalyzer.formatPoiSummary(compositeMetrics, isEs),
+                            text = TargetAnalyzer.formatPoiSummary(compositeMetrics, locale, unitSystem),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1779,12 +1752,12 @@ private fun DryFireSpeedTrendChartCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    tr("Rep Time Trend (seconds)", "Tendencia de tiempo (segundos)"),
+                    t("analytics.rep_time_trend_seconds"),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = tr("Lower is faster", "Menor es más rápido"),
+                    text = t("analytics.lower_is_faster"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1796,8 +1769,8 @@ private fun DryFireSpeedTrendChartCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LegendDot(RangeColors.SyncEmerald, tr("Best Rep (solid)", "Mejor (sólida)"))
-                    LegendDot(RangeColors.SkyInfo, tr("Avg Rep (dashed)", "Prom. (punteada)"))
+                    LegendDot(RangeColors.SyncEmerald, t("analytics.best_rep_solid"))
+                    LegendDot(RangeColors.SkyInfo, t("analytics.avg_rep_dashed"))
                 }
                 if (showBucketToggle) {
                     FilterChip(
@@ -1806,9 +1779,9 @@ private fun DryFireSpeedTrendChartCard(
                         label = {
                             Text(
                                 if (isMonthlyBucketed) {
-                                    tr("Monthly Avg (${buckets.size})", "Prom. mensual (${buckets.size})")
+                                    t("analytics.monthly_avg", buckets.size)
                                 } else {
-                                    tr("All Strings ($totalRawPoints)", "Todas ($totalRawPoints)")
+                                    t("analytics.all_strings", totalRawPoints)
                                 },
                                 style = MaterialTheme.typography.labelSmall
                             )
@@ -1948,10 +1921,7 @@ private fun DryFireSpeedTrendChartCard(
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = if (selBucket.pointCount > 1) {
-                                tr(
-                                    "${selBucket.fullDateLabel} • ${selBucket.pointCount} strings",
-                                    "${selBucket.fullDateLabel} • ${selBucket.pointCount} series"
-                                )
+                                t("analytics.strings_2", selBucket.fullDateLabel, selBucket.pointCount)
                             } else {
                                 "${selBucket.fullDateLabel} • ${selBucket.representative.drillName} (${selBucket.representative.firearmName})"
                             },
@@ -1959,10 +1929,7 @@ private fun DryFireSpeedTrendChartCard(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = tr(
-                                "Best ${DryFireTimerEngine.formatSeconds(selBucket.bestTimeSec)}s • Avg ${DryFireTimerEngine.formatSeconds(selBucket.avgTimeSec)}s",
-                                "Mejor ${DryFireTimerEngine.formatSeconds(selBucket.bestTimeSec)}s • Prom. ${DryFireTimerEngine.formatSeconds(selBucket.avgTimeSec)}s"
-                            ) + (selBucket.parTimeSec?.let { " • Par ${DryFireTimerEngine.formatSeconds(it)}s" } ?: ""),
+                            text = t("analytics.best_s_avg_s", DryFireTimerEngine.formatSeconds(selBucket.bestTimeSec), DryFireTimerEngine.formatSeconds(selBucket.avgTimeSec)) + (selBucket.parTimeSec?.let { " • Par ${DryFireTimerEngine.formatSeconds(it)}s" } ?: ""),
                             style = MaterialTheme.typography.labelSmall,
                             color = RangeColors.SyncEmerald
                         )

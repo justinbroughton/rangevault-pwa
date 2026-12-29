@@ -1,6 +1,7 @@
 package com.rangevault.domain
 
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.L10n
+import com.rangevault.i18n.AppLocale
 import com.rangevault.model.Session
 import kotlinx.serialization.Serializable
 
@@ -58,7 +59,7 @@ data class ProEntitlementState(
     val partnerTrialDaysRemaining: Int = 0,
     val analyzedTargetCount: Int = 0,
     val freeTargetLimit: Int = FREE_TARGET_ANALYSIS_LIMIT,
-    val packages: List<PaywallPackage> = ProFeatureGate.defaultFallbackPackages(false),
+    val packages: List<PaywallPackage> = ProFeatureGate.defaultFallbackPackages(AppLocale.EN),
     val isLoadingOfferings: Boolean = false,
     val isPurchasing: Boolean = false,
     val errorMessage: String? = null
@@ -99,15 +100,11 @@ object ProFeatureGate {
             !state.isBillingConfigured
     }
 
-    fun effectivePlanBadge(state: ProEntitlementState, isEs: Boolean): String? {
+    fun effectivePlanBadge(state: ProEntitlementState, locale: AppLocale): String? {
         if (state.hasActiveSubscription) return state.activePlanLabel
         if (state.partnerTrialDaysRemaining > 0) {
-            val shop = state.partnerShopName?.takeIf { it.isNotBlank() } ?: tr(isEs, "Shop", "Tienda")
-            return tr(
-                isEs,
-                "Partner Pro ($shop) • ${state.partnerTrialDaysRemaining}d",
-                "Pro Socio ($shop) • ${state.partnerTrialDaysRemaining}d"
-            )
+            val shop = state.partnerShopName?.takeIf { it.isNotBlank() } ?: L10n.str(locale, "pro.shop")
+            return L10n.str(locale, "pro.partner_pro_d", shop, state.partnerTrialDaysRemaining)
         }
         return state.activePlanLabel
     }
@@ -128,21 +125,21 @@ object ProFeatureGate {
     // CSV bulk import & export are always free so shooters can bring their history in easily.
     fun canUseCsvImport(state: ProEntitlementState): Boolean = true
 
-    fun defaultFallbackPackages(isEs: Boolean): List<PaywallPackage> = listOf(
+    fun defaultFallbackPackages(locale: AppLocale): List<PaywallPackage> = listOf(
         PaywallPackage(
             id = PRODUCT_ID_ANNUAL,
             planType = ProPlanType.ANNUAL,
             priceString = "$19.99",
-            billingPeriodLabel = tr(isEs, "/ year", "/ año"),
+            billingPeriodLabel = L10n.str(locale, "pro.year"),
             hasFreeTrial = true,
-            trialLabel = tr(isEs, "14-day free trial", "14 días gratis"),
-            badgeText = tr(isEs, "BEST VALUE • SAVE 44%", "MEJOR VALOR • AHORRA 44%")
+            trialLabel = L10n.str(locale, "pro.14_day_free_trial"),
+            badgeText = L10n.str(locale, "pro.best_value_save_44")
         ),
         PaywallPackage(
             id = PRODUCT_ID_MONTHLY,
             planType = ProPlanType.MONTHLY,
             priceString = "$2.99",
-            billingPeriodLabel = tr(isEs, "/ month", "/ mes"),
+            billingPeriodLabel = L10n.str(locale, "pro.month"),
             hasFreeTrial = false,
             trialLabel = null,
             badgeText = null
@@ -151,10 +148,10 @@ object ProFeatureGate {
             id = PRODUCT_ID_LIFETIME,
             planType = ProPlanType.LIFETIME,
             priceString = "$49.99",
-            billingPeriodLabel = tr(isEs, "one-time", "pago único"),
+            billingPeriodLabel = L10n.str(locale, "pro.one_time"),
             hasFreeTrial = false,
             trialLabel = null,
-            badgeText = tr(isEs, "NO SUBSCRIPTION", "SIN SUSCRIPCIÓN")
+            badgeText = L10n.str(locale, "pro.no_subscription")
         )
     )
 }

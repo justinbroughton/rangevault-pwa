@@ -1,0 +1,3 @@
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "RangeVault uses background location so arriving at your saved shooting ranges automatically starts your session clock and leaving stops it.";
+"NSLocationWhenInUseUsageDescription" = "RangeVault uses your location to pin shooting ranges and detect when you arrive at or leave a saved range.";
+"NSMicrophoneUsageDescription" = "RangeVault optionally uses the microphone during the Dry-Fire Par Timer to detect the sound of a dry-fire trigger click and stop your timer. No audio is ever recorded, saved, or uploaded.";

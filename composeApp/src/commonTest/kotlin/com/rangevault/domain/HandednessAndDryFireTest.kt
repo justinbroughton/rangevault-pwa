@@ -1,5 +1,6 @@
 package com.rangevault.domain
 
+import com.rangevault.i18n.AppLocale
 import com.rangevault.model.TargetMetrics
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultViewModel
@@ -25,8 +26,8 @@ class HandednessAndDryFireTest {
         val lowLeft = TargetMetrics(poiOffsetXIn = -1.8, poiOffsetYIn = -1.6, poiOffsetXMoa = -6.9, poiOffsetYMoa = -6.1)
         val lowRight = TargetMetrics(poiOffsetXIn = 1.8, poiOffsetYIn = -1.6, poiOffsetXMoa = 6.9, poiOffsetYMoa = -6.1)
 
-        val rhLowLeft = TargetAnalyzer.diagnosePoiCoaching(lowLeft, ShooterHandedness.RIGHT, isSpanish = false)
-        val lhLowRight = TargetAnalyzer.diagnosePoiCoaching(lowRight, ShooterHandedness.LEFT, isSpanish = false)
+        val rhLowLeft = TargetAnalyzer.diagnosePoiCoaching(lowLeft, ShooterHandedness.RIGHT, locale = AppLocale.EN)
+        val lhLowRight = TargetAnalyzer.diagnosePoiCoaching(lowRight, ShooterHandedness.LEFT, locale = AppLocale.EN)
 
         assertFalse(rhLowLeft.isOnCenter)
         assertFalse(lhLowRight.isOnCenter)
@@ -36,7 +37,7 @@ class HandednessAndDryFireTest {
         assertTrue(lhLowRight.detail.contains("low-right", ignoreCase = true))
 
         // Spanish localization check
-        val lhLowRightEs = TargetAnalyzer.diagnosePoiCoaching(lowRight, ShooterHandedness.LEFT, isSpanish = true)
+        val lhLowRightEs = TargetAnalyzer.diagnosePoiCoaching(lowRight, ShooterHandedness.LEFT, locale = AppLocale.ES)
         assertTrue(lhLowRightEs.detail.contains("abajo-derecha", ignoreCase = true))
         assertTrue(lhLowRightEs.detail.contains("zurdo", ignoreCase = true))
     }
@@ -104,7 +105,7 @@ class HandednessAndDryFireTest {
     fun cloudUserPreferencesSyncShooterHandednessToSubscribers() {
         val uid = "handedness-test-user"
         val received = mutableListOf<String>()
-        val unsub = PlatformBridge.subscribeUserPreferences(uid) { received.add(it) }
+        val unsub = PlatformBridge.subscribeUserPreferences(uid) { hand, _ -> received.add(hand) }
         try {
             assertEquals(listOf(""), received)
             PlatformBridge.saveShooterHandednessPref(uid, ShooterHandedness.LEFT.storageKey, "2026-12-23T15:30:00Z")
@@ -112,7 +113,7 @@ class HandednessAndDryFireTest {
 
             // New subscriber receives persisted value immediately
             var latestOnSecondDevice = ""
-            val unsub2 = PlatformBridge.subscribeUserPreferences(uid) { latestOnSecondDevice = it }
+            val unsub2 = PlatformBridge.subscribeUserPreferences(uid) { hand, _ -> latestOnSecondDevice = hand }
             unsub2()
             assertEquals("left", latestOnSecondDevice)
         } finally {

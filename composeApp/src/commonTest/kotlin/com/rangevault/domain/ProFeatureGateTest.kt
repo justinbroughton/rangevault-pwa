@@ -3,6 +3,7 @@ package com.rangevault.domain
 import com.rangevault.model.Session
 import com.rangevault.model.SessionPhoto
 import com.rangevault.model.TargetAnalysis
+import com.rangevault.i18n.AppLocale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -91,14 +92,14 @@ class ProFeatureGateTest {
 
     @Test
     fun defaultFallbackPackagesExposeAnnualMonthlyAndLifetimePlans() {
-        val en = ProFeatureGate.defaultFallbackPackages(isEs = false)
+        val en = ProFeatureGate.defaultFallbackPackages(locale = AppLocale.EN)
         assertEquals(listOf(ProPlanType.ANNUAL, ProPlanType.MONTHLY, ProPlanType.LIFETIME), en.map { it.planType })
         assertTrue(en.first().hasFreeTrial)
         assertEquals("$19.99", en[0].priceString)
         assertEquals("$2.99", en[1].priceString)
         assertEquals("$49.99", en[2].priceString)
 
-        val es = ProFeatureGate.defaultFallbackPackages(isEs = true)
+        val es = ProFeatureGate.defaultFallbackPackages(locale = AppLocale.ES)
         assertEquals(3, es.size)
         assertTrue(es[0].trialLabel.orEmpty().contains("14"))
     }

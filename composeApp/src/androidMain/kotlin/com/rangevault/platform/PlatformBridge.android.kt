@@ -1099,6 +1099,9 @@ actual object PlatformBridge {
     actual fun getDeviceLanguageCode(): String =
         java.util.Locale.getDefault().language.lowercase()
 
+    actual fun getDeviceRegionCode(): String =
+        java.util.Locale.getDefault().country.uppercase()
+
     actual fun openExternalUrl(url: String) = AndroidHostBridge.openExternalUrl(url)
 
     // --- RevenueCat Subscriptions & RangeVault Pro Entitlements ---
@@ -1488,7 +1491,7 @@ actual object PlatformBridge {
 
     actual fun subscribeUserPreferences(
         userId: String,
-        onUpdate: (shooterHandednessKey: String) -> Unit
+        onUpdate: (shooterHandednessKey: String, measurementSystemKey: String) -> Unit
     ): () -> Unit {
         val db = getDb() ?: return {}
         if (userId.isBlank()) return {}
@@ -1496,8 +1499,9 @@ actual object PlatformBridge {
             .collection("preferences").document("profile")
             .addSnapshotListener { snap, err ->
                 if (err != null) return@addSnapshotListener
-                val raw = snap?.getString("shooterHandedness")?.trim().orEmpty()
-                AndroidHostBridge.runOnMain { onUpdate(raw) }
+                val rawHand = snap?.getString("shooterHandedness")?.trim().orEmpty()
+                val rawUnits = snap?.getString("measurementSystem")?.trim().orEmpty()
+                AndroidHostBridge.runOnMain { onUpdate(rawHand, rawUnits) }
             }
         return { reg.remove() }
     }
@@ -1514,6 +1518,24 @@ actual object PlatformBridge {
             .set(
                 mapOf(
                     "shooterHandedness" to handednessKey,
+                    "updatedAt" to updatedAt
+                ),
+                SetOptions.merge()
+            )
+    }
+
+    actual fun saveMeasurementSystemPref(
+        userId: String,
+        systemKey: String,
+        updatedAt: String
+    ) {
+        val db = getDb() ?: return
+        if (userId.isBlank()) return
+        db.collection("users").document(userId)
+            .collection("preferences").document("profile")
+            .set(
+                mapOf(
+                    "measurementSystem" to systemKey,
                     "updatedAt" to updatedAt
                 ),
                 SetOptions.merge()

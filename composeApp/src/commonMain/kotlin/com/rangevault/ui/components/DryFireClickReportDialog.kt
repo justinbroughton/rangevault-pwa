@@ -56,8 +56,8 @@ import com.rangevault.domain.DryFireTimerEngine
 import com.rangevault.domain.FirearmCatalog
 import com.rangevault.domain.FirearmClickClass
 import com.rangevault.domain.RangePresetCatalog
-import com.rangevault.i18n.LocalIsSpanish
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.LocalAppLocale
+import com.rangevault.i18n.t
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.ui.TestTags
 import com.rangevault.ui.components.ComboDropdownField
@@ -123,7 +123,7 @@ fun DryFireClickReportDialog(
     onMarkDone: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val isEs = LocalIsSpanish.current
+    val locale = LocalAppLocale.current
     val clipboardManager = LocalClipboardManager.current
     var manufacturerDraft by remember(initialManufacturer) { mutableStateOf(initialManufacturer.trim().take(100)) }
     var modelDraft by remember(initialModel) { mutableStateOf(initialModel.trim().take(100)) }
@@ -208,7 +208,7 @@ fun DryFireClickReportDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = tr("Report Click Issue", "Reportar problema de clic"),
+                                text = t("dfreport.report_click_issue"),
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
@@ -218,17 +218,14 @@ fun DryFireClickReportDialog(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = tr("Cancel", "Cancelar"),
+                                    text = t("dfreport.cancel"),
                                     maxLines = 1,
                                     softWrap = false
                                 )
                             }
                         }
                         Text(
-                            text = tr(
-                                "Send quick numeric measurements so we can tune RangeVault for your firearm and phone. Zero audio is ever recorded, saved, or uploaded.",
-                                "Envía mediciones numéricas rápidas para ajustar RangeVault a tu arma y teléfono. Nunca se graba, guarda ni sube audio."
-                            ),
+                            text = t("dfreport.send_quick_numeric_measurements_so_we"),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Surface(
@@ -261,10 +258,7 @@ fun DryFireClickReportDialog(
                             }
                         }
                         Text(
-                            text = tr(
-                                "3 calm steps (mic stays paused between steps):\n• Step 1: 5 trigger clicks (4s reset)\n• Step 2: 3 holster draws — optional (4s re-holster)\n• Step 3: 3 safety clicks — optional (2s pause)",
-                                "3 pasos con calma (el micrófono se pausa entre pasos):\n• Paso 1: 5 clics de gatillo (4s para rearmar)\n• Paso 2: 3 desenfundes — opcional (4s para enfundar)\n• Paso 3: 3 clics del seguro — opcional (2s de pausa)"
-                            ),
+                            text = t("dfreport.3_calm_steps_mic_stays_paused_between"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -281,10 +275,7 @@ fun DryFireClickReportDialog(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                         ) {
                             Text(
-                                text = tr(
-                                    "Start Guided Check",
-                                    "Iniciar prueba guiada"
-                                ),
+                                text = t("dfreport.start_guided_check"),
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center
@@ -301,10 +292,7 @@ fun DryFireClickReportDialog(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                             ) {
                                 Text(
-                                    text = tr(
-                                        "Send Recent String Data (${recentEvents.size})",
-                                        "Enviar datos recientes (${recentEvents.size})"
-                                    ),
+                                    text = t("dfreport.send_recent_string_data", recentEvents.size),
                                     fontSize = 15.sp,
                                     textAlign = TextAlign.Center
                                 )
@@ -335,43 +323,34 @@ fun DryFireClickReportDialog(
                             else -> RangeColors.TacticalAmber
                         }
                         val stepBadgeText = when (step) {
-                            GuidedReportStep.CLICKS -> tr("STEP 1/3 • TRIGGER CLICKS", "PASO 1/3 • CLICS DE GATILLO")
-                            GuidedReportStep.HOLSTER -> tr("STEP 2/3 • HOLSTER DRAWS", "PASO 2/3 • DESENFUNDES")
-                            else -> tr("STEP 3/3 • SAFETY CLICKS", "PASO 3/3 • CLICS DEL SEGURO")
+                            GuidedReportStep.CLICKS -> t("dfreport.step_1_3_trigger_clicks")
+                            GuidedReportStep.HOLSTER -> t("dfreport.step_2_3_holster_draws")
+                            else -> t("dfreport.step_3_3_safety_clicks")
                         }
                         val readyInstructions = when (step) {
-                            GuidedReportStep.CLICKS -> tr(
-                                "Unloaded firearm only. Place your phone in your normal dry-fire spot. Pull the trigger 5 times — you'll get 4 seconds after each click to reset.",
-                                "Solo con el arma descargada. Coloca el teléfono en tu posición normal. Acciona el gatillo 5 veces — tendrás 4 segundos tras cada clic para rearmar."
-                            )
-                            GuidedReportStep.HOLSTER -> tr(
-                                "Holster your unloaded firearm first. When listening starts, draw 3 times WITHOUT pulling the trigger — you'll get 4 seconds to re-holster between draws. No holster? Tap Skip.",
-                                "Enfunda primero tu arma descargada. Al iniciar la escucha, desenfunda 3 veces SIN accionar el gatillo — tendrás 4 segundos para re-enfundar. ¿Sin funda? Toca Omitir."
-                            )
-                            else -> tr(
-                                "Remove your unloaded firearm from the holster and cock the hammer or slide if needed so the manual safety moves freely. Click the safety ON/OFF 3 times WITHOUT pulling the trigger. No manual safety? Tap Skip.",
-                                "Saca tu arma descargada de la funda y monta el martillo o la corredera si es necesario para mover el seguro manual. Acciona el seguro 3 veces SIN presionar el gatillo. ¿Sin seguro manual? Toca Omitir."
-                            )
+                            GuidedReportStep.CLICKS -> t("dfreport.unloaded_firearm_only_place_your_phone")
+                            GuidedReportStep.HOLSTER -> t("dfreport.holster_your_unloaded_firearm_first_wh")
+                            else -> t("dfreport.remove_your_unloaded_firearm_from_the")
                         }
                         val startButtonLabel = when (step) {
-                            GuidedReportStep.CLICKS -> tr("Start Step 1 (${GUIDED_GET_READY_SECONDS}s)", "Iniciar Paso 1 (${GUIDED_GET_READY_SECONDS}s)")
-                            GuidedReportStep.HOLSTER -> tr("Start Step 2 (${GUIDED_GET_READY_SECONDS}s)", "Iniciar Paso 2 (${GUIDED_GET_READY_SECONDS}s)")
-                            else -> tr("Start Step 3 (${GUIDED_GET_READY_SECONDS}s)", "Iniciar Paso 3 (${GUIDED_GET_READY_SECONDS}s)")
+                            GuidedReportStep.CLICKS -> t("dfreport.start_step_1_s", GUIDED_GET_READY_SECONDS)
+                            GuidedReportStep.HOLSTER -> t("dfreport.start_step_2_s", GUIDED_GET_READY_SECONDS)
+                            else -> t("dfreport.start_step_3_s", GUIDED_GET_READY_SECONDS)
                         }
                         val activePrompt = when (step) {
-                            GuidedReportStep.CLICKS -> tr("PULL TRIGGER", "ACCIONA EL GATILLO")
-                            GuidedReportStep.HOLSTER -> tr("DRAW NOW", "DESENFUNDA")
-                            else -> tr("CLICK SAFETY", "MUEVE EL SEGURO")
+                            GuidedReportStep.CLICKS -> t("dfreport.pull_trigger")
+                            GuidedReportStep.HOLSTER -> t("dfreport.draw_now")
+                            else -> t("dfreport.click_safety")
                         }
                         val resetHeadline = when (step) {
-                            GuidedReportStep.CLICKS -> tr("RESET TRIGGER", "REARMA EL GATILLO")
-                            GuidedReportStep.HOLSTER -> tr("RE-HOLSTER", "RE-ENFUNDA")
-                            else -> tr("WAIT", "ESPERA")
+                            GuidedReportStep.CLICKS -> t("dfreport.reset_trigger")
+                            GuidedReportStep.HOLSTER -> t("dfreport.re_holster")
+                            else -> t("dfreport.wait")
                         }
                         val nextLabel = when (step) {
-                            GuidedReportStep.CLICKS -> tr("Next: Holster Draws", "Siguiente: Desenfundes")
-                            GuidedReportStep.HOLSTER -> tr("Next: Safety Clicks", "Siguiente: Clics del seguro")
-                            else -> tr("Review & Send", "Revisar y enviar")
+                            GuidedReportStep.CLICKS -> t("dfreport.next_holster_draws")
+                            GuidedReportStep.HOLSTER -> t("dfreport.next_safety_clicks")
+                            else -> t("dfreport.review_send")
                         }
                         val onNext: () -> Unit = when (step) {
                             GuidedReportStep.CLICKS -> onContinueToHolster
@@ -418,7 +397,7 @@ fun DryFireClickReportDialog(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = tr("Cancel", "Cancelar"),
+                                    text = t("dfreport.cancel"),
                                     fontSize = 15.sp,
                                     maxLines = 1,
                                     softWrap = false
@@ -480,7 +459,7 @@ fun DryFireClickReportDialog(
                                             color = RangeColors.SkyInfo.copy(alpha = 0.16f)
                                         ) {
                                             Text(
-                                                text = tr("MIC PAUSED • GET READY", "MICRÓFONO EN PAUSA • PREPÁRATE"),
+                                                text = t("dfreport.mic_paused_get_ready"),
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -496,10 +475,7 @@ fun DryFireClickReportDialog(
                                             textAlign = TextAlign.Center
                                         )
                                         Text(
-                                            text = tr(
-                                                "Tap Start when ready, then set your phone down during the 4s countdown.",
-                                                "Toca Iniciar cuando estés listo y apoya el teléfono durante la cuenta de 4s."
-                                            ),
+                                            text = t("dfreport.tap_start_when_ready_then_set_your_pho"),
                                             fontSize = 14.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center
@@ -515,17 +491,14 @@ fun DryFireClickReportDialog(
                                             style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
                                         )
                                         Text(
-                                            text = tr("GET READY", "PREPÁRATE"),
+                                            text = t("dfreport.get_ready"),
                                             fontSize = 28.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = RangeColors.TacticalAmber,
                                             textAlign = TextAlign.Center
                                         )
                                         Text(
-                                            text = tr(
-                                                "Place phone & take your stance...",
-                                                "Coloca el teléfono y toma posición..."
-                                            ),
+                                            text = t("dfreport.place_phone_take_your_stance"),
                                             fontSize = 18.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center
@@ -549,10 +522,7 @@ fun DryFireClickReportDialog(
                                                 textAlign = TextAlign.Center
                                             )
                                             Text(
-                                                text = tr(
-                                                    "Captured $count / $target ✓",
-                                                    "Capturados $count / $target ✓"
-                                                ),
+                                                text = t("dfreport.captured", count, target),
                                                 fontSize = 20.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onSurface
@@ -583,7 +553,7 @@ fun DryFireClickReportDialog(
                                                         .background(RangeColors.SyncEmerald)
                                                 )
                                                 Text(
-                                                    text = tr("MIC LIVE", "MICRÓFONO ACTIVO"),
+                                                    text = t("dfreport.mic_live"),
                                                     fontSize = 14.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = RangeColors.SyncEmerald
@@ -633,17 +603,14 @@ fun DryFireClickReportDialog(
                                             style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum")
                                         )
                                         Text(
-                                            text = tr("STEP COMPLETE", "PASO COMPLETO"),
+                                            text = t("dfreport.step_complete"),
                                             fontSize = 26.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = RangeColors.SyncEmerald,
                                             textAlign = TextAlign.Center
                                         )
                                         Text(
-                                            text = tr(
-                                                "Mic is paused. Take your time setting up the next step.",
-                                                "Micrófono en pausa. Tómate tu tiempo para preparar el siguiente paso."
-                                            ),
+                                            text = t("dfreport.mic_is_paused_take_your_time_setting_u"),
                                             fontSize = 17.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center
@@ -685,7 +652,7 @@ fun DryFireClickReportDialog(
                                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                                     ) {
                                         Text(
-                                            text = tr("Skip", "Omitir"),
+                                            text = t("dfreport.skip"),
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             textAlign = TextAlign.Center
@@ -702,7 +669,7 @@ fun DryFireClickReportDialog(
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                                 ) {
                                     Text(
-                                        text = tr("Pause", "Pausar"),
+                                        text = t("dfreport.pause"),
                                         fontSize = 16.sp,
                                         textAlign = TextAlign.Center
                                     )
@@ -721,7 +688,7 @@ fun DryFireClickReportDialog(
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
                                     ) {
                                         Text(
-                                            text = tr("Redo Step", "Rehacer"),
+                                            text = t("dfreport.redo_step"),
                                             fontSize = 15.sp,
                                             textAlign = TextAlign.Center
                                         )
@@ -734,7 +701,7 @@ fun DryFireClickReportDialog(
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
                                     ) {
                                         Text(
-                                            text = tr("Continue", "Continuar"),
+                                            text = t("dfreport.continue"),
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
                                             textAlign = TextAlign.Center
@@ -766,7 +733,7 @@ fun DryFireClickReportDialog(
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                                 ) {
                                     Text(
-                                        text = tr("Redo Step", "Rehacer paso"),
+                                        text = t("dfreport.redo_step_2"),
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         textAlign = TextAlign.Center
@@ -783,7 +750,7 @@ fun DryFireClickReportDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = tr("Review & Send Report", "Revisar y enviar reporte"),
+                                text = t("dfreport.review_send_report"),
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
@@ -794,32 +761,26 @@ fun DryFireClickReportDialog(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = tr("Cancel", "Cancelar"),
+                                    text = t("dfreport.cancel"),
                                     maxLines = 1,
                                     softWrap = false
                                 )
                             }
                         }
                         val summaryText = if (useRecentOnly) {
-                            tr(
-                                "${recentEvents.size} recent numeric events • zero audio",
-                                "${recentEvents.size} eventos numéricos recientes • cero audio"
-                            )
+                            t("dfreport.recent_numeric_events_zero_audio", recentEvents.size)
                         } else {
                             val holsterPart = if (holsterSkipped) {
-                                tr("holster skipped", "funda omitida")
+                                t("dfreport.holster_skipped")
                             } else {
-                                tr("${guidedHolster.size} holster", "${guidedHolster.size} funda")
+                                t("dfreport.holster", guidedHolster.size)
                             }
                             val safetyPart = if (safetySkipped) {
-                                tr("safety skipped", "seguro omitido")
+                                t("dfreport.safety_skipped")
                             } else {
-                                tr("${guidedSafety.size} safety", "${guidedSafety.size} seguro")
+                                t("dfreport.safety", guidedSafety.size)
                             }
-                            tr(
-                                "${guidedClicks.size} clicks • $holsterPart • $safetyPart • zero audio",
-                                "${guidedClicks.size} clics • $holsterPart • $safetyPart • cero audio"
-                            )
+                            t("dfreport.clicks_zero_audio", guidedClicks.size, holsterPart, safetyPart)
                         }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -854,40 +815,34 @@ fun DryFireClickReportDialog(
                             ComboDropdownField(
                                 value = manufacturerDraft,
                                 onValueChange = { manufacturerDraft = it.take(100) },
-                                label = tr("Manufacturer", "Marca"),
+                                label = t("dfreport.manufacturer"),
                                 options = mfgOptions,
                                 modifier = Modifier.weight(1f)
                             )
                             ComboDropdownField(
                                 value = modelDraft,
                                 onValueChange = { modelDraft = it.take(100) },
-                                label = tr("Model", "Modelo"),
+                                label = t("dfreport.model"),
                                 options = modelOptions,
                                 modifier = Modifier.weight(1f)
                             )
                         }
                         Text(
-                            text = tr(
-                                "Only Manufacturer & Model are sent — never your custom firearm nickname.",
-                                "Solo se envía marca y modelo — nunca tu apodo personalizado."
-                            ),
+                            text = t("dfreport.only_manufacturer_model_are_sent_never"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedTextField(
                             value = userNote,
                             onValueChange = { userNote = it.take(1000) },
-                            label = { Text(tr("Optional note (e.g. room, distance, issue)", "Nota opcional (ej. cuarto, distancia, falla)")) },
+                            label = { Text(t("dfreport.optional_note_e_g_room_distance_issue")) },
                             minLines = 2,
                             maxLines = 4,
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (!canUploadToCloud) {
                             Text(
-                                text = tr(
-                                    "Not signed in or offline — tap Copy below to share it manually.",
-                                    "Sin sesión o sin conexión — toca Copiar para compartirlo manualmente."
-                                ),
+                                text = t("dfreport.not_signed_in_or_offline_tap_copy_belo"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = RangeColors.TacticalAmber
                             )
@@ -901,7 +856,7 @@ fun DryFireClickReportDialog(
                         }
                         if (copiedFlash) {
                             Text(
-                                text = tr("Copied to clipboard ✓", "Copiado al portapapeles ✓"),
+                                text = t("dfreport.copied_to_clipboard"),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
                                 color = RangeColors.SyncEmerald
@@ -923,7 +878,7 @@ fun DryFireClickReportDialog(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
                             ) {
                                 Text(
-                                    text = if (copiedFlash) tr("Copied ✓", "Copiado ✓") else tr("Copy", "Copiar"),
+                                    text = if (copiedFlash) t("dfreport.copied") else t("dfreport.copy"),
                                     fontSize = 16.sp,
                                     textAlign = TextAlign.Center
                                 )
@@ -958,7 +913,7 @@ fun DryFireClickReportDialog(
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
                                 ) {
                                     Text(
-                                        text = if (sending) tr("Sending...", "Enviando...") else tr("Send Report", "Enviar reporte"),
+                                        text = if (sending) t("dfreport.sending") else t("dfreport.send_report"),
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold,
                                         textAlign = TextAlign.Center
@@ -981,16 +936,13 @@ fun DryFireClickReportDialog(
                                 color = RangeColors.SyncEmerald
                             )
                             Text(
-                                text = tr("Report Sent", "Reporte enviado"),
+                                text = t("dfreport.report_sent"),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = RangeColors.SyncEmerald
                             )
                             Text(
-                                text = tr(
-                                    "Thank you! Your numeric click report was sent. This helps us tune RangeVault for your firearm and phone.",
-                                    "¡Gracias! Se envió tu reporte numérico. Esto nos ayuda a ajustar RangeVault para tu arma y teléfono."
-                                ),
+                                text = t("dfreport.thank_you_your_numeric_click_report_wa"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center
                             )
@@ -1002,7 +954,7 @@ fun DryFireClickReportDialog(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                             ) {
                                 Text(
-                                    text = tr("Done", "Listo"),
+                                    text = t("dfreport.done"),
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center

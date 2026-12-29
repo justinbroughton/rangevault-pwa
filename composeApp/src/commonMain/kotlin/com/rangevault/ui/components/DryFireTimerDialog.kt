@@ -75,8 +75,10 @@ import com.rangevault.domain.FirearmClickClass
 import com.rangevault.domain.PREF_DRY_FIRE_DETECTOR_MODE
 import com.rangevault.domain.PREF_DRY_FIRE_LOCKOUT_SEC
 import com.rangevault.domain.PREF_DRY_FIRE_SENSITIVITY
-import com.rangevault.i18n.LocalIsSpanish
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.LocalAppLocale
+import com.rangevault.i18n.t
+import com.rangevault.i18n.L10n
+import com.rangevault.i18n.AppLocale
 import com.rangevault.model.Firearm
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.ui.TestTags
@@ -127,9 +129,9 @@ fun DryFireTimerDialog(
     onSaveResult: (DryFireTimerCompletedResult) -> Unit,
     onSaveFirearm: (Firearm) -> Unit = {}
 ) {
-    val isEs = LocalIsSpanish.current
+    val locale = LocalAppLocale.current
     val activeFirearms = remember(firearms) { firearms.filter { it.isActive } }
-    val presets = if (isEs) DryFireTimerEngine.defaultDrillPresetsEs else DryFireTimerEngine.defaultDrillPresetsEn
+    val presets = if (locale == AppLocale.ES) DryFireTimerEngine.defaultDrillPresetsEs else DryFireTimerEngine.defaultDrillPresetsEn
 
     var drillName by remember { mutableStateOf(presets.first()) }
     var selectedFirearmId by remember {
@@ -279,10 +281,10 @@ fun DryFireTimerDialog(
         return DryFireSavedString(
             id = "str-${PlatformBridge.generateUuid().take(8)}",
             firearm = gun,
-            drillName = drillName.trim().ifBlank { tr(isEs, "Dry-Fire Par Timer", "Temporizador tiro en seco") },
+            drillName = drillName.trim().ifBlank { L10n.str(locale, "dryfire.dry_fire_par_timer") },
             repTimesSec = completedReps.map { it.elapsedSec },
             parTimeSec = parsedParSec,
-            notes = if (micEnabled) tr(isEs, "Mic click stop", "Detección por micrófono") else tr(isEs, "Par-time-only mode", "Modo solo tiempo Par")
+            notes = if (micEnabled) L10n.str(locale, "dryfire.mic_click_stop") else L10n.str(locale, "dryfire.par_time_only_mode")
         )
     }
 
@@ -293,11 +295,7 @@ fun DryFireTimerDialog(
         currentRep = 1
         liveElapsedSec = 0.0
         phase = DryFirePhase.IDLE
-        lastStringFeedback = tr(
-            isEs,
-            "Saved string #${savedStrings.size} (${activeStr.drillName}) — ready for next string.",
-            "Serie #${savedStrings.size} guardada (${activeStr.drillName}) — listo para la siguiente."
-        )
+        lastStringFeedback = L10n.str(locale, "dryfire.saved_string_ready_for_next_string", savedStrings.size, activeStr.drillName)
     }
 
     fun discardCurrentString() {
@@ -305,11 +303,7 @@ fun DryFireTimerDialog(
         currentRep = 1
         liveElapsedSec = 0.0
         phase = DryFirePhase.IDLE
-        lastStringFeedback = tr(
-            isEs,
-            "String discarded — ready for next string.",
-            "Serie descartada — listo para la siguiente."
-        )
+        lastStringFeedback = L10n.str(locale, "dryfire.string_discarded_ready_for_next_string")
     }
 
     fun removeCompletedRepAt(index: Int) {
@@ -386,7 +380,7 @@ fun DryFireTimerDialog(
     val latestParBeepMark by rememberUpdatedState(parBeepMark)
     val latestDrawLockoutSec by rememberUpdatedState(drawLockoutSec)
     val latestMicTest by rememberUpdatedState(micTestActive)
-    val latestIsEs by rememberUpdatedState(isEs)
+    val latestLocale by rememberUpdatedState(locale)
     val latestMicSensitivity by rememberUpdatedState(micSensitivity)
     val selectedFirearm = activeFirearms.firstOrNull { it.id == selectedFirearmId }
     val autoClickClass = remember(
@@ -441,19 +435,11 @@ fun DryFireTimerDialog(
                 if (activeMode == DryFireDetectorMode.SHADOW_COMPARE && modelPred != null) {
                     val disagrees = modelPred.accepted != classicDecision.accepted
                     lastShadowDisagrees = disagrees
-                    val modelTag = if (modelPred.accepted) tr(latestIsEs, "Trigger", "Clic") else tr(latestIsEs, "Ignore", "Ignorar")
+                    val modelTag = if (modelPred.accepted) L10n.str(latestLocale, "dryfire.trigger") else L10n.str(latestLocale, "dryfire.ignore")
                     lastShadowText = if (disagrees) {
-                        tr(
-                            latestIsEs,
-                            "Shadow: Model ${modelPred.confidencePercent}% $modelTag (disagrees with Rules)",
-                            "Sombra: Modelo ${modelPred.confidencePercent}% $modelTag (difiere de Reglas)"
-                        )
+                        L10n.str(latestLocale, "dryfire.shadow_model_disagrees_with_rules", modelPred.confidencePercent, modelTag)
                     } else {
-                        tr(
-                            latestIsEs,
-                            "Shadow: Model ${modelPred.confidencePercent}% $modelTag (agrees)",
-                            "Sombra: Modelo ${modelPred.confidencePercent}% $modelTag (coincide)"
-                        )
+                        L10n.str(latestLocale, "dryfire.shadow_model_agrees", modelPred.confidencePercent, modelTag)
                     }
                 } else {
                     lastShadowText = null
@@ -575,18 +561,10 @@ fun DryFireTimerDialog(
                                     micSensitivity = rec
                                     PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_SENSITIVITY, rec.toString())
                                     val pct = (rec * 100f).roundToInt()
-                                    lastDiagnosticText = tr(
-                                        latestIsEs,
-                                        "Sensitivity set to $pct% ✓",
-                                        "Sensibilidad ajustada a $pct% ✓"
-                                    )
+                                    lastDiagnosticText = L10n.str(latestLocale, "dryfire.sensitivity_set_to", pct)
                                 } else {
                                     lastDiagnosticAccepted = false
-                                    lastDiagnosticText = tr(
-                                        latestIsEs,
-                                        "Could not calibrate — try again closer to phone",
-                                        "No se pudo calibrar — acércate más al teléfono"
-                                    )
+                                    lastDiagnosticText = L10n.str(latestLocale, "dryfire.could_not_calibrate_try_again_closer_t")
                                 }
                                 autoCalActive = false
                                 micTestActive = false
@@ -597,11 +575,11 @@ fun DryFireTimerDialog(
                             }
                         } else {
                             lastDiagnosticAccepted = false
-                            lastDiagnosticText = decision.diagnosticLabel(latestIsEs)
+                            lastDiagnosticText = decision.diagnosticLabel(latestLocale)
                         }
                     } else {
                         lastDiagnosticAccepted = decision.accepted
-                        lastDiagnosticText = decision.diagnosticLabel(latestIsEs)
+                        lastDiagnosticText = decision.diagnosticLabel(latestLocale)
                         if (decision.accepted) {
                             testClickCount += 1
                             lastTestClickFlash = true
@@ -620,11 +598,7 @@ fun DryFireTimerDialog(
                             )
                             val secLabel = ((elapsed * 100.0).roundToInt() / 100.0).toString()
                             lastDiagnosticAccepted = false
-                            lastDiagnosticText = tr(
-                                latestIsEs,
-                                "Ignored: Draw Lockout (${secLabel}s)",
-                                "Ignorado: Bloqueo (${secLabel}s)"
-                            )
+                            lastDiagnosticText = L10n.str(latestLocale, "dryfire.ignored_draw_lockout_s", secLabel)
                         } else {
                             DryFireDiagnosticsBuffer.recordSpike(
                                 spike = spike,
@@ -633,7 +607,7 @@ fun DryFireTimerDialog(
                                 modelPrediction = modelPred
                             )
                             lastDiagnosticAccepted = decision.accepted
-                            lastDiagnosticText = decision.diagnosticLabel(latestIsEs)
+                            lastDiagnosticText = decision.diagnosticLabel(latestLocale)
                             if (decision.accepted) {
                                 recordCurrentRep(elapsed, byMic = true)
                             }
@@ -707,21 +681,13 @@ fun DryFireTimerDialog(
             if (!autoCalActive) return@LaunchedEffect
             val count = autoCalClicks.size
             lastDiagnosticAccepted = true
-            lastDiagnosticText = tr(
-                isEs,
-                "Click $count/3 ✓ — reset trigger (${rem}s)",
-                "Clic $count/3 ✓ — rearma (${rem}s)"
-            )
+            lastDiagnosticText = L10n.str(locale, "dryfire.click_3_reset_trigger_s", count, rem)
             delay(1000L)
         }
         if (autoCalActive) {
             val count = autoCalClicks.size
             lastDiagnosticAccepted = true
-            lastDiagnosticText = tr(
-                isEs,
-                "Ready: pull trigger ($count/3)",
-                "Listo: acciona el gatillo ($count/3)"
-            )
+            lastDiagnosticText = L10n.str(locale, "dryfire.ready_pull_trigger_3", count)
         }
     }
 
@@ -917,16 +883,16 @@ fun DryFireTimerDialog(
                             Icon(RangeIcons.Timer, contentDescription = null, tint = RangeColors.SkyInfo, modifier = Modifier.size(22.dp))
                             Column {
                                 Text(
-                                    text = tr("Dry-Fire Par Timer", "Temporizador de tiro en seco"),
+                                    text = t("dryfire.dry_fire_par_timer_2"),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1
                                 )
                                 Text(
                                     text = if (micEnabled) {
-                                        tr("Mic click stop • Home", "Detección de clic • Casa")
+                                        t("dryfire.mic_click_stop_home")
                                     } else {
-                                        tr("Par-Time-Only • Home", "Solo tiempo Par • Casa")
+                                        t("dryfire.par_time_only_home")
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -959,7 +925,7 @@ fun DryFireTimerDialog(
                                 onClick = { requestClose() },
                                 modifier = Modifier.testTag(TestTags.DRY_FIRE_CLOSE_BTN)
                             ) {
-                                Icon(RangeIcons.Close, contentDescription = tr("Close", "Cerrar"))
+                                Icon(RangeIcons.Close, contentDescription = t("dryfire.close"))
                             }
                         }
                     }
@@ -992,16 +958,13 @@ fun DryFireTimerDialog(
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = tr("DRY-FIRE SAFETY CHECK", "SEGURIDAD EN TIRO EN SECO"),
+                                    text = t("dryfire.dry_fire_safety_check"),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = RangeColors.AlertCrimson
                                 )
                                 Text(
-                                    text = tr(
-                                        "Verify firearm is completely unloaded (chamber visually & physically empty; any magazine inserted is verified completely empty), remove ALL live ammunition from the room, and aim only at a safe backstop.",
-                                        "Verifica que el arma esté totalmente descargada (recámara visual y físicamente vacía; cualquier cargador insertado esté completamente vacío), retira TODA munición real de la habitación y apunta solo a un respaldo seguro."
-                                    ),
+                                    text = t("dryfire.verify_firearm_is_completely_unloaded"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -1012,7 +975,7 @@ fun DryFireTimerDialog(
                     // Top Active Firearm Selector & Auto Acoustic Mode Strip
                     val editableTop = phase == DryFirePhase.IDLE || phase == DryFirePhase.DONE
                     if (activeFirearms.isNotEmpty()) {
-                        val gunName = selectedFirearm?.name ?: tr("Select Firearm", "Elegir arma")
+                        val gunName = selectedFirearm?.name ?: t("dryfire.select_firearm")
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
@@ -1083,15 +1046,15 @@ fun DryFireTimerDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             val phaseBadge = when (phase) {
-                                DryFirePhase.IDLE -> tr("READY • $targetReps REPS", "LISTO • $targetReps REPS")
-                                DryFirePhase.STANDBY -> tr("STANDBY — REP $currentRep / $targetReps", "PREPARADO — REP $currentRep / $targetReps")
+                                DryFirePhase.IDLE -> t("dryfire.ready_reps", targetReps)
+                                DryFirePhase.STANDBY -> t("dryfire.standby_rep", currentRep, targetReps)
                                 DryFirePhase.RUNNING -> if (parBeepedThisRep) {
-                                    tr("PAR ELAPSED — REP $currentRep / $targetReps", "PAR CUMPLIDO — REP $currentRep / $targetReps")
+                                    t("dryfire.par_elapsed_rep", currentRep, targetReps)
                                 } else {
-                                    tr("GO! LISTENING — REP $currentRep / $targetReps", "¡YA! ESCUCHANDO — REP $currentRep / $targetReps")
+                                    t("dryfire.go_listening_rep", currentRep, targetReps)
                                 }
-                                DryFirePhase.REST -> tr("REST • NEXT REP IN ${restRemainingSec}s", "DESCANSO • SIGUIENTE EN ${restRemainingSec}s")
-                                DryFirePhase.DONE -> tr("STRING COMPLETE", "SERIE COMPLETADA")
+                                DryFirePhase.REST -> t("dryfire.rest_next_rep_in_s", restRemainingSec)
+                                DryFirePhase.DONE -> t("dryfire.string_complete")
                             }
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
@@ -1123,14 +1086,14 @@ fun DryFireTimerDialog(
                             if (phase == DryFirePhase.DONE && summary.repCount > 0) {
                                 Text(
                                     text = buildString {
-                                        append(tr("Best ", "Mejor "))
+                                        append(t("dryfire.best"))
                                         append("${DryFireTimerEngine.formatSeconds(summary.bestSec ?: 0.0)}s")
                                         append("  •  ")
-                                        append(tr("Avg ", "Prom. "))
+                                        append(t("dryfire.avg"))
                                         append("${DryFireTimerEngine.formatSeconds(summary.averageSec ?: 0.0)}s")
                                         if (parsedParSec != null) {
                                             append("  •  ")
-                                            append(tr("${summary.beatParCount}/${summary.repCount} under par", "${summary.beatParCount}/${summary.repCount} bajo par"))
+                                            append(t("dryfire.under_par", summary.beatParCount, summary.repCount))
                                         }
                                     },
                                     style = MaterialTheme.typography.bodySmall,
@@ -1138,19 +1101,13 @@ fun DryFireTimerDialog(
                                 )
                             } else if (parsedParSec != null) {
                                 Text(
-                                    text = tr(
-                                        "Par target: ${DryFireTimerEngine.formatSeconds(parsedParSec)}s  •  High beep = GO • Low beep = Par up",
-                                        "Objetivo Par: ${DryFireTimerEngine.formatSeconds(parsedParSec)}s  •  Tono alto = YA • Tono bajo = Fin Par"
-                                    ),
+                                    text = t("dryfire.par_target_s_high_beep_go_low_beep_par", DryFireTimerEngine.formatSeconds(parsedParSec)),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             } else {
                                 Text(
-                                    text = tr(
-                                        "High beep = GO (draw & dry-fire)",
-                                        "Tono alto = YA (desenfunda y acciona el gatillo)"
-                                    ),
+                                    text = t("dryfire.high_beep_go_draw_dry_fire"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1170,9 +1127,9 @@ fun DryFireTimerDialog(
                                         ) {
                                             Text(
                                                 text = if (phase == DryFirePhase.DONE) {
-                                                    tr("Run Again", "Repetir serie")
+                                                    t("dryfire.run_again")
                                                 } else {
-                                                    tr("Start Timer", "Iniciar")
+                                                    t("dryfire.start_timer")
                                                 },
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -1188,14 +1145,14 @@ fun DryFireTimerDialog(
                                             shape = RoundedCornerShape(12.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = RangeColors.SyncEmerald)
                                         ) {
-                                            Text(tr("Tap to Stop Rep", "Tocar para detener"), fontWeight = FontWeight.Bold)
+                                            Text(t("dryfire.tap_to_stop_rep"), fontWeight = FontWeight.Bold)
                                         }
                                         OutlinedButton(
                                             onClick = { stopRun() },
                                             modifier = Modifier.height(48.dp).testTag(TestTags.DRY_FIRE_END_BTN),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Text(tr("End", "Fin"))
+                                            Text(t("dryfire.end"))
                                         }
                                     }
                                     DryFirePhase.STANDBY -> {
@@ -1204,7 +1161,7 @@ fun DryFireTimerDialog(
                                             modifier = Modifier.fillMaxWidth().height(48.dp).testTag(TestTags.DRY_FIRE_END_BTN),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Text(tr("Cancel", "Cancelar"), fontWeight = FontWeight.Bold)
+                                            Text(t("dfreport.cancel"), fontWeight = FontWeight.Bold)
                                         }
                                     }
                                     DryFirePhase.REST -> {
@@ -1213,14 +1170,14 @@ fun DryFireTimerDialog(
                                             modifier = Modifier.weight(1f).height(48.dp).testTag(TestTags.DRY_FIRE_SKIP_REST_BTN),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Text(tr("Skip Rest", "Saltar descanso"), fontWeight = FontWeight.Bold)
+                                            Text(t("dryfire.skip_rest"), fontWeight = FontWeight.Bold)
                                         }
                                         OutlinedButton(
                                             onClick = { stopRun() },
                                             modifier = Modifier.height(48.dp).testTag(TestTags.DRY_FIRE_END_BTN),
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
-                                            Text(tr("End", "Fin"))
+                                            Text(t("dryfire.end"))
                                         }
                                     }
                                 }
@@ -1261,12 +1218,12 @@ fun DryFireTimerDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = tr("Completed Reps (${completedReps.size})", "Repeticiones completadas (${completedReps.size})"),
+                                        text = t("dryfire.completed_reps", completedReps.size),
                                         style = MaterialTheme.typography.titleSmall
                                     )
                                     if (canEditReps) {
                                         Text(
-                                            text = tr("Tap rep to drop", "Toca para quitar"),
+                                            text = t("dryfire.tap_rep_to_drop"),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1325,7 +1282,7 @@ fun DryFireTimerDialog(
                                         ) {
                                             Icon(RangeIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text(tr("Save String", "Guardar serie"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                            Text(t("dryfire.save_string"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                         }
                                         OutlinedButton(
                                             onClick = { discardCurrentString() },
@@ -1333,7 +1290,7 @@ fun DryFireTimerDialog(
                                             shape = RoundedCornerShape(10.dp),
                                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                                         ) {
-                                            Text(tr("Discard", "Descartar"), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                            Text(t("dryfire.discard"), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                                         }
                                     }
                                 }
@@ -1351,10 +1308,7 @@ fun DryFireTimerDialog(
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    text = tr(
-                                        "Saved Strings (${savedStrings.size})",
-                                        "Series guardadas (${savedStrings.size})"
-                                    ),
+                                    text = t("dryfire.saved_strings", savedStrings.size),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = RangeColors.SyncEmerald,
                                     fontWeight = FontWeight.Bold
@@ -1393,7 +1347,7 @@ fun DryFireTimerDialog(
                                         ) {
                                             Icon(
                                                 imageVector = RangeIcons.Close,
-                                                contentDescription = tr("Remove string", "Quitar serie"),
+                                                contentDescription = t("dryfire.remove_string"),
                                                 modifier = Modifier.size(16.dp),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -1419,15 +1373,9 @@ fun DryFireTimerDialog(
                             Spacer(Modifier.width(6.dp))
                             val commitLabel = when {
                                 saveButtonLabel != null && totalCommitCount == 1 -> saveButtonLabel
-                                saveButtonLabel != null -> tr(
-                                    "Add $totalCommitCount Strings to This Session",
-                                    "Agregar $totalCommitCount series a esta sesión"
-                                )
-                                totalCommitCount == 1 -> tr("Log Dry-Fire Session (Home)", "Guardar sesión en Casa")
-                                else -> tr(
-                                    "Finish & Log $totalCommitCount Strings (Home)",
-                                    "Guardar $totalCommitCount series en Casa"
-                                )
+                                saveButtonLabel != null -> t("dryfire.add_strings_to_this_session", totalCommitCount)
+                                totalCommitCount == 1 -> t("dryfire.log_dry_fire_session_home")
+                                else -> t("dryfire.finish_log_strings_home", totalCommitCount)
                             }
                             Text(text = commitLabel, fontWeight = FontWeight.Bold)
                         }
@@ -1485,7 +1433,7 @@ fun DryFireTimerDialog(
                                             )
                                             Spacer(Modifier.width(6.dp))
                                             Text(
-                                                text = tr("Mic Click Stop", "Clic del mic"),
+                                                text = t("dryfire.mic_click_stop_2"),
                                                 style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = if (micSelected) FontWeight.Bold else FontWeight.Medium,
                                                 color = if (micSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1527,7 +1475,7 @@ fun DryFireTimerDialog(
                                             )
                                             Spacer(Modifier.width(6.dp))
                                             Text(
-                                                text = tr("Par Beep Only", "Solo tono Par"),
+                                                text = t("dryfire.par_beep_only"),
                                                 style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = if (parOnlySelected) FontWeight.Bold else FontWeight.Medium,
                                                 color = if (parOnlySelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1541,10 +1489,7 @@ fun DryFireTimerDialog(
 
                             if (!micEnabled) {
                                 Text(
-                                    text = tr(
-                                        "Classic Start → Par beep timer. Mic stays off.",
-                                        "Cronómetro clásico de tonos Inicio → Par. Micrófono apagado."
-                                    ),
+                                    text = t("dryfire.classic_start_par_beep_timer_mic_stays"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1576,7 +1521,7 @@ fun DryFireTimerDialog(
                                     }
                                     if (lastTestClickFlash) {
                                         Text(
-                                            text = tr("Click #$testClickCount ✓", "Clic #$testClickCount ✓"),
+                                            text = t("dryfire.click", testClickCount),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = RangeColors.SyncEmerald
@@ -1617,9 +1562,9 @@ fun DryFireTimerDialog(
 
                                 val showTuning = micTuningExpanded || autoCalActive || micTestActive
                                 val profileLabel = if (selectedClickClass == FirearmClickClass.QUIET_STRIKER) {
-                                    tr("Quiet Striker", "Aguja suave")
+                                    t("dryfire.quiet_striker")
                                 } else {
-                                    tr("Standard", "Estándar")
+                                    t("dryfire.standard")
                                 }
                                 // Collapsible Mic Tuning header
                                 Row(
@@ -1634,25 +1579,19 @@ fun DryFireTimerDialog(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = tr(
-                                                "Mic Tuning • ${(micSensitivity * 100).roundToInt()}% • $profileLabel",
-                                                "Ajustes de mic • ${(micSensitivity * 100).roundToInt()}% • $profileLabel"
-                                            ),
+                                            text = t("dryfire.mic_tuning", (micSensitivity * 100).roundToInt(), profileLabel),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
-                                            text = tr(
-                                                "100% on-device • zero audio saved",
-                                                "100% local • no graba ni sube audio"
-                                            ),
+                                            text = t("dryfire.100_on_device_zero_audio_saved"),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     Icon(
                                         imageVector = if (showTuning) RangeIcons.ChevronUp else RangeIcons.ChevronDown,
-                                        contentDescription = tr("Toggle mic tuning", "Mostrar u ocultar ajustes"),
+                                        contentDescription = t("dryfire.toggle_mic_tuning"),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -1668,15 +1607,15 @@ fun DryFireTimerDialog(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = tr("Trigger Click Profile", "Perfil de clic"),
+                                                text = t("dryfire.trigger_click_profile"),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                             Text(
                                                 text = if (autoClickClass == FirearmClickClass.QUIET_STRIKER) {
-                                                    tr("Auto-detected: Quiet", "Auto: Suave")
+                                                    t("dryfire.auto_detected_quiet")
                                                 } else {
-                                                    tr("Auto-detected: Standard", "Auto: Estándar")
+                                                    t("dryfire.auto_detected_standard")
                                                 },
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1697,7 +1636,7 @@ fun DryFireTimerDialog(
                                                     }
                                                 },
                                                 enabled = modeEditable,
-                                                label = { Text(tr("Standard", "Estándar")) },
+                                                label = { Text(t("dryfire.standard")) },
                                                 modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_STANDARD)
                                             )
                                             FilterChip(
@@ -1709,7 +1648,7 @@ fun DryFireTimerDialog(
                                                     }
                                                 },
                                                 enabled = modeEditable,
-                                                label = { Text(tr("Quiet Striker", "Aguja suave")) },
+                                                label = { Text(t("dryfire.quiet_striker")) },
                                                 modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_QUIET)
                                             )
                                         }
@@ -1723,15 +1662,9 @@ fun DryFireTimerDialog(
                                         Text(
                                             text = if (effectiveDetectorMode == DryFireDetectorMode.MODEL_LIVE) {
                                                 val cutPct = (DryFireClickModel.thresholdForSensitivity(micSensitivity) * 100.0).roundToInt()
-                                                tr(
-                                                    "Sensitivity: ${(micSensitivity * 100).roundToInt()}% (counts ≥ $cutPct% sure)",
-                                                    "Sensibilidad: ${(micSensitivity * 100).roundToInt()}% (≥ $cutPct% seguro)"
-                                                )
+                                                t("dryfire.sensitivity_counts_sure", (micSensitivity * 100).roundToInt(), cutPct)
                                             } else {
-                                                tr(
-                                                    "Sensitivity: ${(micSensitivity * 100).roundToInt()}%",
-                                                    "Sensibilidad: ${(micSensitivity * 100).roundToInt()}%"
-                                                )
+                                                t("dryfire.sensitivity", (micSensitivity * 100).roundToInt())
                                             },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1754,11 +1687,7 @@ fun DryFireTimerDialog(
                                                                 autoCalActive = true
                                                                 micTestActive = true
                                                                 lastDiagnosticAccepted = true
-                                                                lastDiagnosticText = tr(
-                                                                    isEs,
-                                                                    "Ready: pull trigger (0/3)",
-                                                                    "Listo: acciona el gatillo (0/3)"
-                                                                )
+                                                                lastDiagnosticText = L10n.str(locale, "dryfire.ready_pull_trigger_0_3")
                                                             }
                                                         }
                                                     },
@@ -1767,9 +1696,9 @@ fun DryFireTimerDialog(
                                                 ) {
                                                     Text(
                                                         text = if (autoCalActive) {
-                                                            tr("Cancel (${autoCalClicks.size}/3)", "Cancelar (${autoCalClicks.size}/3)")
+                                                            t("dryfire.cancel_3", autoCalClicks.size)
                                                         } else {
-                                                            tr("Auto-Set (3)", "Auto (3)")
+                                                            t("dryfire.auto_set_3")
                                                         },
                                                         style = MaterialTheme.typography.labelSmall,
                                                         fontWeight = FontWeight.Bold,
@@ -1799,9 +1728,9 @@ fun DryFireTimerDialog(
                                                 ) {
                                                     Text(
                                                         text = if (micTestActive && !autoCalActive) {
-                                                            tr("Stop Test", "Detener prueba")
+                                                            t("dryfire.stop_test")
                                                         } else {
-                                                            tr("Test Click", "Probar clic")
+                                                            t("dryfire.test_click")
                                                         },
                                                         style = MaterialTheme.typography.labelSmall,
                                                         fontWeight = FontWeight.Bold,
@@ -1813,10 +1742,7 @@ fun DryFireTimerDialog(
                                         }
                                     }
                                     Text(
-                                        text = tr(
-                                            "Start at 65% or tap Auto-Set (3 clicks). Missing clicks? Slide right. False triggers? Slide left.",
-                                            "Inicia en 65% o toca Auto (3 clics). ¿Faltan clics? Sube. ¿Falsos disparos? Baja."
-                                        ),
+                                        text = t("dryfire.start_at_65_or_tap_auto_set_3_clicks_m"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1838,14 +1764,14 @@ fun DryFireTimerDialog(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = tr("Beta Detector:", "Detector beta:"),
+                                                text = t("dryfire.beta_detector"),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             listOf(
-                                                DryFireDetectorMode.CLASSIC_RULES to tr("Classic", "Clásico"),
-                                                DryFireDetectorMode.SHADOW_COMPARE to tr("Shadow", "Sombra"),
-                                                DryFireDetectorMode.MODEL_LIVE to tr("Model", "Modelo")
+                                                DryFireDetectorMode.CLASSIC_RULES to t("dryfire.classic"),
+                                                DryFireDetectorMode.SHADOW_COMPARE to t("dryfire.shadow"),
+                                                DryFireDetectorMode.MODEL_LIVE to t("dfreport.model")
                                             ).forEach { (mode, label) ->
                                                 FilterChip(
                                                     selected = detectorMode == mode,
@@ -1888,10 +1814,7 @@ fun DryFireTimerDialog(
                                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                                         ) {
                                             Text(
-                                                text = tr(
-                                                    "Clicks not registering? Send report",
-                                                    "¿No detecta clics? Enviar reporte"
-                                                ),
+                                                text = t("dryfire.clicks_not_registering_send_report"),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
@@ -1910,7 +1833,7 @@ fun DryFireTimerDialog(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(tr("Drill & Par Setup", "Configuración del ejercicio"), style = MaterialTheme.typography.titleSmall)
+                            Text(t("dryfire.drill_par_setup"), style = MaterialTheme.typography.titleSmall)
 
                             // Drill presets
                             Row(
@@ -1937,7 +1860,7 @@ fun DryFireTimerDialog(
                                 value = drillName,
                                 onValueChange = { if (editable) drillName = it },
                                 enabled = editable,
-                                label = { Text(tr("Drill Name", "Nombre del ejercicio")) },
+                                label = { Text(t("dryfire.drill_name")) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -1950,7 +1873,7 @@ fun DryFireTimerDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(tr("Par Time Goal (seconds)", "Tiempo Par objetivo (seg)"), style = MaterialTheme.typography.labelLarge)
+                                Text(t("dryfire.par_time_goal_seconds"), style = MaterialTheme.typography.labelLarge)
                                 Switch(
                                     checked = parTimeEnabled,
                                     enabled = editable,
@@ -1967,7 +1890,7 @@ fun DryFireTimerDialog(
                                         value = parTimeText,
                                         onValueChange = { if (editable) parTimeText = it.filter { c -> c.isDigit() || c == '.' } },
                                         enabled = editable,
-                                        label = { Text(tr("Par (s)", "Par (s)")) },
+                                        label = { Text(t("dryfire.par_s")) },
                                         singleLine = true,
                                         modifier = Modifier.width(100.dp)
                                     )
@@ -1992,7 +1915,7 @@ fun DryFireTimerDialog(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(tr("Reps:", "Reps:"), style = MaterialTheme.typography.labelMedium)
+                                Text(t("dryfire.reps"), style = MaterialTheme.typography.labelMedium)
                                 listOf(1, 3, 5, 10, 15).forEach { r ->
                                     FilterChip(
                                         selected = targetReps == r,
@@ -2008,7 +1931,7 @@ fun DryFireTimerDialog(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(tr("Rest:", "Descanso:"), style = MaterialTheme.typography.labelMedium)
+                                Text(t("dryfire.rest"), style = MaterialTheme.typography.labelMedium)
                                 listOf(2, 4, 6, 8).forEach { s ->
                                     FilterChip(
                                         selected = restSeconds == s,
@@ -2025,7 +1948,7 @@ fun DryFireTimerDialog(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(tr("Draw Lockout:", "Bloqueo:"), style = MaterialTheme.typography.labelMedium)
+                                    Text(t("dryfire.draw_lockout"), style = MaterialTheme.typography.labelMedium)
                                     val lockouts = listOf(
                                         0.25 to TestTags.DRY_FIRE_LOCKOUT_CHIP_25,
                                         0.45 to TestTags.DRY_FIRE_LOCKOUT_CHIP_45,
@@ -2060,7 +1983,7 @@ fun DryFireTimerDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = tr("Random start delay (1.5–3.5s)", "Retraso aleatorio de inicio (1.5–3.5s)"),
+                                    text = t("dryfire.random_start_delay_1_5_3_5s"),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 Switch(
@@ -2082,18 +2005,14 @@ fun DryFireTimerDialog(
             onDismissRequest = { showUnsavedStringsCloseDialog = false },
             title = {
                 Text(
-                    tr(
-                        "Save ${savedStrings.size} Saved ${if (savedStrings.size == 1) "String" else "Strings"}?",
-                        "¿Guardar ${savedStrings.size} ${if (savedStrings.size == 1) "serie guardada" else "series guardadas"}?"
-                    )
+                    if (savedStrings.size == 1) t("dryfire.save_strings_title_one", savedStrings.size)
+                    else t("dryfire.save_strings_title_many", savedStrings.size)
                 )
             },
             text = {
                 Text(
-                    tr(
-                        "You have ${savedStrings.size} saved dry-fire ${if (savedStrings.size == 1) "string" else "strings"} in this workout. Save them to your logbook before closing?",
-                        "Tienes ${savedStrings.size} ${if (savedStrings.size == 1) "serie guardada" else "series guardadas"} en esta práctica. ¿Guardarlas antes de cerrar?"
-                    )
+                    if (savedStrings.size == 1) t("dryfire.save_strings_body_one", savedStrings.size)
+                    else t("dryfire.save_strings_body_many", savedStrings.size)
                 )
             },
             confirmButton = {
@@ -2104,7 +2023,7 @@ fun DryFireTimerDialog(
                         commitStringsAndClose(includeActiveReps = false)
                     }
                 ) {
-                    Text(tr("Save & Close", "Guardar y cerrar"), fontWeight = FontWeight.Bold)
+                    Text(t("dryfire.save_close"), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -2118,13 +2037,13 @@ fun DryFireTimerDialog(
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) {
-                        Text(tr("Discard All", "Descartar"))
+                        Text(t("dryfire.discard_all"))
                     }
                     TextButton(
                         modifier = Modifier.testTag(TestTags.DRY_FIRE_CLOSE_STAY_BTN),
                         onClick = { showUnsavedStringsCloseDialog = false }
                     ) {
-                        Text(tr("Stay", "Quedarse"))
+                        Text(t("dryfire.stay"))
                     }
                 }
             }

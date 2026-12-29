@@ -60,17 +60,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.ActivityCounts
 import com.rangevault.domain.CleaningHealthStatus
+import com.rangevault.domain.LocalMeasurementSystem
 import com.rangevault.domain.PartnerShop
 import com.rangevault.domain.PartnerShopCatalog
 import com.rangevault.domain.RangeLocationUtils
+import com.rangevault.domain.UnitFormatter
 import com.rangevault.domain.RoundCountCalculator
 import com.rangevault.domain.SessionHistoryHelper
 import com.rangevault.domain.SessionMonthGroup
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
-import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.AppLocale
+import com.rangevault.i18n.LocalAppLocale
 import com.rangevault.i18n.localizedLabel
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.t
 import com.rangevault.model.Firearm
 import com.rangevault.model.PhotoUploadStatus
 import com.rangevault.model.Session
@@ -189,13 +192,13 @@ fun DashboardScreen(
                         )
                         Column {
                             Text(
-                                text = tr("Dry-Fire Par Timer", "Temporizador de tiro en seco"),
+                                text = t("dryfire.dry_fire_par_timer_2"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = RangeColors.SkyInfo
                             )
                             Text(
-                                text = tr("Mic click stop • Par beep • Logs to Home", "Detección de clic • Tiempo Par • Guarda en Casa"),
+                                text = t("dash.mic_click_stop_par_beep_logs_to_home"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -207,7 +210,7 @@ fun DashboardScreen(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.testTag(TestTags.DASH_DRY_FIRE_TIMER_BTN)
                     ) {
-                        Text(tr("Open", "Abrir"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        Text(t("dash.open"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -221,7 +224,7 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = tr("Recent Sessions", "Sesiones recientes"),
+                    text = t("dash.recent_sessions"),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -231,9 +234,9 @@ fun DashboardScreen(
                 ) {
                     Text(
                         text = if (state.sessions.isNotEmpty()) {
-                            tr("See All (${state.sessions.size}) →", "Ver todas (${state.sessions.size}) →")
+                            t("dash.see_all", state.sessions.size)
                         } else {
-                            tr("Open Log →", "Ver registro →")
+                            t("dash.open_log")
                         },
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -254,10 +257,7 @@ fun DashboardScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = tr(
-                                "No sessions logged yet. Tap + Log Session to record your visit.",
-                                "Aún no hay sesiones registradas. Toca + Registrar para guardar tu visita."
-                            ),
+                            text = t("dash.no_sessions_logged_yet_tap_log_session"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -269,7 +269,7 @@ fun DashboardScreen(
                             Icon(RangeIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = tr("Have a spreadsheet? Import CSV", "¿Tienes una hoja de cálculo? Importar CSV"),
+                                text = t("dash.have_a_spreadsheet_import_csv"),
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -291,16 +291,13 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = tr("Active Firearms (${activeFirearms.size})", "Armas activas (${activeFirearms.size})"),
+                    text = t("dash.active_firearms", activeFirearms.size),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 val totalLifetime = state.firearms.sumOf { it.lifetimeRounds }
                 Text(
-                    text = tr(
-                        "${formatNumber(totalLifetime)} total lifetime rds",
-                        "${formatNumber(totalLifetime)} disparos totales"
-                    ),
+                    text = t("dash.total_lifetime_rds", formatNumber(totalLifetime)),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -314,10 +311,7 @@ fun DashboardScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Text(
-                        text = tr(
-                            "No active firearms yet. Add your firearms in the Firearms tab or import a CSV.",
-                            "Aún no tienes armas activas. Agrega tus armas en la pestaña Armas o importa un CSV."
-                        ),
+                        text = t("dash.no_active_firearms_yet_add_your_firear"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp)
@@ -345,12 +339,9 @@ fun DashboardScreen(
                     ) {
                         Text(
                             if (showAllFirearms) {
-                                tr("Show fewer firearms", "Mostrar menos armas")
+                                t("dash.show_fewer_firearms")
                             } else {
-                                tr(
-                                    "Show all ${activeFirearms.size} active firearms (+${activeFirearms.size - 4} more)",
-                                    "Mostrar todas las ${activeFirearms.size} armas activas (+${activeFirearms.size - 4} más)"
-                                )
+                                t("dash.show_all_active_firearms_more", activeFirearms.size, activeFirearms.size - 4)
                             }
                         )
                     }
@@ -400,13 +391,13 @@ internal fun ActiveRangeVisitBanner(
                     )
                     Column {
                         Text(
-                            text = tr("LIVE RANGE VISIT", "VISITA ACTIVA AL CAMPO"),
+                            text = t("dash.live_range_visit"),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = session.location ?: tr("Shooting Range", "Campo de tiro"),
+                            text = session.location ?: t("dash.shooting_range"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -426,10 +417,7 @@ internal fun ActiveRangeVisitBanner(
                 }
             }
             Text(
-                text = tr(
-                    "Clock started on arrival and stops automatically when you leave the range geofence. Tap below to add rounds, ammo, or target photos.",
-                    "El reloj inició al llegar y se detiene automáticamente al salir del radio del campo. Toca abajo para agregar disparos, munición o fotos."
-                ),
+                text = t("dash.clock_started_on_arrival_and_stops_aut"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -439,13 +427,13 @@ internal fun ActiveRangeVisitBanner(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text(tr("Add Details / Photos", "Agregar detalles / fotos"), fontWeight = FontWeight.Bold)
+                    Text(t("dash.add_details_photos"), fontWeight = FontWeight.Bold)
                 }
                 OutlinedButton(
                     onClick = onStopClock,
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text(tr("Stop Clock", "Detener"))
+                    Text(t("dash.stop_clock"))
                 }
             }
         }
@@ -465,7 +453,7 @@ private fun ActivityRollupsCard(
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                text = tr("Activity & Progress Rollups", "Resumen de actividad y progreso"),
+                text = t("dash.activity_progress_rollups"),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -473,8 +461,8 @@ private fun ActivityRollupsCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                RollupColumn(title = tr("Rolling 30 Days", "Últimos 30 días"), counts = rolling30, modifier = Modifier.weight(1f))
-                RollupColumn(title = tr("Year-to-Date", "Este año"), counts = ytd, modifier = Modifier.weight(1f))
+                RollupColumn(title = t("dash.rolling_30_days"), counts = rolling30, modifier = Modifier.weight(1f))
+                RollupColumn(title = t("dash.year_to_date"), counts = ytd, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -498,18 +486,18 @@ private fun RollupColumn(
                 color = MaterialTheme.colorScheme.primary
             )
             Text(
-                text = tr("${formatNumber(counts.totalRounds)} rds", "${formatNumber(counts.totalRounds)} disp."),
+                text = t("dash.rds", formatNumber(counts.totalRounds)),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(tr("Live: ${counts.liveFire}", "Real: ${counts.liveFire}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(tr("Dry: ${counts.dryFire}", "Seco: ${counts.dryFire}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("dash.live", counts.liveFire), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("dash.dry", counts.dryFire), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(tr("Class: ${counts.classes}", "Clase: ${counts.classes}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(tr("Match: ${counts.matches}", "Comp: ${counts.matches}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("dash.class", counts.classes), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("dash.match", counts.matches), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -581,7 +569,7 @@ private fun FirearmSummaryCard(
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                             ) {
                                 Text(
-                                    text = tr("DEFAULT", "PRINCIPAL"),
+                                    text = t("dash.default"),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
@@ -596,7 +584,7 @@ private fun FirearmSummaryCard(
                                 border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.5f))
                             ) {
                                 Text(
-                                    text = tr("RENTED / BORROWED", "RENTADA / PRESTADA"),
+                                    text = t("dash.rented_borrowed"),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = RangeColors.SkyInfo,
@@ -626,9 +614,9 @@ private fun FirearmSummaryCard(
                     )
                     Text(
                         text = if (firearm.isBorrowedOrRented) {
-                            tr("rounds fired", "disparos")
+                            t("dash.rounds_fired")
                         } else {
-                            tr("lifetime rds", "disp. totales")
+                            t("dash.lifetime_rds")
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -677,9 +665,9 @@ private fun FirearmSummaryCard(
                                 )
                             }
                             val statusTag = when (health.status) {
-                                CleaningHealthStatus.DUE -> tr("Cleaning Due (${health.percent}%)", "Requiere limpieza (${health.percent}%)")
-                                CleaningHealthStatus.WARNING -> tr("Clean Soon (${health.percent}%)", "Limpiar pronto (${health.percent}%)")
-                                CleaningHealthStatus.OK -> tr("Cleaning Health", "Estado de limpieza")
+                                CleaningHealthStatus.DUE -> t("dash.cleaning_due", health.percent)
+                                CleaningHealthStatus.WARNING -> t("dash.clean_soon", health.percent)
+                                CleaningHealthStatus.OK -> t("dash.cleaning_health")
                             }
                             Text(
                                 text = statusTag,
@@ -689,7 +677,7 @@ private fun FirearmSummaryCard(
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = tr("${health.roundsSinceCleaning} / ${health.cleaningIntervalRounds} rds", "${health.roundsSinceCleaning} / ${health.cleaningIntervalRounds} disp."),
+                                text = t("dash.rds_2", health.roundsSinceCleaning, health.cleaningIntervalRounds),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = healthColor
@@ -701,7 +689,7 @@ private fun FirearmSummaryCard(
                                     modifier = Modifier.clickable(onClick = onQuickClean)
                                 ) {
                                     Text(
-                                        text = tr("Log Clean", "Limpiada"),
+                                        text = t("dash.log_clean"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = healthColor,
                                         fontWeight = FontWeight.Bold,
@@ -721,10 +709,7 @@ private fun FirearmSummaryCard(
                         val shopTarget = preferredShop.website ?: preferredShop.effectiveMapsUrl() ?: preferredShop.telUrl()
                         if (shopTarget != null) {
                             Text(
-                                text = tr(
-                                    "Need a deep clean? → ${preferredShop.name}",
-                                    "¿Necesitas limpieza profunda? → ${preferredShop.name}"
-                                ),
+                                text = t("dash.need_a_deep_clean", preferredShop.name),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold,
@@ -745,7 +730,7 @@ internal fun SessionListCard(
     session: Session,
     onClick: () -> Unit
 ) {
-    val isEs = LocalIsSpanish.current
+    val locale = LocalAppLocale.current
     val badgeColor = sessionTypeColor(session.sessionType)
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
@@ -765,7 +750,7 @@ internal fun SessionListCard(
                         color = badgeColor.copy(alpha = 0.18f)
                     ) {
                         Text(
-                            text = session.sessionType.localizedLabel(isEs),
+                            text = session.sessionType.localizedLabel(locale),
                             style = MaterialTheme.typography.labelSmall,
                             color = badgeColor,
                             fontWeight = FontWeight.Bold,
@@ -782,7 +767,7 @@ internal fun SessionListCard(
                     text = if (session.sessionType == SessionType.DRY_FIRE) {
                         "${session.durationMinutes ?: 0} min"
                     } else {
-                        tr("${session.totalRounds} rds", "${session.totalRounds} disp.")
+                        t("dash.rds", session.totalRounds)
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
@@ -820,10 +805,7 @@ internal fun SessionListCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (drillCount > 0) {
                         Text(
-                            text = tr(
-                                "$drillCount ${if (drillCount == 1) "drill" else "drills"}",
-                                "$drillCount ${if (drillCount == 1) "ejercicio" else "ejercicios"}"
-                            ),
+                            text = if (drillCount == 1) t("dash.drill_one", drillCount) else t("dash.drill_many", drillCount),
                             style = MaterialTheme.typography.labelSmall,
                             color = RangeColors.SkyInfo
                         )
@@ -834,10 +816,13 @@ internal fun SessionListCard(
                                 it.thumbnailDataUrl.isNullOrBlank() &&
                                 !it.hasPhotoBlob
                         }
-                        val photoLabel = tr(
-                            if (pending > 0) "$photoCount target ${if (photoCount == 1) "photo" else "photos"} ($pending queued)" else "$photoCount target ${if (photoCount == 1) "photo" else "photos"}",
-                            if (pending > 0) "$photoCount ${if (photoCount == 1) "foto de blanco" else "fotos de blancos"} ($pending en cola)" else "$photoCount ${if (photoCount == 1) "foto de blanco" else "fotos de blancos"}"
-                        )
+                        val photoLabel = if (pending > 0) {
+                            if (photoCount == 1) t("dash.photo_queued_one", photoCount, pending)
+                            else t("dash.photo_queued_many", photoCount, pending)
+                        } else {
+                            if (photoCount == 1) t("dash.photo_one", photoCount)
+                            else t("dash.photo_many", photoCount)
+                        }
                         Text(
                             text = photoLabel,
                             style = MaterialTheme.typography.labelSmall,
@@ -871,7 +856,7 @@ internal fun SessionDetailDialog(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val isEs = LocalIsSpanish.current
+    val locale = LocalAppLocale.current
     var inspectingPhoto by remember { mutableStateOf<SessionPhoto?>(null) }
 
     AlertDialog(
@@ -883,7 +868,7 @@ internal fun SessionDetailDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("${session.sessionType.localizedLabel(isEs)} • ${session.sessionDate}")
+                Text("${session.sessionType.localizedLabel(locale)} • ${session.sessionDate}")
             }
         },
         text = {
@@ -891,6 +876,7 @@ internal fun SessionDetailDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val unitSystem = LocalMeasurementSystem.current
                 val meta = listOfNotNull(
                     session.location,
                     session.instructorOrOrg,
@@ -916,7 +902,7 @@ internal fun SessionDetailDialog(
                             )
                             if (session.sessionType != SessionType.DRY_FIRE) {
                                 Text(
-                                    text = tr("${entry.roundsFired} rds", "${entry.roundsFired} disp."),
+                                    text = t("dash.rds", entry.roundsFired),
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -930,14 +916,14 @@ internal fun SessionDetailDialog(
                             entry.ammoBrand
                         ).joinToString(" ")
                         if (ammo.isNotBlank()) {
-                            Text(tr("Ammo: $ammo", "Munición: $ammo"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(t("dash.ammo", ammo), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         entry.drills.forEach { drill ->
                             val metrics = listOfNotNull(
-                                drill.distanceYds?.let { "${it}yd" },
+                                drill.distanceYds?.let { UnitFormatter.formatDistance(it.toDouble(), unitSystem) },
                                 drill.parTimeSec?.let { "Par ${it}s" },
-                                drill.firstShotSec?.let { tr("1st ${it}s", "1.º ${it}s") },
-                                drill.bestTimeSec?.let { tr("Best ${it}s", "Mejor ${it}s") }
+                                drill.firstShotSec?.let { t("dash.1st_s", it) },
+                                drill.bestTimeSec?.let { t("analytics.best_s", it) }
                             ).joinToString(" • ")
                             Text(
                                 text = "• ${drill.name}" + (if (metrics.isNotBlank()) " ($metrics)" else "") +
@@ -950,7 +936,7 @@ internal fun SessionDetailDialog(
 
                 if (session.photos.isNotEmpty()) {
                     HorizontalDivider()
-                    Text(tr("Analyzed Targets & Photos (${session.photos.size})", "Blancos analizados y fotos (${session.photos.size})"), style = MaterialTheme.typography.labelLarge)
+                    Text(t("dash.analyzed_targets_photos", session.photos.size), style = MaterialTheme.typography.labelLarge)
                     session.photos.forEach { photo ->
                         val analysis = photo.analysis
                         val resolvedGunName = (photo.firearmId ?: session.firearmIds.firstOrNull())?.let { id ->
@@ -985,15 +971,15 @@ internal fun SessionDetailDialog(
                                         }
                                         Text(
                                             text = listOfNotNull(
-                                                photo.distanceYds?.let { "${it} yds" },
-                                                photo.caption ?: analysis?.preset?.localizedLabel(isEs) ?: tr("Target photo", "Foto de blanco")
+                                                photo.distanceYds?.let { UnitFormatter.formatDistance(it.toDouble(), unitSystem) },
+                                                photo.caption ?: analysis?.preset?.localizedLabel(locale) ?: t("dash.target_photo")
                                             ).joinToString(" — "),
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                     Text(
-                                        text = tr("Inspect", "Ver"),
+                                        text = t("analytics.inspect"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.SemiBold,
@@ -1004,10 +990,7 @@ internal fun SessionDetailDialog(
                                 if (analysis != null && analysis.metrics.shotCount > 0) {
                                     val m = analysis.metrics
                                     Text(
-                                        text = tr(
-                                            "${m.shotCount} shots • ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA MR • ${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" ES • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
-                                            "${m.shotCount} tiros • ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA RM • ${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" DM • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%"
-                                        ),
+                                        text = "${m.shotCount} • MR ${UnitFormatter.formatAngle(m.meanRadiusMoa, unitSystem)} • ES ${UnitFormatter.formatGroupSize(m.extremeSpreadIn, unitSystem)} • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = RangeColors.SyncEmerald
                                     )
@@ -1019,7 +1002,7 @@ internal fun SessionDetailDialog(
 
                 session.notes?.takeIf { it.isNotBlank() }?.let { notes ->
                     HorizontalDivider()
-                    Text(tr("Takeaways & Notes", "Aprendizajes y notas"), style = MaterialTheme.typography.labelLarge)
+                    Text(t("dash.takeaways_notes"), style = MaterialTheme.typography.labelLarge)
                     Text(notes, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -1031,7 +1014,7 @@ internal fun SessionDetailDialog(
             ) {
                 Icon(RangeIcons.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(tr("Edit", "Editar"))
+                Text(t("dash.edit"))
             }
         },
         dismissButton = {
@@ -1041,13 +1024,13 @@ internal fun SessionDetailDialog(
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.testTag(TestTags.SESSION_DETAIL_DELETE_BTN)
                 ) {
-                    Text(tr("Delete", "Eliminar"))
+                    Text(t("dash.delete"))
                 }
                 OutlinedButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag(TestTags.SESSION_DETAIL_CLOSE_BTN)
                 ) {
-                    Text(tr("Close", "Cerrar"))
+                    Text(t("dryfire.close"))
                 }
             }
         }
@@ -1071,7 +1054,7 @@ internal fun SessionDetailDialog(
 internal fun MonthSectionHeader(
     group: SessionMonthGroup,
     isCollapsed: Boolean,
-    isEs: Boolean,
+    locale: AppLocale,
     onToggle: () -> Unit
 ) {
     Surface(
@@ -1089,7 +1072,7 @@ internal fun MonthSectionHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = SessionHistoryHelper.localizedMonthYear(group.year, group.month, isEs),
+                text = SessionHistoryHelper.localizedMonthYear(group.year, group.month, locale),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -1104,9 +1087,9 @@ internal fun MonthSectionHeader(
                     else -> ""
                 }
                 val countLabel = if (group.sessions.size == 1) {
-                    tr("1 session", "1 sesión")
+                    t("dash.1_session")
                 } else {
-                    tr("${group.sessions.size} sessions", "${group.sessions.size} sesiones")
+                    t("dash.sessions", group.sessions.size)
                 }
                 Text(
                     text = if (metricPart.isNotEmpty()) "$countLabel • $metricPart" else countLabel,
@@ -1115,7 +1098,7 @@ internal fun MonthSectionHeader(
                 )
                 Icon(
                     imageVector = if (isCollapsed) RangeIcons.ChevronDown else RangeIcons.ChevronUp,
-                    contentDescription = if (isCollapsed) tr("Expand", "Expandir") else tr("Collapse", "Contraer"),
+                    contentDescription = if (isCollapsed) t("dash.expand") else t("dash.collapse"),
                     modifier = Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )

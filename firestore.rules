@@ -112,7 +112,8 @@ service cloud.firestore {
 
     function isValidUserPreferences(data) {
       return (!('shooterHandedness' in data) || data.shooterHandedness in ['right', 'left'])
-        && (!('appLanguage' in data) || data.appLanguage in ['auto', 'en', 'es'])
+        && (!('appLanguage' in data) || data.appLanguage in ['auto', 'en', 'es', 'pt', 'fr', 'de', 'it', 'pl', 'cs', 'nl', 'sv', 'nb', 'fi'])
+        && (!('measurementSystem' in data) || data.measurementSystem in ['auto', 'imperial', 'metric'])
         && (!('updatedAt' in data) || isOptionalString(data.updatedAt, 64));
     }
 

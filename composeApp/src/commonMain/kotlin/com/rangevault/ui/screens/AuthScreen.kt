@@ -34,9 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.rangevault.i18n.AppLanguage
-import com.rangevault.i18n.LanguageSelectorRow
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.t
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.TestTags
@@ -49,7 +47,6 @@ fun AuthScreen(
     onGoogleSignIn: () -> Unit,
     onAppleSignIn: () -> Unit = {},
     onEnterDemoMode: () -> Unit,
-    onSelectLanguage: (AppLanguage) -> Unit = {},
     onOpenUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) }
 ) {
     Box(
@@ -91,17 +88,9 @@ fun AuthScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = tr(
-                        "Offline-first live-fire, dry-fire, maintenance & CSV vault",
-                        "Registro sin conexión de fuego real, tiro en seco, mantenimiento y CSV"
-                    ),
+                    text = t("auth.offline_first_live_fire_dry_fire_maint"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                LanguageSelectorRow(
-                    selected = state.appLanguage,
-                    onSelect = onSelectLanguage
                 )
 
                 if (!state.isFirebaseConfigured) {
@@ -113,15 +102,12 @@ fun AuthScreen(
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = tr("Firebase config not detected", "Configuración de Firebase no detectada"),
+                                text = t("auth.firebase_config_not_detected"),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = RangeColors.TacticalAmber
                             )
                             Text(
-                                text = tr(
-                                    "Copy firebase-config.example.js to firebase-config.js with your Firebase Web App keys to sign in with Google, or launch Offline Demo Mode right now.",
-                                    "Copia firebase-config.example.js a firebase-config.js con tus claves de Firebase para iniciar sesión con Google, o inicia el Modo Demo sin conexión ahora."
-                                ),
+                                text = t("auth.copy_firebase_config_example_js_to_fir"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -134,7 +120,7 @@ fun AuthScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
-                            tr("Launch Offline Demo Mode", "Iniciar modo demo sin conexión"),
+                            t("auth.launch_offline_demo_mode"),
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -151,7 +137,7 @@ fun AuthScreen(
                             )
                         ) {
                             Text(
-                                text = tr("  Continue with Apple", "  Continuar con Apple"),
+                                text = t("auth.continue_with_apple"),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -167,7 +153,7 @@ fun AuthScreen(
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         } else {
                             Text(
-                                tr("Continue with Google", "Continuar con Google"),
+                                t("auth.continue_with_google"),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -180,7 +166,7 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth().testTag(TestTags.AUTH_DEMO_BTN),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text(tr("Try Offline Demo Mode", "Probar modo demo sin conexión"))
+                        Text(t("auth.try_offline_demo_mode"))
                     }
                 }
 
@@ -216,10 +202,7 @@ fun AuthScreen(
 
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = tr(
-                        "Cloud sync + persistent offline cache • Works offline inside concrete indoor ranges",
-                        "Sincronización en la nube + caché local • Funciona sin señal dentro de campos cerrados"
-                    ),
+                    text = t("auth.cloud_sync_persistent_offline_cache_wo"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -232,14 +215,14 @@ fun AuthScreen(
                         onClick = { onOpenUrl("https://range-vault.web.app/privacy") },
                         modifier = Modifier.testTag(TestTags.AUTH_PRIVACY_BTN)
                     ) {
-                        Text(tr("Privacy Policy", "Política de privacidad"), style = MaterialTheme.typography.labelSmall)
+                        Text(t("auth.privacy_policy"), style = MaterialTheme.typography.labelSmall)
                     }
                     Text("•", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(
                         onClick = { onOpenUrl("https://range-vault.web.app/support") },
                         modifier = Modifier.testTag(TestTags.AUTH_SUPPORT_BTN)
                     ) {
-                        Text(tr("Support", "Soporte"), style = MaterialTheme.typography.labelSmall)
+                        Text(t("auth.support"), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }

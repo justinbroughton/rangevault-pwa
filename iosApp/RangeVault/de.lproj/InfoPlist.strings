@@ -1,0 +1,3 @@
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "RangeVault nutzt den Standort im Hintergrund, um die Trainingsuhr bei Ankunft an deinen gespeicherten Schießständen automatisch zu starten und beim Verlassen zu stoppen.";
+"NSLocationWhenInUseUsageDescription" = "RangeVault nutzt deinen Standort, um Schießstände zu markieren und Ankunft oder Abfahrt zu erkennen.";
+"NSMicrophoneUsageDescription" = "RangeVault nutzt beim Trockentraining-Timer optional das Mikrofon, um das Abzugsklicken zu erkennen. Es wird niemals Audio aufgezeichnet, gespeichert oder hochgeladen.";

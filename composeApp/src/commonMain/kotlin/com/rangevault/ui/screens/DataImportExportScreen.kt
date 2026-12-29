@@ -1,6 +1,7 @@
 package com.rangevault.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,15 +53,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.csv.CsvEngine
 import com.rangevault.csv.CsvTargetField
+import com.rangevault.domain.ActiveUnitSystem
+import com.rangevault.domain.MeasurementSystem
 import com.rangevault.domain.PaywallTrigger
 import com.rangevault.domain.ProFeatureGate
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.i18n.AppLanguage
+import com.rangevault.i18n.AppLocale
 import com.rangevault.i18n.HandednessSelectorRow
-import com.rangevault.i18n.LanguageSelectorRow
-import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.L10n
+import com.rangevault.i18n.LocalAppLocale
 import com.rangevault.i18n.localizedLabel
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.t
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.TestTags
@@ -85,6 +89,7 @@ fun DataImportExportScreen(
     onExportSessionsCsv: () -> Unit,
     onExportJsonBackup: () -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit = {},
+    onSelectMeasurementSystem: (MeasurementSystem) -> Unit = {},
     onSelectHandedness: (ShooterHandedness) -> Unit = {},
     onToggleDarkMode: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
@@ -104,7 +109,7 @@ fun DataImportExportScreen(
     onRemovePreferredShop: () -> Unit = {},
     onDemoPartnerCard: () -> Unit = {}
 ) {
-    val isEs = LocalIsSpanish.current
+    val locale = LocalAppLocale.current
     val importState = state.csvImport
     var pasteText by remember(importState.rawText) { mutableStateOf(importState.rawText) }
     var partnerCodeDraft by remember { mutableStateOf("") }
@@ -148,12 +153,12 @@ fun DataImportExportScreen(
                     ) {
                         Icon(
                             imageVector = RangeIcons.ArrowBack,
-                            contentDescription = tr("Back", "Volver")
+                            contentDescription = t("settings.back")
                         )
                     }
                     Column {
                         Text(
-                            text = tr("Settings & Data", "Ajustes y datos"),
+                            text = t("app.settings_data"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -174,7 +179,7 @@ fun DataImportExportScreen(
                 }
                 TextButton(onClick = onClose) {
                     Text(
-                        text = tr("Done", "Listo"),
+                        text = t("dfreport.done"),
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false
@@ -210,16 +215,16 @@ fun DataImportExportScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(tr("RangeVault Pro", "RangeVault Pro"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(t("settings.rangevault_pro"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = if (isPro) RangeColors.SyncEmerald.copy(alpha = 0.16f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                         ) {
                             Text(
                                 text = if (isPro) {
-                                    ProFeatureGate.effectivePlanBadge(pro, isEs) ?: tr("PRO ACTIVE", "PRO ACTIVO")
+                                    ProFeatureGate.effectivePlanBadge(pro, locale) ?: t("settings.pro_active")
                                 } else {
-                                    tr("FREE PLAN", "PLAN GRATIS")
+                                    t("settings.free_plan")
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
@@ -230,15 +235,9 @@ fun DataImportExportScreen(
                     }
                     Text(
                         text = if (isPro) {
-                            tr(
-                                "Unlimited Target Photo Analysis, Live & Dry-Fire Analytics, and Automatic Range Tracking are unlocked.",
-                                "Análisis ilimitado de blancos, gráficas de tiro real y en seco y rastreo automático de campos están activos."
-                            )
+                            t("settings.unlimited_target_photo_analysis_live_d")
                         } else {
-                            tr(
-                                "Upgrade to unlock unlimited Target Photo Analysis, Live & Dry-Fire Analytics, and Automatic Range Tracking. 14-day free trial on Annual Pro.",
-                                "Pasa a Pro para análisis ilimitados de blancos, gráficas completas y rastreo automático de campos. Prueba de 14 días en Pro Anual."
-                            )
+                            t("settings.upgrade_to_unlock_unlimited_target_pho")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -250,16 +249,16 @@ fun DataImportExportScreen(
                             modifier = Modifier.testTag(TestTags.DATA_VIEW_PRO_BTN)
                         ) {
                             Text(
-                                if (isPro) tr("View Pro Plans", "Ver planes Pro") else tr("Upgrade to Pro", "Pasar a Pro"),
+                                if (isPro) t("settings.view_pro_plans") else t("settings.upgrade_to_pro"),
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         OutlinedButton(onClick = onRestorePurchases, shape = RoundedCornerShape(10.dp)) {
-                            Text(tr("Restore Purchases", "Restaurar compras"))
+                            Text(t("paywall.restore_purchases"))
                         }
                         if (pro.hasActiveSubscription) {
                             TextButton(onClick = onManageSubscriptions) {
-                                Text(tr("Manage Subscription", "Administrar suscripción"))
+                                Text(t("settings.manage_subscription"))
                             }
                         }
                     }
@@ -279,15 +278,12 @@ fun DataImportExportScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = tr("Partner Shop & Preferred Gunsmith", "Tienda socia y armería preferida"),
+                        text = t("settings.partner_shop_preferred_gunsmith"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = tr(
-                            "Have a partner shop card? Enter the code below for your free Pro bonus and optional preferred gunsmith access. Your firearm list is never shared.",
-                            "¿Tienes una tarjeta de tienda socia? Ingresa el código para tu bono Pro gratis y acceso opcional a armería. Tu lista de armas nunca se comparte."
-                        ),
+                        text = t("settings.have_a_partner_shop_card_enter_the_cod"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -313,8 +309,8 @@ fun DataImportExportScreen(
                             },
                             label = {
                                 Text(
-                                    if (activeShop != null) tr("Switch Partner Code", "Cambiar código de tienda")
-                                    else tr("Partner Code", "Código de tienda")
+                                    if (activeShop != null) t("settings.switch_partner_code")
+                                    else t("settings.partner_code")
                                 )
                             },
                             placeholder = if (activeShop == null) ({ Text("E2VAULT") }) else null,
@@ -328,7 +324,7 @@ fun DataImportExportScreen(
                             modifier = Modifier.testTag(TestTags.PARTNER_CODE_APPLY_BTN)
                         ) {
                             Text(
-                                if (state.isLookingUpPartnerCode) tr("...", "...") else tr("Apply", "Aplicar"),
+                                if (state.isLookingUpPartnerCode) t("settings.label") else t("settings.apply"),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -365,14 +361,14 @@ fun DataImportExportScreen(
                         )
                         Column {
                             Text(
-                                text = tr("Dark Mode", "Modo oscuro"),
+                                text = t("settings.dark_mode"),
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
                                 text = if (state.isDarkMode) {
-                                    tr("OLED dark theme active", "Tema oscuro OLED activo")
+                                    t("settings.oled_dark_theme_active")
                                 } else {
-                                    tr("Light theme active", "Tema claro activo")
+                                    t("settings.light_theme_active")
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -388,7 +384,7 @@ fun DataImportExportScreen(
             }
         }
 
-        // Language / Idioma Preference Card
+        // Measurement Units Preference Card (Auto / Imperial / Metric)
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -397,19 +393,44 @@ fun DataImportExportScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Language / Idioma", "Idioma / Language"), style = MaterialTheme.typography.titleMedium)
+                    Text(t("units.title"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = tr(
-                            "Auto follows your device's system language, or choose English / Español manually.",
-                            "Auto sigue el idioma de tu dispositivo, o elige English / Español manualmente."
-                        ),
+                        text = t("units.subtitle"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    LanguageSelectorRow(
-                        selected = state.appLanguage,
-                        onSelect = onSelectLanguage
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MeasurementSystem.entries.forEach { system ->
+                            val isSelected = state.measurementSystem == system
+                            val tag = when (system) {
+                                MeasurementSystem.AUTO -> TestTags.UNITS_AUTO
+                                MeasurementSystem.IMPERIAL -> TestTags.UNITS_IMPERIAL
+                                MeasurementSystem.METRIC -> TestTags.UNITS_METRIC
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                ),
+                                modifier = Modifier.testTag(tag).clickable { onSelectMeasurementSystem(system) }
+                            ) {
+                                Text(
+                                    text = system.localizedLabel(locale),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -423,12 +444,9 @@ fun DataImportExportScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Shooter Handedness", "Mano dominante del tirador"), style = MaterialTheme.typography.titleMedium)
+                    Text(t("settings.shooter_handedness"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = tr(
-                            "Tailors Point-of-Impact (POI) diagnostic coaching in Target Analyzer and Analytics (e.g., low-left for right-handed vs. low-right for left-handed shooters).",
-                            "Adapta el diagnóstico del punto de impacto (POI) en el analizador de blancos y gráficas (ej. abajo-izquierda para diestros vs. abajo-derecha para zurdos)."
-                        ),
+                        text = t("settings.tailors_point_of_impact_poi_diagnostic"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -449,12 +467,9 @@ fun DataImportExportScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Full Export & Backup Archive", "Exportación y respaldo completo"), style = MaterialTheme.typography.titleMedium)
+                    Text(t("settings.full_export_backup_archive"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = tr(
-                            "Export all ${state.sessions.size} sessions as a flattened spreadsheet CSV or download a complete JSON Firestore snapshot (firearms, sessions, maintenance logs).",
-                            "Exporta tus ${state.sessions.size} sesiones como hoja CSV o descarga un respaldo JSON completo (armas, sesiones y mantenimiento)."
-                        ),
+                        text = t("settings.export_all_sessions_as_a_flattened_spr", state.sessions.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -462,12 +477,12 @@ fun DataImportExportScreen(
                         Button(onClick = onExportSessionsCsv, shape = RoundedCornerShape(10.dp)) {
                             Icon(RangeIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(tr("Export Sessions CSV", "Exportar sesiones CSV"))
+                            Text(t("settings.export_sessions_csv"))
                         }
                         OutlinedButton(onClick = onExportJsonBackup, shape = RoundedCornerShape(10.dp)) {
                             Icon(RangeIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(tr("Export JSON Backup", "Exportar respaldo JSON"))
+                            Text(t("settings.export_json_backup"))
                         }
                     }
                 }
@@ -483,12 +498,9 @@ fun DataImportExportScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(tr("Bulk CSV Importer", "Importador masivo CSV"), style = MaterialTheme.typography.titleMedium)
+                    Text(t("settings.bulk_csv_importer"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = tr(
-                            "Consecutive rows sharing (date, session_type, location) are grouped into a single multi-firearm / multi-drill session and deduplicated deterministically via SHA-256 importHash.",
-                            "Las filas consecutivas con la misma fecha, tipo y campo se agrupan en una sola sesión y se evita importar duplicados."
-                        ),
+                        text = t("settings.consecutive_rows_sharing_date_session"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -501,26 +513,26 @@ fun DataImportExportScreen(
                         ) {
                             Icon(RangeIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(tr("Select CSV File", "Elegir archivo CSV"))
+                            Text(t("settings.select_csv_file"))
                         }
                         OutlinedButton(onClick = onDownloadTemplate, shape = RoundedCornerShape(10.dp)) {
                             Icon(RangeIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(tr("Download CSV Template", "Descargar plantilla CSV"))
+                            Text(t("settings.download_csv_template"))
                         }
                         TextButton(onClick = {
                             val sample = CsvEngine.generateTemplateCsv()
                             pasteText = sample
                             onLoadCsvText("sample-template.csv", sample)
                         }) {
-                            Text(tr("Load Sample CSV", "Cargar CSV de ejemplo"))
+                            Text(t("settings.load_sample_csv"))
                         }
                     }
 
                     OutlinedTextField(
                         value = pasteText,
                         onValueChange = { pasteText = it },
-                        label = { Text(tr("Or paste CSV content here", "O pega el contenido CSV aquí")) },
+                        label = { Text(t("settings.or_paste_csv_content_here")) },
                         minLines = 3,
                         maxLines = 6,
                         modifier = Modifier.fillMaxWidth()
@@ -531,11 +543,11 @@ fun DataImportExportScreen(
                             onClick = { onLoadCsvText(importState.filename ?: "pasted.csv", pasteText) },
                             enabled = pasteText.isNotBlank()
                         ) {
-                            Text(tr("Parse & Preview CSV", "Analizar y previsualizar"))
+                            Text(t("settings.parse_preview_csv"))
                         }
                         if (importState.filename != null) {
                             Text(
-                                text = tr("Loaded: ${importState.filename}", "Cargado: ${importState.filename}"),
+                                text = t("settings.loaded", importState.filename),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.align(Alignment.CenterVertically)
@@ -572,10 +584,7 @@ fun DataImportExportScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = tr(
-                                "Interactive Column Mapper (${table.headers.size} columns • ${table.rows.size} rows)",
-                                "Mapeo de columnas (${table.headers.size} columnas • ${table.rows.size} filas)"
-                            ),
+                            text = t("settings.interactive_column_mapper_columns_rows", table.headers.size, table.rows.size),
                             style = MaterialTheme.typography.titleMedium
                         )
                         table.headers.forEachIndexed { colIdx, headerName ->
@@ -603,14 +612,14 @@ fun DataImportExportScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(tr("Import Validation Preview", "Vista previa de importación"), style = MaterialTheme.typography.titleMedium)
+                        Text(t("settings.import_validation_preview"), style = MaterialTheme.typography.titleMedium)
 
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MetricBadge(tr("New Sessions", "Nuevas sesiones"), preview.newSessionCount.toString(), RangeColors.SyncEmerald)
-                            MetricBadge(tr("Duplicates Skipped", "Duplicados"), preview.duplicateCount.toString(), RangeColors.TacticalAmber)
-                            MetricBadge(tr("Total New Rounds", "Nuevos disparos"), formatNumber(preview.totalNewRounds), MaterialTheme.colorScheme.primary)
+                            MetricBadge(t("settings.new_sessions"), preview.newSessionCount.toString(), RangeColors.SyncEmerald)
+                            MetricBadge(t("settings.duplicates_skipped"), preview.duplicateCount.toString(), RangeColors.TacticalAmber)
+                            MetricBadge(t("settings.total_new_rounds"), formatNumber(preview.totalNewRounds), MaterialTheme.colorScheme.primary)
                             if (preview.rowErrors.isNotEmpty()) {
-                                MetricBadge(tr("Row Errors", "Errores"), preview.rowErrors.size.toString(), RangeColors.AlertCrimson)
+                                MetricBadge(t("settings.row_errors"), preview.rowErrors.size.toString(), RangeColors.AlertCrimson)
                             }
                         }
 
@@ -623,14 +632,11 @@ fun DataImportExportScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        tr(
-                                            "Auto-create missing firearm profiles (${preview.missingFirearms.size})",
-                                            "Crear automáticamente armas faltantes (${preview.missingFirearms.size})"
-                                        ),
+                                        t("settings.auto_create_missing_firearm_profiles", preview.missingFirearms.size),
                                         style = MaterialTheme.typography.labelLarge
                                     )
                                     Text(
-                                        text = preview.missingFirearms.joinToString(", ") { "${it.name} (${it.totalRounds} ${tr(isEs, "rds", "disp.")})" },
+                                        text = preview.missingFirearms.joinToString(", ") { "${it.name} (${it.totalRounds} ${L10n.str(locale, "common.rds_short")})" },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -668,9 +674,11 @@ fun DataImportExportScreen(
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             } else {
                                 Text(
-                                    text = tr(
-                                        "Commit $eligibleCount Sessions (${chunks.size} Firestore ${if (chunks.size == 1) "Batch" else "Batches"})",
-                                        "Importar $eligibleCount sesiones (${chunks.size} ${if (chunks.size == 1) "lote" else "lotes"})"
+                                    text = t(
+                                        "settings.commit_sessions_fmt",
+                                        eligibleCount,
+                                        chunks.size,
+                                        if (chunks.size == 1) t("common.batch_one") else t("common.batch_many")
                                     ),
                                     fontWeight = FontWeight.Bold
                                 )
@@ -699,7 +707,7 @@ fun DataImportExportScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${s.sessionDate} • ${s.sessionType.localizedLabel(isEs)} • ${s.totalRounds} ${tr("rds", "disp.")}",
+                                text = "${s.sessionDate} • ${s.sessionType.localizedLabel(locale)} • ${s.totalRounds} ${t("common.rds_short")}",
                                 style = MaterialTheme.typography.labelLarge
                             )
                             Surface(
@@ -707,7 +715,7 @@ fun DataImportExportScreen(
                                 color = if (item.isDuplicate) RangeColors.TacticalAmber.copy(alpha = 0.18f) else RangeColors.SyncEmerald.copy(alpha = 0.18f)
                             ) {
                                 Text(
-                                    text = if (item.isDuplicate) tr("DUPLICATE (SKIP)", "DUPLICADO (OMITIR)") else tr("READY", "LISTO"),
+                                    text = if (item.isDuplicate) t("settings.duplicate_skip") else t("settings.ready"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (item.isDuplicate) RangeColors.TacticalAmber else RangeColors.SyncEmerald,
                                     fontWeight = FontWeight.Bold,
@@ -716,14 +724,16 @@ fun DataImportExportScreen(
                             }
                         }
                         val firearmsSummary = if (s.firearmEntries.isEmpty()) {
-                            tr("No firearm specified", "Sin arma especificada")
+                            t("settings.no_firearm_specified")
                         } else {
-                            s.firearmEntries.joinToString(" + ") { "${it.firearmNameSnapshot} (${it.roundsFired} ${tr(isEs, "rds", "disp.")}, ${it.drills.size} ${tr(isEs, "drills", "ej.")})" }
+                            s.firearmEntries.joinToString(" + ") { "${it.firearmNameSnapshot} (${it.roundsFired} ${L10n.str(locale, "common.rds_short")}, ${it.drills.size} ${L10n.str(locale, "common.drills_short")})" }
                         }
                         Text(
-                            text = tr(
-                                "Rows ${item.sourceRowNumbers.joinToString(", ")} • ${s.location ?: "No location"} • $firearmsSummary",
-                                "Filas ${item.sourceRowNumbers.joinToString(", ")} • ${s.location ?: "Sin ubicación"} • $firearmsSummary"
+                            text = t(
+                                "settings.import_row_summary",
+                                item.sourceRowNumbers.joinToString(", "),
+                                s.location ?: t("common.no_location"),
+                                firearmsSummary
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -746,12 +756,9 @@ fun DataImportExportScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Account, Privacy & Support", "Cuenta, privacidad y soporte"), style = MaterialTheme.typography.titleMedium)
+                    Text(t("settings.account_privacy_support"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = tr(
-                            "RangeVault stores your logbook under your private account with zero ads or tracking. Export your data or permanently delete your account at any time.",
-                            "RangeVault guarda tu bitácora en tu cuenta privada sin anuncios ni rastreo. Exporta tus datos o elimina tu cuenta permanentemente cuando quieras."
-                        ),
+                        text = t("settings.rangevault_stores_your_logbook_under_y"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -761,20 +768,20 @@ fun DataImportExportScreen(
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.testTag(TestTags.DATA_PRIVACY_BTN)
                         ) {
-                            Text(tr("Privacy Policy", "Política de privacidad"))
+                            Text(t("auth.privacy_policy"))
                         }
                         OutlinedButton(
                             onClick = { onOpenUrl("https://range-vault.web.app/terms") },
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text(tr("Terms of Use", "Términos de uso"))
+                            Text(t("paywall.terms_of_use"))
                         }
                         OutlinedButton(
                             onClick = { onOpenUrl("https://range-vault.web.app/support") },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.testTag(TestTags.DATA_SUPPORT_BTN)
                         ) {
-                            Text(tr("Support & FAQ", "Soporte y ayuda"))
+                            Text(t("settings.support_faq"))
                         }
                     }
 
@@ -801,15 +808,15 @@ fun DataImportExportScreen(
                         if (state.isDeletingAccount) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
-                            Text(tr("Deleting Account...", "Eliminando cuenta..."))
+                            Text(t("settings.deleting_account"))
                         } else {
                             Icon(RangeIcons.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = if (canDeleteAccount) {
-                                    tr("Delete Account & All Data", "Eliminar cuenta y todos los datos")
+                                    t("settings.delete_account_all_data")
                                 } else {
-                                    tr("Delete Account (Sign in required)", "Eliminar cuenta (Requiere iniciar sesión)")
+                                    t("settings.delete_account_sign_in_required")
                                 },
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -838,7 +845,7 @@ fun DataImportExportScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = if (isDev) "Developer Tools" else tr("Demo Testing Tools", "Herramientas de demostración"),
+                                text = if (isDev) "Developer Tools" else t("settings.demo_testing_tools"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = RangeColors.TacticalAmber
@@ -864,10 +871,7 @@ fun DataImportExportScreen(
                             } else if (isDev) {
                                 "Test onboarding, 50-mile range discovery, or 200 multi-year sessions in an isolated local Sandbox without touching your live Firestore data."
                             } else {
-                                tr(
-                                    "Seed 200 multi-year sessions locally in Demo Mode to test year filters, month grouping, search, and multi-year analytics.",
-                                    "Genera 200 sesiones de varios años en modo demo para probar filtros por año, agrupación mensual, búsqueda y analíticas."
-                                )
+                                t("settings.seed_200_multi_year_sessions_locally_i")
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -904,10 +908,7 @@ fun DataImportExportScreen(
                                 modifier = Modifier.testTag(TestTags.DATA_SEED_200_SESSIONS_BTN)
                             ) {
                                 Text(
-                                    tr(
-                                        "Seed 200 Multi-Year Sessions",
-                                        "Generar 200 sesiones (4 años)"
-                                    )
+                                    t("settings.seed_200_multi_year_sessions")
                                 )
                             }
                             if (isDev) {
@@ -920,7 +921,7 @@ fun DataImportExportScreen(
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.testTag(TestTags.DATA_DEMO_PARTNER_BTN)
                             ) {
-                                Text(tr("Demo Partner Card (E2 Gun Vault)", "Demo tarjeta E2 Gun Vault"))
+                                Text(t("settings.demo_partner_card_e2_gun_vault"))
                             }
                         }
 
@@ -932,15 +933,12 @@ fun DataImportExportScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = tr("Preview Free Tier (Test Paywall)", "Vista previa gratis (Probar Paywall)"),
+                                    text = t("settings.preview_free_tier_test_paywall"),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = tr(
-                                        "Temporarily hides Pro so you can test the 3-target limit, Analytics lock, Auto-Tracking gate & Paywall.",
-                                        "Oculta Pro temporalmente para probar el límite de 3 blancos, gráficas bloqueadas y Paywall."
-                                    ),
+                                    text = t("settings.temporarily_hides_pro_so_you_can_test"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -951,6 +949,73 @@ fun DataImportExportScreen(
                                 modifier = Modifier.testTag(TestTags.DATA_SIMULATE_FREE_SWITCH)
                             )
                         }
+
+                        HorizontalDivider(color = RangeColors.TacticalAmber.copy(alpha = 0.25f))
+                        var devLangMenuOpen by remember { mutableStateOf(false) }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = t("dev.language_override"),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = t("dev.language_override_sub"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Box {
+                                val currentLabel = if (state.appLanguage == AppLanguage.AUTO) {
+                                    t("dev.language_auto", state.activeLocale.nativeName)
+                                } else {
+                                    val loc = state.appLanguage.locale ?: state.activeLocale
+                                    "${loc.nativeName} (${loc.code})"
+                                }
+                                OutlinedButton(
+                                    onClick = { devLangMenuOpen = true },
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.testTag(TestTags.DEV_LANGUAGE_DROPDOWN)
+                                ) {
+                                    Text(
+                                        text = currentLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(RangeIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(14.dp))
+                                }
+                                DropdownMenu(
+                                    expanded = devLangMenuOpen,
+                                    onDismissRequest = { devLangMenuOpen = false },
+                                    modifier = Modifier.enableTestTagsAsResourceId()
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(t("dev.language_auto", AppLocale.fromDeviceCode(state.deviceLanguageCode).nativeName)) },
+                                        modifier = Modifier.testTag(TestTags.devLanguageOption("auto")),
+                                        onClick = {
+                                            onSelectLanguage(AppLanguage.AUTO)
+                                            devLangMenuOpen = false
+                                        }
+                                    )
+                                    AppLocale.entries.forEach { loc ->
+                                        DropdownMenuItem(
+                                            text = { Text("${loc.nativeName} (${loc.code})") },
+                                            modifier = Modifier.testTag(TestTags.devLanguageOption(loc.code)),
+                                            onClick = {
+                                                onSelectLanguage(AppLanguage.fromLocale(loc))
+                                                devLangMenuOpen = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -959,7 +1024,7 @@ fun DataImportExportScreen(
     }
 
     if (showDeleteAccountDialog) {
-        val requiredWord = tr("DELETE", "ELIMINAR")
+        val requiredWord = t("settings.delete")
         val wordMatches = deleteConfirmText.trim().equals(requiredWord, ignoreCase = true) ||
             deleteConfirmText.trim().equals("DELETE", ignoreCase = true)
         AlertDialog(
@@ -967,7 +1032,7 @@ fun DataImportExportScreen(
             onDismissRequest = { if (!state.isDeletingAccount) showDeleteAccountDialog = false },
             title = {
                 Text(
-                    text = tr("Delete Account & All Data?", "¿Eliminar cuenta y todos los datos?"),
+                    text = t("settings.delete_account_all_data_2"),
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.Bold
                 )
@@ -975,10 +1040,7 @@ fun DataImportExportScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = tr(
-                            "This permanently deletes your RangeVault login and ALL cloud firearms, ranges, sessions, maintenance logs, and target analyses. This action cannot be undone. Export a JSON/CSV backup first if you want a copy.",
-                            "Esto eliminará permanentemente tu acceso a RangeVault y TODAS tus armas, campos, sesiones, registros de mantenimiento y análisis de blancos. Esta acción no se puede deshacer. Exporta un respaldo JSON/CSV primero si deseas conservar una copia."
-                        ),
+                        text = t("settings.this_permanently_deletes_your_rangevau"),
                         style = MaterialTheme.typography.bodySmall
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -988,10 +1050,7 @@ fun DataImportExportScreen(
                             modifier = Modifier.testTag(TestTags.DELETE_CONFIRM_CHECKBOX)
                         )
                         Text(
-                            text = tr(
-                                "I understand all my data will be permanently erased.",
-                                "Entiendo que todos mis datos serán borrados permanentemente."
-                            ),
+                            text = t("settings.i_understand_all_my_data_will_be_perma"),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f)
                         )
@@ -999,7 +1058,7 @@ fun DataImportExportScreen(
                     OutlinedTextField(
                         value = deleteConfirmText,
                         onValueChange = { deleteConfirmText = it },
-                        label = { Text(tr("Type $requiredWord to confirm", "Escribe $requiredWord para confirmar")) },
+                        label = { Text(t("settings.type_to_confirm", requiredWord)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag(TestTags.DELETE_CONFIRM_INPUT)
                     )
@@ -1018,7 +1077,7 @@ fun DataImportExportScreen(
                         contentColor = MaterialTheme.colorScheme.onError
                     )
                 ) {
-                    Text(tr("Permanently Delete", "Eliminar definitivamente"), fontWeight = FontWeight.Bold)
+                    Text(t("settings.permanently_delete"), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -1026,7 +1085,7 @@ fun DataImportExportScreen(
                     onClick = { showDeleteAccountDialog = false },
                     modifier = Modifier.testTag(TestTags.DELETE_CANCEL_BTN)
                 ) {
-                    Text(tr("Cancel", "Cancelar"))
+                    Text(t("dfreport.cancel"))
                 }
             }
         )

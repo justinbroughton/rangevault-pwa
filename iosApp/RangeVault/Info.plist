@@ -23,7 +23,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>RangeVault uses background location so arriving within 500 feet of your saved shooting ranges automatically starts your session clock and leaving stops it.</string>
+	<string>RangeVault uses background location so arriving at your saved shooting ranges automatically starts your session clock and leaving stops it.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>RangeVault uses your location to pin shooting ranges and detect when you arrive at or leave a saved range.</string>
 	<key>NSMicrophoneUsageDescription</key>

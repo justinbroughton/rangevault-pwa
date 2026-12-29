@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_recording_title">In corso: %1$s</string>
+    <string name="notif_recording_body">Timer attivo al poligono. Tocca per aggiungere colpi, munizioni e foto.</string>
+    <string name="notif_finished_title">Conclusa: %1$s (%2$d min)</string>
+    <string name="notif_finished_body">Timer fermato all\'uscita. Tocca per completare il registro.</string>
+    <string name="notif_unfilled_title">%1$d visite da completare</string>
+    <string name="notif_unfilled_body">Tocca per completare le visite passate: %2$s</string>
+    <string name="notif_saved_title">Visita salvata: %1$s (%2$d min)</string>
+    <string name="notif_saved_body">Timer fermato all\'uscita. Tocca per vedere la sessione.</string>
+</resources>

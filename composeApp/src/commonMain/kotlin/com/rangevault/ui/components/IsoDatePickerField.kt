@@ -21,7 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.t
 import com.rangevault.platform.PlatformBridge
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.icons.RangeIcons
@@ -109,7 +109,7 @@ fun IsoDatePickerField(
                         showDialog = false
                     }
                 ) {
-                    Text(tr("OK", "Aceptar"))
+                    Text(t("datepicker.ok"))
                 }
             },
             dismissButton = {
@@ -120,10 +120,10 @@ fun IsoDatePickerField(
                             showDialog = false
                         }
                     ) {
-                        Text(tr("Today", "Hoy"))
+                        Text(t("datepicker.today"))
                     }
                     TextButton(onClick = { showDialog = false }) {
-                        Text(tr("Cancel", "Cancelar"))
+                        Text(t("dfreport.cancel"))
                     }
                 }
             }

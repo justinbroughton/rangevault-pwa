@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_recording_title">Läuft: %1$s</string>
+    <string name="notif_recording_body">Timer läuft auf dem Schießstand. Tippen, um Schüsse, Munition &amp; Fotos einzutragen.</string>
+    <string name="notif_finished_title">Beendet: %1$s (%2$d Min.)</string>
+    <string name="notif_finished_body">Timer beim Verlassen gestoppt. Tippen, um den Eintrag zu vervollständigen.</string>
+    <string name="notif_unfilled_title">%1$d offene Standbesuche</string>
+    <string name="notif_unfilled_body">Tippen zum Ausfüllen: %2$s</string>
+    <string name="notif_saved_title">Besuch gespeichert: %1$s (%2$d Min.)</string>
+    <string name="notif_saved_body">Timer beim Verlassen gestoppt. Tippen für Details.</string>
+</resources>

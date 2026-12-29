@@ -575,16 +575,38 @@ object RangeGeofenceManager {
 
     // --- Notification Builders ---
 
-    private fun isSpanishLocale(context: Context): Boolean {
+    private val SUPPORTED_LOCALES = setOf("en", "es", "pt", "fr", "de", "it", "pl", "cs", "nl", "sv", "nb", "fi")
+
+    private fun resolveLocaleCode(context: Context): String {
         val pref = context.getSharedPreferences("rangevault_ui_prefs", Context.MODE_PRIVATE)
             .getString("app_language", "auto")
             ?.trim()
             ?.lowercase()
-        return when (pref) {
-            "es" -> true
-            "en" -> false
-            else -> java.util.Locale.getDefault().language.lowercase().startsWith("es")
-        }
+        val raw = if (!pref.isNullOrBlank() && pref != "auto") pref else java.util.Locale.getDefault().language.lowercase()
+        val prefix = raw.substringBefore('-').substringBefore('_')
+        val normalized = if (prefix == "no" || prefix == "nn") "nb" else prefix
+        return if (normalized in SUPPORTED_LOCALES) normalized else "en"
+    }
+
+    private fun localizedResources(context: Context): android.content.res.Resources {
+        val code = resolveLocaleCode(context)
+        val cfg = android.content.res.Configuration(context.resources.configuration)
+        cfg.setLocale(java.util.Locale(code))
+        return context.createConfigurationContext(cfg).resources
+    }
+
+    private fun notifStr(
+        context: Context,
+        name: String,
+        fallback: String,
+        vararg args: Any
+    ): String {
+        val res = localizedResources(context)
+        val id = res.getIdentifier(name, "string", context.packageName)
+        if (id == 0) return fallback
+        return runCatching {
+            if (args.isEmpty()) res.getString(id) else res.getString(id, *args)
+        }.getOrDefault(fallback)
     }
 
     private fun showLiveRecordingNotification(
@@ -600,14 +622,13 @@ object RangeGeofenceManager {
         val arrivalMillis = runCatching { Instant.parse(startedAtIso).toEpochMilli() }
             .getOrDefault(System.currentTimeMillis())
 
-        val isEs = isSpanishLocale(context)
         val contentIntent = buildOpenSessionPendingIntent(context, activeNotificationId(range.id), sessionId)
-        val title = if (isEs) "Registrando: ${range.name}" else "Recording: ${range.name}"
-        val body = if (isEs) {
-            "Reloj activo en el campo de tiro. Toca para agregar disparos, munición y fotos."
-        } else {
+        val title = notifStr(context, "notif_recording_title", "Recording: ${range.name}", range.name)
+        val body = notifStr(
+            context,
+            "notif_recording_body",
             "Timer running at the range. Tap to fill in rounds, ammo & target photos."
-        }
+        )
 
         val notif = NotificationCompat.Builder(context, CHANNEL_ACTIVE_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
@@ -639,23 +660,18 @@ object RangeGeofenceManager {
         if (!canPostNotifications(context)) return
         ensureNotificationChannels(nm)
 
-        val isEs = isSpanishLocale(context)
         val (title, body, targetSessionId) = if (unfilled.size == 1) {
             val single = unfilled.first()
             Triple(
-                if (isEs) "Finalizada: ${single.rangeName} (${single.durationMinutes} min)"
-                else "Finished: ${single.rangeName} (${single.durationMinutes} min)",
-                if (isEs) "El reloj se detuvo al salir del campo. Toca para completar tu registro."
-                else "Clock stopped when you left the range. Tap to fill in your log entry.",
+                notifStr(context, "notif_finished_title", "Finished: ${single.rangeName} (${single.durationMinutes} min)", single.rangeName, single.durationMinutes),
+                notifStr(context, "notif_finished_body", "Clock stopped when you left the range. Tap to fill in your log entry."),
                 single.sessionId
             )
         } else {
             val names = unfilled.takeLast(3).joinToString(", ") { "${it.rangeName} (${it.durationMinutes}m)" }
             Triple(
-                if (isEs) "${unfilled.size} visitas pendientes por completar"
-                else "${unfilled.size} unfilled range visits",
-                if (isEs) "Toca para completar tus visitas anteriores: $names"
-                else "Tap to fill in your past trips: $names",
+                notifStr(context, "notif_unfilled_title", "${unfilled.size} unfilled range visits", unfilled.size),
+                notifStr(context, "notif_unfilled_body", "Tap to fill in your past trips: $names", unfilled.size, names),
                 OPEN_UNFILLED_QUEUE_TOKEN
             )
         }
@@ -687,17 +703,14 @@ object RangeGeofenceManager {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         ensureNotificationChannels(nm)
 
-        val isEs = isSpanishLocale(context)
         val contentIntent = buildOpenSessionPendingIntent(context, QUIET_SAVED_NOTIFICATION_ID, sessionId)
         val notif = NotificationCompat.Builder(context, CHANNEL_QUIET_ID)
             .setSmallIcon(android.R.drawable.ic_menu_save)
             .setContentTitle(
-                if (isEs) "Visita guardada: $rangeName ($elapsedMinutes min)"
-                else "Visit Saved: $rangeName ($elapsedMinutes min)"
+                notifStr(context, "notif_saved_title", "Visit Saved: $rangeName ($elapsedMinutes min)", rangeName, elapsedMinutes)
             )
             .setContentText(
-                if (isEs) "El reloj se detuvo al salir. Toca para ver tu sesión completa."
-                else "Clock stopped on departure. Tap to view your completed session."
+                notifStr(context, "notif_saved_body", "Clock stopped on departure. Tap to view your completed session.")
             )
             .setWhen(System.currentTimeMillis())
             .setShowWhen(true)

@@ -17,6 +17,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.ShooterHandedness
+import com.rangevault.i18n.generated.StringsRegistry
+import com.rangevault.model.FirearmType
 import com.rangevault.model.ServiceType
 import com.rangevault.model.SessionType
 import com.rangevault.model.SyncStatus
@@ -27,129 +29,195 @@ import com.rangevault.ui.TestTags
 
 const val PREF_APP_LANGUAGE = "app_language"
 
-enum class AppLanguage(val storageKey: String) {
-    AUTO("auto"),
-    ENGLISH("en"),
-    SPANISH("es");
-
-    fun resolvesToSpanish(deviceLangCode: String): Boolean = when (this) {
-        ENGLISH -> false
-        SPANISH -> true
-        AUTO -> deviceLangCode.trim().lowercase().startsWith("es")
-    }
+enum class AppLocale(val code: String, val nativeName: String) {
+    EN("en", "English"),
+    ES("es", "Español"),
+    PT("pt", "Português"),
+    FR("fr", "Français"),
+    DE("de", "Deutsch"),
+    IT("it", "Italiano"),
+    PL("pl", "Polski"),
+    CS("cs", "Čeština"),
+    NL("nl", "Nederlands"),
+    SV("sv", "Svenska"),
+    NB("nb", "Norsk"),
+    FI("fi", "Suomi");
 
     companion object {
-        fun fromStorageKey(raw: String?): AppLanguage = when (raw?.trim()?.lowercase()) {
-            "en" -> ENGLISH
-            "es" -> SPANISH
-            else -> AUTO
+        fun fromDeviceCode(raw: String): AppLocale {
+            val prefix = raw.trim().lowercase()
+                .substringBefore('-')
+                .substringBefore('_')
+            return when (prefix) {
+                "es" -> ES
+                "pt" -> PT
+                "fr" -> FR
+                "de" -> DE
+                "it" -> IT
+                "pl" -> PL
+                "cs" -> CS
+                "nl" -> NL
+                "sv" -> SV
+                "nb", "no", "nn" -> NB
+                "fi" -> FI
+                else -> EN
+            }
         }
     }
 }
 
-val LocalIsSpanish = staticCompositionLocalOf { false }
+enum class AppLanguage(val storageKey: String, val locale: AppLocale?) {
+    AUTO("auto", null),
+    ENGLISH("en", AppLocale.EN),
+    SPANISH("es", AppLocale.ES),
+    PORTUGUESE("pt", AppLocale.PT),
+    FRENCH("fr", AppLocale.FR),
+    GERMAN("de", AppLocale.DE),
+    ITALIAN("it", AppLocale.IT),
+    POLISH("pl", AppLocale.PL),
+    CZECH("cs", AppLocale.CS),
+    DUTCH("nl", AppLocale.NL),
+    SWEDISH("sv", AppLocale.SV),
+    NORWEGIAN("nb", AppLocale.NB),
+    FINNISH("fi", AppLocale.FI);
+
+    fun resolve(deviceLangCode: String): AppLocale =
+        locale ?: AppLocale.fromDeviceCode(deviceLangCode)
+
+    companion object {
+        fun fromStorageKey(raw: String?): AppLanguage {
+            val norm = raw?.trim()?.lowercase() ?: return AUTO
+            if (norm == "no" || norm == "nn") return NORWEGIAN
+            return entries.firstOrNull { it.storageKey == norm } ?: AUTO
+        }
+
+        fun fromLocale(locale: AppLocale): AppLanguage =
+            entries.firstOrNull { it.locale == locale } ?: AUTO
+    }
+}
+
+val LocalAppLocale = staticCompositionLocalOf { AppLocale.EN }
+
+object L10n {
+    fun str(locale: AppLocale, key: String, vararg args: Any?): String {
+        val raw = StringsRegistry.tableFor(locale)[key]
+            ?: StringsRegistry.tableFor(AppLocale.EN)[key]
+            ?: key
+        if (args.isEmpty()) return raw
+        var out = raw
+        args.forEachIndexed { idx, arg ->
+            val token = "{$idx}"
+            if (out.contains(token)) {
+                out = out.replace(token, arg?.toString().orEmpty())
+            }
+        }
+        return out
+    }
+}
 
 @Composable
-inline fun tr(en: String, es: String): String = if (LocalIsSpanish.current) es else en
+fun t(key: String, vararg args: Any?): String = L10n.str(LocalAppLocale.current, key, *args)
 
-fun tr(isSpanish: Boolean, en: String, es: String): String = if (isSpanish) es else en
-
-fun AppTab.localizedTitle(isEs: Boolean): String = when (this) {
-    AppTab.DASHBOARD -> tr(isEs, "Home", "Inicio")
-    AppTab.LOG -> tr(isEs, "Log", "Registro")
-    AppTab.ANALYTICS -> tr(isEs, "Analytics", "Gráficas")
-    AppTab.RANGES -> tr(isEs, "Ranges", "Campos")
-    AppTab.FIREARMS -> tr(isEs, "Firearms", "Armas")
-    AppTab.DATA -> tr(isEs, "Settings & Data", "Ajustes y datos")
+fun AppTab.localizedTitle(locale: AppLocale): String = when (this) {
+    AppTab.DASHBOARD -> L10n.str(locale, "tab.dashboard")
+    AppTab.LOG -> L10n.str(locale, "tab.log")
+    AppTab.ANALYTICS -> L10n.str(locale, "tab.analytics")
+    AppTab.RANGES -> L10n.str(locale, "tab.ranges")
+    AppTab.FIREARMS -> L10n.str(locale, "tab.firearms")
+    AppTab.DATA -> L10n.str(locale, "tab.data")
 }
 
-fun AppTab.localizedShortTitle(isEs: Boolean): String = when (this) {
-    AppTab.DASHBOARD -> tr(isEs, "Home", "Inicio")
-    AppTab.LOG -> tr(isEs, "Log", "Registro")
-    AppTab.ANALYTICS -> tr(isEs, "Analytics", "Gráficas")
-    AppTab.RANGES -> tr(isEs, "Ranges", "Campos")
-    AppTab.FIREARMS -> tr(isEs, "Firearms", "Armas")
-    AppTab.DATA -> tr(isEs, "Settings", "Ajustes")
+fun AppTab.localizedShortTitle(locale: AppLocale): String = when (this) {
+    AppTab.DASHBOARD -> L10n.str(locale, "tab.dashboard.short")
+    AppTab.LOG -> L10n.str(locale, "tab.log.short")
+    AppTab.ANALYTICS -> L10n.str(locale, "tab.analytics.short")
+    AppTab.RANGES -> L10n.str(locale, "tab.ranges.short")
+    AppTab.FIREARMS -> L10n.str(locale, "tab.firearms.short")
+    AppTab.DATA -> L10n.str(locale, "tab.data.short")
 }
 
-fun SessionType.localizedLabel(isEs: Boolean): String = when (this) {
-    SessionType.LIVE_FIRE -> tr(isEs, "Live Fire", "Fuego real")
-    SessionType.DRY_FIRE -> tr(isEs, "Dry Fire", "Tiro en seco")
-    SessionType.CLASS -> tr(isEs, "Class", "Clase")
-    SessionType.MATCH -> tr(isEs, "Match", "Competencia")
+fun SessionType.localizedLabel(locale: AppLocale): String = when (this) {
+    SessionType.LIVE_FIRE -> L10n.str(locale, "session_type.live_fire")
+    SessionType.DRY_FIRE -> L10n.str(locale, "session_type.dry_fire")
+    SessionType.CLASS -> L10n.str(locale, "session_type.class")
+    SessionType.MATCH -> L10n.str(locale, "session_type.match")
 }
 
-fun ServiceType.localizedLabel(isEs: Boolean): String = when (this) {
-    ServiceType.CLEANING -> tr(isEs, "Cleaning", "Limpieza")
-    ServiceType.LUBRICATION -> tr(isEs, "Lubrication", "Lubricación")
-    ServiceType.PARTS_REPLACEMENT -> tr(isEs, "Parts Replacement", "Cambio de piezas")
-    ServiceType.OPTIC_BATTERY -> tr(isEs, "Optic Battery", "Batería de mira")
-    ServiceType.INSPECTION -> tr(isEs, "Inspection", "Inspección")
+fun ServiceType.localizedLabel(locale: AppLocale): String = when (this) {
+    ServiceType.CLEANING -> L10n.str(locale, "service_type.cleaning")
+    ServiceType.LUBRICATION -> L10n.str(locale, "service_type.lubrication")
+    ServiceType.PARTS_REPLACEMENT -> L10n.str(locale, "service_type.parts_replacement")
+    ServiceType.OPTIC_BATTERY -> L10n.str(locale, "service_type.optic_battery")
+    ServiceType.INSPECTION -> L10n.str(locale, "service_type.inspection")
 }
 
-fun com.rangevault.model.FirearmType.localizedLabel(isEs: Boolean): String = when (this) {
-    com.rangevault.model.FirearmType.PISTOL -> tr(isEs, "Pistol", "Pistola")
-    com.rangevault.model.FirearmType.RIFLE -> tr(isEs, "Rifle", "Rifle")
-    com.rangevault.model.FirearmType.SHOTGUN -> tr(isEs, "Shotgun", "Escopeta")
+fun FirearmType.localizedLabel(locale: AppLocale): String = when (this) {
+    FirearmType.PISTOL -> L10n.str(locale, "firearm_type.pistol")
+    FirearmType.RIFLE -> L10n.str(locale, "firearm_type.rifle")
+    FirearmType.SHOTGUN -> L10n.str(locale, "firearm_type.shotgun")
 }
 
-fun SandboxLocationMode.localizedLabel(isEs: Boolean): String = when (this) {
-    SandboxLocationMode.OFF -> tr(isEs, "Loc: Off", "Ubic: No")
-    SandboxLocationMode.FOREGROUND -> tr(isEs, "Loc: Foreground", "Ubic: En uso")
-    SandboxLocationMode.REAL -> tr(isEs, "Loc: Real", "Ubic: Real")
+fun SandboxLocationMode.localizedLabel(locale: AppLocale): String = when (this) {
+    SandboxLocationMode.OFF -> L10n.str(locale, "sandbox.loc.off")
+    SandboxLocationMode.FOREGROUND -> L10n.str(locale, "sandbox.loc.foreground")
+    SandboxLocationMode.REAL -> L10n.str(locale, "sandbox.loc.real")
 }
 
-fun TargetPreset.localizedLabel(isEs: Boolean): String = when (this) {
-    TargetPreset.SPLATTERBURST_12 -> tr(isEs, "12\" Splatterburst", "Splatterburst 12\"")
-    TargetPreset.SPLATTERBURST_8 -> tr(isEs, "8\" Splatterburst", "Splatterburst 8\"")
-    TargetPreset.SPLATTERBURST_6 -> tr(isEs, "6\" Splatterburst", "Splatterburst 6\"")
-    TargetPreset.SPLATTERBURST_4 -> tr(isEs, "4\" Splatterburst", "Splatterburst 4\"")
-    TargetPreset.SPLATTERBURST_3 -> tr(isEs, "3\" Splatterburst", "Splatterburst 3\"")
-    TargetPreset.SPLATTERBURST_2 -> tr(isEs, "2\" Splatterburst", "Splatterburst 2\"")
-    TargetPreset.B8_BULLSEYE -> tr(isEs, "NRA B-8 Bullseye (5.5\" Black)", "NRA B-8 (5.5\" Negro)")
-    TargetPreset.USPSA_A_ZONE -> tr(isEs, "USPSA Metric (A/C/D)", "USPSA Métrico (A/C/D)")
-    TargetPreset.IDPA_SILHOUETTE -> tr(isEs, "IDPA Silhouette (8\" -0)", "Silueta IDPA (8\" -0)")
-    TargetPreset.SIGHT_IN_GRID_1 -> tr(isEs, "1\" Sight-In Grid", "Cuadrícula de ajuste 1\"")
-    TargetPreset.CUSTOM -> tr(isEs, "Custom Target", "Blanco personalizado")
+fun TargetPreset.localizedLabel(locale: AppLocale): String = when (this) {
+    TargetPreset.SPLATTERBURST_12 -> L10n.str(locale, "target_preset.splatterburst_12")
+    TargetPreset.SPLATTERBURST_8 -> L10n.str(locale, "target_preset.splatterburst_8")
+    TargetPreset.SPLATTERBURST_6 -> L10n.str(locale, "target_preset.splatterburst_6")
+    TargetPreset.SPLATTERBURST_4 -> L10n.str(locale, "target_preset.splatterburst_4")
+    TargetPreset.SPLATTERBURST_3 -> L10n.str(locale, "target_preset.splatterburst_3")
+    TargetPreset.SPLATTERBURST_2 -> L10n.str(locale, "target_preset.splatterburst_2")
+    TargetPreset.B8_BULLSEYE -> L10n.str(locale, "target_preset.b8_bullseye")
+    TargetPreset.USPSA_A_ZONE -> L10n.str(locale, "target_preset.uspsa_a_zone")
+    TargetPreset.IDPA_SILHOUETTE -> L10n.str(locale, "target_preset.idpa_silhouette")
+    TargetPreset.SIGHT_IN_GRID_1 -> L10n.str(locale, "target_preset.sight_in_grid_1")
+    TargetPreset.CUSTOM -> L10n.str(locale, "target_preset.custom")
 }
 
-fun SyncStatus.localizedDisplayText(isEs: Boolean): String {
-    if (!isEs) return displayText()
+fun SyncStatus.localizedDisplayText(locale: AppLocale): String {
     fun queued(prefix: String): String {
         val parts = buildList {
             if (pendingSessionCount > 0) {
-                add("$pendingSessionCount ${if (pendingSessionCount == 1) "cambio" else "cambios"}")
+                val key = if (pendingSessionCount == 1) "sync.change_one" else "sync.change_many"
+                add(L10n.str(locale, key, pendingSessionCount))
             } else if (hasPendingWrites) {
-                add("cambios pendientes")
+                add(L10n.str(locale, "sync.pending_changes"))
             }
             if (pendingPhotoCount > 0) {
-                add("$pendingPhotoCount ${if (pendingPhotoCount == 1) "foto" else "fotos"}")
+                val key = if (pendingPhotoCount == 1) "sync.photo_one" else "sync.photo_many"
+                add(L10n.str(locale, key, pendingPhotoCount))
             }
         }
         return if (parts.isEmpty()) prefix else "$prefix - ${parts.joinToString(", ")}"
     }
     if (isDemoMode) {
         return if (!isOnline || pendingSessionCount > 0 || pendingPhotoCount > 0) {
-            queued("Demo sin red")
+            queued(L10n.str(locale, "sync.demo_offline"))
         } else {
-            "Demo local"
+            L10n.str(locale, "sync.demo_local")
         }
     }
     return if (isSynced) {
-        "Sincronizado"
+        L10n.str(locale, "sync.synced")
     } else {
-        queued(if (!isOnline) "Sin conexión" else "Sincronizando")
+        queued(
+            if (!isOnline) L10n.str(locale, "sync.offline")
+            else L10n.str(locale, "sync.syncing")
+        )
     }
 }
 
-fun ShooterHandedness.localizedLabel(isEs: Boolean): String = when (this) {
-    ShooterHandedness.RIGHT -> tr(isEs, "Right-Handed", "Diestro")
-    ShooterHandedness.LEFT -> tr(isEs, "Left-Handed", "Zurdo")
+fun ShooterHandedness.localizedLabel(locale: AppLocale): String = when (this) {
+    ShooterHandedness.RIGHT -> L10n.str(locale, "hand.right")
+    ShooterHandedness.LEFT -> L10n.str(locale, "hand.left")
 }
 
-fun ShooterHandedness.localizedShortLabel(isEs: Boolean): String = when (this) {
-    ShooterHandedness.RIGHT -> tr(isEs, "Right", "Diestro")
-    ShooterHandedness.LEFT -> tr(isEs, "Left", "Zurdo")
+fun ShooterHandedness.localizedShortLabel(locale: AppLocale): String = when (this) {
+    ShooterHandedness.RIGHT -> L10n.str(locale, "hand.right.short")
+    ShooterHandedness.LEFT -> L10n.str(locale, "hand.left.short")
 }
 
 @Composable
@@ -159,7 +227,7 @@ fun HandednessSelectorRow(
     compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val isEs = LocalIsSpanish.current
+    val locale = LocalAppLocale.current
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -178,7 +246,7 @@ fun HandednessSelectorRow(
                 modifier = Modifier.testTag(tag).clickable { onSelect(hand) }
             ) {
                 Text(
-                    text = if (compact) hand.localizedShortLabel(isEs) else hand.localizedLabel(isEs),
+                    text = if (compact) hand.localizedShortLabel(locale) else hand.localizedLabel(locale),
                     style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -188,55 +256,6 @@ fun HandednessSelectorRow(
                         horizontal = if (compact) 10.dp else 14.dp,
                         vertical = if (compact) 5.dp else 7.dp
                     )
-                )
-            }
-        }
-    }
-}
-
-/**
- * Compact 3-way language selector pill (Auto / English / Español) reusable on Sign-In and Data screens.
- */
-@Composable
-fun LanguageSelectorRow(
-    selected: AppLanguage,
-    onSelect: (AppLanguage) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val options = listOf(
-            AppLanguage.AUTO to tr("Auto", "Auto"),
-            AppLanguage.ENGLISH to "English",
-            AppLanguage.SPANISH to "Español"
-        )
-        options.forEach { (lang, label) ->
-            val isSelected = selected == lang
-            val tag = when (lang) {
-                AppLanguage.AUTO -> TestTags.LANG_AUTO
-                AppLanguage.ENGLISH -> TestTags.LANG_EN
-                AppLanguage.SPANISH -> TestTags.LANG_ES
-            }
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                ),
-                modifier = Modifier.testTag(tag).clickable { onSelect(lang) }
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                 )
             }
         }

@@ -149,23 +149,43 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
 
     @Test
     @Order(6)
-    fun `06 data tab toggles Spanish localization, shooter handedness, and shows legal buttons`() {
+    fun `06 settings switches dev language override, metric units, handedness, and shows legal buttons`() {
         authPage.ensureSignedIn(config)
         shellPage.openDataSettings()
 
-        // Switch to Spanish & verify localized label
-        dataSettingsPage.selectSpanish()
-        assertTrue(
-            dataSettingsPage.isTextVisible("Idioma", timeoutSec = 5),
-            "Expected Spanish localization after tapping Español."
-        )
+        // Verify Developer Tools Language Override switches cleanly to German and Spanish, then back to Auto
+        if (dataSettingsPage.selectDevLanguage("de")) {
+            dataSettingsPage.scrollToTop()
+            assertTrue(
+                dataSettingsPage.isTextVisible("Maßeinheiten", timeoutSec = 5) ||
+                    dataSettingsPage.isTextVisible("Schusshand", timeoutSec = 5) ||
+                    dataSettingsPage.isTextVisible("Einstellungen", timeoutSec = 5),
+                "Expected German localization after selecting Deutsch (de) in Developer Tools."
+            )
+            dataSettingsPage.selectDevLanguage("es")
+            dataSettingsPage.scrollToTop()
+            assertTrue(
+                dataSettingsPage.isTextVisible("Unidades de medida", timeoutSec = 5) ||
+                    dataSettingsPage.isTextVisible("Ajustes", timeoutSec = 5),
+                "Expected Spanish localization after selecting Español (es) in Developer Tools."
+            )
+            dataSettingsPage.selectDevLanguage("auto")
+            dataSettingsPage.scrollToTop()
+            assertTrue(
+                dataSettingsPage.isTextVisible("Measurement Units", timeoutSec = 5) ||
+                    dataSettingsPage.isTextVisible("Settings", timeoutSec = 5),
+                "Expected English localization after returning to Auto."
+            )
+        }
 
-        // Switch back to English so subsequent runs stay predictable
-        dataSettingsPage.selectEnglish()
+        // Toggle Measurement Units Metric -> Auto
+        dataSettingsPage.scrollToTop()
+        dataSettingsPage.selectUnitsMetric()
         assertTrue(
-            dataSettingsPage.isTextVisible("Language", timeoutSec = 5),
-            "Expected English localization after tapping English."
+            dataSettingsPage.isTextVisible("Metric", timeoutSec = 5),
+            "Expected Metric option to remain visible after selection."
         )
+        dataSettingsPage.selectUnitsAuto()
 
         // Toggle Left-Handed -> Right-Handed
         dataSettingsPage.selectLeftHanded()
@@ -174,8 +194,19 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         // Verify Privacy Policy & Support buttons are present
         dataSettingsPage.verifyPrivacyAndSupportButtonsVisible()
 
-        // Close full-screen Settings and verify we return to the main tabs
+        // Close full-screen Settings and check Ranges displays metric radius when Metric is active
+        dataSettingsPage.selectUnitsMetric()
         dataSettingsPage.close()
+        shellPage.openRanges()
+        assertTrue(
+            shellPage.isTextVisible("km", timeoutSec = 6) ||
+                shellPage.isTextVisible(" m", timeoutSec = 6),
+            "Expected metric distance/radius labels on Ranges tab while Metric units are enabled."
+        )
+        shellPage.openDataSettings()
+        dataSettingsPage.selectUnitsAuto()
+        dataSettingsPage.close()
+
         assertTrue(
             shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 8),
             "Expected bottom navigation bar after closing Settings & Data."

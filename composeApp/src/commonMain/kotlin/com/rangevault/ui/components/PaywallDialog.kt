@@ -46,8 +46,10 @@ import com.rangevault.domain.PaywallTrigger
 import com.rangevault.domain.ProEntitlementState
 import com.rangevault.domain.ProFeatureGate
 import com.rangevault.domain.ProPlanType
-import com.rangevault.i18n.LocalIsSpanish
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.LocalAppLocale
+import com.rangevault.i18n.t
+import com.rangevault.i18n.L10n
+import com.rangevault.i18n.AppLocale
 import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.icons.RangeIcons
@@ -63,34 +65,19 @@ fun PaywallDialog(
     onRestore: () -> Unit,
     onOpenUrl: (String) -> Unit
 ) {
-    val isEs = LocalIsSpanish.current
-    val packages = remember(proState.packages, isEs) {
-        proState.packages.ifEmpty { ProFeatureGate.defaultFallbackPackages(isEs) }
+    val locale = LocalAppLocale.current
+    val packages = remember(proState.packages, locale) {
+        proState.packages.ifEmpty { ProFeatureGate.defaultFallbackPackages(locale) }
     }
     var selectedPlanType by remember { mutableStateOf(ProPlanType.ANNUAL) }
     val selectedPkg = packages.firstOrNull { it.planType == selectedPlanType } ?: packages.first()
 
     val heroSubtitle = when (trigger) {
-        PaywallTrigger.TARGET_ANALYZER -> tr(
-            "You've used all ${proState.freeTargetLimit} free target photo analyses. Upgrade to RangeVault Pro for unlimited target analysis & full analytics.",
-            "Usaste tus ${proState.freeTargetLimit} análisis gratis de blancos. Pasa a RangeVault Pro para análisis ilimitados y gráficas completas."
-        )
-        PaywallTrigger.ANALYTICS -> tr(
-            "Track MOA, Mean Radius, Ring Score %, POI coaching, and Dry-Fire speed progression over time.",
-            "Mide tu MOA, radio medio, puntaje de anillos, guía de POI y evolución de velocidad en tiro en seco."
-        )
-        PaywallTrigger.AUTO_GEOFENCING -> tr(
-            "Automatically start your range clock after 3 minutes within a saved range's geofence and stop it when you leave.",
-            "Inicia tu reloj automáticamente tras 3 minutos dentro del radio de tus campos guardados y detenlo al salir."
-        )
-        PaywallTrigger.CSV_IMPORT -> tr(
-            "Import years of existing shooting logs from spreadsheets in seconds. CSV & JSON export is always free.",
-            "Importa años de registros desde hojas de cálculo en segundos. La exportación CSV/JSON siempre es gratis."
-        )
-        PaywallTrigger.UPGRADE_BUTTON -> tr(
-            "Unlock every precision tool in RangeVault — unlimited target analysis, full Live & Dry-Fire analytics, and hands-free range tracking.",
-            "Desbloquea todas las herramientas de precisión de RangeVault: análisis de blancos ilimitado, gráficas y rastreo automático."
-        )
+        PaywallTrigger.TARGET_ANALYZER -> t("paywall.you_ve_used_all_free_target_photo_anal", proState.freeTargetLimit)
+        PaywallTrigger.ANALYTICS -> t("paywall.track_moa_mean_radius_ring_score_poi_c")
+        PaywallTrigger.AUTO_GEOFENCING -> t("paywall.automatically_start_your_range_clock_a")
+        PaywallTrigger.CSV_IMPORT -> t("paywall.import_years_of_existing_shooting_logs")
+        PaywallTrigger.UPGRADE_BUTTON -> t("paywall.unlock_every_precision_tool_in_rangeva")
     }
 
     Dialog(
@@ -148,7 +135,7 @@ fun PaywallDialog(
                             onClick = onDismiss,
                             modifier = Modifier.testTag(TestTags.PAYWALL_CLOSE_BTN)
                         ) {
-                            Icon(RangeIcons.Close, contentDescription = tr("Close", "Cerrar"))
+                            Icon(RangeIcons.Close, contentDescription = t("dryfire.close"))
                         }
                     }
                 }
@@ -161,7 +148,7 @@ fun PaywallDialog(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
-                        text = tr("Shoot Smarter. Measure Everything.", "Entrena mejor. Mide todo."),
+                        text = t("paywall.shoot_smarter_measure_everything"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -179,25 +166,16 @@ fun PaywallDialog(
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             ProFeatureRow(
-                                title = tr("Unlimited Target Photo Analysis", "Análisis ilimitado de fotos de blancos"),
-                                detail = tr(
-                                    "CV bullet-hole auto-detect, 2-pt ruler & ring calibration, MOA, Ring Score %, and optic click adjustments.",
-                                    "Detección automática de impactos, calibración con regla/anillo, MOA, puntaje y clics de óptica."
-                                )
+                                title = t("paywall.unlimited_target_photo_analysis"),
+                                detail = t("paywall.cv_bullet_hole_auto_detect_2_pt_ruler")
                             )
                             ProFeatureRow(
-                                title = tr("Live & Dry-Fire Analytics", "Analíticas de tiro real y en seco"),
-                                detail = tr(
-                                    "MOA & score trend charts, Composite POI coaching, and Dry-Fire Best & Avg speed trends over time.",
-                                    "Gráficas de MOA y puntaje, diagnóstico compuesto de POI y evolución de velocidad en tiro en seco."
-                                )
+                                title = t("paywall.live_dry_fire_analytics"),
+                                detail = t("paywall.moa_score_trend_charts_composite_poi_c")
                             )
                             ProFeatureRow(
-                                title = tr("Hands-Free Range Auto-Tracking", "Rastreo automático en campos"),
-                                detail = tr(
-                                    "Background arrival & departure range clock with pending visit review queue.",
-                                    "Reloj automático de llegada y salida en segundo plano con cola de visitas pendientes."
-                                )
+                                title = t("paywall.hands_free_range_auto_tracking"),
+                                detail = t("paywall.background_arrival_departure_range_clo")
                             )
                         }
                     }
@@ -214,7 +192,7 @@ fun PaywallDialog(
                             PlanOptionCard(
                                 pkg = pkg,
                                 isSelected = isSelected,
-                                isEs = isEs,
+                                locale = locale,
                                 onClick = { selectedPlanType = pkg.planType },
                                 modifier = Modifier.testTag(cardTag)
                             )
@@ -251,21 +229,12 @@ fun PaywallDialog(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text(tr("Processing...", "Procesando..."), fontWeight = FontWeight.Bold)
+                            Text(t("paywall.processing"), fontWeight = FontWeight.Bold)
                         } else {
                             val cta = when {
-                                selectedPkg.planType == ProPlanType.ANNUAL && selectedPkg.hasFreeTrial -> tr(
-                                    "Start 14-Day Free Trial (${selectedPkg.priceString}/yr)",
-                                    "Iniciar prueba gratis de 14 días (${selectedPkg.priceString}/año)"
-                                )
-                                selectedPkg.planType == ProPlanType.LIFETIME -> tr(
-                                    "Unlock Lifetime Pro — ${selectedPkg.priceString}",
-                                    "Desbloquear Pro de por vida — ${selectedPkg.priceString}"
-                                )
-                                else -> tr(
-                                    "Continue — ${selectedPkg.priceString} ${selectedPkg.billingPeriodLabel}",
-                                    "Continuar — ${selectedPkg.priceString} ${selectedPkg.billingPeriodLabel}"
-                                )
+                                selectedPkg.planType == ProPlanType.ANNUAL && selectedPkg.hasFreeTrial -> t("paywall.start_14_day_free_trial_yr", selectedPkg.priceString)
+                                selectedPkg.planType == ProPlanType.LIFETIME -> t("paywall.unlock_lifetime_pro", selectedPkg.priceString)
+                                else -> t("paywall.continue", selectedPkg.priceString, selectedPkg.billingPeriodLabel)
                             }
                             Text(cta, fontWeight = FontWeight.ExtraBold)
                         }
@@ -282,29 +251,26 @@ fun PaywallDialog(
                             enabled = !proState.isPurchasing,
                             modifier = Modifier.testTag(TestTags.PAYWALL_RESTORE_BTN)
                         ) {
-                            Text(tr("Restore Purchases", "Restaurar compras"))
+                            Text(t("paywall.restore_purchases"))
                         }
                         TextButton(
                             onClick = { onOpenUrl("https://range-vault.web.app/privacy") },
                             modifier = Modifier.testTag(TestTags.PAYWALL_PRIVACY_BTN)
                         ) {
-                            Text(tr("Privacy Policy", "Privacidad"))
+                            Text(t("paywall.privacy_policy"))
                         }
                         TextButton(
                             onClick = { onOpenUrl("https://range-vault.web.app/terms") },
                             modifier = Modifier.testTag(TestTags.PAYWALL_TERMS_BTN)
                         ) {
-                            Text(tr("Terms of Use", "Términos de uso"))
+                            Text(t("paywall.terms_of_use"))
                         }
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
 
                     Text(
-                        text = tr(
-                            "Payment will be charged to your Apple ID or Google Play account at confirmation of purchase (or after any 14-day free trial ends). Subscriptions automatically renew unless canceled at least 24 hours before the end of the current period. Manage or cancel anytime in your store account settings.",
-                            "El cobro se aplicará a tu cuenta de Apple ID o Google Play al confirmar (o al finalizar la prueba gratis de 14 días). La suscripción se renueva automáticamente salvo que se cancele al menos 24 horas antes del final del periodo. Administra o cancela en los ajustes de tu tienda."
-                        ),
+                        text = t("paywall.payment_will_be_charged_to_your_apple"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -340,33 +306,21 @@ private fun ProFeatureRow(title: String, detail: String) {
 private fun PlanOptionCard(
     pkg: PaywallPackage,
     isSelected: Boolean,
-    isEs: Boolean,
+    locale: AppLocale,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
     val bgColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface
     val planTitle = when (pkg.planType) {
-        ProPlanType.ANNUAL -> tr(isEs, "Annual Pro", "Pro Anual")
-        ProPlanType.MONTHLY -> tr(isEs, "Monthly Pro", "Pro Mensual")
-        ProPlanType.LIFETIME -> tr(isEs, "Lifetime Unlock", "Pro de por vida")
+        ProPlanType.ANNUAL -> L10n.str(locale, "paywall.annual_pro")
+        ProPlanType.MONTHLY -> L10n.str(locale, "paywall.monthly_pro")
+        ProPlanType.LIFETIME -> L10n.str(locale, "paywall.lifetime_unlock")
     }
     val subLine = when {
-        pkg.planType == ProPlanType.ANNUAL && pkg.hasFreeTrial -> tr(
-            isEs,
-            "14-day free trial, then ${pkg.priceString}/year",
-            "14 días gratis, luego ${pkg.priceString}/año"
-        )
-        pkg.planType == ProPlanType.LIFETIME -> tr(
-            isEs,
-            "Pay once — own RangeVault Pro forever",
-            "Paga una vez — RangeVault Pro para siempre"
-        )
-        else -> tr(
-            isEs,
-            "Flexible monthly billing • cancel anytime",
-            "Pago mensual flexible • cancela cuando quieras"
-        )
+        pkg.planType == ProPlanType.ANNUAL && pkg.hasFreeTrial -> L10n.str(locale, "paywall.14_day_free_trial_then_year", pkg.priceString)
+        pkg.planType == ProPlanType.LIFETIME -> L10n.str(locale, "paywall.pay_once_own_rangevault_pro_forever")
+        else -> L10n.str(locale, "paywall.flexible_monthly_billing_cancel_anytim")
     }
 
     Card(

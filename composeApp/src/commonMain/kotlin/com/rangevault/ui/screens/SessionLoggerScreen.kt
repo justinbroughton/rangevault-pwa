@@ -58,13 +58,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.RangeLocationUtils
+import com.rangevault.domain.LocalMeasurementSystem
 import com.rangevault.domain.RangePresetCatalog
+import com.rangevault.domain.UnitFormatter
 import com.rangevault.domain.SessionFirearmSelectionHelper
 import com.rangevault.domain.ShooterHandedness
 import com.rangevault.domain.TargetAnalyzer
-import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.LocalAppLocale
 import com.rangevault.i18n.localizedLabel
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.t
+import com.rangevault.i18n.L10n
+import com.rangevault.i18n.AppLocale
 import com.rangevault.model.DrillEntry
 import com.rangevault.model.Firearm
 import com.rangevault.model.FirearmEntry
@@ -125,7 +129,7 @@ fun SessionLoggerScreen(
     onRequestUpgrade: () -> Unit = {},
     onShowUndoToast: (message: String, undoLabel: String, onUndo: () -> Unit) -> Unit = { _, _, _ -> }
 ) {
-    val isEs = LocalIsSpanish.current
+    val locale = LocalAppLocale.current
     val activeFirearms = remember(state.firearms) { state.firearms.filter { it.isActive } }
     val savedShootingRanges = remember(state.ranges) {
         state.ranges.filterNot { it.isHome || it.id == RangeLocation.HOME_RANGE_ID }
@@ -271,19 +275,15 @@ fun SessionLoggerScreen(
 
     fun attemptSave() {
         if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(sessionDate.trim())) {
-            validationError = tr(isEs, "Date must be formatted as YYYY-MM-DD.", "La fecha debe tener formato AAAA-MM-DD.")
+            validationError = L10n.str(locale, "session.date_must_be_formatted_as_yyyy_mm_dd")
             return
         }
         if (entries.isEmpty()) {
-            validationError = tr(isEs, "Add at least one firearm to this session.", "Agrega al menos un arma a esta sesión.")
+            validationError = L10n.str(locale, "session.add_at_least_one_firearm_to_this_sessi")
             return
         }
         if (SessionFirearmSelectionHelper.hasDuplicateFirearms(entries)) {
-            validationError = tr(
-                isEs,
-                "Each firearm can only be added once per session. Remove duplicate entries.",
-                "Cada arma solo se puede agregar una vez por sesión. Elimina las entradas duplicadas."
-            )
+            validationError = L10n.str(locale, "session.each_firearm_can_only_be_added_once_pe")
             return
         }
         validationError = null
@@ -327,24 +327,24 @@ fun SessionLoggerScreen(
                             }
                         }
                     ) {
-                        Icon(RangeIcons.Close, contentDescription = tr("Close", "Cerrar"))
+                        Icon(RangeIcons.Close, contentDescription = t("dryfire.close"))
                     }
                     Column {
                         Text(
                             text = when {
-                                editingSession == null -> tr("Log Session", "Registrar sesión")
-                                editingSession.needsReview && !editingSession.isActiveVisit -> tr("Fill In Past Visit", "Completar visita")
-                                editingSession.isActiveVisit -> tr("Live Range Visit", "Visita activa al campo")
-                                else -> tr("Edit Session", "Editar sesión")
+                                editingSession == null -> t("session.log_session")
+                                editingSession.needsReview && !editingSession.isActiveVisit -> t("session.fill_in_past_visit")
+                                editingSession.isActiveVisit -> t("session.live_range_visit")
+                                else -> t("session.edit_session")
                             },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = if (sessionType == SessionType.DRY_FIRE) {
-                                tr("Dry Fire (0 live rds)", "Tiro en seco (0 disp. reales)")
+                                t("session.dry_fire_0_live_rds")
                             } else {
-                                tr("$totalRounds total rounds", "$totalRounds disparos totales")
+                                t("session.total_rounds", totalRounds)
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
@@ -359,7 +359,7 @@ fun SessionLoggerScreen(
                 ) {
                     Icon(RangeIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(tr("Save", "Guardar"), fontWeight = FontWeight.Bold)
+                    Text(t("session.save"), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -384,22 +384,19 @@ fun SessionLoggerScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = tr("Live Range Visit In Progress", "Visita activa en curso"),
+                                    text = t("session.live_range_visit_in_progress"),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = tr(
-                                        "Elapsed: ${RangeLocationUtils.computeElapsedMinutes(editingSession.startedAt, PlatformBridge.nowIsoTimestamp())} min • Stops automatically when you leave the range.",
-                                        "Transcurrido: ${RangeLocationUtils.computeElapsedMinutes(editingSession.startedAt, PlatformBridge.nowIsoTimestamp())} min • Se detiene al salir del campo."
-                                    ),
+                                    text = t("session.elapsed_min_stops_automatically_when_y", RangeLocationUtils.computeElapsedMinutes(editingSession.startedAt, PlatformBridge.nowIsoTimestamp())),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             TextButton(onClick = { onFinishActiveVisit(editingSession.id) }) {
-                                Text(tr("Stop Clock", "Detener"), fontWeight = FontWeight.Bold)
+                                Text(t("dash.stop_clock"), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -421,7 +418,7 @@ fun SessionLoggerScreen(
             // 1-Tap Session Type Segmented Buttons
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Session Type", "Tipo de sesión"), style = MaterialTheme.typography.labelLarge)
+                    Text(t("session.session_type"), style = MaterialTheme.typography.labelLarge)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -452,7 +449,7 @@ fun SessionLoggerScreen(
                                         }?.id
                                     }
                                 },
-                                label = { Text(type.localizedLabel(isEs), maxLines = 1) },
+                                label = { Text(type.localizedLabel(locale), maxLines = 1) },
                                 modifier = Modifier.weight(1f).testTag(typeTag)
                             )
                         }
@@ -471,7 +468,7 @@ fun SessionLoggerScreen(
                             IsoDatePickerField(
                                 value = sessionDate,
                                 onValueChange = { sessionDate = it },
-                                label = tr("Date", "Fecha"),
+                                label = t("session.date"),
                                 modifier = Modifier.weight(1.3f),
                                 fieldTestTag = TestTags.SESSION_DATE_INPUT
                             )
@@ -505,13 +502,13 @@ fun SessionLoggerScreen(
                                     )
                                     Column {
                                         Text(
-                                            text = tr("Location: Home", "Ubicación: Casa"),
+                                            text = t("session.location_home"),
                                             style = MaterialTheme.typography.labelLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = RangeColors.SkyInfo
                                         )
                                         Text(
-                                            text = tr("Dry fire is always recorded at Home.", "El tiro en seco siempre se registra en Casa."),
+                                            text = t("session.dry_fire_is_always_recorded_at_home"),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -526,14 +523,14 @@ fun SessionLoggerScreen(
                                 Icon(RangeIcons.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = tr("Open Dry-Fire Par Timer (Mic Click Stop)", "Abrir temporizador de tiro en seco (Mic)"),
+                                    text = t("session.open_dry_fire_par_timer_mic_click_stop"),
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
                         } else {
                             if (savedShootingRanges.isNotEmpty()) {
                                 Text(
-                                    text = tr("Saved Ranges", "Campos guardados"),
+                                    text = t("session.saved_ranges"),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -564,7 +561,7 @@ fun SessionLoggerScreen(
                                         it.name.equals(typed.trim(), ignoreCase = true)
                                     }?.id
                                 },
-                                label = { Text(tr("Shooting Range / Location", "Campo de tiro / Ubicación")) },
+                                label = { Text(t("session.shooting_range_location")) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -574,7 +571,7 @@ fun SessionLoggerScreen(
                             OutlinedTextField(
                                 value = instructorOrOrg,
                                 onValueChange = { instructorOrOrg = it },
-                                label = { Text(tr("Instructor / Training Org / Match Club", "Instructor / Escuela / Club")) },
+                                label = { Text(t("session.instructor_training_org_match_club")) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -605,7 +602,7 @@ fun SessionLoggerScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = tr("Firearms Used (${entries.size})", "Armas usadas (${entries.size})"),
+                        text = t("session.firearms_used", entries.size),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.testTag(TestTags.SESSION_FIREARMS_HEADER)
                     )
@@ -784,7 +781,7 @@ fun SessionLoggerScreen(
                             )
                             if (state.photoPickerBusy) {
                                 TextButton(onClick = onCancelGooglePhotos) {
-                                    Text(tr("Cancel", "Cancelar"), color = statusColor, fontWeight = FontWeight.Bold)
+                                    Text(t("dfreport.cancel"), color = statusColor, fontWeight = FontWeight.Bold)
                                 }
                             } else {
                                 IconButton(
@@ -793,7 +790,7 @@ fun SessionLoggerScreen(
                                 ) {
                                     Icon(
                                         imageVector = RangeIcons.Close,
-                                        contentDescription = tr("Dismiss message", "Cerrar mensaje"),
+                                        contentDescription = t("session.dismiss_message"),
                                         tint = statusColor,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -818,10 +815,7 @@ fun SessionLoggerScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = tr(
-                                    "Unassigned Target Photos (${unassignedPhotos.size})",
-                                    "Fotos de blancos sin asignar (${unassignedPhotos.size})"
-                                ),
+                                text = t("session.unassigned_target_photos", unassignedPhotos.size),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = RangeColors.TacticalAmber
                             )
@@ -864,7 +858,7 @@ fun SessionLoggerScreen(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text(tr("Takeaways, Grip/Trigger Notes, Malfunctions", "Notas, agarre/gatillo, fallas o aprendizajes")) },
+                    label = { Text(t("session.takeaways_grip_trigger_notes_malfuncti")) },
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth().testTag(TestTags.SESSION_NOTES_INPUT)
                 )
@@ -881,7 +875,7 @@ fun SessionLoggerScreen(
                     ) {
                         Icon(RangeIcons.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(tr("Delete Session & Recalculate Rounds", "Eliminar sesión y recalcular disparos"))
+                        Text(t("session.delete_session_recalculate_rounds"))
                     }
                 }
             }
@@ -894,13 +888,10 @@ fun SessionLoggerScreen(
         AlertDialog(
             modifier = Modifier.enableTestTagsAsResourceId(),
             onDismissRequest = { showUnsavedCloseConfirm = false },
-            title = { Text(tr("Save Session Before Closing?", "¿Guardar sesión antes de cerrar?")) },
+            title = { Text(t("session.save_session_before_closing")) },
             text = {
                 Text(
-                    tr(
-                        "You have unsaved data in this session. Would you like to save it before closing?",
-                        "Tienes datos sin guardar en esta sesión. ¿Deseas guardarlos antes de cerrar?"
-                    )
+                    t("session.you_have_unsaved_data_in_this_session")
                 )
             },
             confirmButton = {
@@ -911,7 +902,7 @@ fun SessionLoggerScreen(
                         attemptSave()
                     }
                 ) {
-                    Text(tr("Save", "Guardar"), fontWeight = FontWeight.Bold)
+                    Text(t("session.save"), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -924,13 +915,13 @@ fun SessionLoggerScreen(
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) {
-                        Text(tr("Discard", "Descartar"))
+                        Text(t("dryfire.discard"))
                     }
                     TextButton(
                         modifier = Modifier.testTag(TestTags.SESSION_UNSAVED_KEEP_BTN),
                         onClick = { showUnsavedCloseConfirm = false }
                     ) {
-                        Text(tr("Keep Editing", "Seguir"))
+                        Text(t("session.keep_editing"))
                     }
                 }
             }
@@ -940,18 +931,15 @@ fun SessionLoggerScreen(
     if (showZeroRoundsConfirm) {
         AlertDialog(
             onDismissRequest = { showZeroRoundsConfirm = false },
-            title = { Text(tr("Save with 0 Rounds?", "¿Guardar con 0 disparos?")) },
+            title = { Text(t("session.save_with_0_rounds")) },
             text = {
                 Text(
-                    tr(
-                        "This auto-timed Live Fire visit still has 0 rounds logged. Tap 'Enter Rounds' to record how many rounds you shot, or 'Save Anyway' to save with 0 rounds.",
-                        "Esta visita automática aún tiene 0 disparos. Toca 'Ingresar disparos' para agregar cuántos tiraste, o 'Guardar así' para dejarla en 0."
-                    )
+                    t("session.this_auto_timed_live_fire_visit_still")
                 )
             },
             confirmButton = {
                 Button(onClick = { showZeroRoundsConfirm = false }) {
-                    Text(tr("Enter Rounds", "Ingresar disparos"))
+                    Text(t("session.enter_rounds"))
                 }
             },
             dismissButton = {
@@ -959,7 +947,7 @@ fun SessionLoggerScreen(
                     showZeroRoundsConfirm = false
                     buildAndCommitSession()
                 }) {
-                    Text(tr("Save Anyway", "Guardar así"))
+                    Text(t("session.save_anyway"))
                 }
             }
         )
@@ -991,12 +979,12 @@ fun SessionLoggerScreen(
             val prevDuration = durationText
             val currentMin = prevDuration.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
             durationText = (currentMin + addedMinutes).toString()
-            val toastMsg = tr(
-                isEs,
-                "Added dry fire time $addedMinutes ${if (addedMinutes == 1) "minute" else "minutes"} to session",
-                "Se agregó tiempo de tiro en seco: $addedMinutes ${if (addedMinutes == 1) "minuto" else "minutos"} a la sesión"
-            )
-            onShowUndoToast(toastMsg, tr(isEs, "Undo", "Deshacer")) {
+            val toastMsg = if (addedMinutes == 1) {
+                L10n.str(locale, "vm.dry_fire_added_one", addedMinutes)
+            } else {
+                L10n.str(locale, "vm.dry_fire_added_many", addedMinutes)
+            }
+            onShowUndoToast(toastMsg, L10n.str(locale, "vm.undo")) {
                 durationText = prevDuration
             }
         }
@@ -1004,7 +992,7 @@ fun SessionLoggerScreen(
         DryFireTimerDialog(
             firearms = state.firearms,
             initialFirearmId = entries.firstOrNull()?.firearmId,
-            saveButtonLabel = tr("Add Drill to This Session", "Agregar ejercicio a esta sesión"),
+            saveButtonLabel = t("session.add_drill_to_this_session"),
             dryFireModelBetaEnabled = state.user?.dryFireModelBeta == true,
             isSignedInForCloudReport = state.user?.let { !it.isDemoMode } == true,
             onDismiss = { elapsedMinutes, _ ->
@@ -1094,7 +1082,7 @@ private fun BoxDropdownAddPistol(
         ) {
             Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text(tr("Add Firearm", "Agregar arma"))
+            Text(t("firearms.add_firearm"))
         }
         DropdownMenu(
             expanded = expanded,
@@ -1104,7 +1092,7 @@ private fun BoxDropdownAddPistol(
             DropdownMenuItem(
                 text = {
                     Text(
-                        tr("+ New Rented / Borrowed Firearm...", "+ Nueva arma rentada / prestada..."),
+                        t("session.new_rented_borrowed_firearm"),
                         fontWeight = FontWeight.SemiBold,
                         color = RangeColors.SkyInfo
                     )
@@ -1115,7 +1103,7 @@ private fun BoxDropdownAddPistol(
             DropdownMenuItem(
                 text = {
                     Text(
-                        tr("+ New Owned Firearm...", "+ Nueva arma propia..."),
+                        t("session.new_owned_firearm"),
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -1125,7 +1113,7 @@ private fun BoxDropdownAddPistol(
             )
             if (firearms.isNotEmpty()) {
                 HorizontalDivider()
-                val defaultSuffix = tr(" • Default", " • Principal")
+                val defaultSuffix = t("session.default")
                 firearms.forEach { gun ->
                     val defaultTag = if (gun.isDefault) defaultSuffix else ""
                     DropdownMenuItem(
@@ -1139,7 +1127,7 @@ private fun BoxDropdownAddPistol(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            tr("All active firearms added", "Todas las armas activas agregadas"),
+                            t("session.all_active_firearms_added"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
@@ -1187,6 +1175,7 @@ private fun PistolEntryEditorCard(
 ) {
     var drillsExpanded by remember { mutableStateOf(entry.drills.isNotEmpty()) }
     var switchMenuOpen by remember { mutableStateOf(false) }
+    val unitSystem = LocalMeasurementSystem.current
     var photoDistanceDraft by remember(entry.firearmId) { mutableStateOf("25") }
     var photoCaptionDraft by remember(entry.firearmId) { mutableStateOf("") }
 
@@ -1227,7 +1216,7 @@ private fun PistolEntryEditorCard(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        tr("+ New Rented / Borrowed Firearm...", "+ Nueva arma rentada / prestada..."),
+                                        t("session.new_rented_borrowed_firearm"),
                                         fontWeight = FontWeight.SemiBold,
                                         color = RangeColors.SkyInfo
                                     )
@@ -1241,7 +1230,7 @@ private fun PistolEntryEditorCard(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        tr("+ New Owned Firearm...", "+ Nueva arma propia..."),
+                                        t("session.new_owned_firearm"),
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -1254,7 +1243,7 @@ private fun PistolEntryEditorCard(
                             )
                             if (switchCandidates.isNotEmpty()) {
                                 HorizontalDivider()
-                                val defaultSuffix = tr(" • Default", " • Principal")
+                                val defaultSuffix = t("session.default")
                                 switchCandidates.forEach { gun ->
                                     val defaultTag = if (gun.isDefault) defaultSuffix else ""
                                     DropdownMenuItem(
@@ -1282,7 +1271,7 @@ private fun PistolEntryEditorCard(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                         ) {
                             Text(
-                                text = tr("DEFAULT", "PRINCIPAL"),
+                                text = t("dash.default"),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -1294,21 +1283,21 @@ private fun PistolEntryEditorCard(
                             onClick = onSetDefault,
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                         ) {
-                            Text(tr("Set Default", "Hacer principal"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                            Text(t("session.set_default"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
 
                 if (canRemove) {
                     IconButton(onClick = onRemove) {
-                        Icon(RangeIcons.Close, contentDescription = tr("Remove firearm", "Quitar arma"))
+                        Icon(RangeIcons.Close, contentDescription = t("session.remove_firearm"))
                     }
                 }
             }
 
             if (!isDryFire) {
                 // Round Count Quick-Chips (+50 .. +250) + direct input
-                Text(tr("Rounds Fired", "Disparos realizados"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("session.rounds_fired"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ROUND_QUICK_CHIPS.forEach { step ->
                         AssistChip(
@@ -1325,7 +1314,7 @@ private fun PistolEntryEditorCard(
                         onValueChange = { v ->
                             onChange(entry.copy(roundsFired = v.filter(Char::isDigit).toIntOrNull() ?: 0))
                         },
-                        label = { Text(tr("Rounds", "Disparos")) },
+                        label = { Text(t("session.rounds")) },
                         placeholder = { Text("0") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
@@ -1336,12 +1325,12 @@ private fun PistolEntryEditorCard(
                         modifier = Modifier.width(120.dp).testTag(TestTags.SESSION_ROUNDS_INPUT)
                     )
                     TextButton(onClick = { onChange(entry.copy(roundsFired = 0)) }) {
-                        Text(tr("Reset", "Cero"))
+                        Text(t("session.reset"))
                     }
                 }
 
                 // Ammo Preset Chips
-                Text(tr("Ammo Load", "Munición"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("session.ammo_load"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1384,31 +1373,31 @@ private fun PistolEntryEditorCard(
                     ComboDropdownField(
                         value = entry.ammoGrain?.toString().orEmpty(),
                         onValueChange = { v -> onChange(entry.copy(ammoGrain = v.toIntOrNull())) },
-                        label = tr("Grain", "Granos"),
+                        label = t("session.grain"),
                         options = grainOptions,
                         digitsOnly = true,
                         optionLabel = { "$it gr" },
                         allowClear = true,
-                        clearLabel = tr("None", "Ninguno"),
+                        clearLabel = t("combo.none"),
                         modifier = Modifier.weight(1f)
                     )
                     SelectOrCustomDropdownField(
                         value = entry.ammoType.orEmpty(),
                         onValueChange = { onChange(entry.copy(ammoType = it)) },
-                        label = tr("Type", "Tipo"),
+                        label = t("session.type"),
                         options = ammoTypeOptions,
                         allowClear = true,
-                        clearLabel = tr("None", "Ninguno"),
+                        clearLabel = t("combo.none"),
                         modifier = Modifier.weight(1.15f)
                     )
                 }
                 ComboDropdownField(
                     value = entry.ammoBrand.orEmpty(),
                     onValueChange = { onChange(entry.copy(ammoBrand = it)) },
-                    label = tr("Brand", "Marca"),
+                    label = t("session.brand"),
                     options = brandOptions,
                     allowClear = true,
-                    clearLabel = tr("None", "Ninguna"),
+                    clearLabel = t("firearms.none"),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -1427,7 +1416,7 @@ private fun PistolEntryEditorCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text(tr("Drills (${entry.drills.size})", "Ejercicios (${entry.drills.size})"))
+                    Text(t("session.drills", entry.drills.size))
                 }
                 TextButton(onClick = {
                     drillsExpanded = true
@@ -1435,7 +1424,7 @@ private fun PistolEntryEditorCard(
                 }) {
                     Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(tr("Add Drill", "Agregar ejercicio"))
+                    Text(t("session.add_drill"))
                 }
             }
 
@@ -1455,7 +1444,7 @@ private fun PistolEntryEditorCard(
                                         updated[dIdx] = drill.copy(name = v)
                                         onChange(entry.copy(drills = updated))
                                     },
-                                    label = { Text(tr("Drill Name", "Nombre del ejercicio")) },
+                                    label = { Text(t("dryfire.drill_name")) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1463,7 +1452,7 @@ private fun PistolEntryEditorCard(
                                     val updated = entry.drills.toMutableList().apply { removeAt(dIdx) }
                                     onChange(entry.copy(drills = updated))
                                 }) {
-                                    Icon(RangeIcons.Delete, contentDescription = tr("Remove drill", "Quitar ejercicio"), tint = MaterialTheme.colorScheme.error)
+                                    Icon(RangeIcons.Delete, contentDescription = t("session.remove_drill"), tint = MaterialTheme.colorScheme.error)
                                 }
                             }
 
@@ -1485,24 +1474,25 @@ private fun PistolEntryEditorCard(
                                 }
                             }
 
-                            val drillDistanceOptions = remember(autocomplete.targetDistancesYds) {
+                            val drillDistanceOptions = remember(autocomplete.targetDistancesYds, unitSystem) {
                                 RangePresetCatalog.mergeNumericHistoryWithPresets(
-                                    history = autocomplete.targetDistancesYds,
-                                    presets = RangePresetCatalog.TARGET_DISTANCES_YDS
+                                    history = autocomplete.targetDistancesYds.map { UnitFormatter.yardsToDisplayInt(it.toDouble(), unitSystem) },
+                                    presets = UnitFormatter.distancePresetsForSystem(unitSystem)
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 ComboDropdownField(
-                                    value = drill.distanceYds?.toString().orEmpty(),
+                                    value = drill.distanceYds?.let { UnitFormatter.formatDistanceNumber(it.toDouble(), unitSystem) }.orEmpty(),
                                     onValueChange = { v ->
                                         val updated = entry.drills.toMutableList()
-                                        updated[dIdx] = drill.copy(distanceYds = v.toIntOrNull())
+                                        val yds = UnitFormatter.parseDistanceToYards(v, unitSystem)?.let { kotlin.math.round(it).toInt() }
+                                        updated[dIdx] = drill.copy(distanceYds = yds)
                                         onChange(entry.copy(drills = updated))
                                     },
-                                    label = tr("Yds", "Yds"),
+                                    label = UnitFormatter.distanceUnitShort(unitSystem),
                                     options = drillDistanceOptions,
                                     digitsOnly = true,
-                                    optionLabel = { "${it} yds" },
+                                    optionLabel = { "$it ${UnitFormatter.distanceUnitShort(unitSystem)}" },
                                     modifier = Modifier.weight(1.15f)
                                 )
                                 OutlinedTextField(
@@ -1523,7 +1513,7 @@ private fun PistolEntryEditorCard(
                                         updated[dIdx] = drill.copy(firstShotSec = v.toDoubleOrNull())
                                         onChange(entry.copy(drills = updated))
                                     },
-                                    label = { Text(tr("1st(s)", "1.º(s)")) },
+                                    label = { Text(t("session.1st_s")) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1534,7 +1524,7 @@ private fun PistolEntryEditorCard(
                                         updated[dIdx] = drill.copy(bestTimeSec = v.toDoubleOrNull())
                                         onChange(entry.copy(drills = updated))
                                     },
-                                    label = { Text(tr("Best(s)", "Mej.(s)")) },
+                                    label = { Text(t("session.best_s")) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1547,7 +1537,7 @@ private fun PistolEntryEditorCard(
                                     updated[dIdx] = drill.copy(scoreOrNotes = v)
                                     onChange(entry.copy(drills = updated))
                                 },
-                                label = { Text(tr("Score / Group Size / Notes", "Puntaje / Agrupación / Notas")) },
+                                label = { Text(t("session.score_group_size_notes")) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -1558,10 +1548,10 @@ private fun PistolEntryEditorCard(
 
             // Per-Firearm Target Photos & Accuracy
             if (!isDryFire || attachedPhotos.isNotEmpty()) {
-                val distanceOptions = remember(autocomplete.targetDistancesYds) {
+                val distanceOptions = remember(autocomplete.targetDistancesYds, unitSystem) {
                     RangePresetCatalog.mergeNumericHistoryWithPresets(
-                        history = autocomplete.targetDistancesYds,
-                        presets = RangePresetCatalog.TARGET_DISTANCES_YDS
+                        history = autocomplete.targetDistancesYds.map { UnitFormatter.yardsToDisplayInt(it.toDouble(), unitSystem) },
+                        presets = UnitFormatter.distancePresetsForSystem(unitSystem)
                     )
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
@@ -1571,10 +1561,7 @@ private fun PistolEntryEditorCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = tr(
-                            "Target Photos (${attachedPhotos.size})",
-                            "Fotos de blancos (${attachedPhotos.size})"
-                        ),
+                        text = t("session.target_photos", attachedPhotos.size),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.weight(1f)
                     )
@@ -1591,16 +1578,16 @@ private fun PistolEntryEditorCard(
                     ComboDropdownField(
                         value = photoDistanceDraft,
                         onValueChange = { photoDistanceDraft = it },
-                        label = tr("Yds", "Yds"),
+                        label = UnitFormatter.distanceUnitShort(unitSystem),
                         options = distanceOptions,
                         digitsOnly = true,
-                        optionLabel = { "${it} yds" },
+                        optionLabel = { "$it ${UnitFormatter.distanceUnitShort(unitSystem)}" },
                         modifier = Modifier.width(108.dp)
                     )
                     OutlinedTextField(
                         value = photoCaptionDraft,
                         onValueChange = { photoCaptionDraft = it },
-                        label = { Text(tr("Caption (optional)", "Descripción (opcional)")) },
+                        label = { Text(t("session.caption_optional")) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -1618,15 +1605,9 @@ private fun PistolEntryEditorCard(
                     ) {
                         Text(
                             text = if (remainingFreeTargets > 0) {
-                                tr(
-                                    "$remainingFreeTargets of $freeTargetLimit free target analyses remaining • Upgrade to Pro for unlimited",
-                                    "Te quedan $remainingFreeTargets de $freeTargetLimit análisis gratis • Pasa a Pro para ilimitados"
-                                )
+                                t("session.of_free_target_analyses_remaining_upgr", remainingFreeTargets, freeTargetLimit)
                             } else {
-                                tr(
-                                    "All $freeTargetLimit free target analyses used • Tap below to unlock RangeVault Pro",
-                                    "Usaste tus $freeTargetLimit análisis gratis • Toca abajo para desbloquear RangeVault Pro"
-                                )
+                                t("session.all_free_target_analyses_used_tap_belo", freeTargetLimit)
                             },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
@@ -1648,7 +1629,7 @@ private fun PistolEntryEditorCard(
                                 return@Button
                             }
                             onCapturePhoto(
-                                photoDistanceDraft.toIntOrNull(),
+                                UnitFormatter.parseDistanceToYards(photoDistanceDraft, unitSystem)?.let { kotlin.math.round(it).toInt() },
                                 photoCaptionDraft.takeIf { it.isNotBlank() }
                             ) { photoCaptionDraft = "" }
                         },
@@ -1660,7 +1641,7 @@ private fun PistolEntryEditorCard(
                         Icon(RangeIcons.Camera, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            tr("Attach & Analyze Target Photo", "Adjuntar y analizar blanco"),
+                            t("session.attach_analyze_target_photo"),
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1683,7 +1664,7 @@ private fun PistolEntryEditorCard(
                                     onCancelGooglePhotos()
                                 } else {
                                     onPickGooglePhotos(
-                                        photoDistanceDraft.toIntOrNull(),
+                                        UnitFormatter.parseDistanceToYards(photoDistanceDraft, unitSystem)?.let { kotlin.math.round(it).toInt() },
                                         photoCaptionDraft.takeIf { it.isNotBlank() }
                                     ) { photoCaptionDraft = "" }
                                 }
@@ -1692,7 +1673,7 @@ private fun PistolEntryEditorCard(
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Text(
-                                if (photoPickerBusy) tr("Cancel Picker", "Cancelar") else "Google Photos",
+                                if (photoPickerBusy) t("session.cancel_picker") else "Google Photos",
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -1710,7 +1691,7 @@ private fun PistolEntryEditorCard(
                                     return@OutlinedButton
                                 }
                                 onPastePhoto(
-                                    photoDistanceDraft.toIntOrNull(),
+                                    UnitFormatter.parseDistanceToYards(photoDistanceDraft, unitSystem)?.let { kotlin.math.round(it).toInt() },
                                     photoCaptionDraft.takeIf { it.isNotBlank() }
                                 ) { photoCaptionDraft = "" }
                             },
@@ -1719,7 +1700,7 @@ private fun PistolEntryEditorCard(
                                 .let { if (isPrimaryPhotoTarget) it.testTag(TestTags.SESSION_PASTE_PHOTO_BTN) else it },
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text(tr("Paste Image", "Pegar imagen"), maxLines = 1, softWrap = false)
+                            Text(t("session.paste_image"), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -1750,7 +1731,8 @@ private fun SessionPhotoRow(
     onAnalyze: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val isEs = LocalIsSpanish.current
+    val locale = LocalAppLocale.current
+    val unitSystem = LocalMeasurementSystem.current
     val analysis = photo.analysis
     var reassignMenuOpen by remember { mutableStateOf(false) }
 
@@ -1781,7 +1763,7 @@ private fun SessionPhotoRow(
                                     }
                                 ) {
                                     Text(
-                                        text = (firearmName ?: tr("Assign", "Asignar")) + if (reassignTargets.size > 1) " ▾" else "",
+                                        text = (firearmName ?: t("session.assign")) + if (reassignTargets.size > 1) " ▾" else "",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.primary,
@@ -1810,8 +1792,8 @@ private fun SessionPhotoRow(
                         }
                         Text(
                             text = listOfNotNull(
-                                photo.distanceYds?.let { "${it} yds" },
-                                photo.caption ?: analysis?.preset?.localizedLabel(isEs) ?: tr("Target photo #${fallbackIndex + 1}", "Foto de blanco #${fallbackIndex + 1}")
+                                photo.distanceYds?.let { UnitFormatter.formatDistance(it.toDouble(), unitSystem) },
+                                photo.caption ?: analysis?.preset?.localizedLabel(locale) ?: t("session.target_photo", fallbackIndex + 1)
                             ).joinToString(" • "),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
@@ -1822,26 +1804,23 @@ private fun SessionPhotoRow(
                     if (analysis != null && analysis.metrics.shotCount > 0) {
                         val m = analysis.metrics
                         Text(
-                            text = tr(
-                                "${m.shotCount} shots • ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA MR (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" ES) • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
-                                "${m.shotCount} tiros • ${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA RM (${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" DM) • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%"
-                            ),
+                            text = "${m.shotCount} • MR ${UnitFormatter.formatAngle(m.meanRadiusMoa, unitSystem)} • ES ${UnitFormatter.formatGroupSize(m.extremeSpreadIn, unitSystem)} • ${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
                     } else {
                         Text(
-                            text = tr("Tap Analyze to mark shots & calculate MOA", "Toca Analizar para marcar tiros y calcular MOA"),
+                            text = t("session.tap_analyze_to_mark_shots_calculate_mo"),
                             style = MaterialTheme.typography.labelSmall,
                             color = RangeColors.TacticalAmber
                         )
                     }
                 }
                 TextButton(onClick = onAnalyze) {
-                    Text(tr("Analyze", "Analizar"))
+                    Text(t("session.analyze"))
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(RangeIcons.Delete, contentDescription = tr("Remove photo", "Quitar foto"), tint = MaterialTheme.colorScheme.error)
+                    Icon(RangeIcons.Delete, contentDescription = t("session.remove_photo"), tint = MaterialTheme.colorScheme.error)
                 }
             }
         }

@@ -1,64 +1,79 @@
 package com.rangevault.i18n
 
-import com.rangevault.model.ServiceType
-import com.rangevault.model.SessionType
-import com.rangevault.model.SyncStatus
 import com.rangevault.platform.PlatformBridge
-import com.rangevault.state.AppTab
 import com.rangevault.state.RangeVaultViewModel
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class LocalizationTest {
 
-    @Test
-    fun appLanguageResolvesAutoEnglishAndSpanish() {
-        assertTrue(AppLanguage.AUTO.resolvesToSpanish("es"))
-        assertTrue(AppLanguage.AUTO.resolvesToSpanish("es-MX"))
-        assertTrue(AppLanguage.AUTO.resolvesToSpanish("ES_US"))
-        assertFalse(AppLanguage.AUTO.resolvesToSpanish("en"))
-        assertFalse(AppLanguage.AUTO.resolvesToSpanish("fr"))
+    private val testDispatcher = StandardTestDispatcher()
 
-        assertFalse(AppLanguage.ENGLISH.resolvesToSpanish("es-MX"))
-        assertTrue(AppLanguage.SPANISH.resolvesToSpanish("en-US"))
-    }
-
-    @Test
-    fun spanishLabelsCoverCoreTabsEnumsAndSyncStatus() {
-        assertEquals("Inicio", AppTab.DASHBOARD.localizedShortTitle(true))
-        assertEquals("Registro", AppTab.LOG.localizedShortTitle(true))
-        assertEquals("Gráficas", AppTab.ANALYTICS.localizedShortTitle(true))
-        assertEquals("Campos", AppTab.RANGES.localizedShortTitle(true))
-        assertEquals("Armas", AppTab.FIREARMS.localizedShortTitle(true))
-        assertEquals("Ajustes", AppTab.DATA.localizedShortTitle(true))
-
-        assertEquals("Fuego real", SessionType.LIVE_FIRE.localizedLabel(true))
-        assertEquals("Tiro en seco", SessionType.DRY_FIRE.localizedLabel(true))
-        assertEquals("Limpieza", ServiceType.CLEANING.localizedLabel(true))
-        assertEquals("Sincronizado", SyncStatus(isOnline = true).localizedDisplayText(true))
-        assertEquals("Demo local", SyncStatus(isOnline = true, isDemoMode = true).localizedDisplayText(true))
-    }
-
-    @Test
-    fun viewModelPersistsLanguagePreferenceAndUpdatesImmediately() = runTest(UnconfinedTestDispatcher()) {
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+        PlatformBridge.testDeviceLanguageCode = "en-US"
         PlatformBridge.setLocalStringPref(PREF_APP_LANGUAGE, AppLanguage.AUTO.storageKey)
-        val vm = RangeVaultViewModel(scope = backgroundScope)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        PlatformBridge.testDeviceLanguageCode = "en-US"
+        PlatformBridge.setLocalStringPref(PREF_APP_LANGUAGE, AppLanguage.AUTO.storageKey)
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun resolvesAll12LatinLocalesFromDevicePrefix() {
+        assertEquals(AppLocale.ES, AppLocale.fromDeviceCode("es-MX"))
+        assertEquals(AppLocale.PT, AppLocale.fromDeviceCode("pt-BR"))
+        assertEquals(AppLocale.FR, AppLocale.fromDeviceCode("fr-CA"))
+        assertEquals(AppLocale.DE, AppLocale.fromDeviceCode("de-AT"))
+        assertEquals(AppLocale.IT, AppLocale.fromDeviceCode("it-IT"))
+        assertEquals(AppLocale.PL, AppLocale.fromDeviceCode("pl-PL"))
+        assertEquals(AppLocale.CS, AppLocale.fromDeviceCode("cs-CZ"))
+        assertEquals(AppLocale.NL, AppLocale.fromDeviceCode("nl-BE"))
+        assertEquals(AppLocale.SV, AppLocale.fromDeviceCode("sv-SE"))
+        assertEquals(AppLocale.NB, AppLocale.fromDeviceCode("nb-NO"))
+        assertEquals(AppLocale.NB, AppLocale.fromDeviceCode("no"))
+        assertEquals(AppLocale.NB, AppLocale.fromDeviceCode("nn-NO"))
+        assertEquals(AppLocale.FI, AppLocale.fromDeviceCode("fi-FI"))
+        // Unsupported languages fall back cleanly to English
+        assertEquals(AppLocale.EN, AppLocale.fromDeviceCode("ja-JP"))
+        assertEquals(AppLocale.EN, AppLocale.fromDeviceCode("zh-CN"))
+        assertEquals(AppLocale.EN, AppLocale.fromDeviceCode(""))
+    }
+
+    @Test
+    fun explicitOverrideBeatsDeviceLocale() {
+        assertEquals(AppLocale.DE, AppLanguage.GERMAN.resolve("es-MX"))
+        assertEquals(AppLocale.EN, AppLanguage.ENGLISH.resolve("fr-FR"))
+        assertEquals(AppLocale.FI, AppLanguage.AUTO.resolve("fi-FI"))
+        assertEquals(AppLocale.NB, AppLanguage.fromStorageKey("no").resolve("en-US"))
+    }
+
+    @Test
+    fun viewModelLanguageOverrideUpdatesActiveLocaleAndPersists() {
+        PlatformBridge.testDeviceLanguageCode = "en-US"
+        val vm = RangeVaultViewModel()
+
+        vm.setAppLanguage(AppLanguage.GERMAN)
+        assertEquals(AppLanguage.GERMAN, vm.uiState.value.appLanguage)
+        assertEquals(AppLocale.DE, vm.uiState.value.activeLocale)
+        assertEquals("de", PlatformBridge.getLocalStringPref(PREF_APP_LANGUAGE, ""))
 
         vm.setAppLanguage(AppLanguage.SPANISH)
-        assertEquals(AppLanguage.SPANISH, vm.uiState.value.appLanguage)
-        assertTrue(vm.uiState.value.isSpanish)
-        assertEquals("es", PlatformBridge.getLocalStringPref(PREF_APP_LANGUAGE, ""))
+        assertEquals(AppLocale.ES, vm.uiState.value.activeLocale)
 
-        vm.setAppLanguage(AppLanguage.ENGLISH)
-        assertEquals(AppLanguage.ENGLISH, vm.uiState.value.appLanguage)
-        assertFalse(vm.uiState.value.isSpanish)
-        assertEquals("en", PlatformBridge.getLocalStringPref(PREF_APP_LANGUAGE, ""))
-
-        // Cleanup
-        PlatformBridge.setLocalStringPref(PREF_APP_LANGUAGE, AppLanguage.AUTO.storageKey)
+        vm.setAppLanguage(AppLanguage.AUTO)
+        assertEquals(AppLocale.EN, vm.uiState.value.activeLocale)
     }
 }

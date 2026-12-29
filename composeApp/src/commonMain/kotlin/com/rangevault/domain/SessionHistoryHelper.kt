@@ -1,6 +1,7 @@
 package com.rangevault.domain
 
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.AppLocale
+import com.rangevault.i18n.L10n
 import com.rangevault.model.Session
 import com.rangevault.model.SessionType
 import com.rangevault.model.TargetMetrics
@@ -134,25 +135,15 @@ object SessionHistoryHelper {
         }
     }
 
-    fun localizedMonthYear(year: Int, month: Int, isEs: Boolean): String {
-        if (year <= 0 || month !in 1..12) return tr(isEs, "Undated", "Sin fecha")
-        val en = listOf(
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-        )
-        val es = listOf(
-            "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-            "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
-        )
-        val name = if (isEs) es[month - 1] else en[month - 1]
+    fun localizedMonthYear(year: Int, month: Int, locale: AppLocale): String {
+        if (year <= 0 || month !in 1..12) return L10n.str(locale, "history.undated")
+        val name = L10n.str(locale, "month.full.$month")
         return "$name $year"
     }
 
-    fun shortMonthYear(year: Int, month: Int, isEs: Boolean): String {
+    fun shortMonthYear(year: Int, month: Int, locale: AppLocale): String {
         if (year <= 0 || month !in 1..12) return "—"
-        val en = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-        val es = listOf("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
-        val name = if (isEs) es[month - 1] else en[month - 1]
+        val name = L10n.str(locale, "month.short.$month")
         return "$name '${(year % 100).toString().padStart(2, '0')}"
     }
 
@@ -163,7 +154,7 @@ object SessionHistoryHelper {
     fun buildAnalyticsChartBuckets(
         points: List<AnalyzedTargetPoint>,
         bucketMonthly: Boolean,
-        isEs: Boolean
+        locale: AppLocale
     ): List<AnalyticsChartBucket> {
         if (points.isEmpty()) return emptyList()
         if (!bucketMonthly) {
@@ -194,8 +185,8 @@ object SessionHistoryHelper {
             val m = parseMonth(list.first().sessionDate) ?: 0
             val n = list.size.toDouble().coerceAtLeast(1.0)
             AnalyticsChartBucket(
-                label = if (y > 0 && m > 0) localizedMonthYear(y, m, isEs) else key,
-                shortLabel = if (y > 0 && m > 0) shortMonthYear(y, m, isEs) else key,
+                label = if (y > 0 && m > 0) localizedMonthYear(y, m, locale) else key,
+                shortLabel = if (y > 0 && m > 0) shortMonthYear(y, m, locale) else key,
                 pointCount = list.size,
                 avgMeanRadiusMoa = list.sumOf { it.analysis.metrics.meanRadiusMoa } / n,
                 avgMeanRadiusIn = list.sumOf { it.analysis.metrics.meanRadiusIn } / n,

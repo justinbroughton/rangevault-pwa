@@ -64,14 +64,15 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.rangevault.domain.LocalMeasurementSystem
 import com.rangevault.domain.PaywallTrigger
 import com.rangevault.ui.components.PartnerShopWelcomeDialog
-import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.LocalAppLocale
 import com.rangevault.i18n.localizedDisplayText
 import com.rangevault.i18n.localizedLabel
 import com.rangevault.i18n.localizedShortTitle
 import com.rangevault.i18n.localizedTitle
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.t
 import com.rangevault.model.MaintenanceLog
 import com.rangevault.model.ServiceType
 import com.rangevault.platform.PlatformBridge
@@ -138,7 +139,10 @@ fun RangeVaultApp(
     }
 
     RangeVaultTheme(darkTheme = state.isDarkMode) {
-      CompositionLocalProvider(LocalIsSpanish provides state.isSpanish) {
+      CompositionLocalProvider(
+          LocalAppLocale provides state.activeLocale,
+          LocalMeasurementSystem provides state.activeMeasurementSystem
+      ) {
         Surface(
             modifier = Modifier.fillMaxSize().enableTestTagsAsResourceId(),
             color = MaterialTheme.colorScheme.background
@@ -149,7 +153,6 @@ fun RangeVaultApp(
                     onGoogleSignIn = viewModel::signInWithGoogle,
                     onAppleSignIn = viewModel::signInWithApple,
                     onEnterDemoMode = viewModel::enterDemoMode,
-                    onSelectLanguage = viewModel::setAppLanguage,
                     onOpenUrl = viewModel::openExternalUrl
                 )
                 return@Surface
@@ -235,6 +238,7 @@ fun RangeVaultApp(
                         onExportSessionsCsv = viewModel::exportAllSessionsCsv,
                         onExportJsonBackup = viewModel::exportFullJsonBackup,
                         onSelectLanguage = viewModel::setAppLanguage,
+                        onSelectMeasurementSystem = viewModel::setMeasurementSystem,
                         onSelectHandedness = viewModel::setShooterHandedness,
                         onToggleDarkMode = viewModel::toggleDarkMode,
                         onDeleteAccount = viewModel::deleteAccount,
@@ -371,7 +375,7 @@ fun RangeVaultApp(
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Text(
-                                                text = sync.localizedDisplayText(state.isSpanish),
+                                                text = sync.localizedDisplayText(state.activeLocale),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = pillColor,
                                                 fontWeight = FontWeight.SemiBold,
@@ -388,7 +392,7 @@ fun RangeVaultApp(
                                     ) {
                                         Icon(
                                             imageVector = RangeIcons.Settings,
-                                            contentDescription = tr("Settings & Data", "Ajustes y datos"),
+                                            contentDescription = t("app.settings_data"),
                                             tint = MaterialTheme.colorScheme.onSurface
                                         )
                                     }
@@ -399,7 +403,7 @@ fun RangeVaultApp(
                                     ) {
                                         Icon(
                                             imageVector = RangeIcons.SignOut,
-                                            contentDescription = tr("Sign out", "Cerrar sesión")
+                                            contentDescription = t("app.sign_out")
                                         )
                                     }
                                 }
@@ -424,7 +428,7 @@ fun RangeVaultApp(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = tr("SANDBOX", "PRUEBA"),
+                                                text = t("app.sandbox"),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 color = RangeColors.TacticalAmber,
@@ -438,7 +442,7 @@ fun RangeVaultApp(
                                                 modifier = Modifier.clickable(onClick = viewModel::cycleSandboxLocationMode)
                                             ) {
                                                 Text(
-                                                    text = state.sandboxLocationMode.localizedLabel(state.isSpanish),
+                                                    text = state.sandboxLocationMode.localizedLabel(state.activeLocale),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = MaterialTheme.colorScheme.onSurface,
@@ -457,7 +461,7 @@ fun RangeVaultApp(
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                             ) {
                                                 Text(
-                                                    tr("Reset", "Reiniciar"),
+                                                    t("app.reset"),
                                                     style = MaterialTheme.typography.labelMedium,
                                                     maxLines = 1,
                                                     softWrap = false
@@ -468,7 +472,7 @@ fun RangeVaultApp(
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                             ) {
                                                 Text(
-                                                    tr("Exit", "Salir"),
+                                                    t("app.exit"),
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.Bold,
                                                     color = RangeColors.TacticalAmber,
@@ -493,12 +497,12 @@ fun RangeVaultApp(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = tr("Update available — Tap to reload", "Actualización disponible — Toca para recargar"),
+                                            text = t("app.update_available_tap_to_reload"),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                         TextButton(onClick = viewModel::applyServiceWorkerUpdate) {
-                                            Text(tr("Reload", "Recargar"), fontWeight = FontWeight.Bold)
+                                            Text(t("app.reload"), fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -515,7 +519,7 @@ fun RangeVaultApp(
                             ) {
                                 Icon(RangeIcons.Add, contentDescription = null)
                                 Spacer(Modifier.width(6.dp))
-                                Text(tr("Log Session", "Registrar"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                Text(t("app.log_session"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             }
                         }
                     },
@@ -527,10 +531,10 @@ fun RangeVaultApp(
                                         selected = state.activeTab == tab,
                                         onClick = { viewModel.selectTab(tab) },
                                         modifier = Modifier.testTag(tabTestTag(tab)),
-                                        icon = { Icon(tabIcon(tab), contentDescription = tab.localizedTitle(state.isSpanish)) },
+                                        icon = { Icon(tabIcon(tab), contentDescription = tab.localizedTitle(state.activeLocale)) },
                                         label = {
                                             Text(
-                                                text = tab.localizedShortTitle(state.isSpanish),
+                                                text = tab.localizedShortTitle(state.activeLocale),
                                                 fontSize = 10.sp,
                                                 letterSpacing = (-0.2).sp,
                                                 maxLines = 1,
@@ -554,8 +558,8 @@ fun RangeVaultApp(
                                         selected = state.activeTab == tab,
                                         onClick = { viewModel.selectTab(tab) },
                                         modifier = Modifier.testTag(tabTestTag(tab)),
-                                        icon = { Icon(tabIcon(tab), contentDescription = tab.localizedTitle(state.isSpanish)) },
-                                        label = { Text(tab.localizedTitle(state.isSpanish)) }
+                                        icon = { Icon(tabIcon(tab), contentDescription = tab.localizedTitle(state.activeLocale)) },
+                                        label = { Text(tab.localizedTitle(state.activeLocale)) }
                                     )
                                 }
                             }
@@ -646,14 +650,11 @@ fun RangeVaultApp(
 
                             if (showFirearmsTabCoach) {
                                 CoachmarkBubble(
-                                    title = tr("Step 1: Add Your First Firearm", "Paso 1: Agrega tu primera arma"),
-                                    body = tr(
-                                        "Open the Firearms tab to add a firearm (or a rented/borrowed one) so you can start logging range sessions and round counts.",
-                                        "Abre la pestaña Armas para agregar tu arma (o una rentada/prestada) y empezar a registrar tus sesiones y disparos."
-                                    ),
+                                    title = t("app.step_1_add_your_first_firearm"),
+                                    body = t("app.open_the_firearms_tab_to_add_a_firearm"),
                                     arrowDirection = if (isDesktop) CoachArrowDirection.LEFT else CoachArrowDirection.DOWN,
                                     arrowBias = if (isDesktop) 0.5f else 0.90f,
-                                    primaryActionLabel = tr("Open Firearms", "Abrir Armas"),
+                                    primaryActionLabel = t("app.open_firearms"),
                                     onPrimaryAction = { viewModel.selectTab(AppTab.FIREARMS) },
                                     dismissLabel = null,
                                     modifier = if (isDesktop) {
@@ -669,19 +670,16 @@ fun RangeVaultApp(
                                 )
                             } else if (showRangesTabCoach) {
                                 CoachmarkBubble(
-                                    title = tr("Step 2: Add Your Shooting Ranges", "Paso 2: Agrega tus campos de tiro"),
-                                    body = tr(
-                                        "Open the Ranges tab to discover nearby shooting ranges within 50 miles and enable automatic visit timing.",
-                                        "Abre la pestaña Campos para encontrar campos de tiro a menos de 50 millas y activar el registro automático al llegar."
-                                    ),
+                                    title = t("app.step_2_add_your_shooting_ranges"),
+                                    body = t("app.open_the_ranges_tab_to_discover_nearby"),
                                     arrowDirection = if (isDesktop) CoachArrowDirection.LEFT else CoachArrowDirection.DOWN,
                                     arrowBias = if (isDesktop) 0.5f else 0.70f,
-                                    primaryActionLabel = tr("Open Ranges", "Abrir Campos"),
+                                    primaryActionLabel = t("app.open_ranges"),
                                     onPrimaryAction = {
                                         viewModel.dismissRangesTabPrompt()
                                         viewModel.selectTab(AppTab.RANGES)
                                     },
-                                    dismissLabel = tr("Later", "Después"),
+                                    dismissLabel = t("app.later"),
                                     onDismiss = viewModel::dismissRangesTabPrompt,
                                     modifier = if (isDesktop) {
                                         Modifier
@@ -696,19 +694,16 @@ fun RangeVaultApp(
                                 )
                             } else if (showImportSessionsCoach) {
                                 CoachmarkBubble(
-                                    title = tr("Step 3: Log or Import Sessions", "Paso 3: Registra o importa sesiones"),
-                                    body = tr(
-                                        "Already track your range visits in a spreadsheet? Import your existing CSV log for free — or tap + Log Session anytime to start fresh.",
-                                        "¿Ya registras tus visitas en una hoja de cálculo? Importa tu archivo CSV gratis, o toca + Registrar para empezar desde cero."
-                                    ),
+                                    title = t("app.step_3_log_or_import_sessions"),
+                                    body = t("app.already_track_your_range_visits_in_a_s"),
                                     arrowDirection = CoachArrowDirection.UP,
                                     arrowBias = 0.80f,
-                                    primaryActionLabel = tr("Import CSV", "Importar CSV"),
+                                    primaryActionLabel = t("app.import_csv"),
                                     onPrimaryAction = {
                                         viewModel.dismissImportSessionsPrompt()
                                         viewModel.openSettings(focusCsvImport = true)
                                     },
-                                    dismissLabel = tr("Got it", "Entendido"),
+                                    dismissLabel = t("app.got_it"),
                                     onDismiss = viewModel::dismissImportSessionsPrompt,
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)

@@ -121,8 +121,10 @@ actual object PlatformBridge {
     private val localBoolPrefs = mutableMapOf<String, Boolean>()
     private val localStringPrefs = mutableMapOf<String, String>()
     private val cloudShooterHandednessByUid = mutableMapOf<String, String>()
-    private val prefListenersByUid = mutableMapOf<String, MutableList<(String) -> Unit>>()
+    private val cloudMeasurementSystemByUid = mutableMapOf<String, String>()
+    private val prefListenersByUid = mutableMapOf<String, MutableList<(String, String) -> Unit>>()
     var testDeviceLanguageCode: String = "en"
+    var testDeviceRegionCode: String = "US"
 
     actual fun searchAddress(
         query: String,
@@ -153,6 +155,7 @@ actual object PlatformBridge {
     }
 
     actual fun getDeviceLanguageCode(): String = testDeviceLanguageCode
+    actual fun getDeviceRegionCode(): String = testDeviceRegionCode
 
     actual fun openExternalUrl(url: String) {}
 
@@ -272,11 +275,14 @@ actual object PlatformBridge {
 
     actual fun subscribeUserPreferences(
         userId: String,
-        onUpdate: (shooterHandednessKey: String) -> Unit
+        onUpdate: (shooterHandednessKey: String, measurementSystemKey: String) -> Unit
     ): () -> Unit {
         val list = prefListenersByUid.getOrPut(userId) { mutableListOf() }
         list.add(onUpdate)
-        onUpdate(cloudShooterHandednessByUid[userId].orEmpty())
+        onUpdate(
+            cloudShooterHandednessByUid[userId].orEmpty(),
+            cloudMeasurementSystemByUid[userId].orEmpty()
+        )
         return { list.remove(onUpdate) }
     }
 
@@ -286,7 +292,18 @@ actual object PlatformBridge {
         updatedAt: String
     ) {
         cloudShooterHandednessByUid[userId] = handednessKey
-        prefListenersByUid[userId]?.toList()?.forEach { it(handednessKey) }
+        val units = cloudMeasurementSystemByUid[userId].orEmpty()
+        prefListenersByUid[userId]?.toList()?.forEach { it(handednessKey, units) }
+    }
+
+    actual fun saveMeasurementSystemPref(
+        userId: String,
+        systemKey: String,
+        updatedAt: String
+    ) {
+        cloudMeasurementSystemByUid[userId] = systemKey
+        val hand = cloudShooterHandednessByUid[userId].orEmpty()
+        prefListenersByUid[userId]?.toList()?.forEach { it(hand, systemKey) }
     }
 
     private val partnerPrefJsonByUid = mutableMapOf<String, String>()

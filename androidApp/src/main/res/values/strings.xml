@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">RangeVault</string>
+    <string name="notif_recording_title">Recording: %1$s</string>
+    <string name="notif_recording_body">Timer running at the range. Tap to fill in rounds, ammo &amp; target photos.</string>
+    <string name="notif_finished_title">Finished: %1$s (%2$d min)</string>
+    <string name="notif_finished_body">Clock stopped when you left the range. Tap to fill in your log entry.</string>
+    <string name="notif_unfilled_title">%1$d unfilled range visits</string>
+    <string name="notif_unfilled_body">Tap to fill in your past trips: %2$s</string>
+    <string name="notif_saved_title">Visit Saved: %1$s (%2$d min)</string>
+    <string name="notif_saved_body">Clock stopped on departure. Tap to view your completed session.</string>
 </resources>

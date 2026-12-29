@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_recording_title">Registrando: %1$s</string>
+    <string name="notif_recording_body">Cronômetro ativo no estande. Toque para adicionar tiros, munição e fotos.</string>
+    <string name="notif_finished_title">Finalizada: %1$s (%2$d min)</string>
+    <string name="notif_finished_body">O cronômetro parou ao sair do estande. Toque para completar seu registro.</string>
+    <string name="notif_unfilled_title">%1$d visitas pendentes</string>
+    <string name="notif_unfilled_body">Toque para completar suas visitas anteriores: %2$s</string>
+    <string name="notif_saved_title">Visita salva: %1$s (%2$d min)</string>
+    <string name="notif_saved_body">O cronômetro parou na saída. Toque para ver sua sessão completa.</string>
+</resources>

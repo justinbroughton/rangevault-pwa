@@ -45,9 +45,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.SessionHistoryHelper
-import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.LocalAppLocale
 import com.rangevault.i18n.localizedLabel
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.t
 import com.rangevault.model.Session
 import com.rangevault.model.SessionType
 import com.rangevault.state.RangeVaultUiState
@@ -67,7 +67,7 @@ fun SessionsLogScreen(
     onOpenCsvImport: () -> Unit = {}
 ) {
     val activeFirearms = state.firearms.filter { it.isActive }
-    val isEs = LocalIsSpanish.current
+    val locale = LocalAppLocale.current
     val focusManager = LocalFocusManager.current
 
     var selectedYear by remember { mutableStateOf<Int?>(null) }
@@ -144,7 +144,7 @@ fun SessionsLogScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = tr("Sessions (${filteredSessions.size})", "Sesiones (${filteredSessions.size})"),
+                    text = t("sessions.sessions", filteredSessions.size),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -159,7 +159,7 @@ fun SessionsLogScreen(
                             onSelectSessionTypeFilter(null)
                         }
                     ) {
-                        Text(tr("Clear Filters", "Limpiar filtros"))
+                        Text(t("sessions.clear_filters"))
                     }
                 }
             }
@@ -172,10 +172,7 @@ fun SessionsLogScreen(
                 onValueChange = { searchQuery = it },
                 placeholder = {
                     Text(
-                        tr(
-                            "Search notes, range, ammo, drill...",
-                            "Buscar notas, campo, munición, ejercicio..."
-                        ),
+                        t("sessions.search_notes_range_ammo_drill"),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -196,7 +193,7 @@ fun SessionsLogScreen(
                         ) {
                             Icon(
                                 imageVector = RangeIcons.Close,
-                                contentDescription = tr("Clear search", "Limpiar búsqueda"),
+                                contentDescription = t("sessions.clear_search"),
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -219,7 +216,7 @@ fun SessionsLogScreen(
                     FilterChip(
                         selected = selectedYear == null,
                         onClick = { selectedYear = null },
-                        label = { Text(tr("All", "Todos")) },
+                        label = { Text(t("sessions.all")) },
                         modifier = Modifier.testTag(TestTags.DASH_YEAR_ALL)
                     )
                     distinctYears.forEach { yr ->
@@ -246,7 +243,7 @@ fun SessionsLogScreen(
                         onSelectSessionTypeFilter(null)
                         onSelectFirearmFilter(null)
                     },
-                    label = { Text(tr("All", "Todas")) }
+                    label = { Text(t("sessions.all_2")) }
                 )
                 SessionType.entries.forEach { type ->
                     FilterChip(
@@ -254,7 +251,7 @@ fun SessionsLogScreen(
                         onClick = {
                             onSelectSessionTypeFilter(if (state.selectedSessionTypeFilter == type) null else type)
                         },
-                        label = { Text(type.localizedLabel(isEs)) }
+                        label = { Text(type.localizedLabel(locale)) }
                     )
                 }
             }
@@ -268,7 +265,7 @@ fun SessionsLogScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = tr("Firearm:", "Arma:"),
+                        text = t("sessions.firearm"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -287,19 +284,19 @@ fun SessionsLogScreen(
             val filteredFirearmId = state.selectedFirearmFilterId
             if (filteredFirearmId != null && activeFirearms.none { it.id == filteredFirearmId }) {
                 val gunName = state.firearms.find { it.id == filteredFirearmId }?.name
-                    ?: tr("Selected Firearm", "Arma seleccionada")
+                    ?: t("sessions.selected_firearm")
                 Row(
                     modifier = Modifier.padding(top = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = tr("Filtered by firearm: $gunName", "Filtrado por arma: $gunName"),
+                        text = t("sessions.filtered_by_firearm", gunName),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
                     TextButton(onClick = { onSelectFirearmFilter(null) }) {
-                        Text(tr("Clear", "Limpiar"))
+                        Text(t("target.clear"))
                     }
                 }
             }
@@ -307,7 +304,7 @@ fun SessionsLogScreen(
             // Compact Filtered / Selected-Year Rollup Summary Strip
             if (hasActiveFilters && filteredSessions.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                val scopePrefix = selectedYear?.toString() ?: tr("Filtered", "Filtrado")
+                val scopePrefix = selectedYear?.toString() ?: t("sessions.filtered")
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
@@ -315,10 +312,7 @@ fun SessionsLogScreen(
                     modifier = Modifier.fillMaxWidth().testTag(TestTags.DASH_FILTER_SUMMARY)
                 ) {
                     Text(
-                        text = tr(
-                            "$scopePrefix • ${filteredSummary.sessionCount} sessions • ${formatNumber(filteredSummary.totalRounds)} rds • ${filteredSummary.totalDryFireMinutes} dry-fire min",
-                            "$scopePrefix • ${filteredSummary.sessionCount} sesiones • ${formatNumber(filteredSummary.totalRounds)} disp. • ${filteredSummary.totalDryFireMinutes} min seco"
-                        ),
+                        text = t("sessions.sessions_rds_dry_fire_min", scopePrefix, filteredSummary.sessionCount, formatNumber(filteredSummary.totalRounds), filteredSummary.totalDryFireMinutes),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -342,10 +336,7 @@ fun SessionsLogScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = tr(
-                                "Showing newest ${state.sessions.size} sessions",
-                                "Mostrando las ${state.sessions.size} sesiones más recientes"
-                            ),
+                            text = t("analytics.showing_newest_sessions", state.sessions.size),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
@@ -360,9 +351,9 @@ fun SessionsLogScreen(
                         ) {
                             Text(
                                 text = if (state.isLoadingFullHistory) {
-                                    tr("Loading...", "Cargando...")
+                                    t("analytics.loading")
                                 } else {
-                                    tr("Load Full History", "Cargar historial")
+                                    t("analytics.load_full_history")
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
@@ -387,10 +378,7 @@ fun SessionsLogScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = tr(
-                                    "No sessions logged yet. Tap + Log Session to record your visit, or import an existing CSV spreadsheet.",
-                                    "Aún no hay sesiones registradas. Toca + Registrar para guardar tu visita, o importa tu archivo CSV."
-                                ),
+                                text = t("sessions.no_sessions_logged_yet_tap_log_session"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -402,7 +390,7 @@ fun SessionsLogScreen(
                                 Icon(RangeIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = tr("Import CSV", "Importar CSV"),
+                                    text = t("app.import_csv"),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -410,10 +398,7 @@ fun SessionsLogScreen(
                         }
                     } else {
                         Text(
-                            text = tr(
-                                "No sessions match the current filter. Tap + Log Session to record your visit.",
-                                "Ninguna sesión coincide con el filtro. Toca + Registrar para guardar tu visita."
-                            ),
+                            text = t("sessions.no_sessions_match_the_current_filter_t"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp)
@@ -428,7 +413,7 @@ fun SessionsLogScreen(
                     MonthSectionHeader(
                         group = group,
                         isCollapsed = isCollapsed,
-                        isEs = isEs,
+                        locale = locale,
                         onToggle = {
                             collapsedMonths = if (isCollapsed) {
                                 collapsedMonths - group.monthKey
@@ -460,10 +445,7 @@ fun SessionsLogScreen(
                             modifier = Modifier.weight(1f).testTag(TestTags.DASH_LOAD_MORE_BTN)
                         ) {
                             Text(
-                                tr(
-                                    "Load $step more ($remaining remaining)",
-                                    "Cargar $step más ($remaining restantes)"
-                                ),
+                                t("sessions.load_more_remaining", step, remaining),
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -471,7 +453,7 @@ fun SessionsLogScreen(
                             onClick = { visibleLimit = filteredSessions.size },
                             modifier = Modifier.testTag(TestTags.DASH_SHOW_ALL_BTN)
                         ) {
-                            Text(tr("Show All", "Ver todas"))
+                            Text(t("sessions.show_all"))
                         }
                     }
                 }

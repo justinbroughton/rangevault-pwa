@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_recording_title">Záznam: %1$s</string>
+    <string name="notif_recording_body">Stopky běží na střelnici. Klepnutím doplníte rány, střelivo a fotky.</string>
+    <string name="notif_finished_title">Dokončeno: %1$s (%2$d min)</string>
+    <string name="notif_finished_body">Stopky se zastavily při odchodu. Klepnutím doplňte záznam.</string>
+    <string name="notif_unfilled_title">%1$d nevyplněných návštěv</string>
+    <string name="notif_unfilled_body">Klepnutím doplňte předchozí návštěvy: %2$s</string>
+    <string name="notif_saved_title">Návštěva uložena: %1$s (%2$d min)</string>
+    <string name="notif_saved_body">Stopky se zastavily při odchodu. Klepnutím zobrazíte relaci.</string>
+</resources>

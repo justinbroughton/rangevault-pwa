@@ -546,18 +546,80 @@ final class IosGeofenceManager: NSObject, CLLocationManagerDelegate, UNUserNotif
 
     // MARK: - Standard iOS Notifications & Delegate
 
-    private func isSpanishLocale() -> Bool {
+    private static let supportedLocales: Set<String> = [
+        "en", "es", "pt", "fr", "de", "it", "pl", "cs", "nl", "sv", "nb", "fi"
+    ]
+
+    private func resolvedLocaleCode() -> String {
         let pref = defaults.string(forKey: "rv_str_app_language")?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
-        switch pref {
-        case "es":
-            return true
-        case "en":
-            return false
-        default:
-            let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
-            return preferred.lowercased().hasPrefix("es")
+        let raw: String
+        if let p = pref, !p.isEmpty, p != "auto" {
+            raw = p
+        } else {
+            raw = (Locale.preferredLanguages.first ?? Locale.current.identifier).lowercased()
+        }
+        let prefix = raw.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? "en"
+        let normalized = (prefix == "no" || prefix == "nn") ? "nb" : prefix
+        return Self.supportedLocales.contains(normalized) ? normalized : "en"
+    }
+
+    private func localizedNotifStrings() -> (
+        recTitle: String, recBody: String,
+        finTitle: String, finBody: String,
+        unfTitle: String, unfBody: String,
+        savTitle: String, savBody: String
+    ) {
+        switch resolvedLocaleCode() {
+        case "es": return ("Registrando: %@", "Inició a las %@. Toca para agregar disparos, munición y fotos.",
+                           "Finalizada: %@ (%d min)", "El reloj se detuvo al salir del campo. Toca para completar tu registro.",
+                           "%d visitas pendientes por completar", "Toca para completar tus visitas anteriores: %@",
+                           "Visita guardada: %@ (%d min)", "El reloj se detuvo al salir. Toca para ver tu sesión completa.")
+        case "pt": return ("Registrando: %@", "Iniciado às %@. Toque para adicionar tiros, munição e fotos.",
+                           "Finalizada: %@ (%d min)", "O cronômetro parou ao sair do estande. Toque para completar seu registro.",
+                           "%d visitas pendentes", "Toque para completar suas visitas anteriores: %@",
+                           "Visita salva: %@ (%d min)", "O cronômetro parou na saída. Toque para ver sua sessão completa.")
+        case "fr": return ("Enregistrement : %@", "Démarré à %@. Touchez pour ajouter tirs, munitions et photos.",
+                           "Terminé : %@ (%d min)", "Chrono arrêté à votre départ. Touchez pour compléter votre session.",
+                           "%d visites à compléter", "Touchez pour compléter vos visites passées : %@",
+                           "Visite enregistrée : %@ (%d min)", "Chrono arrêté au départ. Touchez pour voir votre session.")
+        case "de": return ("Läuft: %@", "Gestartet um %@. Tippen für Schüsse, Munition & Fotos.",
+                           "Beendet: %@ (%d Min.)", "Timer beim Verlassen gestoppt. Tippen, um den Eintrag zu vervollständigen.",
+                           "%d offene Standbesuche", "Tippen zum Ausfüllen: %@",
+                           "Besuch gespeichert: %@ (%d Min.)", "Timer beim Verlassen gestoppt. Tippen für Details.")
+        case "it": return ("In corso: %@", "Avviato alle %@. Tocca per aggiungere colpi, munizioni e foto.",
+                           "Conclusa: %@ (%d min)", "Timer fermato all'uscita. Tocca per completare il registro.",
+                           "%d visite da completare", "Tocca per completare le visite passate: %@",
+                           "Visita salvata: %@ (%d min)", "Timer fermato all'uscita. Tocca per vedere la sessione.")
+        case "pl": return ("Nagrywanie: %@", "Start o %@. Dotknij, aby dodać strzały, amunicję i zdjęcia.",
+                           "Zakończono: %@ (%d min)", "Stoper zatrzymany po wyjściu. Dotknij, aby uzupełnić wpis.",
+                           "%d nieuzupełnionych wizyt", "Dotknij, aby uzupełnić poprzednie wizyty: %@",
+                           "Wizyta zapisana: %@ (%d min)", "Stoper zatrzymany przy wyjściu. Dotknij, aby zobaczyć sesję.")
+        case "cs": return ("Záznam: %@", "Zahájeno v %@. Klepnutím doplníte rány, střelivo a fotky.",
+                           "Dokončeno: %@ (%d min)", "Stopky se zastavily při odchodu. Klepnutím doplňte záznam.",
+                           "%d nevyplněných návštěv", "Klepnutím doplňte předchozí návštěvy: %@",
+                           "Návštěva uložena: %@ (%d min)", "Stopky se zastavily při odchodu. Klepnutím zobrazíte relaci.")
+        case "nl": return ("Bezig: %@", "Gestart om %@. Tik om schoten, munitie en foto's in te vullen.",
+                           "Voltooid: %@ (%d min)", "Timer gestopt bij vertrek. Tik om je logboek aan te vullen.",
+                           "%d openstaande bezoeken", "Tik om eerdere bezoeken in te vullen: %@",
+                           "Bezoek opgeslagen: %@ (%d min)", "Timer gestopt bij vertrek. Tik om je sessie te bekijken.")
+        case "sv": return ("Pågår: %@", "Startade kl %@. Tryck för att fylla i skott, ammunition och foton.",
+                           "Avslutad: %@ (%d min)", "Timern stoppades när du gick. Tryck för att fylla i passet.",
+                           "%d ofyllda banbesök", "Tryck för att fylla i tidigare besök: %@",
+                           "Besök sparat: %@ (%d min)", "Timern stoppades vid avfärd. Tryck för att visa passet.")
+        case "nb": return ("Pågår: %@", "Startet kl %@. Trykk for å fylle inn skudd, ammunisjon og bilder.",
+                           "Fullført: %@ (%d min)", "Timeren stoppet da du dro. Trykk for å fylle inn økten.",
+                           "%d ufullførte besøk", "Trykk for å fylle inn tidligere besøk: %@",
+                           "Besøk lagret: %@ (%d min)", "Timeren stoppet ved avreise. Trykk for å vise økten.")
+        case "fi": return ("Käynnissä: %@", "Aloitettu klo %@. Napauta lisätäksesi laukaukset, patruunat ja kuvat.",
+                           "Päättynyt: %@ (%d min)", "Ajastin pysähtyi poistuessasi. Napauta täyttääksesi merkinnän.",
+                           "%d täyttämätöntä käyntiä", "Napauta täyttääksesi aiemmat käynnit: %@",
+                           "Käynti tallennettu: %@ (%d min)", "Ajastin pysähtyi lähdettäessä. Napauta nähdäksesi harjoituksen.")
+        default:   return ("Recording: %@", "Started at %@. Tap to log rounds, ammo & target photos.",
+                           "Finished: %@ (%d min)", "Clock stopped when you left the range. Tap to fill in your log entry.",
+                           "%d unfilled range visits", "Tap to fill in your past trips: %@",
+                           "Visit Saved: %@ (%d min)", "Clock stopped on departure. Tap to view your completed session.")
         }
     }
 
@@ -568,13 +630,11 @@ final class IosGeofenceManager: NSObject, CLLocationManagerDelegate, UNUserNotif
         startedAtIso: String,
         delaySeconds: TimeInterval
     ) {
-        let isEs = isSpanishLocale()
+        let s = localizedNotifStrings()
         let startLabel = Self.formatShortClockTime(iso: startedAtIso)
         let content = UNMutableNotificationContent()
-        content.title = isEs ? "Registrando: \(rangeName)" : "Recording: \(rangeName)"
-        content.body = isEs
-            ? "Inició a las \(startLabel). Toca para agregar disparos, munición y fotos."
-            : "Started at \(startLabel). Tap to log rounds, ammo & target photos."
+        content.title = String(format: s.recTitle, rangeName)
+        content.body = String(format: s.recBody, startLabel)
         content.sound = .default
         content.userInfo = [Self.openSessionUserInfoKey: sessionId]
 
@@ -595,24 +655,16 @@ final class IosGeofenceManager: NSObject, CLLocationManagerDelegate, UNUserNotif
             return
         }
 
-        let isEs = isSpanishLocale()
+        let s = localizedNotifStrings()
         let content = UNMutableNotificationContent()
         if unfilled.count == 1, let single = unfilled.first {
-            content.title = isEs
-                ? "Finalizada: \(single.rangeName) (\(single.durationMinutes) min)"
-                : "Finished: \(single.rangeName) (\(single.durationMinutes) min)"
-            content.body = isEs
-                ? "El reloj se detuvo al salir del campo. Toca para completar tu registro."
-                : "Clock stopped when you left the range. Tap to fill in your log entry."
+            content.title = String(format: s.finTitle, single.rangeName, single.durationMinutes)
+            content.body = s.finBody
             content.userInfo = [Self.openSessionUserInfoKey: single.sessionId]
         } else {
             let names = unfilled.suffix(3).map { "\($0.rangeName) (\($0.durationMinutes)m)" }.joined(separator: ", ")
-            content.title = isEs
-                ? "\(unfilled.count) visitas pendientes por completar"
-                : "\(unfilled.count) unfilled range visits"
-            content.body = isEs
-                ? "Toca para completar tus visitas anteriores: \(names)"
-                : "Tap to fill in your past trips: \(names)"
+            content.title = String(format: s.unfTitle, unfilled.count)
+            content.body = String(format: s.unfBody, names)
             content.userInfo = [Self.openSessionUserInfoKey: Self.openUnfilledQueueToken]
         }
         content.sound = .default
@@ -626,14 +678,10 @@ final class IosGeofenceManager: NSObject, CLLocationManagerDelegate, UNUserNotif
     }
 
     private func showQuietSavedNotification(rangeName: String, elapsedMinutes: Int, sessionId: String) {
-        let isEs = isSpanishLocale()
+        let s = localizedNotifStrings()
         let content = UNMutableNotificationContent()
-        content.title = isEs
-            ? "Visita guardada: \(rangeName) (\(elapsedMinutes) min)"
-            : "Visit Saved: \(rangeName) (\(elapsedMinutes) min)"
-        content.body = isEs
-            ? "El reloj se detuvo al salir. Toca para ver tu sesión completa."
-            : "Clock stopped on departure. Tap to view your completed session."
+        content.title = String(format: s.savTitle, rangeName, elapsedMinutes)
+        content.body = s.savBody
         content.sound = nil
         content.userInfo = [Self.openSessionUserInfoKey: sessionId]
 

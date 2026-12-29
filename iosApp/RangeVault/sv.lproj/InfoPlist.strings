@@ -1,0 +1,3 @@
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "RangeVault använder plats i bakgrunden för att automatiskt starta sessionstimern när du kommer till en sparad skjutbana och stoppa den när du åker.";
+"NSLocationWhenInUseUsageDescription" = "RangeVault använder din plats för att spara skjutbanor och känna av när du anländer eller lämnar dem.";
+"NSMicrophoneUsageDescription" = "RangeVault använder valfritt mikrofonen i torrklickningstimern för att upptäcka avtryckarklicket. Inget ljud spelas in, sparas eller laddas upp.";

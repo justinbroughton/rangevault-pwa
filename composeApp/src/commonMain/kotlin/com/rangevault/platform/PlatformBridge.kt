@@ -204,6 +204,7 @@ expect object PlatformBridge {
     fun getLocalStringPref(key: String, defaultValue: String): String
     fun setLocalStringPref(key: String, value: String)
     fun getDeviceLanguageCode(): String
+    fun getDeviceRegionCode(): String
 
     fun openExternalUrl(url: String)
 
@@ -320,12 +321,18 @@ expect object PlatformBridge {
 
     fun subscribeUserPreferences(
         userId: String,
-        onUpdate: (shooterHandednessKey: String) -> Unit
+        onUpdate: (shooterHandednessKey: String, measurementSystemKey: String) -> Unit
     ): () -> Unit
 
     fun saveShooterHandednessPref(
         userId: String,
         handednessKey: String,
+        updatedAt: String
+    )
+
+    fun saveMeasurementSystemPref(
+        userId: String,
+        systemKey: String,
         updatedAt: String
     )
 

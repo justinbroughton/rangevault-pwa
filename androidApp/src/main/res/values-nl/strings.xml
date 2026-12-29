@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_recording_title">Bezig: %1$s</string>
+    <string name="notif_recording_body">Timer loopt op de schietbaan. Tik om schoten, munitie en foto\'s in te vullen.</string>
+    <string name="notif_finished_title">Voltooid: %1$s (%2$d min)</string>
+    <string name="notif_finished_body">Timer gestopt bij vertrek. Tik om je logboek aan te vullen.</string>
+    <string name="notif_unfilled_title">%1$d openstaande bezoeken</string>
+    <string name="notif_unfilled_body">Tik om eerdere bezoeken in te vullen: %2$s</string>
+    <string name="notif_saved_title">Bezoek opgeslagen: %1$s (%2$d min)</string>
+    <string name="notif_saved_body">Timer gestopt bij vertrek. Tik om je sessie te bekijken.</string>
+</resources>

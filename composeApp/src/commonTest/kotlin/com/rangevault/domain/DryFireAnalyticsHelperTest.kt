@@ -6,6 +6,7 @@ import com.rangevault.model.Firearm
 import com.rangevault.model.FirearmEntry
 import com.rangevault.model.Session
 import com.rangevault.model.SessionType
+import com.rangevault.i18n.AppLocale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -127,7 +128,7 @@ class DryFireAnalyticsHelperTest {
         val drills = DryFireAnalyticsHelper.extractDistinctDrills(points)
         assertTrue(drills.size >= 3, "Expected at least 3 distinct dry-fire drills, got $drills")
 
-        val buckets = DryFireAnalyticsHelper.buildChartBuckets(points, bucketMonthly = true, isEs = false)
+        val buckets = DryFireAnalyticsHelper.buildChartBuckets(points, bucketMonthly = true, locale = AppLocale.EN)
         assertTrue(buckets.size < points.size, "Expected monthly bucketing to compress dry-fire chart points")
         assertEquals(points.size, buckets.sumOf { it.pointCount })
     }

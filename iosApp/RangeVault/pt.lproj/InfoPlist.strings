@@ -1,0 +1,3 @@
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "O RangeVault usa a localização em segundo plano para iniciar automaticamente o cronômetro ao chegar aos seus estandes salvos e pará-lo ao sair.";
+"NSLocationWhenInUseUsageDescription" = "O RangeVault usa sua localização para marcar estandes de tiro e detectar quando você chega ou sai de um estande salvo.";
+"NSMicrophoneUsageDescription" = "O RangeVault usa opcionalmente o microfone no timer de tiro a seco para detectar o clique do gatilho e parar o cronômetro. Nenhum áudio é gravado, salvo ou enviado.";

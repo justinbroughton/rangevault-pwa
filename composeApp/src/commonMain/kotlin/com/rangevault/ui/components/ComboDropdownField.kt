@@ -24,7 +24,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.t
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.icons.RangeIcons
 
@@ -42,7 +42,7 @@ fun ComboDropdownField(
     modifier: Modifier = Modifier,
     fieldTestTag: String? = null,
     allowClear: Boolean = false,
-    clearLabel: String = tr("None", "Ninguno"),
+    clearLabel: String = t("combo.none"),
     digitsOnly: Boolean = false,
     optionLabel: (String) -> String = { it },
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
@@ -67,7 +67,7 @@ fun ComboDropdownField(
                 ) {
                     Icon(
                         imageVector = RangeIcons.ChevronDown,
-                        contentDescription = tr("Choose $label", "Elegir $label"),
+                        contentDescription = t("combo.choose", label),
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -122,7 +122,7 @@ fun SelectOrCustomDropdownField(
     modifier: Modifier = Modifier,
     fieldTestTag: String? = null,
     allowClear: Boolean = false,
-    clearLabel: String = tr("None / Range Only", "Ninguna / Solo campo"),
+    clearLabel: String = t("combo.none_range_only"),
     digitsOnly: Boolean = false,
     allowCustom: Boolean = true,
     optionLabel: (String) -> String = { it },
@@ -189,7 +189,7 @@ fun SelectOrCustomDropdownField(
                     ) {
                         Icon(
                             imageVector = RangeIcons.ChevronDown,
-                            contentDescription = tr("Choose $label", "Elegir $label"),
+                            contentDescription = t("combo.choose", label),
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -233,7 +233,7 @@ fun SelectOrCustomDropdownField(
             }
             if (allowCustom) {
                 DropdownMenuItem(
-                    text = { Text(tr("Other / Custom...", "Otro / Personalizado...")) },
+                    text = { Text(t("combo.other_custom")) },
                     onClick = {
                         customMode = true
                         requestCustomFocus = true

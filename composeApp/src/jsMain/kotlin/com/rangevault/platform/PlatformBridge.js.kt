@@ -61,6 +61,7 @@ private external object NativeRangeBridge {
     fun getLocalStringPref(key: String, defaultValue: String): String
     fun setLocalStringPref(key: String, value: String)
     fun getDeviceLanguageCode(): String
+    fun getDeviceRegionCode(): String
     fun openExternalUrl(url: String)
     fun getCurrentLocation(onLocation: (Double, Double) -> Unit, onError: (String) -> Unit)
     fun saveFirearm(userId: String, firearmJson: String, baselineDelta: Int, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
@@ -76,6 +77,7 @@ private external object NativeRangeBridge {
     fun fetchDryFireModelBetaFlag(userId: String, onResult: (Boolean) -> Unit)
     fun subscribeUserPreferences(userId: String, onUpdate: (String) -> Unit): () -> Unit
     fun saveShooterHandednessPref(userId: String, handednessKey: String, updatedAt: String)
+    fun saveMeasurementSystemPref(userId: String, systemKey: String, updatedAt: String)
     fun subscribePartnerPreference(userId: String, onUpdate: (String) -> Unit): () -> Unit
     fun savePartnerPreference(userId: String, partnerJson: String, trialCode: String, trialEndsAt: String, updatedAt: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun fetchPartnerShop(code: String, onResult: (String) -> Unit)
@@ -336,6 +338,9 @@ actual object PlatformBridge {
     actual fun getDeviceLanguageCode(): String =
         NativeRangeBridge.getDeviceLanguageCode()
 
+    actual fun getDeviceRegionCode(): String =
+        NativeRangeBridge.getDeviceRegionCode()
+
     actual fun openExternalUrl(url: String) = NativeRangeBridge.openExternalUrl(url)
 
     actual fun isBillingConfigured(): Boolean = false
@@ -467,14 +472,23 @@ actual object PlatformBridge {
 
     actual fun subscribeUserPreferences(
         userId: String,
-        onUpdate: (shooterHandednessKey: String) -> Unit
-    ): () -> Unit = NativeRangeBridge.subscribeUserPreferences(userId, onUpdate)
+        onUpdate: (shooterHandednessKey: String, measurementSystemKey: String) -> Unit
+    ): () -> Unit = NativeRangeBridge.subscribeUserPreferences(userId) { packed ->
+        val parts = packed.split('|', limit = 2)
+        onUpdate(parts.getOrElse(0) { "" }, parts.getOrElse(1) { "" })
+    }
 
     actual fun saveShooterHandednessPref(
         userId: String,
         handednessKey: String,
         updatedAt: String
     ) = NativeRangeBridge.saveShooterHandednessPref(userId, handednessKey, updatedAt)
+
+    actual fun saveMeasurementSystemPref(
+        userId: String,
+        systemKey: String,
+        updatedAt: String
+    ) = NativeRangeBridge.saveMeasurementSystemPref(userId, systemKey, updatedAt)
 
     actual fun subscribePartnerPreference(
         userId: String,

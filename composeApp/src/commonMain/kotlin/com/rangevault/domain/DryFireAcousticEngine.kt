@@ -1,6 +1,7 @@
 package com.rangevault.domain
 
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.L10n
+import com.rangevault.i18n.AppLocale
 import com.rangevault.model.DryFireClickProfile
 import com.rangevault.model.Firearm
 import kotlinx.serialization.Serializable
@@ -55,32 +56,32 @@ data class SpikeDecision(
     val similarity: Double? = null,
     val dur20Ms: Int = 0
 ) {
-    fun diagnosticLabel(isEs: Boolean): String {
+    fun diagnosticLabel(locale: AppLocale): String {
         val khz = ((centroidHz / 100.0).roundToInt() / 10.0).toString()
         val simPct = similarity?.let { (it * 100.0).roundToInt() }
         return when (reason) {
             SpikeRejectReason.NONE -> {
                 if (simPct != null) {
-                    tr(isEs, "Trigger Click ($khz kHz • $simPct%)", "Clic del gatillo ($khz kHz • $simPct%)")
+                    L10n.str(locale, "acoustic.trigger_click_khz", khz, simPct)
                 } else {
-                    tr(isEs, "Trigger Click ($khz kHz)", "Clic del gatillo ($khz kHz)")
+                    L10n.str(locale, "acoustic.trigger_click_khz_2", khz)
                 }
             }
             SpikeRejectReason.LOW_FREQ_HOLSTER ->
-                tr(isEs, "Ignored: Holster / Low-Freq ($khz kHz)", "Ignorado: Funda / Baja frec. ($khz kHz)")
+                L10n.str(locale, "acoustic.ignored_holster_low_freq_khz", khz)
             SpikeRejectReason.LONG_SCRAPE ->
-                tr(isEs, "Ignored: Scrape (${dur20Ms}ms)", "Ignorado: Roce (${dur20Ms}ms)")
+                L10n.str(locale, "acoustic.ignored_scrape_ms", dur20Ms)
             SpikeRejectReason.SPECTRAL_MISMATCH -> {
                 if (simPct != null) {
-                    tr(isEs, "Ignored: Non-Trigger ($khz kHz • $simPct%)", "Ignorado: No gatillo ($khz kHz • $simPct%)")
+                    L10n.str(locale, "acoustic.ignored_non_trigger_khz", khz, simPct)
                 } else {
-                    tr(isEs, "Ignored: Non-Trigger ($khz kHz)", "Ignorado: No gatillo ($khz kHz)")
+                    L10n.str(locale, "acoustic.ignored_non_trigger_khz_2", khz)
                 }
             }
             SpikeRejectReason.BELOW_NOISE_MARGIN ->
-                tr(isEs, "Ignored: False-Sound Margin ($khz kHz)", "Ignorado: Margen falso ($khz kHz)")
+                L10n.str(locale, "acoustic.ignored_false_sound_margin_khz", khz)
             SpikeRejectReason.TOO_QUIET ->
-                tr(isEs, "Ignored: Soft Click ($khz kHz) — try higher sensitivity", "Ignorado: Clic suave ($khz kHz) — sube la sensibilidad")
+                L10n.str(locale, "acoustic.ignored_soft_click_khz_try_higher_sens", khz)
         }
     }
 }

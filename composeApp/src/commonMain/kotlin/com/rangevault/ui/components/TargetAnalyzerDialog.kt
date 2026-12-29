@@ -75,14 +75,18 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rangevault.domain.PaperTargetCv
 import com.rangevault.domain.RangePresetCatalog
+import com.rangevault.domain.LocalMeasurementSystem
 import com.rangevault.domain.ShooterHandedness
+import com.rangevault.domain.UnitFormatter
 import com.rangevault.domain.SplatterburstCv
 import com.rangevault.domain.TargetAnalyzer
 import com.rangevault.domain.TargetDetectorMode
 import com.rangevault.i18n.HandednessSelectorRow
-import com.rangevault.i18n.LocalIsSpanish
+import com.rangevault.i18n.LocalAppLocale
 import com.rangevault.i18n.localizedLabel
-import com.rangevault.i18n.tr
+import com.rangevault.i18n.t
+import com.rangevault.i18n.L10n
+import com.rangevault.i18n.AppLocale
 import com.rangevault.model.CalibrationMode
 import com.rangevault.model.CaliberSpec
 import com.rangevault.model.Firearm
@@ -141,10 +145,11 @@ fun TargetAnalyzerDialog(
     onDismiss: () -> Unit,
     onSave: (SessionPhoto) -> Unit
 ) {
+    val unitSystem = LocalMeasurementSystem.current
     val existing = photo.analysis
     var preset by remember { mutableStateOf(existing?.preset ?: TargetPreset.SPLATTERBURST_12) }
     var diameterText by remember { mutableStateOf((existing?.targetDiameterIn ?: preset.defaultDiameterIn).toString()) }
-    var distanceText by remember { mutableStateOf((existing?.distanceYds ?: photo.distanceYds ?: 25).toString()) }
+    var distanceText by remember { mutableStateOf(UnitFormatter.formatDistanceNumber((existing?.distanceYds ?: photo.distanceYds ?: 25).toDouble(), unitSystem)) }
     var selectedFirearmId by remember {
         mutableStateOf(
             photo.firearmId
@@ -224,7 +229,7 @@ fun TargetAnalyzerDialog(
     }
 
     val effectiveDiameter = (diameterText.toDoubleOrNull() ?: preset.defaultDiameterIn).coerceIn(1.0, 48.0)
-    val effectiveDistance = (distanceText.toIntOrNull() ?: 25).coerceIn(1, 1000)
+    val effectiveDistance = (UnitFormatter.parseDistanceToYards(distanceText, unitSystem)?.let { kotlin.math.round(it).toInt() } ?: 25).coerceIn(1, 1000)
     val effectiveRulerLength = (rulerLengthText.toDoubleOrNull() ?: preset.defaultRulerLengthIn).coerceIn(0.25, 48.0)
 
     val effectiveCalibration = remember(calibration, effectiveRulerLength) {
@@ -275,11 +280,11 @@ fun TargetAnalyzerDialog(
         toolMode = AnalyzerToolMode.RULER_CALIBRATE
     }
 
-    val isEs = LocalIsSpanish.current
+    val locale = LocalAppLocale.current
 
     fun runRoiRedetect() {
         val bmp = decodedBitmap ?: run {
-            detectBanner = tr(isEs, "Target image unavailable for re-detection.", "Imagen del blanco no disponible para detección.")
+            detectBanner = L10n.str(locale, "target.target_image_unavailable_for_re_detect")
             return
         }
         val resolvedMode = detectorMode.resolveForPreset(preset)
@@ -306,19 +311,11 @@ fun TargetAnalyzerDialog(
         selectedShotIndex = null
         hasRaggedHint = res.hasRaggedCluster
         showDetectorControls = true
-        val modeName = if (resolvedMode == TargetDetectorMode.SPLATTERBURST) "Splatterburst" else tr(isEs, "Paper/Cardboard", "Papel/Cartón")
+        val modeName = if (resolvedMode == TargetDetectorMode.SPLATTERBURST) "Splatterburst" else L10n.str(locale, "target.paper_cardboard")
         detectBanner = if (res.candidateShots.isEmpty()) {
-            tr(
-                isEs,
-                "$modeName detector found 0 holes. Adjust Sensitivity below and tap Re-Detect, or tap holes manually.",
-                "El detector ($modeName) encontró 0 impactos. Ajusta la sensibilidad abajo y toca Re-detectar, o marca los impactos manualmente."
-            )
+            L10n.str(locale, "target.detector_found_0_holes_adjust_sensitiv", modeName)
         } else {
-            tr(
-                isEs,
-                "$modeName detector found ${res.candidateShots.size} candidate impact(s). Tap any false positive to delete, or drag any shot to fine-tune.",
-                "El detector ($modeName) encontró ${res.candidateShots.size} impacto(s). Toca un falso positivo para eliminarlo o arrastra cualquier tiro para ajustar."
-            )
+            L10n.str(locale, "target.detector_found_candidate_impact_s_tap", modeName, res.candidateShots.size)
         }
         toolMode = AnalyzerToolMode.MARK_SHOTS
     }
@@ -353,17 +350,17 @@ fun TargetAnalyzerDialog(
                                 onClick = onDismiss,
                                 modifier = Modifier.testTag(TestTags.TARGET_CLOSE_BTN)
                             ) {
-                                Icon(RangeIcons.Close, contentDescription = tr("Close", "Cerrar"))
+                                Icon(RangeIcons.Close, contentDescription = t("dryfire.close"))
                             }
                             Column {
                                 Text(
-                                    text = if (readOnly) tr("Target Accuracy Analysis", "Análisis del blanco") else tr("Analyze Target Group", "Analizar agrupación"),
+                                    text = if (readOnly) t("target.target_accuracy_analysis") else t("target.analyze_target_group"),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
-                                val calModeTag = if (effectiveCalibration.calibrationMode == CalibrationMode.TWO_POINT_RULER) tr("Ruler", "Regla") else tr("Ring", "Anillo")
+                                val calModeTag = if (effectiveCalibration.calibrationMode == CalibrationMode.TWO_POINT_RULER) t("target.ruler") else t("target.ring")
                                 Text(
-                                    text = "${preset.localizedLabel(isEs)} • ${selectedCaliber.shortLabel} • ${effectiveDistance} yds • $calModeTag",
+                                    text = "${preset.localizedLabel(locale)} • ${selectedCaliber.shortLabel} • ${UnitFormatter.formatDistance(effectiveDistance.toDouble(), unitSystem)} • $calModeTag",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -387,7 +384,7 @@ fun TargetAnalyzerDialog(
                             ) {
                                 Icon(RangeIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(tr("Save Metrics", "Guardar"), fontWeight = FontWeight.Bold)
+                                Text(t("target.save_metrics"), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -413,11 +410,11 @@ fun TargetAnalyzerDialog(
                             val hintMsg = buildString {
                                 if (detectBanner != null) {
                                     append(detectBanner)
-                                    if (hasRaggedHint) append(tr(isEs, " Ragged cluster detected — tap to add overlapping shots, then drag any shot to fine-tune with the corner zoom.", " Se detectó un grupo superpuesto — toca para agregar impactos y arrastra para ajustar con el zoom."))
+                                    if (hasRaggedHint) append(L10n.str(locale, "target.ragged_cluster_detected_tap_to_add_ove"))
                                 } else {
-                                    if (autoCalibratedHint) append(tr(isEs, "Auto-aligned target ring & detected ${shots.size} candidate impact(s). ", "Anillo alineado automáticamente con ${shots.size} impacto(s) detectado(s). "))
-                                    if (hasRaggedHint) append(tr(isEs, "Ragged cluster detected — zoom in, tap overlapping holes, and drag any shot to aim with the corner zoom.", "Grupo superpuesto detectado — haz zoom, toca impactos superpuestos y arrastra para ajustar."))
-                                    else append(tr(isEs, "Tap a hole to add a shot, tap a shot to select/delete it, or drag a shot to fine-tune with the corner zoom.", "Toca un impacto para agregarlo, toca un tiro para seleccionarlo/eliminarlo o arrastra para ajustar."))
+                                    if (autoCalibratedHint) append(L10n.str(locale, "target.auto_aligned_target_ring_detected_cand", shots.size))
+                                    if (hasRaggedHint) append(L10n.str(locale, "target.ragged_cluster_detected_zoom_in_tap_ov"))
+                                    else append(L10n.str(locale, "target.tap_a_hole_to_add_a_shot_tap_a_shot_to"))
                                 }
                             }
                             Text(
@@ -519,7 +516,7 @@ fun TargetAnalyzerDialog(
                                 border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.55f))
                             ) {
                                 Text(
-                                    text = tr("Loading target photo...", "Cargando foto de blanco..."),
+                                    text = t("target.loading_target_photo"),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = RangeColors.SkyInfo,
                                     fontWeight = FontWeight.SemiBold,
@@ -556,13 +553,13 @@ fun TargetAnalyzerDialog(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = tr("Shot #${selIdx + 1}$zoneInfo", "Tiro #${selIdx + 1}$zoneInfo"),
+                                        text = t("target.shot", selIdx + 1, zoneInfo),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = RangeColors.SkyInfo
                                     )
                                     Text(
-                                        text = tr("Drag the cyan ring to fine-tune with corner zoom", "Arrastra el aro cian para ajustar con el zoom"),
+                                        text = t("target.drag_the_cyan_ring_to_fine_tune_with_c"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -580,7 +577,7 @@ fun TargetAnalyzerDialog(
                                     ),
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
-                                    Text(tr("Delete Shot", "Eliminar tiro"), fontWeight = FontWeight.SemiBold)
+                                    Text(t("target.delete_shot"), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -602,7 +599,7 @@ fun TargetAnalyzerDialog(
                                         toolMode = AnalyzerToolMode.MARK_SHOTS
                                     }
                                 },
-                                label = { Text(tr("Mark (${shots.size})", "Marcar (${shots.size})")) },
+                                label = { Text(t("target.mark", shots.size)) },
                                 modifier = Modifier.testTag(TestTags.TARGET_MODE_MARK)
                             )
                             FilterChip(
@@ -612,19 +609,19 @@ fun TargetAnalyzerDialog(
                                     calibration = calibration.copy(calibrationMode = CalibrationMode.CIRCLE_RING)
                                     toolMode = AnalyzerToolMode.ALIGN_RING
                                 },
-                                label = { Text(tr("Align Ring", "Alinear anillo")) },
+                                label = { Text(t("target.align_ring")) },
                                 modifier = Modifier.testTag(TestTags.TARGET_MODE_RING)
                             )
                             FilterChip(
                                 selected = toolMode == AnalyzerToolMode.RULER_CALIBRATE,
                                 onClick = { activateRulerMode() },
-                                label = { Text(tr("2-Pt Ruler", "Regla 2 pts")) },
+                                label = { Text(t("target.2_pt_ruler")) },
                                 modifier = Modifier.testTag(TestTags.TARGET_MODE_RULER)
                             )
                             if (decodedBitmap != null) {
                                 AssistChip(
                                     onClick = { runRoiRedetect() },
-                                    label = { Text(tr("Re-Detect", "Re-detectar"), fontWeight = FontWeight.SemiBold) },
+                                    label = { Text(t("target.re_detect"), fontWeight = FontWeight.SemiBold) },
                                     modifier = Modifier.testTag(TestTags.TARGET_REDETECT_BTN)
                                 )
                             }
@@ -654,7 +651,7 @@ fun TargetAnalyzerDialog(
                                 },
                                 enabled = shots.isNotEmpty()
                             ) {
-                                Text(tr("Undo", "Deshacer"))
+                                Text(t("vm.undo"))
                             }
                             TextButton(
                                 onClick = {
@@ -663,16 +660,13 @@ fun TargetAnalyzerDialog(
                                 },
                                 enabled = shots.isNotEmpty()
                             ) {
-                                Text(tr("Clear", "Limpiar"))
+                                Text(t("target.clear"))
                             }
                         }
 
                         if (toolMode == AnalyzerToolMode.MARK_SHOTS) {
                             Text(
-                                text = tr(
-                                    "Tap hole to add • Tap shot to select/delete • Drag any shot to fine-tune in corner zoom • Drag empty area or pinch to zoom/pan.",
-                                    "Toca un impacto para agregar • Toca un tiro para seleccionar/eliminar • Arrastra para ajustar en el zoom • Pellizca o arrastra para mover."
-                                ),
+                                text = t("target.tap_hole_to_add_tap_shot_to_select_del"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -703,15 +697,12 @@ fun TargetAnalyzerDialog(
                             ) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     val alignLabel = when (preset.geometry) {
-                                        TargetGeometryType.NRA_B8 -> tr("5.54\" black 9-ring bullseye", "centro negro 5.54\" (anillo 9)")
-                                        TargetGeometryType.IDPA_SILHOUETTE -> tr("8\" chest -0 circle", "círculo -0 de 8\"")
-                                        else -> tr("${TargetAnalyzer.formatDecimal(effectiveDiameter, 1)}\" outer rim", "borde exterior de ${TargetAnalyzer.formatDecimal(effectiveDiameter, 1)}\"")
+                                        TargetGeometryType.NRA_B8 -> t("target.5_54_black_9_ring_bullseye")
+                                        TargetGeometryType.IDPA_SILHOUETTE -> t("target.8_chest_0_circle")
+                                        else -> t("target.outer_rim", TargetAnalyzer.formatDecimal(effectiveDiameter, 1))
                                     }
                                     Text(
-                                        text = tr(
-                                            "Drag to center the red + on your Point of Aim (corner zoom shows exact center). Pinch or slide to match the $alignLabel:",
-                                            "Arrastra para centrar la cruz roja (+) en tu punto de mira. Pellizca o desliza para ajustar al $alignLabel:"
-                                        ),
+                                        text = t("target.drag_to_center_the_red_on_your_point_o", alignLabel),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -750,15 +741,12 @@ fun TargetAnalyzerDialog(
                             ) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(
-                                        text = tr("2-Point Reference Ruler Calibration", "Calibración con regla de 2 puntos"),
+                                        text = t("target.2_point_reference_ruler_calibration"),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = RangeColors.SkyInfo
                                     )
                                     Text(
-                                        text = tr(
-                                            "1. Drag the cyan & orange dots across any known distance (corner zoom opens while dragging).\n2. Select or type that length in inches.\n3. Tap or drag the red + onto your Point of Aim (POA).",
-                                            "1. Arrastra los puntos cian y naranja sobre una distancia conocida.\n2. Selecciona o escribe esa medida en pulgadas.\n3. Coloca la cruz roja (+) en tu punto de mira (POA)."
-                                        ),
+                                        text = t("target.1_drag_the_cyan_orange_dots_across_any"),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -772,7 +760,7 @@ fun TargetAnalyzerDialog(
                                             onValueChange = { raw ->
                                                 rulerLengthText = raw.filter { c -> c.isDigit() || c == '.' }
                                             },
-                                            label = { Text(tr("Ruler (in)", "Regla (in)")) },
+                                            label = { Text(t("target.ruler_in")) },
                                             singleLine = true,
                                             modifier = Modifier.width(116.dp)
                                         )
@@ -817,7 +805,7 @@ fun TargetAnalyzerDialog(
                                                 },
                                                 shape = RoundedCornerShape(10.dp)
                                             ) {
-                                                Text(tr("Center + Between Dots", "Centrar + entre puntos"))
+                                                Text(t("target.center_between_dots"))
                                             }
                                         }
                                         if (decodedBitmap != null && shots.isNotEmpty()) {
@@ -825,7 +813,7 @@ fun TargetAnalyzerDialog(
                                                 onClick = { runRoiRedetect() },
                                                 shape = RoundedCornerShape(10.dp)
                                             ) {
-                                                Text(tr("Re-Detect Holes", "Re-detectar impactos"), fontWeight = FontWeight.SemiBold)
+                                                Text(t("target.re_detect_holes"), fontWeight = FontWeight.SemiBold)
                                             }
                                         }
                                         Button(
@@ -840,7 +828,7 @@ fun TargetAnalyzerDialog(
                                             shape = RoundedCornerShape(10.dp)
                                         ) {
                                             Text(
-                                                if (shots.isEmpty() && decodedBitmap != null) tr("Detect & Mark Shots", "Detectar y marcar") else tr("Done → Mark Shots", "Listo → Marcar tiros"),
+                                                if (shots.isEmpty() && decodedBitmap != null) t("target.detect_mark_shots") else t("target.done_mark_shots"),
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
@@ -865,20 +853,20 @@ fun TargetAnalyzerDialog(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(tr("Target Parameters", "Parámetros del blanco"), style = MaterialTheme.typography.titleSmall)
+                                Text(t("target.target_parameters"), style = MaterialTheme.typography.titleSmall)
 
                                 // Quick distance chips + input
                                 val distanceOptions = remember(customDistancesYds) {
                                     RangePresetCatalog.mergeNumericHistoryWithPresets(
                                         history = customDistancesYds,
-                                        presets = RangePresetCatalog.TARGET_DISTANCES_YDS
+                                        presets = UnitFormatter.distancePresetsForSystem(unitSystem)
                                     )
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     ComboDropdownField(
                                         value = distanceText,
                                         onValueChange = { distanceText = it },
-                                        label = tr("Distance (yds)", "Distancia (yds)"),
+                                        label = "${t("target.distance_yds").substringBefore("(").trim()} (${UnitFormatter.distanceUnitShort(unitSystem)})",
                                         options = distanceOptions,
                                         digitsOnly = true,
                                         optionLabel = { "${it} yds" },
@@ -911,7 +899,7 @@ fun TargetAnalyzerDialog(
                                                 modifier = Modifier.size(22.dp)
                                             )
                                             Spacer(Modifier.width(8.dp))
-                                            Text(tr("Target: ${preset.label}", "Blanco: ${preset.localizedLabel(true)}"))
+                                            Text(t("target.preset_label", preset.localizedLabel(locale)))
                                             Spacer(Modifier.width(4.dp))
                                             Icon(RangeIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
                                         }
@@ -926,9 +914,9 @@ fun TargetAnalyzerDialog(
                                                     },
                                                     text = {
                                                         Column {
-                                                            Text(p.localizedLabel(isEs), fontWeight = FontWeight.Medium)
+                                                            Text(p.localizedLabel(locale), fontWeight = FontWeight.Medium)
                                                             Text(
-                                                                text = presetVisualSubtitle(p, isEs),
+                                                                text = presetVisualSubtitle(p, locale),
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                                             )
@@ -965,7 +953,7 @@ fun TargetAnalyzerDialog(
 
                                     Box {
                                         OutlinedButton(onClick = { caliberMenuOpen = true }, shape = RoundedCornerShape(10.dp)) {
-                                            Text(tr("Caliber: ${selectedCaliber.shortLabel}", "Calibre: ${selectedCaliber.shortLabel}"))
+                                            Text(t("target.caliber", selectedCaliber.shortLabel))
                                             Spacer(Modifier.width(4.dp))
                                             Icon(RangeIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
                                         }
@@ -984,10 +972,10 @@ fun TargetAnalyzerDialog(
                                     }
 
                                     if (firearms.isNotEmpty()) {
-                                        val selectedGunName = firearms.firstOrNull { it.id == selectedFirearmId }?.name ?: tr("Select Firearm", "Elegir arma")
+                                        val selectedGunName = firearms.firstOrNull { it.id == selectedFirearmId }?.name ?: t("dryfire.select_firearm")
                                         Box {
                                             OutlinedButton(onClick = { firearmMenuOpen = true }, shape = RoundedCornerShape(10.dp)) {
-                                                Text(tr("Firearm: $selectedGunName", "Arma: $selectedGunName"))
+                                                Text(t("target.firearm", selectedGunName))
                                                 Spacer(Modifier.width(4.dp))
                                                 Icon(RangeIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
                                             }
@@ -1013,7 +1001,7 @@ fun TargetAnalyzerDialog(
                                     OutlinedTextField(
                                         value = diameterText,
                                         onValueChange = { diameterText = it.filter { c -> c.isDigit() || c == '.' } },
-                                        label = { Text(tr("Outer Target Diameter (inches)", "Diámetro exterior (pulgadas)")) },
+                                        label = { Text(t("target.outer_target_diameter_inches")) },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -1022,7 +1010,7 @@ fun TargetAnalyzerDialog(
                                 OutlinedTextField(
                                     value = caption,
                                     onValueChange = { caption = it },
-                                    label = { Text(tr("Target Notes / Caption (optional)", "Notas / descripción del blanco (opcional)")) },
+                                    label = { Text(t("target.target_notes_caption_optional")) },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -1035,11 +1023,11 @@ fun TargetAnalyzerDialog(
     }
 }
 
-private fun presetVisualSubtitle(preset: TargetPreset, isEs: Boolean = false): String = when (preset.geometry) {
-    TargetGeometryType.USPSA_METRIC -> tr(isEs, "Tan silhouette • 6\"×11\" rectangular A-box", "Silueta cartón • zona A rectangular 6\"×11\"")
-    TargetGeometryType.IDPA_SILHOUETTE -> tr(isEs, "Tan silhouette • 8\" round -0 chest zone", "Silueta cartón • círculo -0 de 8\" en pecho")
-    TargetGeometryType.NRA_B8 -> tr(isEs, "Cream paper • 5.5\" black bullseye (X/10/9/8/7)", "Papel crema • centro negro 5.5\" (X/10/9/8/7)")
-    TargetGeometryType.SIGHT_IN_GRID -> tr(isEs, "1\" square sight-in graph grid", "Cuadrícula de ajuste de 1\" por cuadro")
+private fun presetVisualSubtitle(preset: TargetPreset, locale: AppLocale = AppLocale.EN): String = when (preset.geometry) {
+    TargetGeometryType.USPSA_METRIC -> L10n.str(locale, "target.tan_silhouette_6_11_rectangular_a_box")
+    TargetGeometryType.IDPA_SILHOUETTE -> L10n.str(locale, "target.tan_silhouette_8_round_0_chest_zone")
+    TargetGeometryType.NRA_B8 -> L10n.str(locale, "target.cream_paper_5_5_black_bullseye_x_10_9")
+    TargetGeometryType.SIGHT_IN_GRID -> L10n.str(locale, "target.1_square_sight_in_graph_grid")
     TargetGeometryType.CONCENTRIC_CIRCLE -> if (preset.isSplatterburst) {
         "Black round target • neon yellow splatter"
     } else {
@@ -1189,8 +1177,8 @@ private fun DetectorControlsSection(
     onHide: (() -> Unit)?
 ) {
     val resolved = detectorMode.resolveForPreset(preset)
-    val isEs = LocalIsSpanish.current
-    val resolvedName = if (resolved == TargetDetectorMode.SPLATTERBURST) "Splatterburst" else tr("Paper/Cardboard", "Papel/Cartón")
+    val locale = LocalAppLocale.current
+    val resolvedName = if (resolved == TargetDetectorMode.SPLATTERBURST) "Splatterburst" else t("target.paper_cardboard")
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(if (onHide != null) 12.dp else 0.dp),
@@ -1202,7 +1190,7 @@ private fun DetectorControlsSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = tr("Auto-Detect ($resolvedName) • ${(sensitivity * 100).roundToInt()}%", "Auto-detección ($resolvedName) • ${(sensitivity * 100).roundToInt()}%"),
+                text = t("target.auto_detect", resolvedName, (sensitivity * 100).roundToInt()),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
@@ -1210,14 +1198,14 @@ private fun DetectorControlsSection(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (onHide != null) {
                     TextButton(onClick = onHide) {
-                        Text(tr("Hide", "Ocultar"), maxLines = 1)
+                        Text(t("target.hide"), maxLines = 1)
                     }
                 }
                 Button(
                     onClick = onRedetect,
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text(tr("Re-Detect", "Re-detectar"), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(t("target.re_detect"), fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }
@@ -1227,9 +1215,9 @@ private fun DetectorControlsSection(
         ) {
             TargetDetectorMode.entries.forEach { mode ->
                 val modeLabel = when (mode) {
-                    TargetDetectorMode.AUTO -> tr(isEs, "Auto", "Auto")
+                    TargetDetectorMode.AUTO -> L10n.str(locale, "target.auto")
                     TargetDetectorMode.SPLATTERBURST -> "Splatterburst"
-                    TargetDetectorMode.PAPER_DARK_HOLES -> tr(isEs, "Paper / Cardboard", "Papel / Cartón")
+                    TargetDetectorMode.PAPER_DARK_HOLES -> L10n.str(locale, "target.paper_cardboard_2")
                 }
                 FilterChip(
                     selected = detectorMode == mode,
@@ -1253,12 +1241,13 @@ fun MetricsSummaryPanel(
     handedness: ShooterHandedness = ShooterHandedness.RIGHT,
     onSelectHandedness: ((ShooterHandedness) -> Unit)? = null
 ) {
-    val isEs = LocalIsSpanish.current
+    val locale = LocalAppLocale.current
+    val unitSystem = LocalMeasurementSystem.current
     val m = analysis.metrics
     val calSpec = CaliberSpec.nearestToDiameter(analysis.caliberDiameterIn)
     val edgeToEdge = if (m.edgeToEdgeSpreadIn > 0.0) m.edgeToEdgeSpreadIn else (m.extremeSpreadIn + analysis.caliberDiameterIn)
-    val coaching = remember(m, handedness, isEs) {
-        TargetAnalyzer.diagnosePoiCoaching(m, handedness, isEs)
+    val coaching = remember(m, handedness, locale) {
+        TargetAnalyzer.diagnosePoiCoaching(m, handedness, locale)
     }
 
     Surface(
@@ -1273,12 +1262,9 @@ fun MetricsSummaryPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(tr("Accuracy Metrics", "Métricas de precisión"), style = MaterialTheme.typography.titleSmall)
+                Text(t("target.accuracy_metrics"), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    text = tr(
-                        "${calSpec.shortLabel} • ${analysis.distanceYds} yds • ${m.shotCount} shots",
-                        "${calSpec.shortLabel} • ${analysis.distanceYds} yds • ${m.shotCount} tiros"
-                    ),
+                    text = "${calSpec.shortLabel} • ${UnitFormatter.formatDistance(analysis.distanceYds.toDouble(), unitSystem)} • ${m.shotCount} shots",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1286,10 +1272,7 @@ fun MetricsSummaryPanel(
 
             if (m.shotCount == 0) {
                 Text(
-                    text = tr(
-                        "Tap bullet impacts on the target to compute group size, MOA, zone score, and POI offset.",
-                        "Toca los impactos en el blanco para calcular agrupación, MOA, puntaje y desviación del POI."
-                    ),
+                    text = t("target.tap_bullet_impacts_on_the_target_to_co"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1299,21 +1282,21 @@ fun MetricsSummaryPanel(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     StatTile(
-                        label = tr("Mean Radius", "Radio medio"),
-                        primary = "${TargetAnalyzer.formatDecimal(m.meanRadiusMoa)} MOA",
-                        secondary = "${TargetAnalyzer.formatDecimal(m.meanRadiusIn)}\"",
+                        label = t("target.mean_radius"),
+                        primary = UnitFormatter.formatAngle(m.meanRadiusMoa, unitSystem),
+                        secondary = UnitFormatter.formatGroupSize(m.meanRadiusIn, unitSystem),
                         accent = RangeColors.TacticalOrange
                     )
                     StatTile(
-                        label = tr("Extreme Spread", "Dispersión máx."),
-                        primary = "${TargetAnalyzer.formatDecimal(m.extremeSpreadMoa)} MOA",
-                        secondary = "${TargetAnalyzer.formatDecimal(m.extremeSpreadIn)}\" C-C • ${TargetAnalyzer.formatDecimal(edgeToEdge)}\" E-E",
+                        label = t("target.extreme_spread"),
+                        primary = UnitFormatter.formatAngle(m.extremeSpreadMoa, unitSystem),
+                        secondary = "${UnitFormatter.formatGroupSize(m.extremeSpreadIn, unitSystem)} C-C • ${UnitFormatter.formatGroupSize(edgeToEdge, unitSystem)} E-E",
                         accent = RangeColors.SkyInfo
                     )
                     when (analysis.preset.geometry) {
                         TargetGeometryType.NRA_B8 -> {
                             StatTile(
-                                label = tr("NRA B-8 Score", "Puntaje NRA B-8"),
+                                label = t("target.nra_b_8_score"),
                                 primary = "${m.ringScoreTotal}-${m.xCount}X / ${m.ringScoreMax}",
                                 secondary = "${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
                                 accent = RangeColors.SyncEmerald
@@ -1321,7 +1304,7 @@ fun MetricsSummaryPanel(
                         }
                         TargetGeometryType.USPSA_METRIC -> {
                             StatTile(
-                                label = tr("USPSA Score", "Puntaje USPSA"),
+                                label = t("target.uspsa_score"),
                                 primary = m.scoreSummaryLabel ?: "${m.ringScoreTotal} / ${m.ringScoreMax}",
                                 secondary = "${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
                                 accent = RangeColors.SyncEmerald
@@ -1329,7 +1312,7 @@ fun MetricsSummaryPanel(
                         }
                         TargetGeometryType.IDPA_SILHOUETTE -> {
                             StatTile(
-                                label = tr("IDPA Score", "Puntaje IDPA"),
+                                label = t("target.idpa_score"),
                                 primary = m.scoreSummaryLabel ?: "${m.ringScoreTotal} / ${m.ringScoreMax}",
                                 secondary = "${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
                                 accent = RangeColors.SyncEmerald
@@ -1337,15 +1320,15 @@ fun MetricsSummaryPanel(
                         }
                         TargetGeometryType.SIGHT_IN_GRID -> {
                             StatTile(
-                                label = tr("POI Shift (MOA)", "Desvío POI (MOA)"),
+                                label = t("target.poi_shift_moa"),
                                 primary = "${TargetAnalyzer.formatDecimal(abs(m.poiOffsetYMoa), 1)}V / ${TargetAnalyzer.formatDecimal(abs(m.poiOffsetXMoa), 1)}H",
-                                secondary = tr("Sight-In Grid", "Cuadrícula 1\""),
+                                secondary = t("target.sight_in_grid"),
                                 accent = RangeColors.SyncEmerald
                             )
                         }
                         TargetGeometryType.CONCENTRIC_CIRCLE -> {
                             StatTile(
-                                label = tr("Ring Score (Gauge)", "Puntaje de anillos"),
+                                label = t("target.ring_score_gauge"),
                                 primary = "${TargetAnalyzer.formatDecimal(m.ringScorePercent, 1)}%",
                                 secondary = "${m.ringScoreTotal} / ${m.ringScoreMax} pts",
                                 accent = RangeColors.SyncEmerald
@@ -1353,9 +1336,9 @@ fun MetricsSummaryPanel(
                         }
                     }
                     StatTile(
-                        label = tr("H × V Spread", "Dispersión H × V"),
-                        primary = "${TargetAnalyzer.formatDecimal(m.horizontalSpreadIn)}\" × ${TargetAnalyzer.formatDecimal(m.verticalSpreadIn)}\"",
-                        secondary = tr("center-to-center", "centro a centro"),
+                        label = t("target.h_v_spread"),
+                        primary = "${UnitFormatter.formatGroupSize(m.horizontalSpreadIn, unitSystem)} × ${UnitFormatter.formatGroupSize(m.verticalSpreadIn, unitSystem)}",
+                        secondary = t("target.center_to_center"),
                         accent = RangeColors.TacticalAmber
                     )
                 }
@@ -1369,9 +1352,9 @@ fun MetricsSummaryPanel(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(tr("Point of Impact (POI)", "Punto de impacto (POI)"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(t("target.point_of_impact_poi"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                text = TargetAnalyzer.formatPoiSummary(m, isEs),
+                                text = TargetAnalyzer.formatPoiSummary(m, locale, unitSystem),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold
                             )

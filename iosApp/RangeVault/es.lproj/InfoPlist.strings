@@ -1,0 +1,3 @@
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "RangeVault usa la ubicación en segundo plano para iniciar automáticamente el reloj al llegar a tus campos de tiro guardados y detenerlo al salir.";
+"NSLocationWhenInUseUsageDescription" = "RangeVault usa tu ubicación para fijar campos de tiro y detectar cuándo llegas o sales de un campo guardado.";
+"NSMicrophoneUsageDescription" = "RangeVault usa opcionalmente el micrófono en el temporizador de tiro en seco para detectar el clic del gatillo y detener el reloj. Nunca se graba, guarda ni sube audio.";

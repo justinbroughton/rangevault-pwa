@@ -6,6 +6,7 @@ import com.rangevault.model.Session
 import com.rangevault.model.SessionPhoto
 import com.rangevault.model.SessionType
 import kotlinx.coroutines.test.runTest
+import com.rangevault.i18n.AppLocale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -73,10 +74,10 @@ class SessionHistoryHelperTest {
         repo.loadFullSessionHistory()
         val points = TargetAnalyzer.extractAnalyticsPoints(repo.sessions.value, repo.firearms.value)
 
-        val rawBuckets = SessionHistoryHelper.buildAnalyticsChartBuckets(points, bucketMonthly = false, isEs = false)
+        val rawBuckets = SessionHistoryHelper.buildAnalyticsChartBuckets(points, bucketMonthly = false, locale = AppLocale.EN)
         assertEquals(points.size, rawBuckets.size)
 
-        val monthlyBuckets = SessionHistoryHelper.buildAnalyticsChartBuckets(points, bucketMonthly = true, isEs = false)
+        val monthlyBuckets = SessionHistoryHelper.buildAnalyticsChartBuckets(points, bucketMonthly = true, locale = AppLocale.EN)
         assertTrue(monthlyBuckets.size < points.size, "Expected monthly bucketing to reduce point count")
         assertEquals(points.size, monthlyBuckets.sumOf { it.pointCount })
     }

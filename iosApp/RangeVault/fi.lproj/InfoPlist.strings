@@ -1,0 +1,3 @@
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "RangeVault käyttää taustasijaintia käynnistääkseen harjoitusajastimen automaattisesti saapuessasi tallennetulle ampumaradalle ja pysäyttääkseen sen poistuessasi.";
+"NSLocationWhenInUseUsageDescription" = "RangeVault käyttää sijaintiasi ampumaratojen tallentamiseen sekä saapumisen ja poistumisen tunnistamiseen.";
+"NSMicrophoneUsageDescription" = "RangeVault käyttää valinnaisesti mikrofonia kylmäharjoitteluajastimessa liipaisimen naksahduksen tunnistamiseen. Ääntä ei koskaan tallenneta tai lähetetä.";

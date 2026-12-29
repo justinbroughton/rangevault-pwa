@@ -1541,6 +1541,20 @@ export function getDeviceLanguageCode() {
   }
 }
 
+export function getDeviceRegionCode() {
+  try {
+    const lang = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+    const parts = String(lang).split(/[-_]/);
+    if (parts.length >= 2) {
+      const region = parts.slice(1).find((p) => /^[A-Za-z]{2}$/.test(p));
+      if (region) return region.toUpperCase();
+    }
+    return "";
+  } catch (_) {
+    return "";
+  }
+}
+
 function haversineMiles(lat1, lon1, lat2, lon2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
@@ -2056,10 +2070,10 @@ export function subscribeUserPreferences(userId, onUpdate) {
   return onSnapshot(
     doc(fbDb, "users", userId, "preferences", "profile"),
     (snap) => {
-      const raw = snap.exists() && typeof snap.data()?.shooterHandedness === "string"
-        ? snap.data().shooterHandedness.trim()
-        : "";
-      onUpdate(raw);
+      const d = snap.exists() ? (snap.data() || {}) : {};
+      const hand = typeof d.shooterHandedness === "string" ? d.shooterHandedness.trim() : "";
+      const units = typeof d.measurementSystem === "string" ? d.measurementSystem.trim() : "";
+      onUpdate(`${hand}|${units}`);
     },
     () => {}
   );
@@ -2070,6 +2084,15 @@ export function saveShooterHandednessPref(userId, handednessKey, updatedAt) {
   setDoc(
     doc(fbDb, "users", userId, "preferences", "profile"),
     { shooterHandedness: handednessKey, updatedAt },
+    { merge: true }
+  ).catch(() => {});
+}
+
+export function saveMeasurementSystemPref(userId, systemKey, updatedAt) {
+  if (!fbDb || !userId) { return; }
+  setDoc(
+    doc(fbDb, "users", userId, "preferences", "profile"),
+    { measurementSystem: systemKey, updatedAt },
     { merge: true }
   ).catch(() => {});
 }
