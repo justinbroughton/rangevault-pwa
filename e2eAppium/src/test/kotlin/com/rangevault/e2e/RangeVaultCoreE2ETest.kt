@@ -1116,8 +1116,32 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         val multiNote = "E2E MultiGun Target $runTag"
         val sampleFile = loadTestResource("sample_splatterburst_12in.png")
 
-        // 1. Create a Rifle firearm
+        // 0. Verify Shotgun type filters Manufacturer, Model, and clears incompatible make/model when switching to Rifle
         shellPage.openFirearms()
+        firearmsPage.openAddFirearmDialog()
+        firearmsPage.tapTag(E2eTags.firearmTypeChip("SHOTGUN"))
+        firearmsPage.tapTag(E2eTags.FIREARM_MFG_BTN)
+        assertTrue(firearmsPage.isTextVisible("Benelli", timeoutSec = 4), "Expected Benelli in Shotgun manufacturers.")
+        assertTrue(firearmsPage.isTextVisible("Beretta", timeoutSec = 4), "Expected Beretta in Shotgun manufacturers.")
+        assertFalse(firearmsPage.isTextVisible("Glock", timeoutSec = 2), "Did not expect Glock in Shotgun manufacturers.")
+        firearmsPage.tapText("Beretta")
+        firearmsPage.tapTag(E2eTags.FIREARM_MODEL_BTN)
+        assertTrue(firearmsPage.isTextVisible("1301 Tactical", timeoutSec = 4), "Expected 1301 Tactical in Beretta Shotgun models.")
+        assertFalse(firearmsPage.isTextVisible("92FS", timeoutSec = 2), "Did not expect 92FS in Beretta Shotgun models.")
+        firearmsPage.tapText("1301 Tactical")
+        assertTrue(
+            firearmsPage.getTextOfTag(E2eTags.FIREARM_NICKNAME_INPUT, timeoutSec = 4).contains("Beretta 1301 Tactical"),
+            "Expected auto-populated nickname 'Beretta 1301 Tactical'."
+        )
+        // Switching to Rifle clears the shotgun-only model (1301 Tactical)
+        firearmsPage.tapTag(E2eTags.firearmTypeChip("RIFLE"))
+        assertFalse(
+            firearmsPage.getTextOfTag(E2eTags.FIREARM_NICKNAME_INPUT, timeoutSec = 3).contains("1301 Tactical"),
+            "Expected shotgun model to clear when switching to Rifle."
+        )
+        firearmsPage.tapTag(E2eTags.FIREARM_CANCEL_BTN)
+
+        // 1. Create a Rifle firearm
         firearmsPage.addFirearm(
             nickname = rifleName,
             caliber = "5.56 / .223",

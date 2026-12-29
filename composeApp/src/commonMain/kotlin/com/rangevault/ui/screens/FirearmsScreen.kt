@@ -520,16 +520,17 @@ internal fun FirearmEditorDialog(
     onDismiss: () -> Unit,
     onSave: (Firearm) -> Unit
 ) {
-    val manufacturerOptions = remember(existingFirearms) {
+    var firearmType by remember { mutableStateOf(initial?.firearmType ?: FirearmType.PISTOL) }
+    val manufacturerOptions = remember(existingFirearms, firearmType) {
         RangePresetCatalog.mergeHistoryWithPresets(
-            history = existingFirearms.mapNotNull { it.manufacturer },
-            presets = FirearmCatalog.manufacturerNames
+            history = existingFirearms.filter { it.firearmType == firearmType }.mapNotNull { it.manufacturer },
+            presets = FirearmCatalog.manufacturerNamesForType(firearmType)
         )
     }
-    val caliberOptions = remember(existingFirearms) {
+    val caliberOptions = remember(existingFirearms, firearmType) {
         RangePresetCatalog.mergeHistoryWithPresets(
-            history = existingFirearms.map { it.caliber },
-            presets = RangePresetCatalog.COMMON_CALIBERS
+            history = existingFirearms.filter { it.firearmType == firearmType }.map { it.caliber },
+            presets = RangePresetCatalog.calibersForType(firearmType)
         )
     }
     val cleaningIntervalOptions = remember(existingFirearms) {
@@ -557,8 +558,8 @@ internal fun FirearmEditorDialog(
         )
     }
 
-    val initialMfgMatch = remember(initial, manufacturerOptions) {
-        FirearmCatalog.findManufacturerMatch(initial?.manufacturer)
+    val initialMfgMatch = remember(initial, manufacturerOptions, firearmType) {
+        FirearmCatalog.findManufacturerMatch(initial?.manufacturer, firearmType)
             ?: manufacturerOptions.firstOrNull { it.equals(initial?.manufacturer?.trim(), ignoreCase = true) }
     }
     val initialIsCustomMfg = remember(initial, initialMfgMatch) {
@@ -577,14 +578,15 @@ internal fun FirearmEditorDialog(
         mutableStateOf(if (initialIsCustomMfg) initial?.manufacturer.orEmpty() else "")
     }
 
-    val initialModelMatch = remember(initial, initialMfgMatch, existingFirearms) {
+    val initialModelMatch = remember(initial, initialMfgMatch, existingFirearms, firearmType) {
         if (initialMfgMatch != null) {
-            FirearmCatalog.findModelMatch(initialMfgMatch, initial?.model)
+            FirearmCatalog.findModelMatch(initialMfgMatch, initial?.model, firearmType)
                 ?: initial?.model?.trim()?.takeIf { it.isNotEmpty() }?.let { targetModel ->
                     existingFirearms.firstOrNull {
-                        it.manufacturer?.trim().equals(initialMfgMatch, ignoreCase = true) &&
+                        it.firearmType == firearmType &&
+                            it.manufacturer?.trim().equals(initialMfgMatch, ignoreCase = true) &&
                             it.model?.trim().equals(targetModel, ignoreCase = true)
-                    }?.let { FirearmModelOption(it.model!!.trim(), it.caliber) }
+                    }?.let { FirearmModelOption(it.model!!.trim(), it.caliber, it.firearmType) }
                 }
         } else null
     }
@@ -609,7 +611,6 @@ internal fun FirearmEditorDialog(
 
     var caliber by remember { mutableStateOf(initial?.caliber ?: "9mm") }
     var caliberManuallyEdited by remember { mutableStateOf(initial != null) }
-    var firearmType by remember { mutableStateOf(initial?.firearmType ?: FirearmType.PISTOL) }
 
     var isBorrowedOrRented by remember { mutableStateOf(initial?.isBorrowedOrRented ?: defaultBorrowedOrRented) }
     var baselineText by remember { mutableStateOf((initial?.baselineRounds ?: 0).toString()) }
@@ -627,17 +628,20 @@ internal fun FirearmEditorDialog(
 
     val isCustomMfg = selectedMfgChoice == FirearmCatalog.OTHER_OPTION
     val resolvedManufacturer = if (isCustomMfg) customManufacturer.trim() else selectedMfgChoice.trim()
-    val availableModels = remember(selectedMfgChoice, existingFirearms) {
+    val availableModels = remember(selectedMfgChoice, existingFirearms, firearmType) {
         if (isCustomMfg || selectedMfgChoice.isBlank()) {
             emptyList()
         } else {
-            val catalogModels = FirearmCatalog.modelsForManufacturer(selectedMfgChoice)
+            val catalogModels = FirearmCatalog.modelsForManufacturer(selectedMfgChoice, firearmType)
             val seen = catalogModels.mapTo(mutableSetOf()) { it.model.trim().lowercase() }
             val customModels = existingFirearms
-                .filter { it.manufacturer?.trim().equals(selectedMfgChoice, ignoreCase = true) }
+                .filter {
+                    it.firearmType == firearmType &&
+                        it.manufacturer?.trim().equals(selectedMfgChoice, ignoreCase = true)
+                }
                 .mapNotNull { gun ->
                     val m = gun.model?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                    if (seen.add(m.lowercase())) FirearmModelOption(m, gun.caliber) else null
+                    if (seen.add(m.lowercase())) FirearmModelOption(m, gun.caliber, gun.firearmType) else null
                 }
             customModels + catalogModels
         }
@@ -696,9 +700,34 @@ internal fun FirearmEditorDialog(
                         FilterChip(
                             selected = firearmType == fType,
                             onClick = {
-                                firearmType = fType
-                                if (initial == null && !caliberManuallyEdited && caliber in defaultCalibers) {
-                                    caliber = RangePresetCatalog.defaultCaliberForType(fType)
+                                if (firearmType != fType) {
+                                    firearmType = fType
+                                    val validMfgForType = RangePresetCatalog.mergeHistoryWithPresets(
+                                        history = existingFirearms.filter { it.firearmType == fType }.mapNotNull { it.manufacturer },
+                                        presets = FirearmCatalog.manufacturerNamesForType(fType)
+                                    )
+                                    if (selectedMfgChoice.isNotBlank() && selectedMfgChoice != FirearmCatalog.OTHER_OPTION) {
+                                        if (validMfgForType.none { it.equals(selectedMfgChoice, ignoreCase = true) }) {
+                                            selectedMfgChoice = ""
+                                            selectedModelChoice = ""
+                                            customModel = ""
+                                            syncAutoNickname("", "")
+                                        } else if (selectedModelChoice.isNotBlank() && selectedModelChoice != FirearmCatalog.OTHER_OPTION) {
+                                            val validModels = FirearmCatalog.modelsForManufacturer(selectedMfgChoice, fType)
+                                            val inHistory = existingFirearms.any {
+                                                it.firearmType == fType &&
+                                                    it.manufacturer?.trim().equals(selectedMfgChoice, ignoreCase = true) &&
+                                                    it.model?.trim().equals(selectedModelChoice, ignoreCase = true)
+                                            }
+                                            if (!inHistory && validModels.none { it.model.equals(selectedModelChoice, ignoreCase = true) }) {
+                                                selectedModelChoice = ""
+                                                syncAutoNickname(selectedMfgChoice, "")
+                                            }
+                                        }
+                                    }
+                                    if (initial == null && !caliberManuallyEdited && caliber in defaultCalibers) {
+                                        caliber = RangePresetCatalog.defaultCaliberForType(fType)
+                                    }
                                 }
                             },
                             label = { Text(fType.localizedLabel(isEs)) },
@@ -711,7 +740,7 @@ internal fun FirearmEditorDialog(
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { mfgMenuOpen = true },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.FIREARM_MFG_BTN),
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Row(
@@ -741,7 +770,7 @@ internal fun FirearmEditorDialog(
                     DropdownMenu(
                         expanded = mfgMenuOpen,
                         onDismissRequest = { mfgMenuOpen = false },
-                        modifier = Modifier.heightIn(max = 320.dp)
+                        modifier = Modifier.enableTestTagsAsResourceId().heightIn(max = 320.dp)
                     ) {
                         DropdownMenuItem(
                             text = { Text(otherLabel, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) },
@@ -789,7 +818,7 @@ internal fun FirearmEditorDialog(
                     Box(modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = { modelMenuOpen = true },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().testTag(TestTags.FIREARM_MODEL_BTN),
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Row(
@@ -819,7 +848,7 @@ internal fun FirearmEditorDialog(
                         DropdownMenu(
                             expanded = modelMenuOpen,
                             onDismissRequest = { modelMenuOpen = false },
-                            modifier = Modifier.heightIn(max = 320.dp)
+                            modifier = Modifier.enableTestTagsAsResourceId().heightIn(max = 320.dp)
                         ) {
                             DropdownMenuItem(
                                 text = { Text(otherLabel, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) },

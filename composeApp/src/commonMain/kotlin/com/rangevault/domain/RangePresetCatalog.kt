@@ -18,6 +18,38 @@ object RangePresetCatalog {
         "Off-Body / Bag"
     )
 
+    val PISTOL_CALIBERS: List<String> = listOf(
+        "9mm",
+        ".22 LR",
+        ".380 ACP",
+        ".38 Special",
+        ".357 Mag",
+        ".40 S&W",
+        "10mm Auto",
+        ".45 ACP",
+        "5.7x28mm"
+    )
+
+    val RIFLE_CALIBERS: List<String> = listOf(
+        "5.56 / .223",
+        ".22 LR",
+        ".300 BLK",
+        "7.62x39",
+        ".308 Win",
+        "6.5 Creedmoor",
+        ".30-30",
+        ".45-70",
+        "9mm"
+    )
+
+    val SHOTGUN_CALIBERS: List<String> = listOf(
+        "12 ga",
+        "20 ga",
+        "28 ga",
+        "16 ga",
+        ".410 Bore"
+    )
+
     val COMMON_CALIBERS: List<String> = listOf(
         "9mm",
         ".22 LR",
@@ -35,8 +67,16 @@ object RangePresetCatalog {
         "7.62x39",
         "12 ga",
         "20 ga",
+        "28 ga",
+        "16 ga",
         ".410 Bore"
     )
+
+    fun calibersForType(type: com.rangevault.model.FirearmType): List<String> = when (type) {
+        com.rangevault.model.FirearmType.PISTOL -> PISTOL_CALIBERS
+        com.rangevault.model.FirearmType.RIFLE -> RIFLE_CALIBERS
+        com.rangevault.model.FirearmType.SHOTGUN -> SHOTGUN_CALIBERS
+    }
 
     val AMMO_TYPES: List<String> = listOf(
         "FMJ",

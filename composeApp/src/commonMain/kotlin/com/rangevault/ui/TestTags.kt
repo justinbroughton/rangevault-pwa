@@ -257,6 +257,8 @@ object TestTags {
 
     // Firearm Type & Multi-Firearm Target/Analytics Filters
     fun firearmTypeChip(typeName: String): String = "rv_firearm_type_${typeName.lowercase()}"
+    const val FIREARM_MFG_BTN = "rv_firearm_mfg_btn"
+    const val FIREARM_MODEL_BTN = "rv_firearm_model_btn"
     fun sessionEntryAttachPhotoBtn(firearmId: String): String = "rv_session_attach_photo_$firearmId"
     fun sessionEntryPastePhotoBtn(firearmId: String): String = "rv_session_paste_photo_$firearmId"
     const val ANALYTICS_TYPE_ALL = "rv_analytics_type_all"

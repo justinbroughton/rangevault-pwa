@@ -63,4 +63,39 @@ class FirearmCatalogTest {
         assertEquals(CaliberSpec.CAL_SHOTGUN_20GA, CaliberSpec.fromCaliberString("20 Gauge"))
         assertEquals(CaliberSpec.CAL_223_556.label, CaliberSpec.fromCaliberString("5.56").label)
     }
+
+    @Test
+    fun catalogAndCalibersFilterByFirearmType() {
+        val shotgunMakes = FirearmCatalog.manufacturerNamesForType(FirearmType.SHOTGUN)
+        listOf("Benelli", "Beretta", "Browning", "CZ", "Franchi", "Mossberg", "Remington", "Stoeger", "Winchester").forEach { make ->
+            assertTrue(make in shotgunMakes, "Expected shotgun manufacturer '$make'")
+        }
+        listOf("Glock", "Staccato", "Canik", "Tikka", "BCM").forEach { make ->
+            assertFalse(make in shotgunMakes, "Did not expect non-shotgun manufacturer '$make' in Shotgun list")
+        }
+
+        val berettaShotguns = FirearmCatalog.modelsForManufacturer("Beretta", FirearmType.SHOTGUN).map { it.model }
+        assertTrue("1301 Tactical" in berettaShotguns)
+        assertTrue("A300 Ultima Patrol" in berettaShotguns)
+        assertTrue("A400 Xplor" in berettaShotguns)
+        assertTrue("686 Silver Pigeon" in berettaShotguns)
+        assertFalse("92FS" in berettaShotguns)
+
+        val berettaPistols = FirearmCatalog.modelsForManufacturer("Beretta", FirearmType.PISTOL).map { it.model }
+        assertTrue("92FS" in berettaPistols)
+        assertFalse("1301 Tactical" in berettaPistols)
+
+        val rifleMakes = FirearmCatalog.manufacturerNamesForType(FirearmType.RIFLE)
+        listOf("Daniel Defense", "Tikka", "Ruger", "Colt", "Winchester").forEach { make ->
+            assertTrue(make in rifleMakes, "Expected rifle manufacturer '$make'")
+        }
+        listOf("Glock", "Mossberg", "Benelli").forEach { make ->
+            assertFalse(make in rifleMakes, "Did not expect non-rifle manufacturer '$make' in Rifle list")
+        }
+
+        val shotgunCalibers = RangePresetCatalog.calibersForType(FirearmType.SHOTGUN)
+        assertTrue("12 ga" in shotgunCalibers)
+        assertTrue("20 ga" in shotgunCalibers)
+        assertFalse("9mm" in shotgunCalibers)
+    }
 }
