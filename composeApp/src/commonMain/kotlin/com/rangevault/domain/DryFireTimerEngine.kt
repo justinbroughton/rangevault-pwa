@@ -1,5 +1,7 @@
 package com.rangevault.domain
 
+import com.rangevault.i18n.AppLocale
+import com.rangevault.i18n.L10n
 import kotlin.math.roundToInt
 
 const val PREF_DRY_FIRE_SENSITIVITY = "dry_fire_mic_sensitivity"
@@ -36,11 +38,25 @@ object DryFireTimerEngine {
         "Transición de blancos"
     )
 
+    fun defaultDrillPresets(locale: AppLocale): List<String> = listOf(
+        L10n.str(locale, "dryfire.preset.draw"),
+        L10n.str(locale, "dryfire.preset.reload"),
+        L10n.str(locale, "dryfire.preset.ready"),
+        L10n.str(locale, "dryfire.preset.wall"),
+        L10n.str(locale, "dryfire.preset.transition")
+    )
+
+    private val wallKeywords = listOf("wall", "pared", "parede", "mur", "wand", "muro", "ściana", "zeď", "muur", "vägg", "vegg", "seinä", "trigger press", "control de gatillo", "abzugskontrolle")
+    private val readyOrTransitionKeywords = listOf(
+        "ready", "guardia", "pronta", "garde", "bereitschaft", "gotowości", "pohotovosti", "gereed", "färdig", "klar", "valmiudesta",
+        "transition", "transición", "transicion", "transição", "zielwechsel", "transizione", "zmiana celów", "přechod", "doelwissel", "målbyte", "maalinvaihto"
+    )
+
     fun defaultLockoutSecForDrill(drillName: String): Double {
         val lower = drillName.lowercase()
         return when {
-            "wall" in lower || "pared" in lower || "trigger press" in lower || "control de gatillo" in lower -> 0.25
-            "ready" in lower || "guardia" in lower || "transition" in lower || "transición" in lower || "transicion" in lower -> 0.45
+            wallKeywords.any { it in lower } -> 0.25
+            readyOrTransitionKeywords.any { it in lower } -> 0.45
             else -> DRY_FIRE_DEFAULT_LOCKOUT_SEC // 0.80s for Draw to First Shot, Reload Drill, custom drills
         }
     }

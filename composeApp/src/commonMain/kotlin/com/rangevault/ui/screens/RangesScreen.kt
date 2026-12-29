@@ -316,23 +316,30 @@ fun RangesScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Top
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
-                                imageVector = RangeIcons.Home,
-                                contentDescription = null,
-                                tint = RangeColors.SkyInfo,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = t("ranges.home"),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = RangeIcons.Home,
+                                    contentDescription = null,
+                                    tint = RangeColors.SkyInfo,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = t("ranges.home"),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = RangeColors.SkyInfo.copy(alpha = 0.18f),
@@ -343,12 +350,17 @@ fun RangesScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = RangeColors.SkyInfo,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
-                        TextButton(onClick = { editingRange = homeRange }) {
-                            Text(t("ranges.edit_notes"))
+                        TextButton(
+                            onClick = { editingRange = homeRange },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(t("ranges.edit_notes"), maxLines = 1, softWrap = false)
                         }
                     }
 
@@ -370,7 +382,12 @@ fun RangesScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                     homeRange.notes?.takeIf { it.isNotBlank() }?.let { note ->
-                        Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val displayNote = if (note.trim().equals("Default location for all dry-fire practice sessions.", ignoreCase = true)) {
+                            t("ranges.home_default_note")
+                        } else {
+                            note
+                        }
+                        Text(displayNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -890,10 +907,9 @@ private fun RangeEditorDialog(
                         )
                     }
 
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         SelectOrCustomDropdownField(
                             value = radiusText,
@@ -903,15 +919,19 @@ private fun RangeEditorDialog(
                             digitsOnly = true,
                             allowCustom = false,
                             optionLabel = { "$it ${UnitFormatter.geofenceUnitShort(unitSystem)}" },
-                            modifier = Modifier.width(142.dp)
+                            modifier = Modifier.fillMaxWidth()
                         )
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            Text(
+                                text = t("ranges.auto_track_visits"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
                             Switch(checked = autoTrack, onCheckedChange = { autoTrack = it })
-                            Text(t("ranges.auto_track_visits"), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 } else {

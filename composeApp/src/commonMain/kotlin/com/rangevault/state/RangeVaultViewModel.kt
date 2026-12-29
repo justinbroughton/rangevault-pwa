@@ -291,7 +291,7 @@ class RangeVaultViewModel(
                 isSandboxMode = false,
                 authError = null,
                 authInfo = null,
-                bannerMessage = "Offline Demo Mode active — explore all features or toggle offline simulation in the top bar."
+                bannerMessage = L10n.str(_uiState.value.activeLocale, "vm.demo_mode_active")
             )
         }
     }
@@ -1180,7 +1180,7 @@ class RangeVaultViewModel(
             updatedAt = PlatformBridge.nowIsoTimestamp(),
             onSuccess = {},
             onError = { err ->
-                _uiState.update { it.copy(bannerMessage = "Could not sync partner preference: $err") }
+                _uiState.update { it.copy(bannerMessage = L10n.str(it.activeLocale, "vm.partner_sync_error", err)) }
             }
         )
     }
@@ -1436,7 +1436,7 @@ class RangeVaultViewModel(
                     )
                 }
                 .onFailure { err ->
-                    showBanner(err.message ?: "Could not add dry fire time to session.")
+                    showBanner(err.message ?: L10n.str(_uiState.value.activeLocale, "vm.dry_fire_add_error"))
                 }
         }
     }
@@ -1567,7 +1567,7 @@ class RangeVaultViewModel(
                     )
                 }
                 .onFailure { err ->
-                    showBanner(err.message ?: "Could not save Dry-Fire session.")
+                    showBanner(err.message ?: L10n.str(_uiState.value.activeLocale, "vm.dry_fire_save_error"))
                 }
         }
     }
@@ -2227,7 +2227,7 @@ class RangeVaultViewModel(
             mimeType = "text/csv;charset=utf-8",
             content = CsvEngine.generateTemplateCsv()
         )
-        _uiState.update { it.copy(bannerMessage = "Downloaded rangevault-import-template.csv") }
+        _uiState.update { it.copy(bannerMessage = L10n.str(it.activeLocale, "vm.csv_template_downloaded", "rangevault-import-template.csv")) }
     }
 
     fun pickCsvFile() {
@@ -2236,7 +2236,7 @@ class RangeVaultViewModel(
                 loadCsvContent(filename, content)
             },
             onError = { err ->
-                _uiState.update { it.copy(bannerMessage = "CSV load error: $err") }
+                _uiState.update { it.copy(bannerMessage = L10n.str(it.activeLocale, "vm.csv_load_error", err)) }
             }
         )
     }
@@ -2310,7 +2310,7 @@ class RangeVaultViewModel(
         val preview = state.csvImport.preview ?: return
         val chunks = CsvEngine.buildWriteBatchChunks(preview, state.csvImport.createMissingFirearms)
         if (chunks.isEmpty()) {
-            _uiState.update { it.copy(bannerMessage = "No new eligible sessions to import.") }
+            _uiState.update { it.copy(bannerMessage = L10n.str(it.activeLocale, "vm.csv_no_eligible")) }
             return
         }
 
@@ -2319,8 +2319,7 @@ class RangeVaultViewModel(
             repo.commitImportChunks(chunks)
                 .onSuccess { importedCount ->
                     val createdGuns = if (state.csvImport.createMissingFirearms) preview.missingFirearms.size else 0
-                    val summary = "Imported $importedCount sessions (${preview.duplicateCount} duplicates skipped" +
-                        (if (createdGuns > 0) ", $createdGuns firearms created" else "") + ")."
+                    val summary = L10n.str(_uiState.value.activeLocale, "vm.csv_imported_summary", importedCount, preview.duplicateCount)
                     _uiState.update {
                         it.copy(
                             csvImport = it.csvImport.copy(isCommitting = false, lastImportSummary = summary),
@@ -2332,7 +2331,7 @@ class RangeVaultViewModel(
                     _uiState.update {
                         it.copy(
                             csvImport = it.csvImport.copy(isCommitting = false),
-                            bannerMessage = "Import failed: ${err.message}"
+                            bannerMessage = L10n.str(it.activeLocale, "vm.csv_import_failed", err.message ?: "")
                         )
                     }
                 }
@@ -2347,7 +2346,7 @@ class RangeVaultViewModel(
             mimeType = "text/csv;charset=utf-8",
             content = csv
         )
-        _uiState.update { it.copy(bannerMessage = "Exported ${_uiState.value.sessions.size} sessions to CSV.") }
+        _uiState.update { it.copy(bannerMessage = L10n.str(it.activeLocale, "vm.csv_exported", _uiState.value.sessions.size)) }
     }
 
     fun exportFullJsonBackup() {
@@ -2365,7 +2364,7 @@ class RangeVaultViewModel(
             mimeType = "application/json;charset=utf-8",
             content = prettyJson.encodeToString(archive)
         )
-        _uiState.update { it.copy(bannerMessage = "Exported full JSON backup archive.") }
+        _uiState.update { it.copy(bannerMessage = L10n.str(it.activeLocale, "vm.json_backup_exported")) }
     }
 
     private data class Tuple4<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)

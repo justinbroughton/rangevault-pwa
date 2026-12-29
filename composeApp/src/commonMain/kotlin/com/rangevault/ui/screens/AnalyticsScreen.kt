@@ -677,7 +677,7 @@ fun AnalyticsScreen(
                             KpiCard(
                                 title = t("analytics.under_par_rate"),
                                 value = "${TargetAnalyzer.formatDecimal(underParPct, 0)}%",
-                                sub = "${dryFireSummary.underParCount}/${dryFireSummary.parTrackedReps} reps",
+                                sub = t("analytics.reps", "${dryFireSummary.underParCount}/${dryFireSummary.parTrackedReps}"),
                                 accent = RangeColors.TacticalOrange
                             )
                         } else {
@@ -754,7 +754,7 @@ fun AnalyticsScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "${pt.firearmName} • ${pt.repCount} reps",
+                                        text = "${pt.firearmName} • ${t("analytics.reps", pt.repCount)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1078,8 +1078,8 @@ fun AnalyticsScreen(
                     KpiCard(
                         title = t("analytics.avg_ring_score"),
                         value = "${TargetAnalyzer.formatDecimal(summary.avgScorePercent, 1)}%",
-                        sub = if (summary.targetCount == 1 && locale == AppLocale.EN) {
-                            "1 target • ${summary.totalShots} ${if (summary.totalShots == 1) "shot" else "shots"}"
+                        sub = if (summary.targetCount == 1) {
+                            t("analytics.targets_shots_one", summary.targetCount, summary.totalShots)
                         } else {
                             t("analytics.targets_shots", summary.targetCount, summary.totalShots)
                         },
@@ -1423,10 +1423,11 @@ private fun AccuracyTrendChartCard(
             }
 
             // Legend + optional Monthly Avg / Raw toggle when many targets exist
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (metricMode == ChartMetricMode.SCORE) {
@@ -1447,7 +1448,10 @@ private fun AccuracyTrendChartCard(
                                 } else {
                                     t("analytics.all_points", totalRawPoints)
                                 },
-                                style = MaterialTheme.typography.labelSmall
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         },
                         modifier = Modifier.testTag(TestTags.ANALYTICS_BUCKET_TOGGLE)

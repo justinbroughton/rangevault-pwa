@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_FR {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(1866)
+        val map = HashMap<String, String>(1904)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -90,6 +90,7 @@ internal object Strings_FR {
         m["analytics.tap_log_session_or_edit_any_past_range"] = "Touchez + Séance (ou modifiez une visite passée) puis « Joindre et analyser une photo » pour noter une cible et suivre votre précision."
         m["analytics.target_accuracy"] = "Précision cible"
         m["analytics.targets_shots"] = "{0} cibles • {1} coups"
+        m["analytics.targets_shots_one"] = "{0} cible • {1} tirs"
         m["analytics.total_reps"] = "{0} rép. au total"
         m["analytics.track_best_average_rep_times_par_time"] = "Suivez vos meilleurs et moyens temps par rép., taux sous le par et progression par exercice."
         m["analytics.track_moa_mean_radius_extreme_spread_s"] = "Suivez MOA, Rayon moyen, Dispersion max., scores Splatterburst et cibles de précision, et dérive POI."
@@ -135,10 +136,10 @@ internal object Strings_FR {
         m["coachmark.don_t_ask_me_again"] = "Ne plus me demander"
         m["combo.choose"] = "Choisir {0}"
         m["combo.none"] = "Aucun"
-        m["combo.none_range_only"] = "Aucun / Stand uniquement"
     }
 
     private fun fillChunk1(m: HashMap<String, String>) {
+        m["combo.none_range_only"] = "Aucun / Stand uniquement"
         m["combo.other_custom"] = "Autre / Personnalisé..."
         m["common.avg_mr_short"] = "MR moy."
         m["common.batch_many"] = "Lots"
@@ -159,6 +160,7 @@ internal object Strings_FR {
         m["dash.analyzed_targets_photos"] = "Cibles analysées et photos ({0})"
         m["dash.class"] = "Cours : {0}"
         m["dash.clean_soon"] = "Nettoyer bientôt ({0}%)"
+        m["dash.cleaning_alert"] = "Alerte nettoyage"
         m["dash.cleaning_due"] = "Nettoyage dû ({0}%)"
         m["dash.cleaning_health"] = "État de propreté"
         m["dash.clock_started_on_arrival_and_stops_aut"] = "Chrono lancé à l'arrivée et arrêté automatiquement à la sortie du périmètre GPS. Touchez ci-dessous pour ajouter coups, munitions ou photos."
@@ -257,11 +259,11 @@ internal object Strings_FR {
         m["dfreport.start_step_1_s"] = "Lancer étape 1 ({0}s)"
         m["dfreport.start_step_2_s"] = "Lancer étape 2 ({0}s)"
         m["dfreport.start_step_3_s"] = "Lancer étape 3 ({0}s)"
-        m["dfreport.step_1_3_trigger_clicks"] = "ÉTAPE 1/3 • CLICS DÉTENTE"
-        m["dfreport.step_2_3_holster_draws"] = "ÉTAPE 2/3 • DÉGAINÉS ÉTUI"
     }
 
     private fun fillChunk2(m: HashMap<String, String>) {
+        m["dfreport.step_1_3_trigger_clicks"] = "ÉTAPE 1/3 • CLICS DÉTENTE"
+        m["dfreport.step_2_3_holster_draws"] = "ÉTAPE 2/3 • DÉGAINÉS ÉTUI"
         m["dfreport.step_3_3_safety_clicks"] = "ÉTAPE 3/3 • CLICS SÛRETÉ"
         m["dfreport.step_complete"] = "ÉTAPE TERMINÉE"
         m["dfreport.tap_start_when_ready_then_set_your_pho"] = "Touchez Lancer quand vous êtes prêt, puis posez votre téléphone pendant le décompte de 4s."
@@ -317,6 +319,11 @@ internal object Strings_FR {
         m["dryfire.par_time_goal_seconds"] = "Objectif temps par (s)"
         m["dryfire.par_time_only_home"] = "Temps par seul • Domicile"
         m["dryfire.par_time_only_mode"] = "Mode temps par seul"
+        m["dryfire.preset.draw"] = "Dégainer 1er tir"
+        m["dryfire.preset.ready"] = "Présentation en garde"
+        m["dryfire.preset.reload"] = "Rechargement"
+        m["dryfire.preset.transition"] = "Transition de cibles"
+        m["dryfire.preset.wall"] = "Lâcher (mur)"
         m["dryfire.quiet_striker"] = "Percuteur discret"
         m["dryfire.random_start_delay_1_5_3_5s"] = "Délai de départ aléatoire (1,5–3,5s)"
         m["dryfire.ready_pull_trigger_0_3"] = "Prêt : appuyez détente (0/3)"
@@ -375,6 +382,9 @@ internal object Strings_FR {
         m["firearms.clean_interval"] = "Intervalle de nettoyage"
         m["firearms.counts_only_rounds_fired_after_rds"] = "Compte uniquement les coups tirés après le {0} ({1} cps)."
         m["firearms.custom_manufacturer"] = "Fabricant personnalisé"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["firearms.custom_model"] = "Modèle personnalisé"
         m["firearms.default_firearm_when_logging_new_sessi"] = "Arme par défaut pour les nouvelles séances"
         m["firearms.defaults_to"] = "Par défaut : « {0} »"
@@ -382,9 +392,6 @@ internal object Strings_FR {
         m["firearms.delete_service_entry"] = "Supprimer l'entretien ?"
         m["firearms.e_g_justin_s_staccato"] = "ex. : Staccato de Justin"
         m["firearms.e_g_recoil_spring_5_000_rds_extractor"] = "ex. : ressort récupérateur à 5 000 cps, extracteur, vis optique..."
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["firearms.e_g_sear_striker_wear_slide_rails_func"] = "ex. : usure gâchette/percuteur, glissières, test fonctionnel..."
         m["firearms.edit"] = "Modifier {0}"
         m["firearms.edit_existing"] = "Modifier l'existante"
@@ -498,6 +505,9 @@ internal object Strings_FR {
         m["paywall.import_years_of_existing_shooting_logs"] = "Importez des années d'historique depuis vos tableurs en quelques secondes. Export CSV et JSON toujours gratuit."
         m["paywall.lifetime_unlock"] = "Accès à vie"
         m["paywall.live_dry_fire_analytics"] = "Analyses tir réel et tir à sec"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "Courbes MOA et score, coaching POI composite et tendances vitesse tir à sec (Meill. / Moy.)."
         m["paywall.monthly_pro"] = "Pro Mensuel"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Payez une fois — RangeVault Pro à vie"
@@ -505,9 +515,6 @@ internal object Strings_FR {
         m["paywall.privacy_policy"] = "Confidentialité"
         m["paywall.processing"] = "Traitement..."
         m["paywall.restore_purchases"] = "Restaurer achats"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["paywall.shoot_smarter_measure_everything"] = "Tirez plus juste. Mesurez tout."
         m["paywall.start_14_day_free_trial_yr"] = "Essai gratuit 14 j ({0}/an)"
         m["paywall.terms_of_use"] = "Conditions d'utilisation"
@@ -587,6 +594,7 @@ internal object Strings_FR {
         m["ranges.gps_radius_fmt"] = "GPS : {0} • rayon {1}"
         m["ranges.grant_background_location_permission_s"] = "Autorisez la localisation en arrière-plan pour que RangeVault démarre le chrono après 3 min dans le périmètre GPS et l'arrête à votre départ."
         m["ranges.home"] = "Domicile"
+        m["ranges.home_default_note"] = "Lieu par défaut pour toutes vos séances de tir à sec."
         m["ranges.home_is_reserved_for_dry_fire_sessions"] = "Domicile est réservé au tir à sec et n'utilise jamais de périmètre GPS."
         m["ranges.home_stats_many"] = "{0} séances de tir à sec"
         m["ranges.home_stats_min"] = " • {0} min au total"
@@ -620,6 +628,9 @@ internal object Strings_FR {
         m["ranges.retry"] = "Réessayer"
         m["ranges.save_range"] = "Enregistrer le stand"
         m["ranges.search_again"] = "Rechercher à nouveau"
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["ranges.search_name_or_street_address"] = "Chercher nom ou adresse"
         m["ranges.searching"] = "Recherche..."
         m["ranges.select_all"] = "Tout cocher"
@@ -628,9 +639,6 @@ internal object Strings_FR {
         m["ranges.subtitle_many"] = "{0} stands • Domicile (tir à sec)"
         m["ranges.subtitle_one"] = "{0} stand • Domicile (tir à sec)"
         m["ranges.tap_a_match_to_set_address_gps"] = "Touchez un résultat pour définir adresse et GPS :"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["ranges.tap_add_range_to_name_your_range_look"] = "Touchez Ajouter un stand pour nommer votre stand, trouver ses coordonnées et activer le chrono auto."
         m["ranges.tap_allow_background_location_above_an"] = "Touchez Localisation en arrière-plan ci-dessus et choisissez Toujours pour que RangeVault détecte les stands à 50 miles et chronomètre app fermée."
         m["ranges.tap_enable_auto_tracking_above_to_turn"] = "Touchez Activer suivi auto ci-dessus pour activer la localisation et trouver les stands à moins de 50 miles."
@@ -743,6 +751,9 @@ internal object Strings_FR {
         m["settings.dark_mode"] = "Mode sombre"
         m["settings.delete"] = "SUPPRIMER"
         m["settings.delete_account_all_data"] = "Supprimer compte et données"
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["settings.delete_account_all_data_2"] = "Supprimer compte et données ?"
         m["settings.delete_account_sign_in_required"] = "Supprimer compte (connexion requise)"
         m["settings.deleting_account"] = "Suppression du compte..."
@@ -751,9 +762,6 @@ internal object Strings_FR {
         m["settings.download_csv_template"] = "Télécharger modèle CSV"
         m["settings.duplicate_skip"] = "DOUBLON (IGNORÉ)"
         m["settings.duplicates_skipped"] = "Doublons ignorés"
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["settings.export_all_sessions_as_a_flattened_spr"] = "Exportez vos {0} séances en CSV ou téléchargez une sauvegarde JSON Firestore complète (armes, séances, entretiens)."
         m["settings.export_json_backup"] = "Exporter sauvegarde JSON"
         m["settings.export_sessions_csv"] = "Exporter séances CSV"
@@ -866,6 +874,9 @@ internal object Strings_FR {
         m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Groupement déchiré détecté — zoomez, touchez les trous superposés et ajustez avec le zoom d'angle."
         m["target.re_detect"] = "Re-détecter"
         m["target.re_detect_holes"] = "Re-détecter impacts"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["target.ring"] = "Anneau"
         m["target.ring_score_gauge"] = "Score (jauge)"
         m["target.ruler"] = "Règle"
@@ -874,9 +885,6 @@ internal object Strings_FR {
         m["target.shot"] = "Impact #{0}{1}"
         m["target.sight_in_grid"] = "Grille de réglage"
         m["target.tan_silhouette_6_11_rectangular_a_box"] = "Silhouette kraft • zone A 6\"×11\""
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["target.tan_silhouette_8_round_0_chest_zone"] = "Silhouette kraft • zone poitrine -0 de 8\""
         m["target.tap_a_hole_to_add_a_shot_tap_a_shot_to"] = "Touchez un trou pour ajouter, un impact pour sélectionner/effacer, ou glissez pour ajuster au zoom."
         m["target.tap_bullet_impacts_on_the_target_to_co"] = "Touchez les impacts sur la cible pour calculer groupement, MOA, score et décalage POI."
@@ -924,20 +932,30 @@ internal object Strings_FR {
         m["vm.could_not_save_range"] = "Impossible d'enregistrer le stand : {0}"
         m["vm.could_not_set_default_firearm"] = "Impossible de définir l'arme par défaut : {0}"
         m["vm.could_not_stop_visit_clock"] = "Impossible d'arrêter le chrono : {0}"
+        m["vm.csv_exported"] = "{0} séances exportées en CSV."
+        m["vm.csv_import_failed"] = "Échec de l'importation : {0}"
+        m["vm.csv_imported_summary"] = "{0} séances importées ({1} doublons ignorés)."
+        m["vm.csv_load_error"] = "Erreur de chargement CSV : {0}"
+        m["vm.csv_no_eligible"] = "Aucune nouvelle séance à importer."
+        m["vm.csv_template_downloaded"] = "Téléchargé : {0}"
         m["vm.day_rangevault_pro_unlocked_compliment"] = "RangeVault Pro {0} j débloqué (offert par {1})."
         m["vm.day_rangevault_pro_unlocked_saved_as_p"] = "RangeVault Pro {0} j débloqué ! {1} enregistré comme armurerie favorite."
         m["vm.default_firearm"] = " (Arme par défaut)"
         m["vm.default_firearm_set_to"] = "Arme par défaut définie : {0}."
         m["vm.delete_failed"] = "Échec de suppression : {0}"
+        m["vm.demo_mode_active"] = "Mode démo hors ligne actif — explorez toutes les fonctions."
         m["vm.demo_sandbox_mode_has_no_cloud_account"] = "Le mode démo/bac à sable n'a aucun compte cloud à supprimer."
+        m["vm.dry_fire_add_error"] = "Impossible d'ajouter la durée de tir à sec à la séance."
         m["vm.dry_fire_added_many"] = "{0} minutes de tir à sec ajoutées à la séance"
         m["vm.dry_fire_added_one"] = "{0} minute de tir à sec ajoutée à la séance"
+        m["vm.dry_fire_save_error"] = "Impossible d'enregistrer la séance de tir à sec."
         m["vm.enter_a_partner_shop_code_e_g_e2vault"] = "Saisissez un code partenaire (ex. E2VAULT)."
         m["vm.failed_to_delete_maintenance"] = "Échec suppression entretien : {0}"
         m["vm.failed_to_save_maintenance"] = "Échec enregistrement entretien : {0}"
         m["vm.failed_to_save_session"] = "Échec enregistrement séance : {0}"
         m["vm.ft_auto_track_ready"] = " ({0} ft suivi auto prêt)"
         m["vm.handedness_set"] = "Main directrice réglée sur {0}."
+        m["vm.json_backup_exported"] = "Sauvegarde JSON complète exportée."
         m["vm.lang_set"] = "Langue réglée sur {0}."
         m["vm.lang_set_auto"] = "Langue réglée sur Auto ({0})."
         m["vm.location_permission_is_required_for_au"] = "L'autorisation de localisation est requise pour le suivi auto des visites."
@@ -948,6 +966,7 @@ internal object Strings_FR {
         m["vm.no_active_rangevault_pro_subscription"] = "Aucun abonnement RangeVault Pro actif trouvé à restaurer."
         m["vm.partner_code_not_found"] = "Code partenaire « {0} » introuvable."
         m["vm.partner_preferences_updated"] = "Préférences partenaire mises à jour."
+        m["vm.partner_sync_error"] = "Impossible de synchroniser le partenaire : {0}"
         m["vm.preferred_shop_removed"] = "Armurerie favorite retirée."
         m["vm.previewing_free_tier_pro_gates_active"] = "Aperçu offre gratuite (limites Pro actives)."
         m["vm.pro_access_restored"] = "Accès Pro restauré."

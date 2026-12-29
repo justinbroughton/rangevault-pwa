@@ -131,7 +131,7 @@ fun DryFireTimerDialog(
 ) {
     val locale = LocalAppLocale.current
     val activeFirearms = remember(firearms) { firearms.filter { it.isActive } }
-    val presets = if (locale == AppLocale.ES) DryFireTimerEngine.defaultDrillPresetsEs else DryFireTimerEngine.defaultDrillPresetsEn
+    val presets = DryFireTimerEngine.defaultDrillPresets(locale)
 
     var drillName by remember { mutableStateOf(presets.first()) }
     var selectedFirearmId by remember {
@@ -1622,10 +1622,10 @@ fun DryFireTimerDialog(
                                                 modifier = Modifier.testTag(TestTags.DRY_FIRE_MODE_AUTO_LABEL)
                                             )
                                         }
-                                        Row(
+                                        FlowRow(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             FilterChip(
                                                 selected = selectedClickClass == FirearmClickClass.STANDARD,

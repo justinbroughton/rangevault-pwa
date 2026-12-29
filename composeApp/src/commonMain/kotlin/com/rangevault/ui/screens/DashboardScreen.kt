@@ -659,7 +659,7 @@ private fun FirearmSummaryCard(
                             if (health.status != CleaningHealthStatus.OK) {
                                 Icon(
                                     imageVector = RangeIcons.Warning,
-                                    contentDescription = "Cleaning alert",
+                                    contentDescription = t("dash.cleaning_alert"),
                                     tint = healthColor,
                                     modifier = Modifier.size(15.dp)
                                 )
@@ -1082,7 +1082,7 @@ internal fun MonthSectionHeader(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val metricPart = when {
-                    group.totalRounds > 0 -> "${formatNumber(group.totalRounds)} rds"
+                    group.totalRounds > 0 -> "${formatNumber(group.totalRounds)} ${t("common.rds_short")}"
                     group.totalDryFireMinutes > 0 -> "${group.totalDryFireMinutes} min"
                     else -> ""
                 }

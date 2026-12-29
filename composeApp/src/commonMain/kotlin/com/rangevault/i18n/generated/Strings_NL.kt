@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_NL {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(1866)
+        val map = HashMap<String, String>(1904)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -90,6 +90,7 @@ internal object Strings_NL {
         m["analytics.tap_log_session_or_edit_any_past_range"] = "Tik op + Sessie (of bewerk een eerder bezoek) en kies 'Doelfoto koppelen & analyseren' om je nauwkeurigheid te meten."
         m["analytics.target_accuracy"] = "Doelnauwkeurigheid"
         m["analytics.targets_shots"] = "{0} doelen • {1} schoten"
+        m["analytics.targets_shots_one"] = "{0} schijf • {1} schoten"
         m["analytics.total_reps"] = "{0} herh. totaal"
         m["analytics.track_best_average_rep_times_par_time"] = "Volg beste & gem. herhalingstijden, par-tijd-score en voortgang per oefening."
         m["analytics.track_moa_mean_radius_extreme_spread_s"] = "Volg MOA, gem. straal, max. spreiding, Splatterburst- & roosscores en POI-verloop."
@@ -135,10 +136,10 @@ internal object Strings_NL {
         m["coachmark.don_t_ask_me_again"] = "Niet meer vragen"
         m["combo.choose"] = "Kies {0}"
         m["combo.none"] = "Geen"
-        m["combo.none_range_only"] = "Geen / Alleen baan"
     }
 
     private fun fillChunk1(m: HashMap<String, String>) {
+        m["combo.none_range_only"] = "Geen / Alleen baan"
         m["combo.other_custom"] = "Anders / Aangepast..."
         m["common.avg_mr_short"] = "gem. MR"
         m["common.batch_many"] = "Batches"
@@ -159,6 +160,7 @@ internal object Strings_NL {
         m["dash.analyzed_targets_photos"] = "Geanalyseerde doelen & foto's ({0})"
         m["dash.class"] = "Cursus: {0}"
         m["dash.clean_soon"] = "Snel reinigen ({0}%)"
+        m["dash.cleaning_alert"] = "Reinigingsmelding"
         m["dash.cleaning_due"] = "Reiniging nodig ({0}%)"
         m["dash.cleaning_health"] = "Reinigingsstatus"
         m["dash.clock_started_on_arrival_and_stops_aut"] = "Klok startte bij aankomst en stopt automatisch buiten de geofence. Tik hieronder om patronen, munitie of doelfoto's toe te voegen."
@@ -257,11 +259,11 @@ internal object Strings_NL {
         m["dfreport.start_step_1_s"] = "Start stap 1 ({0}s)"
         m["dfreport.start_step_2_s"] = "Start stap 2 ({0}s)"
         m["dfreport.start_step_3_s"] = "Start stap 3 ({0}s)"
-        m["dfreport.step_1_3_trigger_clicks"] = "STAP 1/3 • TREKKERKLIKKEN"
-        m["dfreport.step_2_3_holster_draws"] = "STAP 2/3 • HOLSTER-DRAWS"
     }
 
     private fun fillChunk2(m: HashMap<String, String>) {
+        m["dfreport.step_1_3_trigger_clicks"] = "STAP 1/3 • TREKKERKLIKKEN"
+        m["dfreport.step_2_3_holster_draws"] = "STAP 2/3 • HOLSTER-DRAWS"
         m["dfreport.step_3_3_safety_clicks"] = "STAP 3/3 • VEILIGHEIDSKLIKKEN"
         m["dfreport.step_complete"] = "STAP VOLTOOID"
         m["dfreport.tap_start_when_ready_then_set_your_pho"] = "Tik op Start als je klaar bent en leg je telefoon neer tijdens het aftellen (4s)."
@@ -317,6 +319,11 @@ internal object Strings_NL {
         m["dryfire.par_time_goal_seconds"] = "Par-tijddoel (seconden)"
         m["dryfire.par_time_only_home"] = "Alleen par-tijd • Thuis"
         m["dryfire.par_time_only_mode"] = "Alleen par-tijd-modus"
+        m["dryfire.preset.draw"] = "Trekken 1e schot"
+        m["dryfire.preset.ready"] = "Aanleggen uit gereed"
+        m["dryfire.preset.reload"] = "Herladen"
+        m["dryfire.preset.transition"] = "Doelwissel"
+        m["dryfire.preset.wall"] = "Trekkercontrole (muur)"
         m["dryfire.quiet_striker"] = "Stille slagpin"
         m["dryfire.random_start_delay_1_5_3_5s"] = "Willekeurige startvertraging (1,5–3,5s)"
         m["dryfire.ready_pull_trigger_0_3"] = "Klaar: haal trekker over (0/3)"
@@ -375,6 +382,9 @@ internal object Strings_NL {
         m["firearms.clean_interval"] = "Reinigingsinterval"
         m["firearms.counts_only_rounds_fired_after_rds"] = "Telt alleen patronen verschoten na {0} ({1} patr.)."
         m["firearms.custom_manufacturer"] = "Eigen fabrikant"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["firearms.custom_model"] = "Eigen model"
         m["firearms.default_firearm_when_logging_new_sessi"] = "Standaardwapen bij nieuwe sessies"
         m["firearms.defaults_to"] = "Standaard: \"{0}\""
@@ -382,9 +392,6 @@ internal object Strings_NL {
         m["firearms.delete_service_entry"] = "Onderhoud verwijderen?"
         m["firearms.e_g_justin_s_staccato"] = "bijv. Justins Staccato"
         m["firearms.e_g_recoil_spring_5_000_rds_extractor"] = "bijv. sluitveer bij 5.000 patr., uitwerper, optiek-schroef..."
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["firearms.e_g_sear_striker_wear_slide_rails_func"] = "bijv. slijtage slagpin/trekkerstang, sledegeleiders, functietest..."
         m["firearms.edit"] = "Bewerk {0}"
         m["firearms.edit_existing"] = "Bestaande bewerken"
@@ -498,6 +505,9 @@ internal object Strings_NL {
         m["paywall.import_years_of_existing_shooting_logs"] = "Importeer jaren aan schietlogboeken uit spreadsheets in seconden. CSV- & JSON-export is altijd gratis."
         m["paywall.lifetime_unlock"] = "Levenslange toegang"
         m["paywall.live_dry_fire_analytics"] = "Scherp- & droogvuuranalyses"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "MOA- & scoregrafieken, gecombineerde POI-coaching en droogvuur Beste/Gem.-snelheidstrends."
         m["paywall.monthly_pro"] = "Maand Pro"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Eenmalig betalen — voor altijd RangeVault Pro"
@@ -505,9 +515,6 @@ internal object Strings_NL {
         m["paywall.privacy_policy"] = "Privacybeleid"
         m["paywall.processing"] = "Verwerken..."
         m["paywall.restore_purchases"] = "Aankopen herstellen"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["paywall.shoot_smarter_measure_everything"] = "Schiet slimmer. Meet alles."
         m["paywall.start_14_day_free_trial_yr"] = "Start 14 dagen gratis ({0}/jr)"
         m["paywall.terms_of_use"] = "Gebruiksvoorwaarden"
@@ -587,6 +594,7 @@ internal object Strings_NL {
         m["ranges.gps_radius_fmt"] = "GPS: {0} • {1} straal"
         m["ranges.grant_background_location_permission_s"] = "Geef toegang tot achtergrondlocatie zodat RangeVault je klok automatisch start na 3 min binnen een geofence en stopt bij vertrek."
         m["ranges.home"] = "Thuis"
+        m["ranges.home_default_note"] = "Standaardlocatie voor alle droogvuursessies."
         m["ranges.home_is_reserved_for_dry_fire_sessions"] = "Thuis is voor droogvuursessies en heeft nooit geofence-tracking."
         m["ranges.home_stats_many"] = "{0} droogvuursessies"
         m["ranges.home_stats_min"] = " • {0} min totaal"
@@ -620,6 +628,9 @@ internal object Strings_NL {
         m["ranges.retry"] = "Opnieuw"
         m["ranges.save_range"] = "Baan opslaan"
         m["ranges.search_again"] = "Opnieuw zoeken"
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["ranges.search_name_or_street_address"] = "Zoek naam of straatadres"
         m["ranges.searching"] = "Zoeken..."
         m["ranges.select_all"] = "Alles kiezen"
@@ -628,9 +639,6 @@ internal object Strings_NL {
         m["ranges.subtitle_many"] = "{0} schietbanen • Thuislocatie droogvuren"
         m["ranges.subtitle_one"] = "{0} schietbaan • Thuislocatie droogvuren"
         m["ranges.tap_a_match_to_set_address_gps"] = "Tik op een resultaat voor adres & GPS:"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["ranges.tap_add_range_to_name_your_range_look"] = "Tik op Baan toevoegen om je schietbaan te benoemen, coördinaten op te zoeken en auto-timing aan te zetten."
         m["ranges.tap_allow_background_location_above_an"] = "Tik hierboven op Achtergrondlocatie toestaan en kies Altijd zodat RangeVault banen binnen 50 mijl vindt en bezoeken automatisch timet."
         m["ranges.tap_enable_auto_tracking_above_to_turn"] = "Tik hierboven op Auto-tracking aanzetten om Locatie in te schakelen en schietbanen binnen 50 mijl te vinden."
@@ -743,6 +751,9 @@ internal object Strings_NL {
         m["settings.dark_mode"] = "Donkere modus"
         m["settings.delete"] = "VERWIJDEREN"
         m["settings.delete_account_all_data"] = "Account & alle data verwijderen"
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["settings.delete_account_all_data_2"] = "Account & alle data verwijderen?"
         m["settings.delete_account_sign_in_required"] = "Account verwijderen (inloggen vereist)"
         m["settings.deleting_account"] = "Account verwijderen..."
@@ -751,9 +762,6 @@ internal object Strings_NL {
         m["settings.download_csv_template"] = "CSV-sjabloon downloaden"
         m["settings.duplicate_skip"] = "DUBBEL (OVERSLAAN)"
         m["settings.duplicates_skipped"] = "Dubbelen overgeslagen"
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["settings.export_all_sessions_as_a_flattened_spr"] = "Exporteer alle {0} sessies als CSV-spreadsheet of download een volledige JSON Firestore-snapshot (wapens, sessies, onderhoud)."
         m["settings.export_json_backup"] = "JSON-back-up exporteren"
         m["settings.export_sessions_csv"] = "Sessies CSV exporteren"
@@ -866,6 +874,9 @@ internal object Strings_NL {
         m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Gescheurd cluster gevonden — zoom in, tik overlappende gaten aan en sleep met hoekzoom."
         m["target.re_detect"] = "Opnieuw"
         m["target.re_detect_holes"] = "Gaten herdetecteren"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["target.ring"] = "Ring"
         m["target.ring_score_gauge"] = "Ringscore (mal)"
         m["target.ruler"] = "Liniaal"
@@ -874,9 +885,6 @@ internal object Strings_NL {
         m["target.shot"] = "Schot #{0}{1}"
         m["target.sight_in_grid"] = "Inschietraster"
         m["target.tan_silhouette_6_11_rectangular_a_box"] = "Bruin silhouet • 6\"×11\" rechthoekige A-zone"
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["target.tan_silhouette_8_round_0_chest_zone"] = "Bruin silhouet • 8\" ronde -0 borstzone"
         m["target.tap_a_hole_to_add_a_shot_tap_a_shot_to"] = "Tik op een gat om toe te voegen, op een schot om te selecteren/wissen, of sleep voor hoekzoom."
         m["target.tap_bullet_impacts_on_the_target_to_co"] = "Tik kogelgaten aan op het doel om groepsgrootte, MOA, zonescore en POI-afwijking te berekenen."
@@ -924,20 +932,30 @@ internal object Strings_NL {
         m["vm.could_not_save_range"] = "Kon baan niet opslaan: {0}"
         m["vm.could_not_set_default_firearm"] = "Kon standaardwapen niet instellen: {0}"
         m["vm.could_not_stop_visit_clock"] = "Kon bezoekklok niet stoppen: {0}"
+        m["vm.csv_exported"] = "{0} sessies geëxporteerd naar CSV."
+        m["vm.csv_import_failed"] = "Importeren mislukt: {0}"
+        m["vm.csv_imported_summary"] = "{0} sessies geïmporteerd ({1} duplicaten overgeslagen)."
+        m["vm.csv_load_error"] = "CSV-laadfout: {0}"
+        m["vm.csv_no_eligible"] = "Geen nieuwe sessies om te importeren."
+        m["vm.csv_template_downloaded"] = "{0} gedownload"
         m["vm.day_rangevault_pro_unlocked_compliment"] = "{0}-dagen RangeVault Pro ontgrendeld (aangeboden door {1})."
         m["vm.day_rangevault_pro_unlocked_saved_as_p"] = "{0}-dagen RangeVault Pro ontgrendeld! {1} opgeslagen als favoriete zaak."
         m["vm.default_firearm"] = " (Standaardwapen)"
         m["vm.default_firearm_set_to"] = "Standaardwapen ingesteld op {0}."
         m["vm.delete_failed"] = "Verwijderen mislukt: {0}"
+        m["vm.demo_mode_active"] = "Offline demomodus actief — verken alle functies."
         m["vm.demo_sandbox_mode_has_no_cloud_account"] = "Demo-/sandboxmodus heeft geen cloudaccount om te verwijderen."
+        m["vm.dry_fire_add_error"] = "Kon droogvuurtijd niet aan sessie toevoegen."
         m["vm.dry_fire_added_many"] = "{0} minuten droogvuren toegevoegd aan sessie"
         m["vm.dry_fire_added_one"] = "{0} minuut droogvuren toegevoegd aan sessie"
+        m["vm.dry_fire_save_error"] = "Kon droogvuursessie niet opslaan."
         m["vm.enter_a_partner_shop_code_e_g_e2vault"] = "Voer een partnercode in (bijv. E2VAULT)."
         m["vm.failed_to_delete_maintenance"] = "Kon onderhoud niet verwijderen: {0}"
         m["vm.failed_to_save_maintenance"] = "Kon onderhoud niet opslaan: {0}"
         m["vm.failed_to_save_session"] = "Kon sessie niet opslaan: {0}"
         m["vm.ft_auto_track_ready"] = " ({0} ft auto-tracking klaar)"
         m["vm.handedness_set"] = "Schietende hand ingesteld op {0}."
+        m["vm.json_backup_exported"] = "Volledige JSON-back-up geëxporteerd."
         m["vm.lang_set"] = "Taal ingesteld op {0}."
         m["vm.lang_set_auto"] = "Taal ingesteld op Auto ({0})."
         m["vm.location_permission_is_required_for_au"] = "Locatietoestemming is vereist voor automatische aankomsttracking."
@@ -948,6 +966,7 @@ internal object Strings_NL {
         m["vm.no_active_rangevault_pro_subscription"] = "Geen actief RangeVault Pro-abonnement gevonden om te herstellen."
         m["vm.partner_code_not_found"] = "Partnercode '{0}' niet gevonden."
         m["vm.partner_preferences_updated"] = "Partnervoorkeuren bijgewerkt."
+        m["vm.partner_sync_error"] = "Kon partnervoorkeur niet synchroniseren: {0}"
         m["vm.preferred_shop_removed"] = "Favoriete zaak verwijderd."
         m["vm.previewing_free_tier_pro_gates_active"] = "Gratis versie actief (Pro-limieten aan)."
         m["vm.pro_access_restored"] = "Pro-toegang hersteld."

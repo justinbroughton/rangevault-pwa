@@ -420,7 +420,7 @@ fun SessionLoggerScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(t("session.session_type"), style = MaterialTheme.typography.labelLarge)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         SessionType.entries.forEach { type ->
@@ -449,8 +449,8 @@ fun SessionLoggerScreen(
                                         }?.id
                                     }
                                 },
-                                label = { Text(type.localizedLabel(locale), maxLines = 1) },
-                                modifier = Modifier.weight(1f).testTag(typeTag)
+                                label = { Text(type.localizedLabel(locale), maxLines = 1, softWrap = false) },
+                                modifier = Modifier.testTag(typeTag)
                             )
                         }
                     }
