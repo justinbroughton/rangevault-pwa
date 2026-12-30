@@ -15,6 +15,24 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
     private val runTag = (System.currentTimeMillis() % 100000).toString()
 
     @Test
+    @Order(0)
+    fun `00 delete dedicated test account data for clean slate`() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+            config.authMode == com.rangevault.e2e.config.AuthMode.GOOGLE &&
+                config.testEmail.contains("appium", ignoreCase = true),
+            "Skipping account reset unless authMode=google and testEmail is a dedicated test account."
+        )
+
+        authPage.ensureSignedIn(config)
+        shellPage.openDataSettings()
+        dataSettingsPage.deleteAccountAndConfirm()
+        assertTrue(
+            authPage.isOnAuthScreen(timeoutSec = 25),
+            "Expected app to sign out and return to AuthScreen after deleting test account data."
+        )
+    }
+
+    @Test
     @Order(1)
     fun `01 auth screen shows legal links and signs into test account`() {
         if (authPage.isOnAuthScreen(timeoutSec = 5)) {
@@ -716,16 +734,25 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         authPage.ensureSignedIn(config)
         shellPage.openDataSettings()
 
-        // Ensure Preview Free Tier switch is available (Demo Mode / Developer)
-        var toggledFree = dataSettingsPage.toggleSimulateFreeTier()
-        if (!toggledFree && config.authMode != com.rangevault.e2e.config.AuthMode.DEMO) {
+        // Seed 200 multi-year sessions (48 analyzed targets) into local Sandbox so even a freshly
+        // reset live test account always exceeds the 3-target Free limit without touching Firestore.
+        val seededForPaywall = dataSettingsPage.seed200MultiYearSessions()
+        if (!seededForPaywall && config.authMode != com.rangevault.e2e.config.AuthMode.DEMO) {
             dataSettingsPage.closeIfOpen()
             shellPage.signOut()
             authPage.tapTag(E2eTags.AUTH_DEMO_BTN)
             shellPage.waitTag(E2eTags.NAV_DASHBOARD, timeoutSec = 15)
             shellPage.openDataSettings()
-            toggledFree = dataSettingsPage.toggleSimulateFreeTier()
+            dataSettingsPage.seed200MultiYearSessions()
         }
+
+        // Ensure Settings is open after Sandbox seeding (seeding returns to Home in Sandbox)
+        if (!dataSettingsPage.isTagVisible(E2eTags.SETTINGS_CLOSE_BTN, timeoutSec = 2)) {
+            shellPage.openDataSettings()
+        }
+
+        // Ensure Preview Free Tier switch is available (Demo Mode / Developer)
+        val toggledFree = dataSettingsPage.toggleSimulateFreeTier()
         assertTrue(toggledFree, "Expected 'Preview Free Tier' switch in Demo/Developer tools.")
 
         try {
@@ -757,7 +784,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
                 "Expected 500-ft Auto-Tracking to show Pro unlock button in Free tier."
             )
 
-            // 4. Session Logger: free target badge shown; Demo Mode has >=3 analyzed targets so Attach opens Paywall
+            // 4. Session Logger: free target badge shown; Sandbox/Demo has >=3 analyzed targets so Attach opens Paywall
             shellPage.openNewSessionLogger()
             sessionLoggerPage.waitOpen()
             assertTrue(
@@ -769,10 +796,26 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             paywallPage.close()
             sessionLoggerPage.tapClose()
         } finally {
-            // Restore Pro access cleanly
+            // Restore Pro access and exit Sandbox cleanly (even if a system picker or modal stayed open)
             runCatching {
-                shellPage.openDataSettings()
+                if (!dataSettingsPage.isTagVisible(E2eTags.SETTINGS_CLOSE_BTN, timeoutSec = 1) &&
+                    !shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 1)
+                ) {
+                    runCatching { driver.navigate().back() }
+                    Thread.sleep(300)
+                }
+                if (paywallPage.isTagVisible(E2eTags.PAYWALL_CLOSE_BTN, timeoutSec = 1)) {
+                    paywallPage.close()
+                }
+                if (sessionLoggerPage.isTagVisible(E2eTags.SESSION_CLOSE_BTN, timeoutSec = 1)) {
+                    sessionLoggerPage.tapClose()
+                    if (sessionLoggerPage.isUnsavedPromptVisible()) sessionLoggerPage.tapUnsavedDiscard()
+                }
+                if (!dataSettingsPage.isTagVisible(E2eTags.SETTINGS_CLOSE_BTN, timeoutSec = 1)) {
+                    shellPage.openDataSettings()
+                }
                 dataSettingsPage.toggleSimulateFreeTier()
+                dataSettingsPage.exitSandboxIfActive()
                 dataSettingsPage.closeIfOpen()
             }
         }
@@ -1038,12 +1081,6 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             runCatching { firearmsPage.scrollToText("RENTED / BORROWED", timeoutSec = 8); true }.getOrDefault(false),
             "Expected 'RENTED / BORROWED' badge for inline rental '$rentalName'."
         )
-
-        // Clean up the test session from Dashboard
-        shellPage.openDashboard()
-        shellPage.openSessionDetailByNote(rentalNote)
-        shellPage.tapDetailDelete()
-        assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
     }
 
     @Test
@@ -1185,91 +1222,79 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             "Expected 'RIFLE' badge on created rifle card."
         )
 
-        var sessionSaved = false
-        try {
-            // 2. Open Log Session, add the Rifle as Firearm #2, and attach photo inside the Rifle's card
-            shellPage.openDashboard()
-            shellPage.openNewSessionLogger()
-            sessionLoggerPage.waitOpen()
-            sessionLoggerPage.selectLiveFire()
-            sessionLoggerPage.openAddFirearmMenu()
-            sessionLoggerPage.tapAddFirearmOption(rifleName)
-            assertEquals(2, sessionLoggerPage.readFirearmsUsedCount(), "Expected 2 firearms in multi-gun session.")
+        // 2. Open Log Session, add the Rifle as Firearm #2, and attach photo inside the Rifle's card
+        shellPage.openDashboard()
+        shellPage.openNewSessionLogger()
+        sessionLoggerPage.waitOpen()
+        sessionLoggerPage.selectLiveFire()
+        sessionLoggerPage.openAddFirearmMenu()
+        sessionLoggerPage.tapAddFirearmOption(rifleName)
+        assertEquals(2, sessionLoggerPage.readFirearmsUsedCount(), "Expected 2 firearms in multi-gun session.")
 
-            sessionLoggerPage.attachSampleTargetPhoto(
-                sampleFile = sampleFile,
-                pasteButtonTag = E2eTags.sessionEntryPastePhotoBtn(rifleSlug)
-            )
-            targetAnalyzerPage.waitOpen(timeoutSec = 25)
-            targetAnalyzerPage.tapCanvasRelative(0.62, 0.36)
-            Thread.sleep(250)
-            targetAnalyzerPage.tapCanvasRelative(0.66, 0.52)
-            Thread.sleep(250)
-            targetAnalyzerPage.tapCanvasRelative(0.58, 0.66)
-            Thread.sleep(300)
-            val rifleShots = targetAnalyzerPage.readMarkedShotCount()
-            assertTrue(rifleShots >= 3, "Expected >= 3 marked shots on Rifle target (got $rifleShots).")
-            targetAnalyzerPage.tapSaveMetrics()
-            sessionLoggerPage.waitOpen()
-            assertTrue(
-                runCatching { sessionLoggerPage.scrollToText("MOA", timeoutSec = 8); true }.getOrDefault(false),
-                "Expected analyzed target MOA summary inside Session Logger."
-            )
+        sessionLoggerPage.attachSampleTargetPhoto(
+            sampleFile = sampleFile,
+            pasteButtonTag = E2eTags.sessionEntryPastePhotoBtn(rifleSlug)
+        )
+        targetAnalyzerPage.waitOpen(timeoutSec = 25)
+        targetAnalyzerPage.tapCanvasRelative(0.62, 0.36)
+        Thread.sleep(250)
+        targetAnalyzerPage.tapCanvasRelative(0.66, 0.52)
+        Thread.sleep(250)
+        targetAnalyzerPage.tapCanvasRelative(0.58, 0.66)
+        Thread.sleep(300)
+        val rifleShots = targetAnalyzerPage.readMarkedShotCount()
+        assertTrue(rifleShots >= 3, "Expected >= 3 marked shots on Rifle target (got $rifleShots).")
+        targetAnalyzerPage.tapSaveMetrics()
+        sessionLoggerPage.waitOpen()
+        assertTrue(
+            runCatching { sessionLoggerPage.scrollToText("MOA", timeoutSec = 8); true }.getOrDefault(false),
+            "Expected analyzed target MOA summary inside Session Logger."
+        )
 
-            sessionLoggerPage.setNotes(multiNote)
-            sessionLoggerPage.tapSave()
-            sessionSaved = true
-            assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+        sessionLoggerPage.setNotes(multiNote)
+        sessionLoggerPage.tapSave()
+        assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
 
-            // 3. Verify Session Detail shows the Rifle badge on the attached photo
-            shellPage.openSessionDetailByNote(multiNote)
-            assertTrue(
-                shellPage.isTextVisible(rifleName, timeoutSec = 5),
-                "Expected '$rifleName' badge on target photo inside Session Detail."
-            )
-            shellPage.tapTag(E2eTags.SESSION_DETAIL_CLOSE_BTN)
+        // 3. Verify Session Detail shows the Rifle badge on the attached photo
+        shellPage.openSessionDetailByNote(multiNote)
+        assertTrue(
+            shellPage.isTextVisible(rifleName, timeoutSec = 5),
+            "Expected '$rifleName' badge on target photo inside Session Detail."
+        )
+        shellPage.tapTag(E2eTags.SESSION_DETAIL_CLOSE_BTN)
 
-            // 4. Verify Analytics shows Rifle type chip, filtered KPIs, synced Dry Fire filter, and By Firearm Comparison card
-            shellPage.openAnalytics()
-            analyticsPage.waitOpen()
-            assertTrue(
-                analyticsPage.isTagVisible(E2eTags.analyticsTypeChip("RIFLE"), timeoutSec = 6),
-                "Expected Rifle type filter chip on Analytics."
-            )
-            analyticsPage.tapTag(E2eTags.analyticsTypeChip("RIFLE"))
-            Thread.sleep(300)
-            assertTrue(
-                analyticsPage.isKpiStripVisible(),
-                "Expected Analytics KPIs filtered to Rifle."
-            )
-            assertTrue(
-                analyticsPage.scrollFirearmChipIntoView(E2eTags.analyticsFirearmChip(rifleSlug)),
-                "Expected Rifle chip '$rifleSlug' under Rifle type filter."
-            )
-            analyticsPage.tapTag(E2eTags.analyticsFirearmChip(rifleSlug))
-            Thread.sleep(250)
-            // Switch to Dry Fire and verify the Rifle type/firearm filter remains selected
-            analyticsPage.selectDryFireMode()
-            assertTrue(
-                analyticsPage.isTagVisible(E2eTags.analyticsTypeChip("RIFLE"), timeoutSec = 5),
-                "Expected Rifle type chip to stay available in Dry Fire Analytics."
-            )
-            analyticsPage.selectTargetsMode()
-            analyticsPage.tapTag(E2eTags.ANALYTICS_TYPE_ALL)
-            Thread.sleep(300)
-            assertTrue(
-                runCatching { analyticsPage.scrollToTag(E2eTags.ANALYTICS_BY_FIREARM_CARD, timeoutSec = 8); true }.getOrDefault(false),
-                "Expected By Firearm Comparison card on Analytics when multiple firearms have targets."
-            )
-        } finally {
-            if (sessionSaved) {
-                runCatching {
-                    shellPage.openDashboard()
-                    shellPage.openSessionDetailByNote(multiNote)
-                    shellPage.tapDetailDelete()
-                }
-            }
-        }
+        // 4. Verify Analytics shows Rifle type chip, filtered KPIs, synced Dry Fire filter, and By Firearm Comparison card
+        shellPage.openAnalytics()
+        analyticsPage.waitOpen()
+        assertTrue(
+            analyticsPage.isTagVisible(E2eTags.analyticsTypeChip("RIFLE"), timeoutSec = 6),
+            "Expected Rifle type filter chip on Analytics."
+        )
+        analyticsPage.tapTag(E2eTags.analyticsTypeChip("RIFLE"))
+        Thread.sleep(300)
+        assertTrue(
+            analyticsPage.isKpiStripVisible(),
+            "Expected Analytics KPIs filtered to Rifle."
+        )
+        assertTrue(
+            analyticsPage.scrollFirearmChipIntoView(E2eTags.analyticsFirearmChip(rifleSlug)),
+            "Expected Rifle chip '$rifleSlug' under Rifle type filter."
+        )
+        analyticsPage.tapTag(E2eTags.analyticsFirearmChip(rifleSlug))
+        Thread.sleep(250)
+        // Switch to Dry Fire and verify the Rifle type/firearm filter remains selected
+        analyticsPage.selectDryFireMode()
+        assertTrue(
+            analyticsPage.isTagVisible(E2eTags.analyticsTypeChip("RIFLE"), timeoutSec = 5),
+            "Expected Rifle type chip to stay available in Dry Fire Analytics."
+        )
+        analyticsPage.selectTargetsMode()
+        analyticsPage.tapTag(E2eTags.ANALYTICS_TYPE_ALL)
+        Thread.sleep(300)
+        assertTrue(
+            runCatching { analyticsPage.scrollToTag(E2eTags.ANALYTICS_BY_FIREARM_CARD, timeoutSec = 8); true }.getOrDefault(false),
+            "Expected By Firearm Comparison card on Analytics when multiple firearms have targets."
+        )
     }
 
     private fun loadTestResource(name: String): java.io.File {
