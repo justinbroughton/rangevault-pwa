@@ -43,7 +43,7 @@
       display: grid; place-items: center; font-weight: 800; color: var(--accent);
     }
     .nav { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    .nav a, .lang-btn {
+    .nav a, .lang-select {
       color: var(--muted);
       text-decoration: none;
       font-size: 14px;
@@ -53,7 +53,8 @@
       background: var(--surface);
       cursor: pointer;
     }
-    .nav a:hover, .lang-btn:hover { color: var(--text); border-color: var(--accent); }
+    .lang-select { color: var(--text); font-family: inherit; }
+    .nav a:hover, .lang-select:hover, .lang-select:focus { color: var(--text); border-color: var(--accent); outline: none; }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -77,10 +78,9 @@
     }
     a.inline { color: var(--accent); }
     footer { text-align: center; margin-top: 32px; color: var(--muted); font-size: 13px; }
-    .hidden { display: none; }
   </style>
 </head>
-<body>
+<body data-title-key="support.page_title">
   <div class="wrap">
     <header>
       <a class="brand" href="/">
@@ -88,76 +88,61 @@
         <strong>RangeVault</strong>
       </a>
       <div class="nav">
-        <a href="/">Open App</a>
-        <a href="/privacy">Privacy Policy</a>
-        <a href="/terms">Terms</a>
-        <button class="lang-btn" id="langToggle" type="button">Español</button>
+        <a href="/" data-i18n="nav.open_app">Open App</a>
+        <a href="/privacy" data-legal-link data-i18n="nav.privacy">Privacy Policy</a>
+        <a href="/terms" data-legal-link data-i18n="nav.terms">Terms</a>
+        <select id="langSelect" class="lang-select" aria-label="Language">
+          <option value="en">English</option>
+          <option value="es">Español</option>
+          <option value="pt">Português</option>
+          <option value="fr">Français</option>
+          <option value="de">Deutsch</option>
+          <option value="it">Italiano</option>
+          <option value="pl">Polski</option>
+          <option value="cs">Čeština</option>
+          <option value="nl">Nederlands</option>
+          <option value="sv">Svenska</option>
+          <option value="nb">Norsk (Bokmål)</option>
+          <option value="fi">Suomi</option>
+        </select>
       </div>
     </header>
 
-    <main id="en-content">
+    <main>
       <div class="card">
-        <h1>RangeVault Support</h1>
-        <p class="muted">Help, troubleshooting, and feedback for RangeVault on iOS, Android, and Web.</p>
-        <p>Need help with your account, target analyzer calibration, background range timing, or dry-fire timer?</p>
-        <a class="cta" href="mailto:justinbrought@gmail.com?subject=RangeVault%20Support">Email Support (justinbrought@gmail.com)</a>
+        <h1 data-i18n="support.h1">RangeVault Support</h1>
+        <p class="muted" data-i18n="support.subtitle">Help, troubleshooting, and feedback for RangeVault on iOS, Android, and Web.</p>
+        <p data-i18n="support.intro">Need help with your account, target analyzer calibration, background range timing, or dry-fire timer?</p>
+        <a class="cta" href="mailto:justinbrought@gmail.com?subject=RangeVault%20Support" data-i18n="support.cta">Email Support (justinbrought@gmail.com)</a>
 
-        <h2>Frequently Asked Questions</h2>
+        <h2 data-i18n="support.faq_h2">Frequently Asked Questions</h2>
 
-        <p><strong>Does RangeVault work offline inside concrete indoor ranges?</strong><br />
-        Yes. Sessions, round counts, target analysis, and dry-fire timer runs all work 100% offline and sync automatically to your private cloud account once connectivity returns.</p>
+        <p><strong data-i18n="support.q1">Does RangeVault work offline inside concrete indoor ranges?</strong><br />
+        <span data-i18n="support.a1">Yes. Sessions, round counts, target analysis, and dry-fire timer runs all work 100% offline and sync automatically to your private cloud account once connectivity returns.</span></p>
 
-        <p><strong>How does automatic range visit timing work?</strong><br />
-        Open the <strong>Ranges</strong> tab, grant Location ("Always Allow") permission, save your local shooting ranges (or add them via Nearby Ranges — always free), and turn on <strong>Auto-Track</strong> for each range you want monitored (RangeVault Pro). When you arrive within that range's configured geofence radius (default 500 ft / 150 m, customizable per range), RangeVault starts a visit timer in the background and notifies you; when you leave, it stops the clock and prompts you to fill in your rounds, drills, and target photos next time you open the app.</p>
+        <p><strong data-i18n="support.q2">How does automatic range visit timing work?</strong><br />
+        <span data-i18n="support.a2">Open the <strong>Ranges</strong> tab, grant Location ("Always Allow") permission, save your local shooting ranges (or add them via Nearby Ranges — always free), and turn on <strong>Auto-Track</strong> for each range you want monitored (RangeVault Pro). When you arrive within that range's configured geofence radius (default 500 ft / 150 m, customizable per range), RangeVault starts a visit timer in the background and notifies you; when you leave, it stops the clock and prompts you to fill in your rounds, drills, and target photos next time you open the app.</span></p>
 
-        <p><strong>Tips for the Dry-Fire Par Timer microphone click detector</strong><br />
-        Set your phone 2–4 feet (0.6–1.2 m) away in a reasonably quiet room, expand <strong>Mic Tuning</strong>, tap <strong>Test Click</strong>, and adjust the <strong>Sensitivity</strong> slider until dry-fire trigger clicks register cleanly without room noise false-triggering. RangeVault auto-selects <strong>Standard</strong> or <strong>Quiet Striker</strong> for your firearm, and all audio stays 100% on-device (zero audio saved). In noisy spaces, switch the mode pill from <strong>Mic Click Stop</strong> to <strong>Par Beep Only</strong>.</p>
+        <p><strong data-i18n="support.q3">Tips for the Dry-Fire Par Timer microphone click detector</strong><br />
+        <span data-i18n="support.a3">Set your phone 2–4 feet (0.6–1.2 m) away in a reasonably quiet room, expand <strong>Mic Tuning</strong>, tap <strong>Test Click</strong>, and adjust the <strong>Sensitivity</strong> slider until dry-fire trigger clicks register cleanly without room noise false-triggering. RangeVault auto-selects <strong>Standard</strong> or <strong>Quiet Striker</strong> for your firearm, and all audio stays 100% on-device (zero audio saved). In noisy spaces, switch the mode pill from <strong>Mic Click Stop</strong> to <strong>Par Beep Only</strong>.</span></p>
 
-        <p><strong>How do I switch Measurement Units or Language?</strong><br />
-        RangeVault supports 12 languages and automatically follows your device language. To choose <strong>Imperial</strong>, <strong>Metric</strong>, or <strong>Auto</strong> units (Auto follows your device's measurement setting), tap the <strong>gear icon</strong> in the top-right bar to open <strong>Settings &amp; Data</strong>.</p>
+        <p><strong data-i18n="support.q4">How do I switch Measurement Units or Language?</strong><br />
+        <span data-i18n="support.a4">RangeVault supports 12 languages and automatically follows your device language. To choose <strong>Imperial</strong>, <strong>Metric</strong>, or <strong>Auto</strong> units (Auto follows your device's measurement setting), tap the <strong>gear icon</strong> in the top-right bar to open <strong>Settings &amp; Data</strong>.</span></p>
 
-        <p><strong>How do I set Right-Handed vs. Left-Handed POI coaching?</strong><br />
-        Tap the <strong>gear icon</strong> in the top-right bar to open <strong>Settings &amp; Data</strong> (or tap the Right/Left toggle directly inside the Target Analyzer or Analytics POI card). Diagnostic coaching automatically mirrors for left-handed shooters.</p>
+        <p><strong data-i18n="support.q5">How do I set Right-Handed vs. Left-Handed POI coaching?</strong><br />
+        <span data-i18n="support.a5">Tap the <strong>gear icon</strong> in the top-right bar to open <strong>Settings &amp; Data</strong> (or tap the Right/Left toggle directly inside the Target Analyzer or Analytics POI card). Diagnostic coaching automatically mirrors for left-handed shooters.</span></p>
 
-        <p><strong>How do I import, export, or permanently delete my account and data?</strong><br />
-        Tap the <strong>gear icon</strong> in the top-right bar to open <strong>Settings &amp; Data</strong>. CSV bulk import and CSV/JSON backup exports are always free. To delete your account, tap <strong>Delete Account &amp; All Data</strong> under <strong>Account, Privacy &amp; Support</strong>. You can also email <a class="inline" href="mailto:justinbrought@gmail.com?subject=RangeVault%20Account%20Deletion%20Request">justinbrought@gmail.com</a> to request deletion.</p>
-      </div>
-    </main>
-
-    <main id="es-content" class="hidden">
-      <div class="card">
-        <h1>Soporte de RangeVault</h1>
-        <p class="muted">Ayuda, solución de problemas y comentarios para RangeVault en iOS, Android y Web.</p>
-        <p>¿Necesitas ayuda con tu cuenta, el analizador de blancos, el registro automático de visitas o el temporizador de tiro en seco?</p>
-        <a class="cta" href="mailto:justinbrought@gmail.com?subject=Soporte%20RangeVault">Enviar correo a soporte (justinbrought@gmail.com)</a>
-
-        <h2>Preguntas frecuentes</h2>
-
-        <p><strong>¿RangeVault funciona sin señal dentro de campos de tiro cerrados?</strong><br />
-        Sí. Sesiones, conteo de disparos, análisis de blancos y el temporizador de tiro en seco funcionan 100% sin conexión y se sincronizan automáticamente al recuperar señal.</p>
-
-        <p><strong>¿Cómo funciona el registro automático de visitas a campos de tiro?</strong><br />
-        Abre la pestaña <strong>Campos</strong>, concede permiso de ubicación ("Permitir siempre"), guarda tus campos de tiro (o agrégalos desde Campos cercanos — siempre gratis) y activa el seguimiento automático en cada campo (RangeVault Pro). Al llegar dentro del radio de geocerca configurado para ese campo (500 pies / 150 m por defecto, personalizable por campo), RangeVault inicia el cronómetro en segundo plano y te notifica; al salir, detiene el reloj para que completes tus detalles después.</p>
-
-        <p><strong>Consejos para la detección de clic en el temporizador de tiro en seco</strong><br />
-        Coloca el teléfono a 0.6–1.2 m (2–4 pies) en una habitación tranquila, abre <strong>Ajustes de mic</strong>, toca <strong>Probar clic</strong> y ajusta el deslizador de sensibilidad. RangeVault selecciona automáticamente el perfil <strong>Estándar</strong> o <strong>Aguja suave</strong> y todo el audio se procesa en el dispositivo (no se guarda audio). En lugares ruidosos, cambia el selector de <strong>Clic del mic</strong> a <strong>Solo tono Par</strong>.</p>
-
-        <p><strong>¿Cómo cambio las unidades de medida o el idioma?</strong><br />
-        RangeVault admite 12 idiomas y sigue automáticamente el idioma de tu dispositivo. Para elegir unidades <strong>Imperiales</strong>, <strong>Métricas</strong> o <strong>Auto</strong> (Auto sigue la configuración de tu dispositivo), toca el <strong>ícono de engranaje</strong> en la esquina superior derecha para abrir <strong>Ajustes y datos</strong>.</p>
-
-        <p><strong>¿Cómo cambio entre tirador diestro y zurdo?</strong><br />
-        Toca el <strong>ícono de engranaje</strong> en la esquina superior derecha para abrir <strong>Ajustes y datos</strong>, o toca el selector Diestro/Zurdo directamente dentro del analizador de blancos o la tarjeta POI en Gráficas.</p>
-
-        <p><strong>¿Cómo importo, exporto o elimino mi cuenta y datos?</strong><br />
-        Toca el <strong>ícono de engranaje</strong> en la esquina superior derecha para abrir <strong>Ajustes y datos</strong>. La importación masiva CSV y la exportación de respaldos CSV/JSON son siempre gratuitas. Para eliminar tu cuenta, toca <strong>Eliminar cuenta y todos los datos</strong> en <strong>Cuenta, privacidad y soporte</strong>, o escribe a <a class="inline" href="mailto:justinbrought@gmail.com?subject=Eliminacion%20de%20cuenta%20RangeVault">justinbrought@gmail.com</a>.</p>
+        <p><strong data-i18n="support.q6">How do I import, export, or permanently delete my account and data?</strong><br />
+        <span data-i18n="support.a6">Tap the <strong>gear icon</strong> in the top-right bar to open <strong>Settings &amp; Data</strong>. CSV bulk import and CSV/JSON backup exports are always free. To delete your account, tap <strong>Delete Account &amp; All Data</strong> under <strong>Account, Privacy &amp; Support</strong>. You can also email <a class="inline" href="mailto:justinbrought@gmail.com?subject=RangeVault%20Account%20Deletion%20Request">justinbrought@gmail.com</a> to request deletion.</span></p>
       </div>
     </main>
 
     <footer>
-      © 2026 RangeVault &nbsp;•&nbsp; <a class="inline" href="/privacy">Privacy</a> &nbsp;•&nbsp; <a class="inline" href="/terms">Terms</a> &nbsp;•&nbsp; <a class="inline" href="/support">Support</a>
+      <span data-i18n="footer.copy">© 2026 RangeVault</span> &nbsp;•&nbsp; <a class="inline" href="/privacy" data-legal-link data-i18n="nav.privacy">Privacy Policy</a> &nbsp;•&nbsp; <a class="inline" href="/terms" data-legal-link data-i18n="nav.terms">Terms</a> &nbsp;•&nbsp; <a class="inline" href="/support" data-legal-link data-i18n="nav.support">Support</a>
     </footer>
   </div>
 
+  <script src="/legal-data.js" defer></script>
   <script src="/legal-lang.js" defer></script>
 </body>
 </html>
