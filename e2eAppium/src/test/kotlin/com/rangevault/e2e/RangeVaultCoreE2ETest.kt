@@ -1371,6 +1371,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
     @Order(20)
     fun `20 ammo session logger deduction, home reminder card, and cleanup`() {
         authPage.ensureSignedIn(config)
+        shellPage.openDashboard()
         val note = "E2E Ammo Deduct $runTag"
         shellPage.openNewSessionLogger()
         sessionLoggerPage.waitOpen()
