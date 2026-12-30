@@ -1280,7 +1280,7 @@ actual object PlatformBridge {
                             ProPlanType.LIFETIME -> "one-time"
                         },
                         hasFreeTrial = hasTrial,
-                        trialLabel = if (hasTrial) "14-day free trial" else null,
+                        trialLabel = if (hasTrial) "Free trial" else null,
                         badgeText = when (planType) {
                             ProPlanType.ANNUAL -> "BEST VALUE"
                             ProPlanType.LIFETIME -> "NO SUBSCRIPTION"

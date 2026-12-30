@@ -2147,7 +2147,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                     "hasFreeTrial": hasTrial
                 ]
                 if hasTrial {
-                    obj["trialLabel"] = "14-day free trial"
+                    obj["trialLabel"] = "Free trial"
                 }
                 if planType == "ANNUAL" {
                     obj["badgeText"] = "BEST VALUE"
