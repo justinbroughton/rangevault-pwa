@@ -1,0 +1,472 @@
+package com.rangevault.domain
+
+import com.rangevault.model.AmmoBucket
+import com.rangevault.model.AmmoCategory
+import com.rangevault.model.AmmoPurchase
+import com.rangevault.model.FirearmEntry
+import com.rangevault.model.Session
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Result of parsing an ammo box label (via on-device OCR) or pasted order/receipt text.
+ */
+data class ParsedAmmoItem(
+    val caliber: String,
+    val category: AmmoCategory,
+    val roundsPerBox: Int,
+    val boxCount: Int = 1,
+    val totalPaid: Double? = null,
+    val note: String? = null,
+    val rawSnippet: String = "",
+    val detectedCaliber: Boolean = false,
+    val detectedCategory: Boolean = false,
+    val detectedRounds: Boolean = false
+) {
+    val totalRounds: Int get() = (roundsPerBox.coerceAtLeast(1) * boxCount.coerceAtLeast(1))
+}
+
+object AmmoInventoryEngine {
+    val SUPPORTED_CALIBERS = listOf(
+        "9mm",
+        ".45 ACP",
+        ".40 S&W",
+        "10mm",
+        ".380 ACP",
+        ".38 Special",
+        ".357 Mag",
+        "5.56 / .223",
+        ".300 BLK",
+        ".308 / 7.62x51",
+        "7.62x39",
+        "6.5 Creedmoor",
+        ".22 LR",
+        ".22 WMR",
+        ".17 HMR",
+        "12 ga",
+        "20 ga"
+    )
+
+    val QUICK_PACK_SIZES = listOf(20, 50, 100, 250, 1000)
+
+    const val MAX_PURCHASE_HISTORY = 25
+
+    fun normalizeCaliber(raw: String): String {
+        val t = raw.trim().lowercase()
+        return when {
+            t.contains("9mm") || t.contains("9 mm") || t.contains("9x19") || t.contains("luger") || t.contains("parabellum") -> "9mm"
+            t.contains("45 acp") || t.contains("45 auto") || t.contains(".45") -> ".45 ACP"
+            t.contains("40 s&w") || t.contains("40 sw") || t.contains(".40") -> ".40 S&W"
+            t.contains("10mm") || t.contains("10 mm") -> "10mm"
+            t.contains("380") -> ".380 ACP"
+            t.contains("38 special") || t.contains("38 spl") -> ".38 Special"
+            t.contains("357") -> ".357 Mag"
+            t.contains("5.56") || t.contains("223") || t.contains("m193") || t.contains("m855") -> "5.56 / .223"
+            t.contains("300 blk") || t.contains("300 blackout") || t.contains("300 aac") -> ".300 BLK"
+            t.contains("6.5 creed") || t.contains("6.5cm") || t.contains("6.5 cm") -> "6.5 Creedmoor"
+            t.contains("7.62x39") -> "7.62x39"
+            t.contains("308") || t.contains("7.62x51") -> ".308 / 7.62x51"
+            t.contains("22 wmr") || t.contains("22 mag") -> ".22 WMR"
+            t.contains("17 hmr") -> ".17 HMR"
+            t.contains("22 lr") || t.contains("22lr") || t.contains("long rifle") -> ".22 LR"
+            t.contains("12 ga") || t.contains("12ga") || t.contains("12 gauge") || t.contains("12-gauge") -> "12 ga"
+            t.contains("20 ga") || t.contains("20ga") || t.contains("20 gauge") || t.contains("20-gauge") -> "20 ga"
+            raw.isNotBlank() -> raw.trim()
+            else -> "9mm"
+        }
+    }
+
+    fun bucketId(caliber: String, category: AmmoCategory): String {
+        val normCal = normalizeCaliber(caliber)
+            .lowercase()
+            .replace(Regex("[^a-z0-9]+"), "_")
+            .trim('_')
+        return "${normCal}__${category.name.lowercase()}"
+    }
+
+    fun caliberMatches(firearmCaliber: String, bucketCaliber: String): Boolean {
+        val a = firearmCaliber.trim()
+        val b = bucketCaliber.trim()
+        if (a.equals(b, ignoreCase = true)) return true
+        return normalizeCaliber(a).equals(normalizeCaliber(b), ignoreCase = true)
+    }
+
+    fun defaultLowThreshold(caliber: String, category: AmmoCategory): Int {
+        val norm = normalizeCaliber(caliber)
+        return when (category) {
+            AmmoCategory.PRACTICE -> when (norm) {
+                ".22 LR" -> 1000
+                "12 ga", "20 ga" -> 150
+                else -> 500
+            }
+            AmmoCategory.DEFENSE -> if (norm == "12 ga" || norm == "20 ga") 25 else 100
+            AmmoCategory.SUBSONIC -> 200
+            AmmoCategory.MATCH -> 100
+            AmmoCategory.TARGET -> 100
+            AmmoCategory.HUNTING -> 60
+        }
+    }
+
+    /**
+     * Adds [qty] rounds to [existing] (or creates a new bucket) and updates weighted-average $/rd
+     * when [totalPaid] > 0. Clears any previous low-stock dismissal when restocked above threshold.
+     */
+    fun applyRestock(
+        existing: AmmoBucket?,
+        caliber: String,
+        category: AmmoCategory,
+        qty: Int,
+        totalPaid: Double?,
+        note: String?,
+        purchaseDate: String,
+        purchaseId: String,
+        nowIso: String,
+        lowStockThresholdOverride: Int? = null
+    ): AmmoBucket {
+        val cleanCal = normalizeCaliber(caliber)
+        val safeQty = qty.coerceAtLeast(1)
+        val safePaid = totalPaid?.takeIf { it > 0.0 && it.isFinite() }
+        val prevRounds = existing?.roundsRemaining?.coerceAtLeast(0) ?: 0
+        val nextRounds = (prevRounds + safeQty).coerceAtMost(10_000_000)
+
+        val nextAvgCpr = if (safePaid != null) {
+            val prevAvg = existing?.weightedAvgCpr
+            if (prevAvg != null && prevAvg >= 0.0 && prevRounds > 0) {
+                ((prevRounds * prevAvg) + safePaid) / nextRounds.toDouble()
+            } else {
+                safePaid / safeQty.toDouble()
+            }
+        } else {
+            existing?.weightedAvgCpr
+        }
+
+        val threshold = lowStockThresholdOverride?.coerceIn(0, 1_000_000)
+            ?: existing?.lowStockThreshold
+            ?: defaultLowThreshold(cleanCal, category)
+
+        val purchase = AmmoPurchase(
+            id = purchaseId,
+            date = purchaseDate,
+            qty = safeQty,
+            totalPaid = safePaid?.let { roundCents(it) },
+            note = note?.trim()?.take(120)?.takeIf { it.isNotEmpty() }
+        )
+        val updatedPurchases = (listOf(purchase) + existing?.purchases.orEmpty()).take(MAX_PURCHASE_HISTORY)
+        val clearedDismiss = if (nextRounds > threshold) null else existing?.dismissedLowStockAt
+
+        return AmmoBucket(
+            id = existing?.id?.takeIf { it.isNotBlank() } ?: bucketId(cleanCal, category),
+            caliber = cleanCal,
+            category = category,
+            roundsRemaining = nextRounds,
+            lowStockThreshold = threshold,
+            weightedAvgCpr = nextAvgCpr?.let { roundFourDecimals(it) },
+            purchases = updatedPurchases,
+            dismissedLowStockAt = clearedDismiss,
+            updatedAt = nowIso
+        )
+    }
+
+    /**
+     * Computes per-bucket round deltas when transitioning from [oldSession] to [newSession].
+     * Negative value = deduct rounds; positive value = restore rounds.
+     */
+    fun calculateSessionBucketDeltas(oldSession: Session?, newSession: Session?): Map<String, Int> {
+        val deltas = mutableMapOf<String, Int>()
+        fun addEntries(entries: List<FirearmEntry>?, sign: Int) {
+            entries.orEmpty().forEach { entry ->
+                val bId = entry.ammoBucketId?.trim().orEmpty()
+                val deducted = entry.ammoDeductedRounds.coerceAtLeast(0)
+                if (bId.isNotEmpty() && deducted > 0) {
+                    deltas[bId] = (deltas[bId] ?: 0) + (deducted * sign)
+                }
+            }
+        }
+        // Restore old session's deducted rounds (+), apply new session's deduction (-)
+        addEntries(oldSession?.firearmEntries, +1)
+        addEntries(newSession?.firearmEntries, -1)
+        return deltas.filterValues { it != 0 }
+    }
+
+    fun formatMoney(amount: Double): String {
+        val absVal = abs(amount)
+        val cents = (absVal * 100.0).roundToInt()
+        val whole = cents / 100
+        val frac = (cents % 100).toString().padStart(2, '0')
+        return "${if (amount < 0) "-" else ""}$$whole.$frac"
+    }
+
+    private fun roundCents(v: Double): Double = (v * 100.0).roundToInt() / 100.0
+    private fun roundFourDecimals(v: Double): Double = (v * 10_000.0).roundToInt() / 10_000.0
+}
+
+/**
+ * Pure Kotlin multiplatform parser for:
+ *  - On-device OCR text from ammo box front / end flaps (Android ML Kit, iOS Apple Vision)
+ *  - Pasted online order / receipt emails (including multi-item Shopify orders like Ammo Hero)
+ */
+object AmmoLabelParser {
+
+    private val NON_AMMO_KEYWORDS = listOf(
+        "shipping insurance",
+        "route package protection",
+        "package protection",
+        "shipping protection",
+        "extended warranty",
+        "gift card",
+        "t-shirt",
+        "hoodie",
+        "sticker",
+        "magazine",
+        "red dot",
+        "optic"
+    )
+
+    private val UPC_RE = Regex("""\b\d{11,14}\b""")
+    private val FPS_RE = Regex("""\b(\d{3,4})\s*fps\b""", RegexOption.IGNORE_CASE)
+    private val GRAIN_RE = Regex("""\b(\d{2,3})\s*(?:gr|grain|grains)\.?\b""", RegexOption.IGNORE_CASE)
+    private val PRICE_RE = Regex("""\$(\d{1,5}(?:,\d{3})*\.\d{2})""")
+    private val TOTAL_RE = Regex("""\btotal\s*:?\s*\$(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
+    private val SUBTOTAL_RE = Regex("""\bsubtotal\s*:?\s*\$(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
+    private val SHIPPING_RE = Regex("""\bshipping\s*:?\s*\$(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
+    private val TAXES_RE = Regex("""\btax(?:es)?\s*:?\s*\$(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
+    private val MULTIPLIER_RE = Regex("""[×x]\s*(\d{1,3})\s*$""")
+    private val EXPLICIT_QTY_RE = Regex(
+        """\b(\d{1,4}(?:,\d{3})?)\s*(?:rd|rds|round|rounds|cartridge|cartridges|shells?|ct|count|pack)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val STANDALONE_PACK_RE = Regex("""^\s*(10|20|25|40|50|100|150|200|250|300|400|500|1000|1500|2000)\s*$""")
+    private val VALID_PACK_SIZES = setOf(5, 10, 15, 20, 25, 30, 40, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 1000, 1500, 2000)
+
+    /**
+     * Parses either a single ammo box label OCR dump or a pasted multi-line order confirmation.
+     * Always returns at least 1 item when [rawText] contains non-blank text (falling back to editable defaults).
+     */
+    fun parse(rawText: String): List<ParsedAmmoItem> {
+        val cleaned = rawText.replace("\r\n", "\n").replace("\r", "\n").trim()
+        if (cleaned.isEmpty()) return emptyList()
+
+        // Try structured Shopify / multi-item order parsing first (e.g., Ammo Hero order summary)
+        val orderItems = parseOrderSummary(cleaned)
+        if (orderItems.isNotEmpty()) return orderItems
+
+        // Fallback: single box label OCR text
+        return listOf(parseSingleLabel(cleaned))
+    }
+
+    private fun parseOrderSummary(text: String): List<ParsedAmmoItem> {
+        // Focus on the Order Summary section if present (prevents picking up headers/footers/URLs)
+        val summaryStart = Regex("""(?im)^\s*order\s+summary\s*$""").find(text)?.range?.last?.plus(1)
+            ?: Regex("""(?im)^\s*items\s+in\s+this\s+shipment\s*$""").find(text)?.range?.last?.plus(1)
+            ?: 0
+        val scopedText = text.substring(summaryStart)
+        val endMatch = Regex("""(?im)^\s*(?:customer\s+information|shipping\s+address|billing\s+address|payment\b|if\s+you\s+have\s+any\s+questions)""").find(scopedText)
+        val body = if (endMatch != null) scopedText.substring(0, endMatch.range.first) else scopedText
+
+        val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.all { ch -> ch == '-' || ch == '*' } }
+        if (lines.none { MULTIPLIER_RE.containsMatchIn(it) } && lines.size < 2) {
+            return emptyList()
+        }
+
+        // Parse summary totals for proportional tax/shipping allocation across ammo items
+        val fullTotal = TOTAL_RE.find(body)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
+        val shipping = SHIPPING_RE.find(body)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() ?: 0.0
+        val taxes = TAXES_RE.find(body)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() ?: 0.0
+
+        // Stop scanning line items once we hit Subtotal/Shipping/Taxes/Total
+        val itemLines = mutableListOf<String>()
+        for (line in lines) {
+            if (Regex("""^(?:subtotal|shipping|taxes?|total)\b""", RegexOption.IGNORE_CASE).containsMatchIn(line) &&
+                !Regex("""shipping\s+insurance|shipping\s+items|shipping\s+not\s+required""", RegexOption.IGNORE_CASE).containsMatchIn(line)
+            ) {
+                break
+            }
+            if (Regex("""^(?:shipping\s+items|shipping\s+not\s+required\s+items|standard\s+shipping)\b""", RegexOption.IGNORE_CASE).containsMatchIn(line)) {
+                continue
+            }
+            itemLines += line
+        }
+
+        // Group lines into blocks ending at a `$price` line (Shopify email pattern) or containing `× N`
+        val blocks = mutableListOf<List<String>>()
+        val current = mutableListOf<String>()
+        for (line in itemLines) {
+            current += line
+            val isPriceLine = Regex("""^\$\d{1,5}(?:,\d{3})*\.\d{2}$""").matches(line)
+            if (isPriceLine) {
+                blocks += current.toList()
+                current.clear()
+            }
+        }
+        if (current.isNotEmpty() && current.any { MULTIPLIER_RE.containsMatchIn(it) }) {
+            blocks += current.toList()
+        }
+
+        if (blocks.isEmpty()) return emptyList()
+
+        data class RawOrderItem(val item: ParsedAmmoItem, val linePrice: Double?)
+        val rawParsed = mutableListOf<RawOrderItem>()
+        for (block in blocks) {
+            val joined = block.joinToString(" ")
+            val lower = joined.lowercase()
+            if (NON_AMMO_KEYWORDS.any { lower.contains(it) }) continue
+            val (caliber, hasCal) = detectCaliber(joined)
+            if (!hasCal) continue
+
+            val (category, hasCat) = detectCategory(joined, caliber)
+            val multiplier = block.firstNotNullOfOrNull { MULTIPLIER_RE.find(it)?.groupValues?.get(1)?.toIntOrNull() } ?: 1
+            val variantQty = block.firstNotNullOfOrNull { STANDALONE_PACK_RE.find(it)?.groupValues?.get(1)?.toIntOrNull() }
+                ?: detectRoundCount(stripUpcs(joined))
+            val roundsPerBox = variantQty ?: 50
+            val linePrice = block.reversed().firstNotNullOfOrNull { line ->
+                PRICE_RE.find(line)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
+            }
+            val note = buildShortNote(block.firstOrNull { !STANDALONE_PACK_RE.matches(it) && !PRICE_RE.matches(it) } ?: joined)
+
+            rawParsed += RawOrderItem(
+                item = ParsedAmmoItem(
+                    caliber = caliber,
+                    category = category,
+                    roundsPerBox = roundsPerBox,
+                    boxCount = multiplier.coerceAtLeast(1),
+                    totalPaid = linePrice,
+                    note = note,
+                    rawSnippet = stripUpcs(joined).take(120),
+                    detectedCaliber = true,
+                    detectedCategory = hasCat,
+                    detectedRounds = variantQty != null
+                ),
+                linePrice = linePrice
+            )
+        }
+
+        if (rawParsed.isEmpty()) return emptyList()
+
+        // Allocate taxes + shipping proportionally onto ammo line prices so $/rd reflects landed cost
+        val ammoSubtotal = rawParsed.sumOf { it.linePrice ?: 0.0 }
+        val extraFees = taxes + shipping
+        return rawParsed.map { entry ->
+            val lp = entry.linePrice
+            val landedPaid = when {
+                lp != null && ammoSubtotal > 0.0 && extraFees > 0.0 ->
+                    lp + extraFees * (lp / ammoSubtotal)
+                lp != null -> lp
+                fullTotal != null && rawParsed.size == 1 -> fullTotal
+                else -> null
+            }
+            entry.item.copy(totalPaid = landedPaid)
+        }
+    }
+
+    fun parseSingleLabel(rawText: String): ParsedAmmoItem {
+        val noUpc = stripUpcs(rawText)
+        val (caliber, hasCal) = detectCaliber(noUpc)
+        val (category, hasCat) = detectCategory(noUpc, caliber)
+        val qty = detectRoundCount(noUpc)
+        val total = TOTAL_RE.find(noUpc)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
+            ?: SUBTOTAL_RE.find(noUpc)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
+            ?: PRICE_RE.find(noUpc)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
+        val note = buildShortNote(noUpc)
+
+        return ParsedAmmoItem(
+            caliber = caliber,
+            category = category,
+            roundsPerBox = qty ?: 50,
+            boxCount = 1,
+            totalPaid = total,
+            note = note,
+            rawSnippet = noUpc.replace("\n", " ").replace(Regex("\\s+"), " ").trim().take(120),
+            detectedCaliber = hasCal,
+            detectedCategory = hasCat,
+            detectedRounds = qty != null
+        )
+    }
+
+    private fun stripUpcs(text: String): String = UPC_RE.replace(text, " ")
+
+    private fun detectCaliber(text: String): Pair<String, Boolean> {
+        val t = text.lowercase()
+        return when {
+            Regex("""\b300\s*(?:aac|blk|blackout)\b""").containsMatchIn(t) -> ".300 BLK" to true
+            Regex("""\b6\.5\s*(?:creedmoor|cm)\b""").containsMatchIn(t) -> "6.5 Creedmoor" to true
+            Regex("""\b7\.62\s*x\s*39\b""").containsMatchIn(t) -> "7.62x39" to true
+            Regex("""\b(?:7\.62\s*x\s*51|\.308\b|\b308\s*win)""").containsMatchIn(t) -> ".308 / 7.62x51" to true
+            Regex("""\b(?:5\.56|223\s*rem|\.223|m193|m855)\b""").containsMatchIn(t) -> "5.56 / .223" to true
+            Regex("""\b(?:12\s*-?\s*(?:ga|gauge))\b""").containsMatchIn(t) -> "12 ga" to true
+            Regex("""\b(?:20\s*-?\s*(?:ga|gauge))\b""").containsMatchIn(t) -> "20 ga" to true
+            Regex("""\b(?:22\s*(?:wmr|mag|magnum))\b""").containsMatchIn(t) -> ".22 WMR" to true
+            Regex("""\b(?:17\s*hmr)\b""").containsMatchIn(t) -> ".17 HMR" to true
+            Regex("""\b(?:22\s*lr|22lr|22\s*long\s*rifle)\b""").containsMatchIn(t) -> ".22 LR" to true
+            Regex("""\b(?:380\s*(?:acp|auto)?|\.380)\b""").containsMatchIn(t) -> ".380 ACP" to true
+            Regex("""\b(?:357\s*(?:mag|magnum)?|\.357)\b""").containsMatchIn(t) -> ".357 Mag" to true
+            Regex("""\b(?:38\s*(?:spl|special)|\.38\s*(?:spl|special))\b""").containsMatchIn(t) -> ".38 Special" to true
+            Regex("""\b(?:45\s*(?:acp|auto)|\.45\s*(?:acp|auto)?)\b""").containsMatchIn(t) -> ".45 ACP" to true
+            Regex("""\b(?:40\s*(?:s&w|sw)|\.40\s*(?:s&w|sw)?)\b""").containsMatchIn(t) -> ".40 S&W" to true
+            Regex("""\b10\s*mm\b""").containsMatchIn(t) -> "10mm" to true
+            Regex("""\b(?:9\s*mm|9\s*x\s*19|luger|parabellum)\b""").containsMatchIn(t) -> "9mm" to true
+            else -> "9mm" to false
+        }
+    }
+
+    private fun detectCategory(text: String, caliber: String): Pair<AmmoCategory, Boolean> {
+        val t = text.lowercase()
+        val fps = FPS_RE.find(t)?.groupValues?.get(1)?.toIntOrNull()
+        val grain = GRAIN_RE.find(t)?.groupValues?.get(1)?.toIntOrNull()
+
+        return when {
+            // Defense loads (check before FMJ/subsonic since e.g. 147gr HST is Defense)
+            Regex("""\b(?:jhp|gdhp|hst|gold\s*dot|critical\s*duty|critical\s*defense|flexlock|xtp|hollow\s*point|self[- ]?defense|personal\s*defense|00\s*buck|#00\s*buck|buckshot)\b""")
+                .containsMatchIn(t) -> AmmoCategory.DEFENSE to true
+
+            // Subsonic / suppressor / quiet loads
+            Regex("""\b(?:subsonic|suppressor|quiet)\b""").containsMatchIn(t) ||
+                (caliber == "9mm" && grain != null && grain >= 147 && (fps == null || fps <= 1050)) ||
+                (caliber == ".300 BLK" && grain != null && grain >= 190) ->
+                AmmoCategory.SUBSONIC to true
+
+            // Precision / Match
+            Regex("""\b(?:match|bthp|otm|gold\s*medal|smk|sierra\s*matchking)\b""").containsMatchIn(t) ->
+                AmmoCategory.MATCH to true
+
+            // Shotgun target / clay loads
+            Regex("""(?:#?\s*7\.5|#\s*8\b|#\s*9\b|\bclay|\btrap|\bskeet|\btop\s*gun|\btarget\s*load)""").containsMatchIn(t) ->
+                AmmoCategory.TARGET to true
+
+            // Hunting
+            Regex("""\b(?:hunting|soft\s*point|\bsp\b|slug|rifled\s*slug|gameking|core[- ]?lokt|bonded\s*sp|sst|tsx)\b""").containsMatchIn(t) ->
+                AmmoCategory.HUNTING to true
+
+            // Practice / range / FMJ
+            Regex("""\b(?:fmj|fmjbt|tmj|m193|m855|range\s*dynamics|shooting\s*dynamics|umc|blaze?r|full\s*metal\s*jacket|range|practice|plinking)\b""").containsMatchIn(t) ->
+                AmmoCategory.PRACTICE to true
+
+            else -> AmmoCategory.PRACTICE to false
+        }
+    }
+
+    private fun detectRoundCount(text: String): Int? {
+        EXPLICIT_QTY_RE.find(text)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()?.let { n ->
+            if (n in 1..10_000) return n
+        }
+        // Look for a standalone valid box/case count (e.g., "50" on an end flap) that isn't grain or fps
+        val scrubbed = FPS_RE.replace(GRAIN_RE.replace(text, " "), " ")
+        for (match in Regex("""\b(\d{2,4})\b""").findAll(scrubbed)) {
+            val n = match.groupValues[1].toIntOrNull() ?: continue
+            if (n in VALID_PACK_SIZES && n != 115 && n != 124 && n != 135 && n != 147 && n != 230) {
+                return n
+            }
+        }
+        return null
+    }
+
+    private fun buildShortNote(text: String): String? {
+        val cleaned = stripUpcs(text)
+            .replace(MULTIPLIER_RE, "")
+            .replace(PRICE_RE, "")
+            .replace(Regex("""\b\d{3,4}\s*fps\b""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+            .trim('-', '•', '|', ',')
+        return cleaned.take(64).takeIf { it.isNotBlank() }
+    }
+}

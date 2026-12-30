@@ -34,7 +34,7 @@
   "privacy.s1_i4": "<strong>Offline demomodus:</strong> als je de offline demomodus gebruikt zonder in te loggen, wordt er geen account aangemaakt en verlaten er geen gegevens je apparaat.",
   "privacy.s2_h2": "2. Apparaatrechten &amp; hoe ze worden gebruikt",
   "privacy.s2_i1": "<strong>Locatie &amp; achtergrondlocatie (optioneel):</strong> alleen gevraagd als je automatische aankomst-/vertrektiming bij schietbanen inschakelt (geofence-straal per baan, standaard 500 ft / 150 m) of op \"In de buurt\" tikt (50 mi / 80 km). Geofence-monitoring draait lokaal op je apparaat via Android Play Services / Apple CoreLocation om aankomst en vertrek te detecteren bij banen die je expliciet opslaat. We volgen nooit continue GPS-routes en delen je locatie nooit met derden.",
-  "privacy.s2_i2": "<strong>Camera &amp; fotobibliotheek (optioneel):</strong> alleen geopend wanneer je ervoor kiest een doelfoto bij te voegen of te analyseren. Detectie van kogelgaten draait 100% lokaal op je apparaat; compacte geanalyseerde miniaturen worden alleen gesynchroniseerd met je privé Firebase-account.",
+  "privacy.s2_i2": "<strong>Camera &amp; fotobibliotheek (Optioneel):</strong> Alleen gebruikt voor doelanalyse of het scannen van munitiedozen. Zowel schotdetectie als OCR draaien 100% lokaal; foto's van dozen worden nooit opgeslagen of geüpload.",
   "privacy.s2_i3": "<strong>Microfoon (optioneel — droogvuur par-timer):</strong> alleen actief terwijl je de droogvuur par-timer gebruikt met microfoon-klikdetectie ingeschakeld (of de optionele begeleide kliktest). Audio wordt in real time op het apparaat geanalyseerd, uitsluitend om de scherpe akoestische klik van een droogvuur-trekkerbeweging te detecteren. <strong>Er wordt nooit audio opgenomen, op schijf opgeslagen of naar een server geüpload.</strong> Optionele klikrapporten op jouw initiatief bevatten uitsluitend numerieke metingen.",
   "privacy.s2_i4": "<strong>Meldingen (optioneel):</strong> lokaal gebruikt om een lopende bezoekklok te tonen of je eraan te herinneren een afgerond, automatisch gelogd bezoek aan te vullen.",
   "privacy.s3_h2": "3. Opslag, beveiliging &amp; diensten van derden",
@@ -63,5 +63,7 @@
   "terms.s3_h2": "3. Disclaimer &amp; beperking van aansprakelijkheid",
   "terms.s3_p": "RangeVault wordt geleverd \"ZOALS HET IS\", zonder enige vorm van garantie. Doelanalysemetingen (MOA, gemiddelde straal, max. spreiding, optiek-klikken) en automatische baan-geofencing zijn slechts trainingshulpmiddelen en schattingen — controleer inschietaanpassingen en sessielogboeken altijd handmatig.",
   "terms.s4_h2": "4. Contact",
-  "terms.s4_p": "Vragen over deze Voorwaarden of je abonnement? Mail naar <a class=\"inline\" href=\"mailto:justinbrought@gmail.com\">justinbrought@gmail.com</a> of bezoek onze <a class=\"inline\" href=\"/support\">supportpagina</a>."
+  "terms.s4_p": "Vragen over deze Voorwaarden of je abonnement? Mail naar <a class=\"inline\" href=\"mailto:justinbrought@gmail.com\">justinbrought@gmail.com</a> of bezoek onze <a class=\"inline\" href=\"/support\">supportpagina</a>.",
+  "support.q7": "Hoe werkt de munitievoorraad en het scannen van dozen?",
+  "support.a7": "Open het tabblad <strong>Wapens</strong> en schakel naar <strong>Munitie</strong>. Munitie wordt gegroepeerd per kaliber en doel (Training, Verdediging, Subsonisch, Match, Doel, Jacht). Tik op <strong>Toev. / Scan</strong> om een doos lokaal te lezen (Android &amp; iOS), een bestelling te plakken of via <strong>× Dozen</strong> in te voeren."
 }

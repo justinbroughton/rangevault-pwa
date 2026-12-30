@@ -49,6 +49,9 @@ private external object NativeRangeBridge {
     fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeSessions(userId: String, limit: Int, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun subscribeAmmoBuckets(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun saveAmmoBucket(userId: String, bucketJson: String, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun deleteAmmoBucket(userId: String, bucketId: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun savePhotoBlob(userId: String, photoId: String, sessionId: String, dataUrl: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun loadPhotoBlob(userId: String, photoId: String, onLoaded: (String) -> Unit, onError: (String) -> Unit)
     fun deletePhotoBlob(userId: String, photoId: String)
@@ -171,6 +174,12 @@ actual object PlatformBridge {
 
     actual fun copyTextToClipboard(text: String) = NativeRangeBridge.copyTextToClipboard(text)
 
+    actual fun isAmmoBoxScanSupported(): Boolean = false
+
+    actual fun scanAmmoBoxImage(onText: (String) -> Unit, onError: (String) -> Unit) {
+        onError("Box label scanning is available on Android and iOS. Use Paste Order on web.")
+    }
+
     actual fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,
@@ -250,6 +259,15 @@ actual object PlatformBridge {
         NativeRangeBridge.subscribeSessions(userId, limit, onUpdate, onError)
     actual fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
         NativeRangeBridge.subscribeMaintenanceLogs(userId, onUpdate, onError)
+
+    actual fun subscribeAmmoBuckets(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
+        NativeRangeBridge.subscribeAmmoBuckets(userId, onUpdate, onError)
+
+    actual fun saveAmmoBucket(userId: String, bucketJson: String, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit) =
+        NativeRangeBridge.saveAmmoBucket(userId, bucketJson, isNew, onSuccess, onError)
+
+    actual fun deleteAmmoBucket(userId: String, bucketId: String, onSuccess: () -> Unit, onError: (String) -> Unit) =
+        NativeRangeBridge.deleteAmmoBucket(userId, bucketId, onSuccess, onError)
     actual fun savePhotoBlob(
         userId: String,
         photoId: String,

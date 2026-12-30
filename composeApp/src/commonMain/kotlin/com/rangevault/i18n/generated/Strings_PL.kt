@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_PL {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(1910)
+        val map = HashMap<String, String>(2028)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -12,6 +12,7 @@ internal object Strings_PL {
         fillChunk5(map)
         fillChunk6(map)
         fillChunk7(map)
+        fillChunk8(map)
         map
     }
 
@@ -24,6 +25,65 @@ internal object Strings_PL {
         m["acoustic.ignored_soft_click_khz_try_higher_sens"] = "Zignorowano: ciche kliknięcie ({0} kHz) — zwiększ czułość"
         m["acoustic.trigger_click_khz"] = "Kliknięcie spustu ({0} kHz • {1}%)"
         m["acoustic.trigger_click_khz_2"] = "Kliknięcie spustu ({0} kHz)"
+        m["ammo.add_scan"] = "Dodaj / Skanuj"
+        m["ammo.add_subtitle"] = "Zeskanuj pudełko, wklej zamówienie lub wpisz ręcznie."
+        m["ammo.add_title"] = "Dodaj amunicję"
+        m["ammo.all_calibers"] = "Wszystkie"
+        m["ammo.avg_cpr"] = "śr. {0}/szt."
+        m["ammo.boxes"] = "× Paczki"
+        m["ammo.caliber"] = "Kaliber"
+        m["ammo.cat_defense"] = "Obrona"
+        m["ammo.cat_hunting"] = "Łowiecka"
+        m["ammo.cat_match"] = "Match"
+        m["ammo.cat_practice"] = "Trening"
+        m["ammo.cat_subsonic"] = "Poddźwiękowa"
+        m["ammo.cat_target"] = "Rzutki / Cel"
+        m["ammo.category"] = "Kategoria"
+        m["ammo.delete_bucket"] = "Usuń zapas"
+        m["ammo.detect_fill"] = "Wykryj i wypełnij"
+        m["ammo.detected_from"] = "Wykryto z: {0}"
+        m["ammo.detected_multi"] = "Wykryto {0} pozycji — odznacz, aby pominąć:"
+        m["ammo.dismiss"] = "Odrzuć"
+        m["ammo.empty_body"] = "Kliknij Dodaj / Skanuj, aby zeskanować pudełko, wkleić zamówienie lub wpisać ręcznie."
+        m["ammo.empty_title"] = "Brak zapisanej amunicji"
+        m["ammo.header_subtitle"] = "Śledź przebieg, konserwację i zapasy według kalibru i typu."
+        m["ammo.header_title"] = "Broń i Amunicja"
+        m["ammo.history_count"] = "Historia ({0})"
+        m["ammo.home_low_body"] = "{0}: zostało {1} szt. (alert od {2})."
+        m["ammo.home_low_title"] = "Niski stan amunicji"
+        m["ammo.kpi_low"] = "Niski stan"
+        m["ammo.kpi_rounds"] = "Sztuki"
+        m["ammo.kpi_value"] = "Wartość szac."
+        m["ammo.low_alert_at"] = "Alert niskiego stanu (szt.)"
+        m["ammo.low_banner"] = "Niski stan: {0} ({1} szt.)"
+        m["ammo.matches_existing"] = "Dopasowano do zapasu ({0} szt.)"
+        m["ammo.new_bucket_hint"] = "Nowy zapas zostanie utworzony automatycznie"
+        m["ammo.note_label"] = "Marka / grain (opc.)"
+        m["ammo.note_placeholder"] = "np. Fiocchi 124gr FMJ"
+        m["ammo.ocr_failed"] = "Nie udało się odczytać tekstu. Spróbuj krótszy bok w dobrym świetle."
+        m["ammo.paste_order"] = "Wklej zamów."
+        m["ammo.paste_order_sub"] = "Paragon / e-mail"
+        m["ammo.paste_placeholder"] = "Wklej treść potwierdzenia zamówienia..."
+        m["ammo.quick_add"] = "+ Dodaj"
+        m["ammo.rds_left"] = "szt."
+        m["ammo.restock"] = "Uzupełnij"
+        m["ammo.rounds_per_box"] = "Szt. / paczka"
+        m["ammo.save_add"] = "Dodaj +{0} do {1}"
+        m["ammo.save_create"] = "Utwórz {0} (+{1} szt.)"
+        m["ammo.save_multi"] = "Dodaj {0} wybranych"
+        m["ammo.scan_box"] = "Skanuj pudełko"
+        m["ammo.scan_box_sub"] = "Przód lub bok"
+        m["ammo.scan_tip"] = "Uchwyć bok z kalibrem, masą pocisku, FMJ/JHP i ilością (zwykle krótszy bok)."
+        m["ammo.scanning"] = "Odczytywanie..."
+        m["ammo.session_deduct_title"] = "Odejmij z zapasu"
+        m["ammo.session_dont_deduct"] = "Nie odejmuj"
+        m["ammo.session_est_cost"] = "szac. {0}"
+        m["ammo.session_preview"] = "{0} → {1} szt."
+        m["ammo.tab_ammo"] = "Amunicja"
+        m["ammo.tab_firearms"] = "Broń"
+        m["ammo.total_paid_label"] = "Łączna cena za {0} szt. (opc.)"
+        m["ammo.total_preview"] = "{0} × {1} = +{2} szt."
+        m["ammo.unit_price"] = "Cena jednostkowa"
         m["analytics.accuracy_over_time_fmt"] = "Celność w czasie ({0})"
         m["analytics.accuracy_target_analytics"] = "Analityka celności i tarcz"
         m["analytics.all"] = "Wszystkie"
@@ -77,6 +137,9 @@ internal object Strings_PL {
         m["analytics.open_the_dry_fire_par_timer_run_a_stri"] = "Otwórz timer par, wykonaj serię, zapisz ją przyciskiem Zapisz serię i śledź poprawę najlepszych oraz średnich czasów."
         m["analytics.par_s_under_par"] = "Par {0}s • {1}/{2} przed par"
         m["analytics.plots_each_analyzed_target_s_group_cen"] = "Rysuje środek grupy (MPI) każdej tarczy względem czerwonego środka, aby wykryć stały błąd kierunku lub wysokości."
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.recorded_dry_fire_strings"] = "Zapisane serie ({0})"
         m["analytics.rep_time_trend_seconds"] = "Trend czasu powtórzeń (sek.)"
         m["analytics.reps"] = "{0} powt."
@@ -136,9 +199,6 @@ internal object Strings_PL {
         m["clicks.right"] = "{0} w prawo"
         m["clicks.up"] = "{0} w górę"
         m["clicks.zeroed"] = "Wyzerowany"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["coachmark.don_t_ask_me_again"] = "Nie pytaj ponownie"
         m["combo.choose"] = "Wybierz: {0}"
         m["combo.none"] = "Brak"
@@ -200,6 +260,9 @@ internal object Strings_PL {
         m["dash.see_all"] = "Wszystkie ({0}) →"
         m["dash.sessions"] = "{0} sesji"
         m["dash.shooting_range"] = "Strzelnica"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.shots_moa_mr_es"] = "{0} strz. • {1} MOA MR • {2}\" ES • {3}%"
         m["dash.show_all_active_firearms_more"] = "Pokaż całą aktywną broń: {0} (+{1})"
         m["dash.show_fewer_firearms"] = "Pokaż mniej"
@@ -259,9 +322,6 @@ internal object Strings_PL {
         m["dfreport.sending"] = "Wysyłanie..."
         m["dfreport.skip"] = "Pomiń"
         m["dfreport.start_guided_check"] = "Rozpocznij test"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["dfreport.start_step_1_s"] = "Start kroku 1 ({0}s)"
         m["dfreport.start_step_2_s"] = "Start kroku 2 ({0}s)"
         m["dfreport.start_step_3_s"] = "Start kroku 3 ({0}s)"
@@ -323,6 +383,9 @@ internal object Strings_PL {
         m["dryfire.par_time_only_home"] = "Tylko czas par • W domu"
         m["dryfire.par_time_only_mode"] = "Tryb tylko czasu par"
         m["dryfire.preset.draw"] = "Dobycie i 1. strzał"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.preset.ready"] = "Skład z gotowości"
         m["dryfire.preset.reload"] = "Wymiana magazynka"
         m["dryfire.preset.transition"] = "Zmiana celów"
@@ -382,9 +445,6 @@ internal object Strings_PL {
         m["firearms.caliber"] = "Kaliber"
         m["firearms.cancel_edit"] = "Anuluj"
         m["firearms.carry_position"] = "Pozycja noszenia"
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["firearms.clean_interval"] = "Interwał czyszczenia"
         m["firearms.counts_only_rounds_fired_after_rds"] = "Liczy tylko strzały oddane po {0} ({1} szt.)."
         m["firearms.custom_manufacturer"] = "Własny producent"
@@ -446,6 +506,9 @@ internal object Strings_PL {
         m["hand.left.short"] = "Lewo"
         m["hand.right"] = "Praworęczny"
         m["hand.right.short"] = "Prawo"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["history.undated"] = "Bez daty"
         m["month.full.1"] = "Styczeń"
         m["month.full.10"] = "Październik"
@@ -505,9 +568,6 @@ internal object Strings_PL {
         m["paywall.cv_bullet_hole_auto_detect_2_pt_ruler"] = "Automatyczne wykrywanie przestrzelin, linijka 2-punktowa i kalibracja pierścieni, MOA, wynik % i korekty klików."
         m["paywall.flexible_monthly_billing_cancel_anytim"] = "Elastyczna opłata miesięczna • anuluj w dowolnej chwili"
         m["paywall.hands_free_range_auto_tracking"] = "Automatyczne śledzenie wizyt"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["paywall.import_years_of_existing_shooting_logs"] = "Zaimportuj wieloletnie dzienniki z arkuszy w kilka sekund. Eksport CSV i JSON jest zawsze darmowy."
         m["paywall.lifetime_unlock"] = "Dostęp dożywotni"
         m["paywall.live_dry_fire_analytics"] = "Analityka ostra i na sucho"
@@ -569,6 +629,9 @@ internal object Strings_PL {
         m["ranges.add_selected_ranges"] = "Dodaj wybrane strzelnice"
         m["ranges.add_shooting_range"] = "Dodaj strzelnicę"
         m["ranges.all_dry_fire_sessions_are_automaticall"] = "Wszystkie sesje na sucho są automatycznie przypisane do lokalizacji Dom i nigdy nie pytają o strzelnicę. Dom nie jest objęty geostrefą."
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["ranges.allow_background"] = "Zezwól w tle"
         m["ranges.allow_background_location"] = "Zezwól na lokalizację w tle"
         m["ranges.almost_ready_tap_below_and_choose_alwa"] = "Prawie gotowe — stuknij poniżej i wybierz „Zawsze”, aby RangeVault mierzył czas również przy zamkniętej aplikacji."
@@ -628,9 +691,6 @@ internal object Strings_PL {
         m["ranges.ranges_locations"] = "Strzelnice i miejsca"
         m["ranges.remove"] = "Usunąć {0}?"
         m["ranges.remove_2"] = "Usuń"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["ranges.retry"] = "Ponów"
         m["ranges.save_range"] = "Zapisz strzelnicę"
         m["ranges.search_again"] = "Szukaj ponownie"
@@ -692,6 +752,9 @@ internal object Strings_PL {
         m["session.live_range_visit"] = "Trwająca wizyta"
         m["session.live_range_visit_in_progress"] = "Wizyta na strzelnicy trwa"
         m["session.location_home"] = "Miejsce: Dom"
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.log_session"] = "Zapisz sesję"
         m["session.new_owned_firearm"] = "+ Nowa własna broń..."
         m["session.new_rented_borrowed_firearm"] = "+ Nowa broń wypożyczona..."
@@ -751,9 +814,6 @@ internal object Strings_PL {
         m["settings.bulk_csv_importer"] = "Zbiorczy import CSV"
         m["settings.commit_sessions_fmt"] = "Zapisz {0} sesji ({1} operacji {2})"
         m["settings.consecutive_rows_sharing_date_session"] = "Kolejne wiersze z tym samym (date, session_type, location) są łączone w jedną sesję i deduplikowane przez SHA-256 importHash."
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["settings.dark_mode"] = "Tryb ciemny"
         m["settings.delete"] = "USUŃ"
         m["settings.delete_account_all_data"] = "Usuń konto i wszystkie dane"
@@ -815,6 +875,9 @@ internal object Strings_PL {
         m["sync.demo_local"] = "Demo lokalne"
         m["sync.demo_offline"] = "Demo offline"
         m["sync.offline"] = "Offline"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["sync.pending_changes"] = "oczekujących zmian"
         m["sync.photo_many"] = "{0} zdjęć"
         m["sync.photo_one"] = "{0} zdjęcie"
@@ -874,9 +937,6 @@ internal object Strings_PL {
         m["target.point_of_impact_poi"] = "Punkt trafienia (POI)"
         m["target.preset_label"] = "Tarcza: {0}"
         m["target.ragged_cluster_detected_tap_to_add_ove"] = " Wykryto ciasne skupienie — stuknij, aby dodać nakładające się strzały, i popraw z lupą."
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Wykryto ciasne skupienie — przybliż, stuknij nakładające się przestrzeliny i popraw z lupą."
         m["target.re_detect"] = "Wykryj ponownie"
         m["target.re_detect_holes"] = "Wykryj przestrzeliny"
@@ -938,6 +998,9 @@ internal object Strings_PL {
         m["vm.csv_exported"] = "Wyeksportowano {0} sesji do CSV."
         m["vm.csv_import_failed"] = "Import nie powiódł się: {0}"
         m["vm.csv_imported_summary"] = "Zaimportowano {0} sesji ({1} duplikatów pominięto)."
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["vm.csv_load_error"] = "Błąd wczytywania CSV: {0}"
         m["vm.csv_no_eligible"] = "Brak nowych sesji do zaimportowania."
         m["vm.csv_template_downloaded"] = "Pobrano {0}"

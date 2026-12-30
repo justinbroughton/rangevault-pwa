@@ -1,9 +1,13 @@
 package com.rangevault.data
 
 import com.rangevault.csv.WriteBatchChunk
+import com.rangevault.domain.AmmoInventoryEngine
 import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.RoundCountCalculator
 import com.rangevault.domain.TargetAnalyzer
+import com.rangevault.model.AmmoBucket
+import com.rangevault.model.AmmoCategory
+import com.rangevault.model.AmmoPurchase
 import com.rangevault.model.AttachmentsConfig
 import com.rangevault.model.DrillEntry
 import com.rangevault.model.Firearm
@@ -38,6 +42,7 @@ interface RangeRepository {
     val ranges: StateFlow<List<RangeLocation>>
     val sessions: StateFlow<List<Session>>
     val maintenanceLogs: StateFlow<List<MaintenanceLog>>
+    val ammoBuckets: StateFlow<List<AmmoBucket>>
     val syncStatus: StateFlow<SyncStatus>
     val hasLoadedInitialData: StateFlow<Boolean>
     val hasMoreHistory: StateFlow<Boolean>
@@ -60,6 +65,8 @@ interface RangeRepository {
     suspend fun logMaintenance(log: MaintenanceLog): Result<MaintenanceLog> = saveMaintenance(log)
     suspend fun saveMaintenance(log: MaintenanceLog): Result<MaintenanceLog>
     suspend fun deleteMaintenance(logId: String): Result<Unit>
+    suspend fun saveAmmoBucket(bucket: AmmoBucket): Result<AmmoBucket>
+    suspend fun deleteAmmoBucket(bucketId: String): Result<Unit>
     suspend fun commitImportChunks(chunks: List<WriteBatchChunk>): Result<Int>
     suspend fun markPhotoUploaded(sessionId: String, photoId: String, downloadUrl: String)
 
@@ -110,6 +117,9 @@ class DemoRangeRepository(
 
     private val _maintenanceLogs = MutableStateFlow<List<MaintenanceLog>>(emptyList())
     override val maintenanceLogs: StateFlow<List<MaintenanceLog>> = _maintenanceLogs.asStateFlow()
+
+    private val _ammoBuckets = MutableStateFlow<List<AmmoBucket>>(emptyList())
+    override val ammoBuckets: StateFlow<List<AmmoBucket>> = _ammoBuckets.asStateFlow()
 
     private val _syncStatus = MutableStateFlow(SyncStatus(isOnline = true, isDemoMode = true))
     override val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
@@ -549,11 +559,52 @@ class DemoRangeRepository(
             )
         )
 
+        val initialAmmoBuckets = listOf(
+            AmmoBucket(
+                id = AmmoInventoryEngine.bucketId("9mm", AmmoCategory.PRACTICE),
+                caliber = "9mm",
+                category = AmmoCategory.PRACTICE,
+                roundsRemaining = 1450,
+                lowStockThreshold = 500,
+                weightedAvgCpr = 0.23,
+                purchases = listOf(
+                    AmmoPurchase("ap-1", d14, 500, 119.99, "Fiocchi 124gr FMJ"),
+                    AmmoPurchase("ap-2", d45, 1000, 224.00, "Blazer Brass 115gr FMJ")
+                ),
+                updatedAt = d14
+            ),
+            AmmoBucket(
+                id = AmmoInventoryEngine.bucketId("9mm", AmmoCategory.DEFENSE),
+                caliber = "9mm",
+                category = AmmoCategory.DEFENSE,
+                roundsRemaining = 80,
+                lowStockThreshold = 100,
+                weightedAvgCpr = 0.72,
+                purchases = listOf(
+                    AmmoPurchase("ap-3", d24, 100, 72.00, "Federal HST 147gr JHP")
+                ),
+                updatedAt = d24
+            ),
+            AmmoBucket(
+                id = AmmoInventoryEngine.bucketId("9mm", AmmoCategory.SUBSONIC),
+                caliber = "9mm",
+                category = AmmoCategory.SUBSONIC,
+                roundsRemaining = 400,
+                lowStockThreshold = 200,
+                weightedAvgCpr = 0.29,
+                purchases = listOf(
+                    AmmoPurchase("ap-4", d6, 500, 145.00, "Remington UMC 147gr FMJ")
+                ),
+                updatedAt = d6
+            )
+        )
+
         _firearms.value = initialFirearms
         _ranges.value = initialRanges
         allSessions = initialSessions
         publishSessionsWindow()
         _maintenanceLogs.value = initialLogs
+        _ammoBuckets.value = initialAmmoBuckets
         recalculateAllFirearmsRoundsSinceCleaning()
     }
 
@@ -726,6 +777,7 @@ class DemoRangeRepository(
 
         val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, finalSession)
         applyFirearmDeltas(deltas)
+        applyAmmoBucketDeltas(AmmoInventoryEngine.calculateSessionBucketDeltas(existing, finalSession))
 
         val keptPhotoIds = finalSession.photos.map { it.photoId }.toSet()
         existing?.photos.orEmpty().forEach { oldPhoto ->
@@ -745,6 +797,7 @@ class DemoRangeRepository(
         val existing = allSessions.find { it.id == sessionId } ?: return@runCatching
         val deltas = RoundCountCalculator.calculateSessionRoundDeltas(existing, null)
         applyFirearmDeltas(deltas)
+        applyAmmoBucketDeltas(AmmoInventoryEngine.calculateSessionBucketDeltas(existing, null))
 
         existing.photos.forEach { photo ->
             demoPhotoBlobs.remove(photo.photoId)
@@ -805,6 +858,46 @@ class DemoRangeRepository(
         _maintenanceLogs.update { list -> list.filterNot { it.id == logId } }
         recalculateAllFirearmsRoundsSinceCleaning()
         recordWriteActivity()
+    }
+
+    override suspend fun saveAmmoBucket(bucket: AmmoBucket): Result<AmmoBucket> = runCatching {
+        val now = PlatformBridge.nowIsoTimestamp()
+        val normCal = AmmoInventoryEngine.normalizeCaliber(bucket.caliber)
+        val id = bucket.id.ifBlank { AmmoInventoryEngine.bucketId(normCal, bucket.category) }
+        val finalBucket = bucket.copy(
+            id = id,
+            caliber = normCal,
+            roundsRemaining = bucket.roundsRemaining.coerceIn(0, 10_000_000),
+            lowStockThreshold = bucket.lowStockThreshold.coerceIn(0, 1_000_000),
+            updatedAt = now
+        )
+        _ammoBuckets.update { list ->
+            (list.filterNot { it.id == id } + finalBucket).sortedWith(
+                compareBy<AmmoBucket> { it.caliber.lowercase() }.thenBy { it.category.ordinal }
+            )
+        }
+        recordWriteActivity()
+        finalBucket
+    }
+
+    override suspend fun deleteAmmoBucket(bucketId: String): Result<Unit> = runCatching {
+        _ammoBuckets.update { list -> list.filterNot { it.id == bucketId } }
+        recordWriteActivity()
+    }
+
+    private fun applyAmmoBucketDeltas(deltas: Map<String, Int>) {
+        if (deltas.isEmpty()) return
+        val now = PlatformBridge.nowIsoTimestamp()
+        _ammoBuckets.update { list ->
+            list.map { b ->
+                val delta = deltas[b.id] ?: 0
+                if (delta == 0) b
+                else b.copy(
+                    roundsRemaining = (b.roundsRemaining + delta).coerceIn(0, 10_000_000),
+                    updatedAt = now
+                )
+            }
+        }
     }
 
     override suspend fun commitImportChunks(chunks: List<WriteBatchChunk>): Result<Int> = runCatching {

@@ -187,6 +187,12 @@ actual object PlatformBridge {
         cm.setPrimaryClip(android.content.ClipData.newPlainText("RangeVault", text))
     }
 
+    actual fun isAmmoBoxScanSupported(): Boolean = true
+
+    actual fun scanAmmoBoxImage(onText: (String) -> Unit, onError: (String) -> Unit) {
+        AndroidHostBridge.launchAmmoBoxScanner(onText, onError)
+    }
+
     actual fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,
@@ -371,7 +377,7 @@ actual object PlatformBridge {
             return
         }
 
-        val collections = listOf("firearms", "ranges", "sessions", "session_photos", "maintenance_logs", "preferences")
+        val collections = listOf("firearms", "ranges", "sessions", "session_photos", "maintenance_logs", "ammo_buckets", "preferences")
         val allRefs = mutableListOf<DocumentReference>()
 
         fun commitDeleteChunksAndAuth() {
@@ -1720,6 +1726,21 @@ actual object PlatformBridge {
         return { reg.remove() }
     }
 
+    actual fun subscribeAmmoBuckets(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
+        val db = getDb() ?: return {}
+        val reg = db.collection("users").document(userId).collection("ammo_buckets")
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
+                if (err != null || snap == null) {
+                    AndroidHostBridge.runOnMain { onError("Failed to sync ammo inventory.") }
+                    return@addSnapshotListener
+                }
+                emitSyncMeta(snap.metadata.isFromCache, snap.metadata.hasPendingWrites())
+                val arr = JsonArray(snap.documents.map { docToJsonObject(it) })
+                AndroidHostBridge.runOnMain { onUpdate(arr.toString()) }
+            }
+        return { reg.remove() }
+    }
+
     // --- Atomic Firestore WriteBatch Operations ---
 
     actual fun saveFirearm(
@@ -1981,6 +2002,41 @@ actual object PlatformBridge {
         }.onFailure {
             onError("Failed to delete maintenance.")
         }
+    }
+
+    actual fun saveAmmoBucket(
+        userId: String,
+        bucketJson: String,
+        isNew: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val db = getDb() ?: run { onError("Firestore unavailable"); return }
+        runCatching {
+            val map = parseJsonObjectToMutableMap(bucketJson)
+            val id = map["id"] as? String ?: throw IllegalArgumentException("Missing bucket id")
+            if (isNew || map["createdAt"] == null) map["createdAt"] = FieldValue.serverTimestamp()
+            map["updatedAt"] = FieldValue.serverTimestamp()
+            db.collection("users").document(userId).collection("ammo_buckets").document(id)
+                .set(map)
+                .addOnSuccessListener { AndroidHostBridge.runOnMain { onSuccess() } }
+                .addOnFailureListener { AndroidHostBridge.runOnMain { onError("Failed to save ammo bucket.") } }
+        }.onFailure {
+            onError("Invalid ammo bucket payload.")
+        }
+    }
+
+    actual fun deleteAmmoBucket(
+        userId: String,
+        bucketId: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val db = getDb() ?: run { onError("Firestore unavailable"); return }
+        db.collection("users").document(userId).collection("ammo_buckets").document(bucketId)
+            .delete()
+            .addOnSuccessListener { AndroidHostBridge.runOnMain { onSuccess() } }
+            .addOnFailureListener { AndroidHostBridge.runOnMain { onError("Failed to delete ammo bucket.") } }
     }
 
     @Suppress("UNCHECKED_CAST")

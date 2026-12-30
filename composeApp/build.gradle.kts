@@ -104,6 +104,7 @@ kotlin {
             implementation(libs.googleid)
             implementation(libs.play.services.location)
             implementation(libs.revenuecat.purchases)
+            implementation(libs.mlkit.text.recognition)
             implementation(libs.kotlinx.coroutines.android)
             implementation(project.dependencies.platform(libs.firebase.bom))
             implementation(libs.firebase.auth)

@@ -22,6 +22,7 @@ interface IosNativeHost {
     fun exportTextFile(filename: String, mimeType: String, content: String)
     fun pickCsvDocument(onLoaded: (String, String) -> Unit, onError: (String) -> Unit)
     fun pickTargetPhoto(onCapturedJson: (String) -> Unit, onError: (String) -> Unit)
+    fun scanAmmoBoxImage(onText: (String) -> Unit, onError: (String) -> Unit)
     fun pasteClipboardPhoto(onCapturedJson: (String) -> Unit, onError: (String) -> Unit)
 
     fun initFirebase(onAuthJson: (String) -> Unit, onSyncMetaJson: (String) -> Unit)
@@ -47,6 +48,9 @@ interface IosNativeHost {
     fun subscribeRanges(userId: String, onUpdateJson: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeSessions(userId: String, limitCount: Int, onUpdateJson: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeMaintenanceLogs(userId: String, onUpdateJson: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun subscribeAmmoBuckets(userId: String, onUpdateJson: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun saveAmmoBucket(userId: String, bucketJson: String, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun deleteAmmoBucket(userId: String, bucketId: String, onSuccess: () -> Unit, onError: (String) -> Unit)
 
     fun savePhotoBlob(
         userId: String,

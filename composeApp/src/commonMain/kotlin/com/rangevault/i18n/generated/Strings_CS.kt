@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_CS {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(1910)
+        val map = HashMap<String, String>(2028)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -12,6 +12,7 @@ internal object Strings_CS {
         fillChunk5(map)
         fillChunk6(map)
         fillChunk7(map)
+        fillChunk8(map)
         map
     }
 
@@ -24,6 +25,65 @@ internal object Strings_CS {
         m["acoustic.ignored_soft_click_khz_try_higher_sens"] = "Ignorováno: tiché cvaknutí ({0} kHz) — zkuste vyšší citlivost"
         m["acoustic.trigger_click_khz"] = "Cvaknutí spouště ({0} kHz • {1}%)"
         m["acoustic.trigger_click_khz_2"] = "Cvaknutí spouště ({0} kHz)"
+        m["ammo.add_scan"] = "Přidat / Sken"
+        m["ammo.add_subtitle"] = "Naskenujte krabičku, vložte objednávku nebo zadejte ručně."
+        m["ammo.add_title"] = "Přidat střelivo"
+        m["ammo.all_calibers"] = "Vše"
+        m["ammo.avg_cpr"] = "prům. {0}/ks"
+        m["ammo.boxes"] = "× Balení"
+        m["ammo.caliber"] = "Ráže"
+        m["ammo.cat_defense"] = "Obrana"
+        m["ammo.cat_hunting"] = "Lovecké"
+        m["ammo.cat_match"] = "Match"
+        m["ammo.cat_practice"] = "Trénink"
+        m["ammo.cat_subsonic"] = "Podzvukové"
+        m["ammo.cat_target"] = "Terč / Holubi"
+        m["ammo.category"] = "Kategorie"
+        m["ammo.delete_bucket"] = "Smazat zásobu"
+        m["ammo.detect_fill"] = "Rozpoznat a vyplnit"
+        m["ammo.detected_from"] = "Rozpoznáno z: {0}"
+        m["ammo.detected_multi"] = "Nalezeno {0} položek — odškrtněte k přeskočení:"
+        m["ammo.dismiss"] = "Zavřít"
+        m["ammo.empty_body"] = "Klepněte na Přidat / Sken pro načtení krabičky, vložení objednávky nebo ruční zadání."
+        m["ammo.empty_title"] = "Zatím žádné střelivo"
+        m["ammo.header_subtitle"] = "Sledujte nástřel, údržbu a zásoby podle ráže a účelu."
+        m["ammo.header_title"] = "Zbraně a střelivo"
+        m["ammo.history_count"] = "Historie ({0})"
+        m["ammo.home_low_body"] = "{0}: zbývá {1} ks (limit {2})."
+        m["ammo.home_low_title"] = "Dochází střelivo"
+        m["ammo.kpi_low"] = "Málo"
+        m["ammo.kpi_rounds"] = "Nábojů"
+        m["ammo.kpi_value"] = "Odhad ceny"
+        m["ammo.low_alert_at"] = "Upozornění při (ks)"
+        m["ammo.low_banner"] = "Nízký stav: {0} ({1} ks)"
+        m["ammo.matches_existing"] = "Odpovídá zásobě ({0} ks)"
+        m["ammo.new_bucket_hint"] = "Nová zásoba se vytvoří automaticky"
+        m["ammo.note_label"] = "Značka / grain (volit.)"
+        m["ammo.note_placeholder"] = "např. Fiocchi 124gr FMJ"
+        m["ammo.ocr_failed"] = "Text nelze přečíst. Zkuste boční stranu za dobrého světla."
+        m["ammo.paste_order"] = "Vložit obj."
+        m["ammo.paste_order_sub"] = "Účtenka / e-mail"
+        m["ammo.paste_placeholder"] = "Vložte text potvrzení objednávky..."
+        m["ammo.quick_add"] = "+ Přidat"
+        m["ammo.rds_left"] = "ks"
+        m["ammo.restock"] = "Doplnit"
+        m["ammo.rounds_per_box"] = "Kusů / bal."
+        m["ammo.save_add"] = "Přidat +{0} do {1}"
+        m["ammo.save_create"] = "Vytvořit {0} (+{1} ks)"
+        m["ammo.save_multi"] = "Přidat {0} vybraných"
+        m["ammo.scan_box"] = "Skenovat krabičku"
+        m["ammo.scan_box_sub"] = "Přední či boční strana"
+        m["ammo.scan_tip"] = "Zaberte stranu s ráží, hmotností, FMJ/JHP a počtem kusů (obvykle klopa)."
+        m["ammo.scanning"] = "Čtení štítku..."
+        m["ammo.session_deduct_title"] = "Odečíst ze zásoby"
+        m["ammo.session_dont_deduct"] = "Neodečítat"
+        m["ammo.session_est_cost"] = "cca {0}"
+        m["ammo.session_preview"] = "{0} → {1} ks"
+        m["ammo.tab_ammo"] = "Střelivo"
+        m["ammo.tab_firearms"] = "Zbraně"
+        m["ammo.total_paid_label"] = "Celková cena za {0} ks (volit.)"
+        m["ammo.total_preview"] = "{0} × {1} = +{2} ks"
+        m["ammo.unit_price"] = "Jednotková cena"
         m["analytics.accuracy_over_time_fmt"] = "Přesnost v čase ({0})"
         m["analytics.accuracy_target_analytics"] = "Analytika přesnosti a terčů"
         m["analytics.all"] = "Vše"
@@ -77,6 +137,9 @@ internal object Strings_CS {
         m["analytics.open_the_dry_fire_par_timer_run_a_stri"] = "Otevřete Par časovač sušení, odcvičte sérii, klepněte na Uložit sérii a sledujte, jak se vaše nejlepší a průměrné časy zlepšují."
         m["analytics.par_s_under_par"] = "Par {0}s • {1}/{2} pod par"
         m["analytics.plots_each_analyzed_target_s_group_cen"] = "Vykresluje střed soustřelu (MPI) každého analyzovaného terče vůči červenému středu pro odhalení systematické odchylky stranově/výškově."
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.recorded_dry_fire_strings"] = "Zaznamenané série sušení ({0})"
         m["analytics.rep_time_trend_seconds"] = "Trend času opakování (s)"
         m["analytics.reps"] = "{0} opakov."
@@ -136,9 +199,6 @@ internal object Strings_CS {
         m["clicks.right"] = "{0} Vpravo"
         m["clicks.up"] = "{0} Nahoru"
         m["clicks.zeroed"] = "Nastřeleno"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["coachmark.don_t_ask_me_again"] = "Znovu se neptat"
         m["combo.choose"] = "Vybrat {0}"
         m["combo.none"] = "Žádné"
@@ -200,6 +260,9 @@ internal object Strings_CS {
         m["dash.see_all"] = "Zobrazit vše ({0}) →"
         m["dash.sessions"] = "{0} tréninků"
         m["dash.shooting_range"] = "Střelnice"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.shots_moa_mr_es"] = "{0} zásahů • {1} MOA MR • {2}\" ES • {3}%"
         m["dash.show_all_active_firearms_more"] = "Zobrazit všechny aktivní zbraně: {0} (+{1} dalších)"
         m["dash.show_fewer_firearms"] = "Zobrazit méně zbraní"
@@ -259,9 +322,6 @@ internal object Strings_CS {
         m["dfreport.sending"] = "Odesílání..."
         m["dfreport.skip"] = "Přeskočit"
         m["dfreport.start_guided_check"] = "Spustit průvodce kontrolou"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["dfreport.start_step_1_s"] = "Spustit krok 1 ({0}s)"
         m["dfreport.start_step_2_s"] = "Spustit krok 2 ({0}s)"
         m["dfreport.start_step_3_s"] = "Spustit krok 3 ({0}s)"
@@ -323,6 +383,9 @@ internal object Strings_CS {
         m["dryfire.par_time_only_home"] = "Jen Par čas • Doma"
         m["dryfire.par_time_only_mode"] = "Režim jen Par čas"
         m["dryfire.preset.draw"] = "Tasení na 1. ránu"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.preset.ready"] = "Nahoz z pohotovosti"
         m["dryfire.preset.reload"] = "Přebití"
         m["dryfire.preset.transition"] = "Přechod mezi terči"
@@ -382,9 +445,6 @@ internal object Strings_CS {
         m["firearms.caliber"] = "Ráže"
         m["firearms.cancel_edit"] = "Zrušit úpravu"
         m["firearms.carry_position"] = "Pozice nošení"
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["firearms.clean_interval"] = "Interval čištění"
         m["firearms.counts_only_rounds_fired_after_rds"] = "Počítá jen rány vystřelené po {0} ({1} ran)."
         m["firearms.custom_manufacturer"] = "Vlastní výrobce"
@@ -446,6 +506,9 @@ internal object Strings_CS {
         m["hand.left.short"] = "Levá"
         m["hand.right"] = "Pravák"
         m["hand.right.short"] = "Pravá"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["history.undated"] = "Bez data"
         m["month.full.1"] = "Leden"
         m["month.full.10"] = "Říjen"
@@ -505,9 +568,6 @@ internal object Strings_CS {
         m["paywall.cv_bullet_hole_auto_detect_2_pt_ruler"] = "Automatická detekce zásahů, kalibrace 2bodovým pravítkem a kruhem, MOA, skóre % a klikání optiky."
         m["paywall.flexible_monthly_billing_cancel_anytim"] = "Flexibilní měsíční platba • lze kdykoli zrušit"
         m["paywall.hands_free_range_auto_tracking"] = "Automatické sledování střelnice"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["paywall.import_years_of_existing_shooting_logs"] = "Importujte roky dosavadních střeleckých záznamů z tabulek během sekund. Export CSV a JSON je vždy zdarma."
         m["paywall.lifetime_unlock"] = "Doživotní odemčení"
         m["paywall.live_dry_fire_analytics"] = "Analytika ostré střelby a sušení"
@@ -569,6 +629,9 @@ internal object Strings_CS {
         m["ranges.add_selected_ranges"] = "Přidat vybrané střelnice"
         m["ranges.add_shooting_range"] = "Přidat střelnici"
         m["ranges.all_dry_fire_sessions_are_automaticall"] = "Všechny tréninky sušení jsou automaticky přiřazeny k poloze Doma a nikdy nevyžadují střelnici. Poloha Doma není nikdy sledována přes geofence."
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["ranges.allow_background"] = "Povolit na pozadí"
         m["ranges.allow_background_location"] = "Povolit polohu na pozadí"
         m["ranges.almost_ready_tap_below_and_choose_alwa"] = "Téměř hotovo — klepněte níže a zvolte „Vždy“ / „Povolit vždy“, aby RangeVault mohl spouštět a zastavovat časovač i při zavřené aplikaci."
@@ -628,9 +691,6 @@ internal object Strings_CS {
         m["ranges.ranges_locations"] = "Střelnice a místa"
         m["ranges.remove"] = "Odebrat {0}?"
         m["ranges.remove_2"] = "Odebrat"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["ranges.retry"] = "Zkusit znovu"
         m["ranges.save_range"] = "Uložit střelnici"
         m["ranges.search_again"] = "Hledat znovu"
@@ -692,6 +752,9 @@ internal object Strings_CS {
         m["session.live_range_visit"] = "Probíhající návštěva střelnice"
         m["session.live_range_visit_in_progress"] = "Návštěva střelnice probíhá"
         m["session.location_home"] = "Místo: Doma"
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.log_session"] = "Zapsat trénink"
         m["session.new_owned_firearm"] = "+ Nová vlastní zbraň..."
         m["session.new_rented_borrowed_firearm"] = "+ Nová půjčená / pronajatá zbraň..."
@@ -751,9 +814,6 @@ internal object Strings_CS {
         m["settings.bulk_csv_importer"] = "Hromadný import CSV"
         m["settings.commit_sessions_fmt"] = "Uložit {0} tréninků ({1} Firestore {2})"
         m["settings.consecutive_rows_sharing_date_session"] = "Po sobě jdoucí řádky se stejným (date, session_type, location) se seskupí do jednoho tréninku s více zbraněmi/cvičeními a deterministicky se deduplikují pomocí SHA-256 importHash."
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["settings.dark_mode"] = "Tmavý režim"
         m["settings.delete"] = "SMAZAT"
         m["settings.delete_account_all_data"] = "Smazat účet a všechna data"
@@ -815,6 +875,9 @@ internal object Strings_CS {
         m["sync.demo_local"] = "Demo lokálně"
         m["sync.demo_offline"] = "Demo offline"
         m["sync.offline"] = "Offline"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["sync.pending_changes"] = "čekajících změn"
         m["sync.photo_many"] = "{0} fotek"
         m["sync.photo_one"] = "{0} fotka"
@@ -874,9 +937,6 @@ internal object Strings_CS {
         m["target.point_of_impact_poi"] = "Bod zásahu (POI)"
         m["target.preset_label"] = "Terč: {0}"
         m["target.ragged_cluster_detected_tap_to_add_ove"] = " Detekován roztrhaný shluk — klepnutím přidejte překrývající se zásahy a přetažením je dolaďte pomocí lupy."
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["target.ragged_cluster_detected_zoom_in_tap_ov"] = "Detekován roztrhaný shluk — přibližte obraz, klepněte na překrývající se díry a přetažením zásahu zamiřte pomocí lupy."
         m["target.re_detect"] = "Znovu detekovat"
         m["target.re_detect_holes"] = "Znovu detekovat zásahy"
@@ -938,6 +998,9 @@ internal object Strings_CS {
         m["vm.csv_exported"] = "Exportováno {0} záznamů do CSV."
         m["vm.csv_import_failed"] = "Import selhal: {0}"
         m["vm.csv_imported_summary"] = "Importováno {0} záznamů ({1} duplicit přeskočeno)."
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["vm.csv_load_error"] = "Chyba načítání CSV: {0}"
         m["vm.csv_no_eligible"] = "Žádné nové záznamy k importu."
         m["vm.csv_template_downloaded"] = "Staženo {0}"

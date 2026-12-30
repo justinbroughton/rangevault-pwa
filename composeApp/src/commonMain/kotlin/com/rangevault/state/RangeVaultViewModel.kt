@@ -8,6 +8,7 @@ import com.rangevault.data.DemoRangeRepository
 import com.rangevault.data.FirebaseRangeRepository
 import com.rangevault.data.RangeRepository
 import com.rangevault.domain.ActivityRollup
+import com.rangevault.domain.AmmoInventoryEngine
 import com.rangevault.domain.AutocompleteMemory
 import com.rangevault.domain.PartnerShop
 import com.rangevault.domain.PartnerShopCatalog
@@ -28,6 +29,8 @@ import com.rangevault.i18n.PREF_APP_LANGUAGE
 import com.rangevault.i18n.localizedLabel
 import com.rangevault.i18n.L10n
 import com.rangevault.i18n.AppLocale
+import com.rangevault.model.AmmoBucket
+import com.rangevault.model.AmmoCategory
 import com.rangevault.model.BackupArchive
 import com.rangevault.model.DrillEntry
 import com.rangevault.model.Firearm
@@ -119,6 +122,7 @@ data class RangeVaultUiState(
     val ranges: List<RangeLocation> = emptyList(),
     val sessions: List<Session> = emptyList(),
     val maintenanceLogs: List<MaintenanceLog> = emptyList(),
+    val ammoBuckets: List<AmmoBucket> = emptyList(),
     val syncStatus: SyncStatus = SyncStatus(),
     val geofenceStatus: GeofenceStatus = PlatformBridge.getGeofenceStatus(),
     val hasLoadedInitialData: Boolean = false,
@@ -147,6 +151,8 @@ data class RangeVaultUiState(
     val dismissedMilestoneThisSession: Boolean = false,
     val partnerCodeAppliedCount: Int = 0,
     val pendingMaintenanceFirearmId: String? = null,
+    val pendingOpenAmmoTab: Boolean = false,
+    val pendingRestockBucketId: String? = null,
     val rollups: ActivityRollup = RoundCountCalculator.calculateRollups(emptyList(), PlatformBridge.todayIsoDate()),
     val autocomplete: AutocompleteMemory = RoundCountCalculator.buildAutocompleteMemory(emptyList()),
     val selectedFirearmFilterId: String? = null,
@@ -527,16 +533,17 @@ class RangeVaultViewModel(
                 combine(repo.sessions, repo.maintenanceLogs, repo.syncStatus, repo.hasLoadedInitialData) { s, m, sync, loaded ->
                     Tuple4(s, m, sync, loaded)
                 },
-                combine(repo.hasMoreHistory, repo.isLoadingFullHistory) { more, loading ->
-                    Pair(more, loading)
+                combine(repo.hasMoreHistory, repo.isLoadingFullHistory, repo.ammoBuckets) { more, loading, buckets ->
+                    Triple(more, loading, buckets)
                 }
-            ) { (user, firearms, ranges), (sessions, logs, sync, loaded), (hasMore, loadingMore) ->
+            ) { (user, firearms, ranges), (sessions, logs, sync, loaded), (hasMore, loadingMore, ammoBuckets) ->
                 Triple(
                     Tuple7(user, firearms, ranges, sessions, logs, sync, loaded),
-                    hasMore,
-                    loadingMore
+                    hasMore to loadingMore,
+                    ammoBuckets
                 )
-            }.collect { (core, hasMoreHistory, isLoadingFullHistory) ->
+            }.collect { (core, historyFlags, ammoBuckets) ->
+                val (hasMoreHistory, isLoadingFullHistory) = historyFlags
                 val (user, firearms, ranges, sessions, logs, sync, loaded) = core
                 val today = PlatformBridge.todayIsoDate()
                 val rollups = RoundCountCalculator.calculateRollups(sessions, today)
@@ -642,6 +649,7 @@ class RangeVaultViewModel(
                         ranges = ranges,
                         sessions = sessions,
                         maintenanceLogs = logs,
+                        ammoBuckets = ammoBuckets,
                         syncStatus = sync,
                         geofenceStatus = effectiveGeofenceStatus(current.isSandboxMode, current.sandboxLocationMode),
                         hasLoadedInitialData = loaded,
@@ -2217,6 +2225,84 @@ class RangeVaultViewModel(
                     val locale = _uiState.value.activeLocale
                     _uiState.update { it.copy(bannerMessage = L10n.str(locale, "vm.failed_to_delete_maintenance", err.message)) }
                 }
+        }
+    }
+
+    // --- Ammo Inventory Actions ---
+
+    fun restockAmmo(
+        caliber: String,
+        category: AmmoCategory,
+        qty: Int,
+        totalPaid: Double?,
+        note: String?,
+        lowStockThresholdOverride: Int? = null
+    ) {
+        val repo = repository ?: return
+        val id = AmmoInventoryEngine.bucketId(caliber, category)
+        val existing = _uiState.value.ammoBuckets.firstOrNull { it.id == id }
+        val updated = AmmoInventoryEngine.applyRestock(
+            existing = existing,
+            caliber = caliber,
+            category = category,
+            qty = qty,
+            totalPaid = totalPaid,
+            note = note,
+            purchaseDate = PlatformBridge.todayIsoDate(),
+            purchaseId = "ap-${PlatformBridge.generateUuid().take(10)}",
+            nowIso = PlatformBridge.nowIsoTimestamp(),
+            lowStockThresholdOverride = lowStockThresholdOverride
+        )
+        scope.launch {
+            repo.saveAmmoBucket(updated)
+        }
+    }
+
+    fun adjustAmmoBucket(bucketId: String, delta: Int) {
+        val repo = repository ?: return
+        val current = _uiState.value.ammoBuckets.firstOrNull { it.id == bucketId } ?: return
+        val nextRounds = (current.roundsRemaining + delta).coerceIn(0, 10_000_000)
+        val updated = current.copy(
+            roundsRemaining = nextRounds,
+            dismissedLowStockAt = if (nextRounds > current.lowStockThreshold) null else current.dismissedLowStockAt,
+            updatedAt = PlatformBridge.nowIsoTimestamp()
+        )
+        scope.launch {
+            repo.saveAmmoBucket(updated)
+        }
+    }
+
+    fun deleteAmmoBucket(bucketId: String) {
+        val repo = repository ?: return
+        scope.launch {
+            repo.deleteAmmoBucket(bucketId)
+        }
+    }
+
+    fun dismissAmmoLowStockAlert(bucketId: String) {
+        val repo = repository ?: return
+        val current = _uiState.value.ammoBuckets.firstOrNull { it.id == bucketId } ?: return
+        scope.launch {
+            repo.saveAmmoBucket(current.copy(dismissedLowStockAt = current.roundsRemaining))
+        }
+    }
+
+    fun openAmmoRestock(bucketId: String) {
+        _uiState.update {
+            it.copy(
+                activeTab = AppTab.FIREARMS,
+                pendingOpenAmmoTab = true,
+                pendingRestockBucketId = bucketId
+            )
+        }
+    }
+
+    fun clearPendingAmmoNavigation() {
+        _uiState.update {
+            it.copy(
+                pendingOpenAmmoTab = false,
+                pendingRestockBucketId = null
+            )
         }
     }
 

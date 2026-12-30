@@ -250,6 +250,10 @@ fun SessionLoggerScreen(
                 it.name.equals(location.trim(), ignoreCase = true)
             }?.id
         }
+        val syncedEntries = entries.map { e ->
+            if (isDry || e.ammoBucketId.isNullOrBlank()) e.copy(ammoDeductedRounds = 0)
+            else e.copy(ammoDeductedRounds = e.roundsFired.coerceAtLeast(0))
+        }
         val built = Session(
             id = draftSessionId,
             sessionDate = sessionDate.trim(),
@@ -259,8 +263,8 @@ fun SessionLoggerScreen(
             instructorOrOrg = instructorOrOrg.trim().takeIf { it.isNotEmpty() },
             durationMinutes = durationText.trim().toIntOrNull()?.coerceAtLeast(0),
             totalRounds = totalRounds,
-            firearmIds = entries.map { it.firearmId }.distinct(),
-            firearmEntries = entries.toList(),
+            firearmIds = syncedEntries.map { it.firearmId }.distinct(),
+            firearmEntries = syncedEntries,
             photos = photos.toList(),
             notes = notes.trim().takeIf { it.isNotEmpty() },
             importHash = editingSession?.importHash,
@@ -670,6 +674,7 @@ fun SessionLoggerScreen(
                 PistolEntryEditorCard(
                     entry = entry,
                     firearmCaliber = matchedGun?.caliber,
+                    ammoBuckets = state.ammoBuckets,
                     customGrainsForCaliber = customGrainsForCaliber,
                     isDryFire = sessionType == SessionType.DRY_FIRE,
                     canRemove = entries.size > 1,
@@ -1145,6 +1150,7 @@ private fun BoxDropdownAddPistol(
 private fun PistolEntryEditorCard(
     entry: FirearmEntry,
     firearmCaliber: String? = null,
+    ammoBuckets: List<com.rangevault.model.AmmoBucket> = emptyList(),
     customGrainsForCaliber: List<Int> = emptyList(),
     isDryFire: Boolean,
     canRemove: Boolean,
@@ -1327,6 +1333,60 @@ private fun PistolEntryEditorCard(
                     )
                     TextButton(onClick = { onChange(entry.copy(roundsFired = 0)) }) {
                         Text(t("session.reset"))
+                    }
+                }
+
+                // Deduct from matching Ammo Stock bucket chips
+                val matchingBuckets = remember(ammoBuckets, firearmCaliber) {
+                    val cal = firearmCaliber?.trim().orEmpty()
+                    if (cal.isEmpty()) emptyList()
+                    else ammoBuckets.filter { com.rangevault.domain.AmmoInventoryEngine.caliberMatches(cal, it.caliber) }
+                }
+                if (matchingBuckets.isNotEmpty()) {
+                    Text(
+                        t("ammo.session_deduct_title"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        matchingBuckets.forEach { bucket ->
+                            val selected = entry.ammoBucketId == bucket.id
+                            val catLabel = t(bucket.category.labelKey)
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    onChange(
+                                        entry.copy(
+                                            ammoBucketId = bucket.id,
+                                            ammoDeductedRounds = entry.roundsFired.coerceAtLeast(0)
+                                        )
+                                    )
+                                },
+                                label = { Text("$catLabel (${bucket.roundsRemaining})", style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.testTag(TestTags.ammoSessionChip(bucket.id))
+                            )
+                        }
+                        FilterChip(
+                            selected = entry.ammoBucketId.isNullOrBlank(),
+                            onClick = { onChange(entry.copy(ammoBucketId = null, ammoDeductedRounds = 0)) },
+                            label = { Text(t("ammo.session_dont_deduct"), style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.testTag(TestTags.AMMO_SESSION_NONE_CHIP)
+                        )
+                    }
+                    val selectedBucket = matchingBuckets.firstOrNull { it.id == entry.ammoBucketId }
+                    if (selectedBucket != null && entry.roundsFired > 0) {
+                        val after = (selectedBucket.roundsRemaining - entry.roundsFired).coerceAtLeast(0)
+                        val costStr = selectedBucket.weightedAvgCpr?.let {
+                            " • " + t("ammo.session_est_cost", com.rangevault.domain.AmmoInventoryEngine.formatMoney(it * entry.roundsFired))
+                        }.orEmpty()
+                        Text(
+                            text = t("ammo.session_preview", selectedBucket.roundsRemaining, after) + costStr,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (after <= selectedBucket.lowStockThreshold) RangeColors.TacticalAmber else RangeColors.SkyInfo
+                        )
                     }
                 }
 

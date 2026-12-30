@@ -22,6 +22,9 @@ import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.rangevault.domain.RangeLocationUtils
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -45,11 +48,13 @@ object AndroidHostBridge {
 
     private var activityRef: WeakReference<ComponentActivity>? = null
     private var photoPickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>? = null
+    private var ammoBoxPickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>? = null
     private var openCsvLauncher: ActivityResultLauncher<Array<String>>? = null
     private var createFileLauncher: ActivityResultLauncher<String>? = null
     private var permissionsLauncher: ActivityResultLauncher<Array<String>>? = null
 
     private var pendingPhotoCallback: Pair<(CapturedPhotoResult) -> Unit, (String) -> Unit>? = null
+    private var pendingAmmoOcrCallback: Pair<(String) -> Unit, (String) -> Unit>? = null
     private var pendingCsvCallback: Pair<(String, String) -> Unit, (String) -> Unit>? = null
     private var pendingExportContent: String? = null
     private var pendingGeofencePermCallback: ((GeofenceStatus) -> Unit)? = null
@@ -101,6 +106,36 @@ object AndroidHostBridge {
                     .onFailure { err ->
                         runOnMain { callbacks.second(err.message ?: "Unable to process target photo.") }
                     }
+            }
+        }
+
+        ammoBoxPickerLauncher = activity.registerForActivityResult(
+            ActivityResultContracts.PickVisualMedia()
+        ) { uri ->
+            val callbacks = pendingAmmoOcrCallback
+            pendingAmmoOcrCallback = null
+            if (uri == null || callbacks == null) return@registerForActivityResult
+            val ctx = appContext ?: return@registerForActivityResult
+            ioExecutor.execute {
+                runCatching {
+                    val image = InputImage.fromFilePath(ctx, uri)
+                    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                    recognizer.process(image)
+                        .addOnSuccessListener { result ->
+                            val text = result.text.orEmpty().trim()
+                            recognizer.close()
+                            runOnMain {
+                                if (text.isNotEmpty()) callbacks.first(text)
+                                else callbacks.second("No readable text found on the ammo box image.")
+                            }
+                        }
+                        .addOnFailureListener { err ->
+                            recognizer.close()
+                            runOnMain { callbacks.second(err.message ?: "Could not read text from image.") }
+                        }
+                }.onFailure { err ->
+                    runOnMain { callbacks.second(err.message ?: "Unable to open selected image.") }
+                }
             }
         }
 
@@ -198,6 +233,7 @@ object AndroidHostBridge {
         if (activityRef?.get() === activity) {
             activityRef = null
             photoPickerLauncher = null
+            ammoBoxPickerLauncher = null
             openCsvLauncher = null
             createFileLauncher = null
             permissionsLauncher = null
@@ -752,6 +788,26 @@ object AndroidHostBridge {
                 launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }.onFailure { err ->
                 pendingPhotoCallback = null
+                onError(err.message ?: "Could not open Android Photo Picker.")
+            }
+        }
+    }
+
+    fun launchAmmoBoxScanner(
+        onText: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val launcher = ammoBoxPickerLauncher
+        if (launcher == null) {
+            onError("Android Photo Picker is not ready. Please reopen RangeVault.")
+            return
+        }
+        pendingAmmoOcrCallback = onText to onError
+        runOnMain {
+            runCatching {
+                launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }.onFailure { err ->
+                pendingAmmoOcrCallback = null
                 onError(err.message ?: "Could not open Android Photo Picker.")
             }
         }

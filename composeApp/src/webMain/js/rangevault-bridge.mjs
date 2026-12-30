@@ -1117,6 +1117,44 @@ export function subscribeMaintenanceLogs(userId, onUpdate, onError) {
   );
 }
 
+export function subscribeAmmoBuckets(userId, onUpdate, onError) {
+  if (!fbDb) return () => {};
+  const q = collection(fbDb, "users", userId, "ammo_buckets");
+  return onSnapshot(
+    q,
+    { includeMetadataChanges: true },
+    (snap) => {
+      emitSyncMeta({
+        fromCache: snap.metadata.fromCache,
+        hasPendingWrites: snap.metadata.hasPendingWrites
+      });
+      const items = snap.docs.map(normalizeDocData);
+      onUpdate(JSON.stringify(items));
+    },
+    () => onError("Failed to sync ammo inventory.")
+  );
+}
+
+export function saveAmmoBucket(userId, bucketJson, isNew, onSuccess, onError) {
+  if (!fbDb) { onError("Firestore unavailable"); return; }
+  try {
+    const bucket = JSON.parse(bucketJson);
+    const ref = doc(fbDb, "users", userId, "ammo_buckets", bucket.id);
+    const payload = { ...bucket, updatedAt: serverTimestamp() };
+    if (isNew || payload.createdAt == null) payload.createdAt = serverTimestamp();
+    setDoc(ref, payload).then(() => onSuccess()).catch(() => onError("Failed to save ammo bucket."));
+  } catch (_) {
+    onError("Invalid ammo bucket payload.");
+  }
+}
+
+export function deleteAmmoBucket(userId, bucketId, onSuccess, onError) {
+  if (!fbDb || !bucketId) { onError("Invalid delete request."); return; }
+  deleteDoc(doc(fbDb, "users", userId, "ammo_buckets", bucketId))
+    .then(() => onSuccess())
+    .catch(() => onError("Failed to delete ammo bucket."));
+}
+
 export function saveFirearm(userId, firearmJson, baselineDelta, isNew, onSuccess, onError) {
   if (!fbDb) { onError("Firestore unavailable"); return; }
   try {
@@ -1796,7 +1834,7 @@ export function deleteUserAccount(userId, onSuccess, onError) {
     return;
   }
   const user = fbAuth.currentUser;
-  const subcollections = ["firearms", "ranges", "sessions", "session_photos", "maintenance_logs", "preferences"];
+  const subcollections = ["firearms", "ranges", "sessions", "session_photos", "maintenance_logs", "ammo_buckets", "preferences"];
 
   (async () => {
     try {

@@ -85,6 +85,7 @@ import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
 import com.rangevault.ui.components.GunsmithMilestoneCard
+import com.rangevault.ui.components.LowAmmoReminderCard
 import com.rangevault.ui.components.TargetAnalyzerDialog
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
@@ -102,6 +103,8 @@ fun DashboardScreen(
     onOpenSessionsLog: () -> Unit = {},
     onOpenCsvImport: () -> Unit = {},
     onOpenFirearmMaintenance: (String) -> Unit = {},
+    onOpenAmmoRestock: (String) -> Unit = {},
+    onDismissAmmoAlert: (String) -> Unit = {},
     onOpenExternalUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
     onDismissMilestones: (List<String>) -> Unit = {}
 ) {
@@ -155,6 +158,17 @@ fun DashboardScreen(
                     },
                     onLogService = { gun -> onOpenFirearmMaintenance(gun.id) },
                     onDismissAll = { onDismissMilestones(milestoneAlerts.map { it.key }) }
+                )
+            }
+        }
+
+        // Low-Stock Ammo Reminder Card
+        state.ammoBuckets.firstOrNull { it.shouldShowHomeAlert }?.let { lowBucket ->
+            item(key = "low-ammo-${lowBucket.id}") {
+                LowAmmoReminderCard(
+                    bucket = lowBucket,
+                    onRestock = { onOpenAmmoRestock(lowBucket.id) },
+                    onDismiss = { onDismissAmmoAlert(lowBucket.id) }
                 )
             }
         }

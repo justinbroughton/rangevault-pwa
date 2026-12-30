@@ -34,7 +34,7 @@
   "privacy.s1_i4": "<strong>Modo Demo sin conexión:</strong> Si usas el Modo Demo sin iniciar sesión, no se crea ninguna cuenta y ningún dato sale de tu dispositivo.",
   "privacy.s2_h2": "2. Permisos del dispositivo",
   "privacy.s2_i1": "<strong>Ubicación y ubicación en segundo plano (Opcional):</strong> Solo se solicita si activas el cronómetro automático de visitas (radio de geocerca configurable por campo, 500 pies / 150 m por defecto) o buscas campos de tiro cercanos (50 mi / 80 km). Las geocercas se procesan localmente en tu dispositivo (Google Play Services / Apple CoreLocation) únicamente para los campos que tú guardes.",
-  "privacy.s2_i2": "<strong>Cámara y galería de fotos (Opcional):</strong> Solo se usa cuando adjuntas o analizas la foto de un blanco. La detección de impactos se ejecuta 100% en tu dispositivo.",
+  "privacy.s2_i2": "<strong>Cámara y galería (Opcional):</strong> Solo se accede al adjuntar/analizar una diana o escanear una caja de munición. Tanto el análisis de impactos como la lectura de etiquetas (OCR) se ejecutan 100 % localmente; las fotos de cajas nunca se guardan ni suben.",
   "privacy.s2_i3": "<strong>Micrófono (Opcional — Temporizador de tiro en seco):</strong> Solo se activa mientras utilizas el temporizador de tiro en seco con detección de clic (o su prueba guiada opcional). El audio se analiza en tiempo real dentro del dispositivo únicamente para detectar el clic del gatillo. <strong>Nunca se graba, guarda ni sube ningún audio.</strong> Los reportes opcionales enviados por el usuario contienen únicamente mediciones numéricas.",
   "privacy.s2_i4": "<strong>Notificaciones (Opcional):</strong> Se usan localmente para mostrar el tiempo activo en el campo de tiro o recordar completar una visita registrada.",
   "privacy.s3_h2": "3. Almacenamiento y seguridad",
@@ -63,5 +63,7 @@
   "terms.s3_h2": "3. Descargo y limitación de responsabilidad",
   "terms.s3_p": "RangeVault se proporciona \"TAL CUAL\" sin garantías de ningún tipo. Las métricas de análisis de blancos (MOA, Radio Medio, Dispersión Extrema, clics ópticos) y la geocerca automática son solo ayudas y estimaciones: verifica siempre manualmente tus ajustes de cero y tus registros.",
   "terms.s4_h2": "4. Contacto",
-  "terms.s4_p": "¿Preguntas sobre estos Términos? Escribe a <a class=\"inline\" href=\"mailto:justinbrought@gmail.com\">justinbrought@gmail.com</a> o visita <a class=\"inline\" href=\"/support\">Soporte</a>."
+  "terms.s4_p": "¿Preguntas sobre estos Términos? Escribe a <a class=\"inline\" href=\"mailto:justinbrought@gmail.com\">justinbrought@gmail.com</a> o visita <a class=\"inline\" href=\"/support\">Soporte</a>.",
+  "support.q7": "¿Cómo funciona el inventario de munición y el escaneo de cajas?",
+  "support.a7": "Abre la pestaña <strong>Armas</strong> y cambia el selector superior a <strong>Munición</strong>. La munición se agrupa por calibre y uso (Práctica, Defensa, Subsónica, Precisión, Tiro al plato, Caza). Pulsa <strong>Añadir / Escanear</strong> para leer el frente o la solapa de una caja (100 % en el dispositivo en Android e iOS), pegar un pedido o ingresar manualmente con el selector <strong>× Cajas</strong>."
 }

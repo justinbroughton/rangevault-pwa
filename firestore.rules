@@ -89,6 +89,16 @@ service cloud.firestore {
         && isOptionalString(data.notes, 5000);
     }
 
+    function isValidAmmoBucket(data) {
+      return isNonEmptyString(data.caliber, 40)
+        && data.category in ['PRACTICE', 'DEFENSE', 'SUBSONIC', 'MATCH', 'TARGET', 'HUNTING']
+        && isNonNegativeInt(data.roundsRemaining, 10000000)
+        && isNonNegativeInt(data.lowStockThreshold, 1000000)
+        && (!('weightedAvgCpr' in data) || data.weightedAvgCpr == null || (data.weightedAvgCpr is number && data.weightedAvgCpr >= 0 && data.weightedAvgCpr <= 1000))
+        && (!('purchases' in data) || (data.purchases is list && data.purchases.size() <= 30))
+        && (!('dismissedLowStockAt' in data) || data.dismissedLowStockAt == null || isNonNegativeInt(data.dismissedLowStockAt, 10000000));
+    }
+
     function isValidSessionPhotoBlob(data) {
       return isNonEmptyString(data.sessionId, 128)
         && isNonEmptyString(data.dataUrl, 900000);
@@ -174,6 +184,11 @@ service cloud.firestore {
       match /maintenance_logs/{logId} {
         allow read, delete: if isOwner(userId);
         allow create, update: if isOwner(userId) && isValidMaintenanceLog(request.resource.data);
+      }
+
+      match /ammo_buckets/{bucketId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidAmmoBucket(request.resource.data);
       }
 
       match /preferences/{prefId} {

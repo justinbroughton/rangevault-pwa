@@ -34,7 +34,7 @@
   "privacy.s1_i4": "<strong>Frakoblet demomodus:</strong> Hvis du bruker frakoblet demomodus uten å logge inn, opprettes det ingen konto og ingen data forlater enheten din.",
   "privacy.s2_h2": "2. Enhetstillatelser og hvordan de brukes",
   "privacy.s2_i1": "<strong>Posisjon og posisjon i bakgrunnen (valgfritt):</strong> Forespørres bare hvis du aktiverer automatisk tidtaking for ankomst/avreise på skytebaner (geofence-radius per bane, standard 500 ft / 150 m) eller trykker på «Skytebaner i nærheten» (50 mi / 80 km). Geofence-overvåking kjører lokalt på enheten din via Android Play Services / Apple CoreLocation for å oppdage ankomst og avreise ved baner du eksplisitt lagrer. Vi sporer aldri kontinuerlige GPS-spor og deler aldri posisjonen din med tredjeparter.",
-  "privacy.s2_i2": "<strong>Kamera og bildebibliotek (valgfritt):</strong> Brukes bare når du velger å legge ved eller analysere et skivebilde. Treffdeteksjon på skiven kjører 100 % lokalt på enheten din; kompakte analyserte miniatyrbilder synkroniseres bare til den private Firebase-kontoen din.",
+  "privacy.s2_i2": "<strong>Kamera &amp; bildebibliotek (Valgfritt):</strong> Brukes kun ved målanalyse eller skanning av ammunisjonsesker. Både treffgjenkjenning og OCR kjører 100% lokalt; eskefoto lagres eller lastes aldri opp.",
   "privacy.s2_i3": "<strong>Mikrofon (valgfritt — par-timer for tørrtrening):</strong> Brukes bare mens du aktivt kjører par-timeren for tørrtrening med mikrofonklikkdeteksjon aktivert (eller den valgfrie veiledede klikksjekken). Lyden analyseres i sanntid på enheten utelukkende for å oppdage det skarpe akustiske klikket fra et tørravtrekk. <strong>Ingen lyd blir noensinne tatt opp, lagret på disk eller lastet opp til noen server.</strong> Valgfrie brukerinitierte klikkrapporter inneholder kun numeriske målinger.",
   "privacy.s2_i4": "<strong>Varsler (valgfritt):</strong> Brukes lokalt for å vise en pågående besøkstimer på skytebanen eller minne deg på å fylle ut et fullført automatisk loggført besøk.",
   "privacy.s3_h2": "3. Lagring, sikkerhet og tredjepartstjenester",
@@ -63,5 +63,7 @@
   "terms.s3_h2": "3. Ansvarsfraskrivelse og ansvarsbegrensning",
   "terms.s3_p": "RangeVault leveres «SOM DEN ER» uten garantier av noe slag. Målinger fra skiveanalyse (MOA, gjennomsnittsradius, maks spredning, optikkklikk) og automatisk geofencing av skytebaner er kun treningshjelpemidler og estimater — kontroller alltid innskytingsjusteringer og øktlogger manuelt.",
   "terms.s4_h2": "4. Kontakt",
-  "terms.s4_p": "Spørsmål om disse vilkårene eller abonnementet ditt? Send e-post til <a class=\"inline\" href=\"mailto:justinbrought@gmail.com\">justinbrought@gmail.com</a> eller besøk <a class=\"inline\" href=\"/support\">støttesiden vår</a>."
+  "terms.s4_p": "Spørsmål om disse vilkårene eller abonnementet ditt? Send e-post til <a class=\"inline\" href=\"mailto:justinbrought@gmail.com\">justinbrought@gmail.com</a> eller besøk <a class=\"inline\" href=\"/support\">støttesiden vår</a>.",
+  "support.q7": "Hvordan fungerer ammunisjonslageret og skanning av esker?",
+  "support.a7": "Åpne fanen <strong>Våpen</strong> og bytt til <strong>Ammunisjon</strong>. Lageret grupperes etter kaliber og bruk (Trening, Forsvar, Subsonic, Match, Blink, Jakt). Trykk <strong>Legg til / Skann</strong> for å lese esken lokalt (Android &amp; iOS), lime inn en ordre eller bruke <strong>× Esker</strong>."
 }

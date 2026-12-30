@@ -140,6 +140,8 @@ data class FirearmEntry(
     val ammoBrand: String? = null,
     val ammoGrain: Int? = null,
     val ammoType: String? = null,
+    val ammoBucketId: String? = null,
+    val ammoDeductedRounds: Int = 0,
     val drills: List<DrillEntry> = emptyList()
 )
 
@@ -442,4 +444,57 @@ data class AmmoPreset(
         if (!type.isNullOrBlank()) add(type.trim())
         if (!brand.isNullOrBlank()) add(brand.trim())
     }.joinToString(" ").ifBlank { "Custom Load" }
+}
+
+/**
+ * Pure purpose categories for ammo inventory buckets.
+ * Rimfire is captured by caliber (e.g., .22 LR, .17 HMR, .22 WMR) so rimfire users
+ * can keep Practice, Subsonic, and Match ammo separate.
+ */
+@Serializable
+enum class AmmoCategory(
+    val labelKey: String,
+    val defaultLowThreshold: Int
+) {
+    PRACTICE("ammo.cat_practice", 500),
+    DEFENSE("ammo.cat_defense", 100),
+    SUBSONIC("ammo.cat_subsonic", 200),
+    MATCH("ammo.cat_match", 100),
+    TARGET("ammo.cat_target", 100),
+    HUNTING("ammo.cat_hunting", 60);
+
+    companion object {
+        fun fromKey(raw: String?): AmmoCategory {
+            val norm = raw?.trim()?.uppercase().orEmpty()
+            return entries.firstOrNull { it.name == norm } ?: PRACTICE
+        }
+    }
+}
+
+@Serializable
+data class AmmoPurchase(
+    val id: String = "",
+    val date: String = "",
+    val qty: Int = 0,
+    val totalPaid: Double? = null,
+    val note: String? = null
+)
+
+@Serializable
+data class AmmoBucket(
+    val id: String = "",
+    val caliber: String = "9mm",
+    val category: AmmoCategory = AmmoCategory.PRACTICE,
+    val roundsRemaining: Int = 0,
+    val lowStockThreshold: Int = 500,
+    val weightedAvgCpr: Double? = null,
+    val purchases: List<AmmoPurchase> = emptyList(),
+    val dismissedLowStockAt: Int? = null,
+    val updatedAt: String? = null
+) {
+    val isLowStock: Boolean
+        get() = lowStockThreshold > 0 && roundsRemaining <= lowStockThreshold
+
+    val shouldShowHomeAlert: Boolean
+        get() = isLowStock && (dismissedLowStockAt == null || roundsRemaining < dismissedLowStockAt)
 }

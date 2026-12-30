@@ -43,6 +43,8 @@ actual object PlatformBridge {
         onError: (String) -> Unit
     ) {}
     actual fun copyTextToClipboard(text: String) {}
+    actual fun isAmmoBoxScanSupported(): Boolean = false
+    actual fun scanAmmoBoxImage(onText: (String) -> Unit, onError: (String) -> Unit) {}
     actual fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,
@@ -79,6 +81,9 @@ actual object PlatformBridge {
     actual fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
     actual fun subscribeSessions(userId: String, limit: Int, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
     actual fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
+    actual fun subscribeAmmoBuckets(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit = {}
+    actual fun saveAmmoBucket(userId: String, bucketJson: String, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit) = onSuccess()
+    actual fun deleteAmmoBucket(userId: String, bucketId: String, onSuccess: () -> Unit, onError: (String) -> Unit) = onSuccess()
     actual fun savePhotoBlob(
         userId: String,
         photoId: String,

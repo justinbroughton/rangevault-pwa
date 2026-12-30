@@ -1,0 +1,258 @@
+package com.rangevault.domain
+
+import com.rangevault.model.AmmoBucket
+import com.rangevault.model.AmmoCategory
+import com.rangevault.model.FirearmEntry
+import com.rangevault.model.Session
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class AmmoInventoryTest {
+
+    @Test
+    fun parsesSyntheticBoxLabelsAcrossCalibersAndCategories() {
+        val cases = listOf(
+            Triple("MAGTECH 9mm Luger 115 GR FMJ 50 Cartridges", "9mm", AmmoCategory.PRACTICE to 50),
+            Triple("REMINGTON UMC 9mm Luger 147 GR FMJ 990 fps 50 Rounds", "9mm", AmmoCategory.SUBSONIC to 50),
+            Triple("HORNADY Critical Duty +P 9mm 135 GR FlexLock 20 Rounds", "9mm", AmmoCategory.DEFENSE to 20),
+            Triple("FEDERAL American Eagle .45 ACP 230 GR FMJ 50 Cartridges", ".45 ACP", AmmoCategory.PRACTICE to 50),
+            Triple("WINCHESTER 5.56 NATO 55 GR M193 200 Rds Value Pack", "5.56 / .223", AmmoCategory.PRACTICE to 200),
+            Triple("CCI Quiet-22 .22 LR 40 GR Subsonic 50 Cartridges", ".22 LR", AmmoCategory.SUBSONIC to 50),
+            Triple("Federal Top Gun 12 Gauge #8 Shot 25 Shells", "12 ga", AmmoCategory.TARGET to 25),
+            Triple("Winchester Super-X 12 Gauge 00 Buck 10 Shells", "12 ga", AmmoCategory.DEFENSE to 10)
+        )
+        for ((text, expectedCal, catAndQty) in cases) {
+            val (expectedCat, expectedQty) = catAndQty
+            val parsed = AmmoLabelParser.parse(text)
+            assertEquals(1, parsed.size, "Expected 1 item for: $text")
+            val item = parsed.first()
+            assertEquals(expectedCal, item.caliber, "Caliber mismatch for: $text")
+            assertEquals(expectedCat, item.category, "Category mismatch for: $text")
+            assertEquals(expectedQty, item.totalRounds, "Round count mismatch for: $text")
+        }
+    }
+
+    @Test
+    fun parsesSanitizedAmmoHeroMixedOrderAndAllocatesTaxes() {
+        val order = """
+            Order 00000001
+            Order summary
+            -------------
+            MaxxTech - 9mm Luger Ammunition 115 Grain Full Metal
+            Jacket 1150 FPS × 1
+
+            1000
+
+            ${'$'}274.49
+
+            Hornady Critical Duty +P FlexLock Duty Hornady FlexLock
+            135 Grain 9mm Luger/Parabellum 1110 fps 000000000000 × 1
+
+            50
+
+            ${'$'}68.74
+
+            Subtotal
+
+            ${'$'}343.23
+
+            Shipping
+
+            ${'$'}0.00
+
+            Taxes
+
+            ${'$'}33.46
+
+            Total
+
+            ${'$'}376.69 USD
+
+            Customer information
+            Jane Doe
+        """.trimIndent()
+
+        val items = AmmoLabelParser.parse(order)
+        assertEquals(2, items.size)
+
+        val practice = items[0]
+        assertEquals("9mm", practice.caliber)
+        assertEquals(AmmoCategory.PRACTICE, practice.category)
+        assertEquals(1000, practice.totalRounds)
+        assertNotNull(practice.totalPaid)
+
+        val defense = items[1]
+        assertEquals("9mm", defense.caliber)
+        assertEquals(AmmoCategory.DEFENSE, defense.category)
+        assertEquals(50, defense.totalRounds)
+        assertNotNull(defense.totalPaid)
+
+        // Taxes allocated proportionally so combined total matches $376.69
+        val sumLanded = practice.totalPaid + defense.totalPaid
+        assertTrue(abs(sumLanded - 376.69) < 0.05, "Expected landed sum ~376.69, got $sumLanded")
+    }
+
+    @Test
+    fun parsesSanitizedAmmoHeroCaseAndSkipsShippingInsurance() {
+        val order = """
+            Order summary
+            -------------
+            Shipping items
+            ---------------
+            Standard Shipping - Ground
+
+            Fiocchi Pistol Shooting Dynamics 9mm Luger 124Gr FMJ
+            Ammunition 1150 FPS × 1
+
+            2000
+
+            ${'$'}619.89
+
+            Shipping not required items
+            ----------------------------
+            Shipping Insurance × 1
+
+            1
+
+            ${'$'}43.39
+
+            Subtotal
+
+            ${'$'}663.28
+
+            Shipping
+
+            ${'$'}0.00
+
+            Taxes
+
+            ${'$'}60.44
+
+            Total
+
+            ${'$'}723.72 USD
+        """.trimIndent()
+
+        val items = AmmoLabelParser.parse(order)
+        assertEquals(1, items.size)
+        val item = items.first()
+        assertEquals("9mm", item.caliber)
+        assertEquals(AmmoCategory.PRACTICE, item.category)
+        assertEquals(2000, item.totalRounds)
+    }
+
+    @Test
+    fun parsesSanitizedAmmoHeroMultiplierAsSubsonic() {
+        val order = """
+            Order summary
+            -------------
+            Remington UMC Full Metal Jacket 147 Grain 9mm
+            Luger/Parabellum 990 fps 000000000000 × 2
+
+            1000
+
+            ${'$'}521.98
+
+            Subtotal
+
+            ${'$'}521.98
+
+            Shipping
+
+            ${'$'}0.00
+
+            Taxes
+
+            ${'$'}50.89
+
+            Total
+
+            ${'$'}572.87 USD
+        """.trimIndent()
+
+        val items = AmmoLabelParser.parse(order)
+        assertEquals(1, items.size)
+        val item = items.first()
+        assertEquals("9mm", item.caliber)
+        assertEquals(AmmoCategory.SUBSONIC, item.category)
+        assertEquals(1000, item.roundsPerBox)
+        assertEquals(2, item.boxCount)
+        assertEquals(2000, item.totalRounds)
+        assertNotNull(item.totalPaid)
+        assertTrue(abs(item.totalPaid - 572.87) < 0.05)
+    }
+
+    @Test
+    fun weightedAverageRestockAndLowStockAlertReset() {
+        val initial = AmmoInventoryEngine.applyRestock(
+            existing = null,
+            caliber = "9mm",
+            category = AmmoCategory.PRACTICE,
+            qty = 200,
+            totalPaid = 40.00, // $0.20/rd
+            note = "Blazer 115gr",
+            purchaseDate = "2026-12-01",
+            purchaseId = "p1",
+            nowIso = "2026-12-01T12:00:00Z",
+            lowStockThresholdOverride = 300
+        )
+        assertEquals(200, initial.roundsRemaining)
+        assertEquals(0.20, initial.weightedAvgCpr)
+        assertTrue(initial.isLowStock)
+        assertTrue(initial.shouldShowHomeAlert)
+
+        val dismissed = initial.copy(dismissedLowStockAt = 200)
+        assertFalse(dismissed.shouldShowHomeAlert)
+
+        // Restocking above threshold clears dismissal & computes weighted avg
+        val restocked = AmmoInventoryEngine.applyRestock(
+            existing = dismissed,
+            caliber = "9mm",
+            category = AmmoCategory.PRACTICE,
+            qty = 200,
+            totalPaid = 60.00, // $0.30/rd -> combined avg $0.25/rd
+            note = "Fiocchi 124gr",
+            purchaseDate = "2026-12-02",
+            purchaseId = "p2",
+            nowIso = "2026-12-02T12:00:00Z"
+        )
+        assertEquals(400, restocked.roundsRemaining)
+        assertEquals(0.25, restocked.weightedAvgCpr)
+        assertFalse(restocked.isLowStock)
+        assertEquals(null, restocked.dismissedLowStockAt)
+        assertEquals(2, restocked.purchases.size)
+    }
+
+    @Test
+    fun sessionBucketDeltasRestoreOnEditAndDelete() {
+        val bucketId = AmmoInventoryEngine.bucketId("9mm", AmmoCategory.PRACTICE)
+        val s1 = Session(
+            id = "s1",
+            sessionDate = "2026-12-01",
+            firearmEntries = listOf(
+                FirearmEntry(firearmId = "g1", roundsFired = 150, ammoBucketId = bucketId, ammoDeductedRounds = 150)
+            )
+        )
+        assertEquals(mapOf(bucketId to -150), AmmoInventoryEngine.calculateSessionBucketDeltas(null, s1))
+
+        val s1Edited = s1.copy(
+            firearmEntries = listOf(
+                FirearmEntry(firearmId = "g1", roundsFired = 200, ammoBucketId = bucketId, ammoDeductedRounds = 200)
+            )
+        )
+        assertEquals(mapOf(bucketId to -50), AmmoInventoryEngine.calculateSessionBucketDeltas(s1, s1Edited))
+        assertEquals(mapOf(bucketId to 200), AmmoInventoryEngine.calculateSessionBucketDeltas(s1Edited, null))
+    }
+
+    @Test
+    fun caliberMatchingNormalizesRifleAndPistolAliases() {
+        assertTrue(AmmoInventoryEngine.caliberMatches("5.56 / .223", "5.56"))
+        assertTrue(AmmoInventoryEngine.caliberMatches("9mm Luger", "9mm"))
+        assertTrue(AmmoInventoryEngine.caliberMatches("12 ga", "12 Gauge"))
+        assertFalse(AmmoInventoryEngine.caliberMatches("9mm", ".45 ACP"))
+    }
+}

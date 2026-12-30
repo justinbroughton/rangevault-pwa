@@ -1297,6 +1297,106 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         )
     }
 
+    @Test
+    @Order(19)
+    fun `19 ammo inventory paste order, boxes stepper, filters, and history`() {
+        authPage.ensureSignedIn(config)
+        shellPage.openFirearms()
+        firearmsPage.tapTag(E2eTags.AMMO_MODE_AMMO)
+        assertTrue(firearmsPage.isTagVisible(E2eTags.AMMO_ADD_BTN, timeoutSec = 8), "Expected Add / Scan button on Ammo tab.")
+
+        // 1. Add via unified Add sheet using × Boxes stepper (50 × 4 = +200 rds) -> creates 9mm • Practice or adds to it
+        firearmsPage.tapTag(E2eTags.AMMO_ADD_BTN)
+        firearmsPage.waitTag(E2eTags.AMMO_SAVE_BTN, timeoutSec = 8)
+        firearmsPage.tapTag(E2eTags.ammoPackChip(50))
+        repeat(3) { firearmsPage.tapTag(E2eTags.AMMO_BOX_PLUS_BTN) }
+        firearmsPage.typeIntoTag(E2eTags.AMMO_PAID_INPUT, "49.96")
+        firearmsPage.hideKeyboardSafe()
+        firearmsPage.tapTag(E2eTags.AMMO_SAVE_BTN)
+        firearmsPage.waitTag(E2eTags.ammoBucketCard("9mm__practice"), timeoutSec = 10)
+
+        // 2. Paste sanitized Ammo Hero mixed order (Practice + Defense) & verify both buckets update
+        val mixedOrder = """
+            Order summary
+            -------------
+            MaxxTech - 9mm Luger Ammunition 115 Grain Full Metal Jacket 1150 FPS × 1
+            1000
+            ${'$'}274.49
+            Hornady Critical Duty +P FlexLock 135 Grain 9mm Luger 1110 fps 000000000000 × 1
+            50
+            ${'$'}68.74
+            Taxes
+            ${'$'}33.46
+            Total
+            ${'$'}376.69 USD
+        """.trimIndent()
+        firearmsPage.tapTag(E2eTags.AMMO_ADD_BTN)
+        firearmsPage.tapTag(E2eTags.AMMO_PASTE_TOGGLE_BTN)
+        firearmsPage.typeIntoTag(E2eTags.AMMO_PASTE_INPUT, mixedOrder)
+        firearmsPage.hideKeyboardSafe()
+        firearmsPage.tapTag(E2eTags.AMMO_DETECT_BTN)
+        firearmsPage.tapTag(E2eTags.AMMO_SAVE_BTN)
+        firearmsPage.waitTag(E2eTags.ammoBucketCard("9mm__defense"), timeoutSec = 10)
+
+        // 3. Paste sanitized Ammo Hero × 2 Subsonic case + Shipping Insurance skip
+        val subsonicOrder = """
+            Order summary
+            -------------
+            Remington UMC Full Metal Jacket 147 Grain 9mm Luger 990 fps 000000000000 × 2
+            1000
+            ${'$'}521.98
+            Shipping Insurance × 1
+            1
+            ${'$'}43.39
+            Total
+            ${'$'}572.87 USD
+        """.trimIndent()
+        firearmsPage.tapTag(E2eTags.AMMO_ADD_BTN)
+        firearmsPage.tapTag(E2eTags.AMMO_PASTE_TOGGLE_BTN)
+        firearmsPage.typeIntoTag(E2eTags.AMMO_PASTE_INPUT, subsonicOrder)
+        firearmsPage.hideKeyboardSafe()
+        firearmsPage.tapTag(E2eTags.AMMO_DETECT_BTN)
+        firearmsPage.tapTag(E2eTags.AMMO_SAVE_BTN)
+        firearmsPage.scrollToTag(E2eTags.ammoBucketCard("9mm__subsonic"), timeoutSec = 10)
+
+        // 4. Expand history & test −50 quick adjust
+        firearmsPage.scrollToTag(E2eTags.ammoBucketHistoryToggle("9mm__practice"), timeoutSec = 8).click()
+        firearmsPage.scrollToTag(E2eTags.ammoBucketMinus50("9mm__practice"), timeoutSec = 8).click()
+        firearmsPage.tapTag(E2eTags.ammoCaliberChip("9mm"))
+        assertTrue(firearmsPage.isTagVisible(E2eTags.ammoBucketCard("9mm__practice"), timeoutSec = 6))
+        firearmsPage.tapTag(E2eTags.AMMO_MODE_FIREARMS)
+    }
+
+    @Test
+    @Order(20)
+    fun `20 ammo session logger deduction, home reminder card, and cleanup`() {
+        authPage.ensureSignedIn(config)
+        val note = "E2E Ammo Deduct $runTag"
+        shellPage.openNewSessionLogger()
+        sessionLoggerPage.waitOpen()
+        sessionLoggerPage.selectLiveFire()
+        sessionLoggerPage.setRoundsFired("50")
+        sessionLoggerPage.hideKeyboardSafe()
+        if (sessionLoggerPage.isTagVisible(E2eTags.ammoSessionChip("9mm__practice"), timeoutSec = 4)) {
+            sessionLoggerPage.tapTag(E2eTags.ammoSessionChip("9mm__practice"))
+        }
+        sessionLoggerPage.setNotes(note)
+        sessionLoggerPage.tapSave()
+        assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+
+        // Clean up by deleting the session (restores deducted ammo rounds)
+        shellPage.openSessionDetailByNote(note)
+        shellPage.tapTag(E2eTags.SESSION_DETAIL_DELETE_BTN)
+        assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+
+        // Verify Home low-stock reminder card works if any bucket is below threshold
+        if (shellPage.isTagVisible(E2eTags.AMMO_HOME_CARD, timeoutSec = 2)) {
+            shellPage.tapTag(E2eTags.AMMO_HOME_DISMISS_BTN)
+            Thread.sleep(250)
+            assertFalse(shellPage.isTagVisible(E2eTags.AMMO_HOME_CARD, timeoutSec = 2))
+        }
+    }
+
     private fun loadTestResource(name: String): java.io.File {
         val stream = javaClass.classLoader.getResourceAsStream(name)
             ?: error("Missing test resource '$name' on classpath.")

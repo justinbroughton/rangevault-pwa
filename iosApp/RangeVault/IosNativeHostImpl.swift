@@ -4,6 +4,7 @@ import Network
 import MapKit
 import CoreLocation
 import PhotosUI
+import Vision
 import UniformTypeIdentifiers
 import AuthenticationServices
 import CryptoKit
@@ -38,6 +39,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
     private var lastHasPendingWrites = false
 
     private var pendingPhotoCallback: ((onCaptured: (String) -> Void, onError: (String) -> Void))?
+    private var pendingAmmoOcrCallback: ((onText: (String) -> Void, onError: (String) -> Void))?
     private var pendingCsvCallback: ((onLoaded: (String, String) -> Void, onError: (String) -> Void))?
     private var pendingAppleNonce: String?
     private var pendingAppleCallback: ((onSuccess: () -> Void, onError: (String) -> Void))?
@@ -351,7 +353,25 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                 onError("iOS Photo Picker is unavailable.")
                 return
             }
+            self.pendingAmmoOcrCallback = nil
             self.pendingPhotoCallback = (onCapturedJson, onError)
+            var config = PHPickerConfiguration(photoLibrary: .shared())
+            config.filter = .images
+            config.selectionLimit = 1
+            let picker = PHPickerViewController(configuration: config)
+            picker.delegate = self
+            presenter.present(picker, animated: true)
+        }
+    }
+
+    func scanAmmoBoxImage(onText: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
+        DispatchQueue.main.async {
+            guard let presenter = Self.topViewController() else {
+                onError("iOS Photo Picker is unavailable.")
+                return
+            }
+            self.pendingPhotoCallback = nil
+            self.pendingAmmoOcrCallback = (onText, onError)
             var config = PHPickerConfiguration(photoLibrary: .shared())
             config.filter = .images
             config.selectionLimit = 1
@@ -363,31 +383,72 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
 
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
-        let cb = pendingPhotoCallback
+        let photoCb = pendingPhotoCallback
         pendingPhotoCallback = nil
-        guard let cb else { return }
+        let ocrCb = pendingAmmoOcrCallback
+        pendingAmmoOcrCallback = nil
 
         guard let provider = results.first?.itemProvider else {
             return
         }
         guard provider.canLoadObject(ofClass: UIImage.self) else {
-            cb.onError("Selected item is not a supported image.")
+            photoCb?.onError("Selected item is not a supported image.")
+            ocrCb?.onError("Selected item is not a supported image.")
             return
         }
         provider.loadObject(ofClass: UIImage.self) { object, error in
             if let error {
-                DispatchQueue.main.async { cb.onError(error.localizedDescription) }
+                DispatchQueue.main.async {
+                    photoCb?.onError(error.localizedDescription)
+                    ocrCb?.onError(error.localizedDescription)
+                }
                 return
             }
             guard let image = object as? UIImage else {
-                DispatchQueue.main.async { cb.onError("Could not decode selected photo.") }
+                DispatchQueue.main.async {
+                    photoCb?.onError("Could not decode selected photo.")
+                    ocrCb?.onError("Could not decode selected photo.")
+                }
                 return
             }
             self.ioQueue.async {
-                if let json = IosTargetPhotoHelper.process(image: image) {
-                    DispatchQueue.main.async { cb.onCaptured(json) }
-                } else {
-                    DispatchQueue.main.async { cb.onError("Failed to analyze target photo.") }
+                if let ocrCb {
+                    guard let cgImage = image.cgImage else {
+                        DispatchQueue.main.async { ocrCb.onError("Could not read image pixels.") }
+                        return
+                    }
+                    let req = VNRecognizeTextRequest { request, err in
+                        if let err {
+                            DispatchQueue.main.async { ocrCb.onError(err.localizedDescription) }
+                            return
+                        }
+                        let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
+                        let lines = observations.compactMap { $0.topCandidates(1).first?.string }
+                        let joined = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+                        DispatchQueue.main.async {
+                            if !joined.isEmpty {
+                                ocrCb.onText(joined)
+                            } else {
+                                ocrCb.onError("No readable text found on the ammo box image.")
+                            }
+                        }
+                    }
+                    req.recognitionLevel = .accurate
+                    req.usesLanguageCorrection = true
+                    let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+                    do {
+                        try handler.perform([req])
+                    } catch {
+                        DispatchQueue.main.async { ocrCb.onError(error.localizedDescription) }
+                    }
+                    return
+                }
+                if let photoCb {
+                    if let json = IosTargetPhotoHelper.process(image: image) {
+                        DispatchQueue.main.async { photoCb.onCaptured(json) }
+                    } else {
+                        DispatchQueue.main.async { photoCb.onError("Failed to analyze target photo.") }
+                    }
                 }
             }
         }
@@ -728,7 +789,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             DispatchQueue.main.async { onError("No active signed-in account found.") }
             return
         }
-        let collections = ["firearms", "ranges", "sessions", "session_photos", "maintenance_logs", "preferences"]
+        let collections = ["firearms", "ranges", "sessions", "session_photos", "maintenance_logs", "ammo_buckets", "preferences"]
         var allRefs: [DocumentReference] = []
         let group = DispatchGroup()
         let lock = NSLock()
@@ -1675,6 +1736,58 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                 DispatchQueue.main.async { onUpdateJson(json) }
             }
         return { reg.remove() }
+    }
+
+    func subscribeAmmoBuckets(userId: String, onUpdateJson: @escaping (String) -> Void, onError: @escaping (String) -> Void) -> () -> Void {
+        guard let db = getDb() else { return {} }
+        let reg = db.collection("users").document(userId).collection("ammo_buckets")
+            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snap, err in
+                guard let self else { return }
+                if err != nil || snap == nil {
+                    DispatchQueue.main.async { onError("Failed to sync ammo inventory.") }
+                    return
+                }
+                self.emitSyncMeta(fromCache: snap!.metadata.isFromCache, hasPendingWrites: snap!.metadata.hasPendingWrites)
+                let arr = snap!.documents.map { Self.docToJsonDict($0) }
+                let json = Self.encodeJson(arr)
+                DispatchQueue.main.async { onUpdateJson(json) }
+            }
+        return { reg.remove() }
+    }
+
+    func saveAmmoBucket(
+        userId: String,
+        bucketJson: String,
+        isNew: Bool,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        guard var map = Self.parseJsonDict(bucketJson), let id = map["id"] as? String else {
+            onError("Invalid ammo bucket payload.")
+            return
+        }
+        if isNew || map["createdAt"] == nil { map["createdAt"] = FieldValue.serverTimestamp() }
+        map["updatedAt"] = FieldValue.serverTimestamp()
+        db.collection("users").document(userId).collection("ammo_buckets").document(id).setData(map) { err in
+            DispatchQueue.main.async {
+                if err != nil { onError("Failed to save ammo bucket.") } else { onSuccess() }
+            }
+        }
+    }
+
+    func deleteAmmoBucket(
+        userId: String,
+        bucketId: String,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let db = getDb() else { onError("Firestore unavailable"); return }
+        db.collection("users").document(userId).collection("ammo_buckets").document(bucketId).delete { err in
+            DispatchQueue.main.async {
+                if err != nil { onError("Failed to delete ammo bucket.") } else { onSuccess() }
+            }
+        }
     }
 
     // MARK: - Ranges CRUD & Rename Cascade

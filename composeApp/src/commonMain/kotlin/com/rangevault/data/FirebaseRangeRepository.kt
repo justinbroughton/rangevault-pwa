@@ -1,9 +1,11 @@
 package com.rangevault.data
 
 import com.rangevault.csv.WriteBatchChunk
+import com.rangevault.domain.AmmoInventoryEngine
 import com.rangevault.domain.DeveloperAccess
 import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.RoundCountCalculator
+import com.rangevault.model.AmmoBucket
 import com.rangevault.model.Firearm
 import com.rangevault.model.MaintenanceLog
 import com.rangevault.model.RangeLocation
@@ -47,6 +49,9 @@ class FirebaseRangeRepository : RangeRepository {
     private val _maintenanceLogs = MutableStateFlow<List<MaintenanceLog>>(emptyList())
     override val maintenanceLogs: StateFlow<List<MaintenanceLog>> = _maintenanceLogs.asStateFlow()
 
+    private val _ammoBuckets = MutableStateFlow<List<AmmoBucket>>(emptyList())
+    override val ammoBuckets: StateFlow<List<AmmoBucket>> = _ammoBuckets.asStateFlow()
+
     private val _syncStatus = MutableStateFlow(SyncStatus(isOnline = PlatformBridge.isOnline(), isDemoMode = false))
     override val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
 
@@ -63,6 +68,7 @@ class FirebaseRangeRepository : RangeRepository {
     private var unsubRanges: (() -> Unit)? = null
     private var unsubSessions: (() -> Unit)? = null
     private var unsubMaintenance: (() -> Unit)? = null
+    private var unsubAmmoBuckets: (() -> Unit)? = null
 
     private var activeUid: String? = null
     private var currentSessionLimit: Int = INITIAL_SESSION_WINDOW
@@ -188,6 +194,19 @@ class FirebaseRangeRepository : RangeRepository {
             onError = {}
         )
 
+        unsubAmmoBuckets = PlatformBridge.subscribeAmmoBuckets(
+            userId = uid,
+            onUpdate = { rawJson ->
+                runCatching { json.decodeFromString<List<AmmoBucket>>(rawJson) }
+                    .onSuccess { list ->
+                        _ammoBuckets.value = list.sortedWith(
+                            compareBy<AmmoBucket> { it.caliber.lowercase() }.thenBy { it.category.ordinal }
+                        )
+                    }
+            },
+            onError = {}
+        )
+
         PlatformBridge.getPendingPhotoCount { count ->
             _syncStatus.update { it.copy(pendingPhotoCount = count) }
         }
@@ -297,6 +316,7 @@ class FirebaseRangeRepository : RangeRepository {
         unsubRanges?.invoke(); unsubRanges = null
         unsubSessions?.invoke(); unsubSessions = null
         unsubMaintenance?.invoke(); unsubMaintenance = null
+        unsubAmmoBuckets?.invoke(); unsubAmmoBuckets = null
     }
 
     override fun stop() {
@@ -510,6 +530,8 @@ class FirebaseRangeRepository : RangeRepository {
             }
         }
 
+        val bucketDeltas = AmmoInventoryEngine.calculateSessionBucketDeltas(existing, finalSession)
+
         return suspendCoroutine { cont ->
             PlatformBridge.saveSessionBatch(
                 userId = uid,
@@ -517,6 +539,7 @@ class FirebaseRangeRepository : RangeRepository {
                 roundDeltasJson = clampedDeltasJson,
                 isNew = isNew,
                 onSuccess = {
+                    applyAmmoBucketDeltas(uid, bucketDeltas)
                     if (PlatformBridge.isOnline()) flushOfflineQueue()
                     cont.resume(Result.success(finalSession))
                 },
@@ -538,13 +561,18 @@ class FirebaseRangeRepository : RangeRepository {
             PlatformBridge.deletePhotoBlob(uid, photo.photoId)
         }
 
+        val bucketDeltas = AmmoInventoryEngine.calculateSessionBucketDeltas(existing, null)
+
         return suspendCoroutine { cont ->
             PlatformBridge.deleteSessionBatch(
                 userId = uid,
                 sessionId = sessionId,
                 roundDeltasJson = clampedDeltasJson,
                 photoStoragePathsJson = json.encodeToString(storagePaths),
-                onSuccess = { cont.resume(Result.success(Unit)) },
+                onSuccess = {
+                    applyAmmoBucketDeltas(uid, bucketDeltas)
+                    cont.resume(Result.success(Unit))
+                },
                 onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
             )
         }
@@ -653,6 +681,55 @@ class FirebaseRangeRepository : RangeRepository {
                 onSuccess = { cont.resume(Result.success(Unit)) },
                 onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
             )
+        }
+    }
+
+    override suspend fun saveAmmoBucket(bucket: AmmoBucket): Result<AmmoBucket> {
+        val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val now = PlatformBridge.nowIsoTimestamp()
+        val normCal = AmmoInventoryEngine.normalizeCaliber(bucket.caliber)
+        val id = bucket.id.ifBlank { AmmoInventoryEngine.bucketId(normCal, bucket.category) }
+        val isNew = _ammoBuckets.value.none { it.id == id }
+        val finalBucket = bucket.copy(
+            id = id,
+            caliber = normCal,
+            roundsRemaining = bucket.roundsRemaining.coerceIn(0, 10_000_000),
+            lowStockThreshold = bucket.lowStockThreshold.coerceIn(0, 1_000_000),
+            updatedAt = now
+        )
+        return suspendCoroutine { cont ->
+            PlatformBridge.saveAmmoBucket(
+                userId = uid,
+                bucketJson = json.encodeToString(finalBucket),
+                isNew = isNew,
+                onSuccess = { cont.resume(Result.success(finalBucket)) },
+                onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
+            )
+        }
+    }
+
+    override suspend fun deleteAmmoBucket(bucketId: String): Result<Unit> {
+        val uid = _user.value?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        return suspendCoroutine { cont ->
+            PlatformBridge.deleteAmmoBucket(
+                userId = uid,
+                bucketId = bucketId,
+                onSuccess = { cont.resume(Result.success(Unit)) },
+                onError = { err -> cont.resume(Result.failure(RuntimeException(err))) }
+            )
+        }
+    }
+
+    private fun applyAmmoBucketDeltas(uid: String, deltas: Map<String, Int>) {
+        if (deltas.isEmpty()) return
+        val now = PlatformBridge.nowIsoTimestamp()
+        for ((bucketId, delta) in deltas) {
+            val current = _ammoBuckets.value.find { it.id == bucketId } ?: continue
+            val updated = current.copy(
+                roundsRemaining = (current.roundsRemaining + delta).coerceIn(0, 10_000_000),
+                updatedAt = now
+            )
+            PlatformBridge.saveAmmoBucket(uid, json.encodeToString(updated), false, {}, {})
         }
     }
 

@@ -599,6 +599,8 @@ fun RangeVaultApp(
                                     onOpenSessionsLog = { viewModel.selectTab(AppTab.LOG) },
                                     onOpenCsvImport = { viewModel.openSettings(focusCsvImport = true) },
                                     onOpenFirearmMaintenance = viewModel::openFirearmMaintenance,
+                                    onOpenAmmoRestock = viewModel::openAmmoRestock,
+                                    onDismissAmmoAlert = viewModel::dismissAmmoLowStockAlert,
                                     onOpenExternalUrl = viewModel::openExternalUrl,
                                     onDismissMilestones = viewModel::dismissGunsmithMilestones
                                 )
@@ -645,8 +647,12 @@ fun RangeVaultApp(
                                     onSetDefaultFirearm = viewModel::setDefaultFirearm,
                                     onLogMaintenance = viewModel::saveMaintenance,
                                     onDeleteMaintenance = viewModel::deleteMaintenance,
+                                    onRestockAmmo = viewModel::restockAmmo,
+                                    onAdjustAmmo = viewModel::adjustAmmoBucket,
+                                    onDeleteAmmoBucket = viewModel::deleteAmmoBucket,
                                     onOpenExternalUrl = viewModel::openExternalUrl,
-                                    onConsumedPendingMaintenance = viewModel::clearPendingFirearmMaintenance
+                                    onConsumedPendingMaintenance = viewModel::clearPendingFirearmMaintenance,
+                                    onConsumedPendingAmmo = viewModel::clearPendingAmmoNavigation
                                 )
 
                                 AppTab.DATA -> Unit

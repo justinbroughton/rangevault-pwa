@@ -34,7 +34,7 @@
   "privacy.s1_i4": "<strong>Offline demo režim:</strong> Pokud používáte Offline demo režim bez přihlášení, nevytváří se žádný účet a žádná data neopouštějí vaše zařízení.",
   "privacy.s2_h2": "2. Oprávnění zařízení a způsob jejich použití",
   "privacy.s2_i1": "<strong>Poloha a poloha na pozadí (volitelné):</strong> Vyžaduje se pouze tehdy, pokud zapnete automatické měření příjezdu a odjezdu na střelnici (poloměr geofence pro každou střelnici, výchozí 500 ft / 150 m) nebo klepnete na „V okolí“ (50 mil / 80 km). Sledování geofence běží lokálně ve vašem zařízení pomocí Android Play Services / Apple CoreLocation k rozpoznání příjezdu a odjezdu na střelnicích, které výslovně uložíte. Nikdy nesledujeme souvislou historii trasy GPS ani nesdílíme vaši polohu s třetími stranami.",
-  "privacy.s2_i2": "<strong>Fotoaparát a galerie fotografií (volitelné):</strong> Přístup se použije pouze tehdy, když se rozhodnete přiložit nebo analyzovat fotku terče. Detekce zásahů na terči běží 100% lokálně ve vašem zařízení; zmenšené analyzované náhledy se synchronizují pouze do vašeho soukromého účtu Google Firebase.",
+  "privacy.s2_i2": "<strong>Fotoaparát a galerie (Volitelné):</strong> Používá se pouze při analýze terče nebo skenování krabičky střeliva. Detekce zásahů i OCR probíhají 100% lokálně; fotky krabiček se neukládají ani neodesílají.",
   "privacy.s2_i3": "<strong>Mikrofon (volitelné — Par časovač sušení):</strong> Přístup se použije pouze po dobu, kdy aktivně spouštíte Par časovač sušení se zapnutou detekcí cvaknutí mikrofonem (nebo jeho volitelnou kontrolou s průvodcem). Zvuk se analyzuje v reálném čase přímo v zařízení výhradně za účelem rozpoznání ostrého akustického cvaknutí spouště při sušení. <strong>Žádný zvuk se nikdy nenahrává, neukládá na disk ani neodesílá na žádný server.</strong> Volitelná uživatelská hlášení cvaknutí obsahují pouze číselné hodnoty.",
   "privacy.s2_i4": "<strong>Oznámení (volitelné):</strong> Používají se lokálně k zobrazení běžícího časovače návštěvy střelnice nebo k připomenutí doplnění dokončené automaticky zaznamenané návštěvy.",
   "privacy.s3_h2": "3. Úložiště, zabezpečení a služby třetích stran",
@@ -63,5 +63,7 @@
   "terms.s3_h2": "3. Zřeknutí se záruk a omezení odpovědnosti",
   "terms.s3_p": "RangeVault je poskytován „TAK, JAK JE“ bez jakýchkoli záruk. Metriky analýzy terčů (MOA, střední poloměr, maximální rozptyl, klikání optiky) a automatické geofencing sledování střelnic jsou pouze tréninkovými pomůckami a odhady — úpravy nastřelení i záznamy tréninků si vždy ověřte ručně.",
   "terms.s4_h2": "4. Kontakt",
-  "terms.s4_p": "Máte dotazy k těmto podmínkám nebo ke svému předplatnému? Napište na <a class=\"inline\" href=\"mailto:justinbrought@gmail.com\">justinbrought@gmail.com</a> nebo navštivte naši <a class=\"inline\" href=\"/support\">stránku podpory</a>."
+  "terms.s4_p": "Máte dotazy k těmto podmínkám nebo ke svému předplatnému? Napište na <a class=\"inline\" href=\"mailto:justinbrought@gmail.com\">justinbrought@gmail.com</a> nebo navštivte naši <a class=\"inline\" href=\"/support\">stránku podpory</a>.",
+  "support.q7": "Jak funguje evidence střeliva a skenování krabiček?",
+  "support.a7": "Otevřete kartu <strong>Zbraně</strong> a přepněte nahoře na <strong>Střelivo</strong>. Zásoby jsou řazeny podle ráže a účelu (Trénink, Obrana, Podzvukové, Match, Terč, Lovecké). Klepněte na <strong>Přidat / Sken</strong> pro čtení krabičky přímo v zařízení (Android a iOS), vložení objednávky nebo zadání přes <strong>× Balení</strong>."
 }

@@ -71,6 +71,8 @@ import com.rangevault.i18n.localizedLabel
 import com.rangevault.i18n.t
 import com.rangevault.i18n.L10n
 import com.rangevault.i18n.AppLocale
+import com.rangevault.model.AmmoBucket
+import com.rangevault.model.AmmoCategory
 import com.rangevault.model.AttachmentsConfig
 import com.rangevault.model.Firearm
 import com.rangevault.model.FirearmType
@@ -82,11 +84,14 @@ import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
+import com.rangevault.ui.components.AmmoAddDialog
+import com.rangevault.ui.components.AmmoBucketSegmentedToggle
 import com.rangevault.ui.components.CoachArrowDirection
 import com.rangevault.ui.components.CoachmarkBubble
 import com.rangevault.ui.components.IsoDatePickerField
 import com.rangevault.ui.components.PreferredShopCard
 import com.rangevault.ui.components.SelectOrCustomDropdownField
+import com.rangevault.ui.components.ammoInventoryItems
 import com.rangevault.ui.icons.RangeIcons
 import com.rangevault.ui.theme.RangeColors
 
@@ -98,15 +103,36 @@ fun FirearmsScreen(
     onSetDefaultFirearm: (String) -> Unit,
     onLogMaintenance: (MaintenanceLog) -> Unit,
     onDeleteMaintenance: (String) -> Unit = {},
+    onRestockAmmo: (caliber: String, category: AmmoCategory, qty: Int, totalPaid: Double?, note: String?, lowThresholdOverride: Int?) -> Unit = { _, _, _, _, _, _ -> },
+    onAdjustAmmo: (bucketId: String, delta: Int) -> Unit = { _, _ -> },
+    onDeleteAmmoBucket: (bucketId: String) -> Unit = {},
     onOpenExternalUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
-    onConsumedPendingMaintenance: () -> Unit = {}
+    onConsumedPendingMaintenance: () -> Unit = {},
+    onConsumedPendingAmmo: () -> Unit = {}
 ) {
     val preferredShop = state.partnerPreference.preferredShop
+    var showAmmoTab by remember { mutableStateOf(false) }
+    var ammoCaliberFilter by remember { mutableStateOf<String?>(null) }
+    var expandedAmmoBucketId by remember { mutableStateOf<String?>(null) }
+    var showAmmoAddDialog by remember { mutableStateOf(false) }
+    var ammoDialogInitialBucket by remember { mutableStateOf<AmmoBucket?>(null) }
     var showRetired by remember { mutableStateOf(false) }
     var selectedTypeFilter by remember { mutableStateOf<FirearmType?>(null) }
     var editingFirearm by remember { mutableStateOf<Firearm?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
     var maintenanceDrawerFirearm by remember { mutableStateOf<Firearm?>(null) }
+
+    LaunchedEffect(state.pendingOpenAmmoTab, state.pendingRestockBucketId, state.ammoBuckets) {
+        if (state.pendingOpenAmmoTab) {
+            showAmmoTab = true
+            val restockId = state.pendingRestockBucketId
+            if (!restockId.isNullOrBlank()) {
+                ammoDialogInitialBucket = state.ammoBuckets.firstOrNull { it.id == restockId }
+                showAmmoAddDialog = true
+            }
+            onConsumedPendingAmmo()
+        }
+    }
 
     LaunchedEffect(state.pendingMaintenanceFirearmId, state.firearms) {
         val targetId = state.pendingMaintenanceFirearmId ?: return@LaunchedEffect
@@ -142,35 +168,78 @@ fun FirearmsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        text = t("firearms.firearms_gear"),
+                        text = t("ammo.header_title"),
                         style = MaterialTheme.typography.titleLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = t(
-                            "firearms.active_retired_count",
-                            state.firearms.count { it.isActive },
-                            state.firearms.count { !it.isActive }
-                        ),
+                        text = if (showAmmoTab) {
+                            t("ammo.header_subtitle")
+                        } else {
+                            t(
+                                "firearms.active_retired_count",
+                                state.firearms.count { it.isActive },
+                                state.firearms.count { !it.isActive }
+                            )
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Button(
-                    onClick = { showAddDialog = true },
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier.testTag(TestTags.FIREARM_ADD_BTN)
-                ) {
-                    Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(t("firearms.add_firearm"), maxLines = 1, softWrap = false)
+                if (showAmmoTab) {
+                    Button(
+                        onClick = {
+                            ammoDialogInitialBucket = null
+                            showAmmoAddDialog = true
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.testTag(TestTags.AMMO_ADD_BTN)
+                    ) {
+                        Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(t("ammo.add_scan"), maxLines = 1, softWrap = false)
+                    }
+                } else {
+                    Button(
+                        onClick = { showAddDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.testTag(TestTags.FIREARM_ADD_BTN)
+                    ) {
+                        Icon(RangeIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(t("firearms.add_firearm"), maxLines = 1, softWrap = false)
+                    }
                 }
             }
         }
+
+        item(key = "firearms-ammo-toggle") {
+            AmmoBucketSegmentedToggle(
+                showAmmo = showAmmoTab,
+                onSelect = { showAmmoTab = it }
+            )
+        }
+
+        if (showAmmoTab) {
+            ammoInventoryItems(
+                buckets = state.ammoBuckets,
+                caliberFilter = ammoCaliberFilter,
+                expandedBucketId = expandedAmmoBucketId,
+                onSelectCaliber = { ammoCaliberFilter = it },
+                onToggleExpand = { id -> expandedAmmoBucketId = if (expandedAmmoBucketId == id) null else id },
+                onOpenAdd = { bucket ->
+                    ammoDialogInitialBucket = bucket
+                    showAmmoAddDialog = true
+                },
+                onAdjust = onAdjustAmmo,
+                onDelete = onDeleteAmmoBucket
+            )
+        } else {
 
         if (state.hasLoadedInitialData && state.firearms.isEmpty()) {
             item {
@@ -456,6 +525,19 @@ fun FirearmsScreen(
                 }
             }
         }
+        } // end else (Firearms tab)
+    }
+
+    if (showAmmoAddDialog) {
+        AmmoAddDialog(
+            existingBuckets = state.ammoBuckets,
+            initialBucket = ammoDialogInitialBucket,
+            onSaveRestock = onRestockAmmo,
+            onDismiss = {
+                showAmmoAddDialog = false
+                ammoDialogInitialBucket = null
+            }
+        )
     }
 
     if (showAddDialog) {

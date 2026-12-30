@@ -103,6 +103,8 @@ expect object PlatformBridge {
         onError: (String) -> Unit
     )
     fun copyTextToClipboard(text: String)
+    fun isAmmoBoxScanSupported(): Boolean
+    fun scanAmmoBoxImage(onText: (String) -> Unit, onError: (String) -> Unit)
     fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,
@@ -143,6 +145,9 @@ expect object PlatformBridge {
     fun subscribeRanges(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeSessions(userId: String, limit: Int, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
     fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun subscribeAmmoBuckets(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit
+    fun saveAmmoBucket(userId: String, bucketJson: String, isNew: Boolean, onSuccess: () -> Unit, onError: (String) -> Unit)
+    fun deleteAmmoBucket(userId: String, bucketId: String, onSuccess: () -> Unit, onError: (String) -> Unit)
 
     // Lazy-loaded target photo blob subcollection (`users/{uid}/session_photos/{photoId}`)
     fun savePhotoBlob(

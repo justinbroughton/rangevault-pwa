@@ -152,6 +152,16 @@ actual object PlatformBridge {
         UIPasteboard.generalPasteboard.string = text
     }
 
+    actual fun isAmmoBoxScanSupported(): Boolean = host() != null
+
+    actual fun scanAmmoBoxImage(onText: (String) -> Unit, onError: (String) -> Unit) {
+        val h = host() ?: run {
+            onError("iOS Ammo Box scanner is unavailable.")
+            return
+        }
+        h.scanAmmoBoxImage(onText = onText, onError = onError)
+    }
+
     actual fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,
@@ -334,6 +344,31 @@ actual object PlatformBridge {
 
     actual fun subscribeMaintenanceLogs(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
         return host()?.subscribeMaintenanceLogs(userId, onUpdate, onError) ?: {}
+    }
+
+    actual fun subscribeAmmoBuckets(userId: String, onUpdate: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
+        return host()?.subscribeAmmoBuckets(userId, onUpdate, onError) ?: {}
+    }
+
+    actual fun saveAmmoBucket(
+        userId: String,
+        bucketJson: String,
+        isNew: Boolean,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val h = host() ?: run { onError("iOS bridge unavailable"); return }
+        h.saveAmmoBucket(userId, bucketJson, isNew, onSuccess, onError)
+    }
+
+    actual fun deleteAmmoBucket(
+        userId: String,
+        bucketId: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val h = host() ?: run { onError("iOS bridge unavailable"); return }
+        h.deleteAmmoBucket(userId, bucketId, onSuccess, onError)
     }
 
     actual fun saveRange(
