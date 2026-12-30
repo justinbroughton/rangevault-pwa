@@ -150,7 +150,7 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
         )
         dryFireTimerPage.scrollToTop()
         dryFireTimerPage.tapEndString()
-        val repsAfterHolster = dryFireTimerPage.readCompletedRepsCount(timeoutSec = 1)
+        val repsAfterHolster = dryFireTimerPage.readCompletedRepsCount(timeoutSec = 3)
         if (repsAfterHolster >= 1) {
             val repText = dryFireTimerPage.readFirstRepChipText(timeoutSec = 3)
             val repSec = parseRepSeconds(repText) ?: 0.0
@@ -158,9 +158,9 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
                 repSec >= 5.9,
                 "Rejected holster noise must NOT stop the rep early; chip='$repText'"
             )
-            if (dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_DISCARD_STRING_BTN, timeoutSec = 2)) {
-                dryFireTimerPage.tapDiscardString()
-            }
+        }
+        if (dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_DISCARD_STRING_BTN, timeoutSec = 2)) {
+            dryFireTimerPage.tapDiscardString()
         }
     }
 
@@ -187,7 +187,7 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
         )
         dryFireTimerPage.scrollToTop()
         dryFireTimerPage.tapEndString()
-        val repsAfterStdQuiet = dryFireTimerPage.readCompletedRepsCount(timeoutSec = 1)
+        val repsAfterStdQuiet = dryFireTimerPage.readCompletedRepsCount(timeoutSec = 3)
         if (repsAfterStdQuiet >= 1) {
             val repText = dryFireTimerPage.readFirstRepChipText(timeoutSec = 3)
             val repSec = parseRepSeconds(repText) ?: 0.0
@@ -195,9 +195,10 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
                 repSec >= 5.9,
                 "Quiet striker rejected in Standard mode must NOT stop the rep early; chip='$repText'"
             )
-            if (dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_DISCARD_STRING_BTN, timeoutSec = 2)) {
-                dryFireTimerPage.tapDiscardString()
-            }
+        }
+        // Always discard any rep that timed out right as End was tapped so Quiet Striker starts at 0 reps
+        if (dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_DISCARD_STRING_BTN, timeoutSec = 2)) {
+            dryFireTimerPage.tapDiscardString()
         }
 
         // Switch to Quiet Striker mode and replay the exact same clip

@@ -16,8 +16,12 @@ class RangesPage(
     fun addRange(name: String, notes: String = "") {
         openAddRangeDialog()
         typeIntoTag(E2eTags.RANGE_NAME_INPUT, name)
+        if (platform == TargetPlatform.IOS) {
+            runCatching { (driver as? io.appium.java_client.ios.IOSDriver)?.hideKeyboard("return") }
+            Thread.sleep(250)
+        }
         if (notes.isNotBlank()) {
-            scrollToTag(E2eTags.RANGE_NOTES_INPUT)
+            scrollToTag(E2eTags.RANGE_NOTES_INPUT, timeoutSec = 12)
             typeIntoTag(E2eTags.RANGE_NOTES_INPUT, notes)
         }
         tapTag(E2eTags.RANGE_SAVE_BTN)
