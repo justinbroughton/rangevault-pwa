@@ -93,6 +93,7 @@
       </a>
       <div class="nav">
         <a href="/">Open App</a>
+        <a href="/terms">Terms</a>
         <a href="/support">Support</a>
         <button class="lang-btn" id="langToggle" type="button">Español</button>
       </div>
@@ -118,7 +119,7 @@
 
         <h2>2. Device Permissions &amp; How They Are Used</h2>
         <ul>
-          <li><strong>Location &amp; Background Location (Optional):</strong> Only requested if you enable automatic 500-ft shooting range arrival/departure timing or tap "Nearby Ranges (50 mi)". Geofence monitoring runs locally on your device using Android Play Services / Apple CoreLocation to detect arrival and departure at ranges you explicitly save. We never track continuous GPS breadcrumbs or share your location with third parties.</li>
+          <li><strong>Location &amp; Background Location (Optional):</strong> Only requested if you enable automatic shooting range arrival/departure timing (per-range geofence radius, default 500 ft / 150 m) or tap "Nearby Ranges" (50 mi / 80 km). Geofence monitoring runs locally on your device using Android Play Services / Apple CoreLocation to detect arrival and departure at ranges you explicitly save. We never track continuous GPS breadcrumbs or share your location with third parties.</li>
           <li><strong>Camera &amp; Photo Library (Optional):</strong> Only accessed when you choose to attach or analyze a target photo. Target shot detection runs 100% locally on your device; compact analyzed thumbnails sync only to your private Firebase account.</li>
           <li><strong>Microphone (Optional — Dry-Fire Par Timer):</strong> Only accessed while you actively run the Dry-Fire Par Timer with microphone click detection enabled (or its optional guided click check). Audio is analyzed in real time on-device strictly to detect the sharp acoustic click of a dry-fire trigger press. <strong>Zero audio is ever recorded, saved to disk, or uploaded to any server.</strong> Optional user-initiated click reports contain numeric measurements only.</li>
           <li><strong>Notifications (Optional):</strong> Used locally to display an ongoing range visit timer or remind you to fill in a completed auto-logged visit.</li>
@@ -133,8 +134,8 @@
         <h2>4. Data Export &amp; Account Deletion</h2>
         <p>You retain full ownership and control of your data at all times:</p>
         <ul>
-          <li><strong>Export Anytime:</strong> Open the <strong>Data</strong> tab in RangeVault to export your full logbook as CSV or JSON.</li>
-          <li><strong>Delete Account In-App:</strong> Open the <strong>Data</strong> tab → scroll to <strong>Account &amp; Privacy</strong> → tap <strong>Delete Account &amp; All Data</strong>. This permanently deletes all your Firestore firearms, ranges, sessions, maintenance logs, and your Firebase Authentication account.</li>
+          <li><strong>Export Anytime:</strong> Tap the <strong>gear icon</strong> in the top-right bar to open <strong>Settings &amp; Data</strong> and export your full logbook as CSV or JSON.</li>
+          <li><strong>Delete Account In-App:</strong> Open <strong>Settings &amp; Data</strong> → scroll to <strong>Account, Privacy &amp; Support</strong> → tap <strong>Delete Account &amp; All Data</strong>. This permanently deletes all your Firestore firearms, ranges, sessions, maintenance logs, and your Firebase Authentication account.</li>
           <li><strong>Delete via Email Request:</strong> You may also request complete account and data deletion at any time by emailing <a class="inline" href="mailto:justinbrought@gmail.com?subject=RangeVault%20Account%20Deletion%20Request">justinbrought@gmail.com</a> from your sign-in email address. Requests are completed within 7 days.</li>
         </ul>
 
@@ -166,7 +167,7 @@
 
         <h2>2. Permisos del dispositivo</h2>
         <ul>
-          <li><strong>Ubicación y ubicación en segundo plano (Opcional):</strong> Solo se solicita si activas el cronómetro automático de visitas a 500 pies o buscas campos de tiro cercanos (50 millas). Las geocercas se procesan localmente en tu dispositivo (Google Play Services / Apple CoreLocation) únicamente para los campos que tú guardes.</li>
+          <li><strong>Ubicación y ubicación en segundo plano (Opcional):</strong> Solo se solicita si activas el cronómetro automático de visitas (radio de geocerca configurable por campo, 500 pies / 150 m por defecto) o buscas campos de tiro cercanos (50 mi / 80 km). Las geocercas se procesan localmente en tu dispositivo (Google Play Services / Apple CoreLocation) únicamente para los campos que tú guardes.</li>
           <li><strong>Cámara y galería de fotos (Opcional):</strong> Solo se usa cuando adjuntas o analizas la foto de un blanco. La detección de impactos se ejecuta 100% en tu dispositivo.</li>
           <li><strong>Micrófono (Opcional — Temporizador de tiro en seco):</strong> Solo se activa mientras utilizas el temporizador de tiro en seco con detección de clic (o su prueba guiada opcional). El audio se analiza en tiempo real dentro del dispositivo únicamente para detectar el clic del gatillo. <strong>Nunca se graba, guarda ni sube ningún audio.</strong> Los reportes opcionales enviados por el usuario contienen únicamente mediciones numéricas.</li>
           <li><strong>Notificaciones (Opcional):</strong> Se usan localmente para mostrar el tiempo activo en el campo de tiro o recordar completar una visita registrada.</li>
@@ -179,8 +180,8 @@
 
         <h2>4. Exportación y eliminación de cuenta</h2>
         <ul>
-          <li><strong>Exportar en cualquier momento:</strong> Abre la pestaña <strong>Datos</strong> para exportar todo tu historial en CSV o JSON.</li>
-          <li><strong>Eliminar cuenta desde la app:</strong> Ve a <strong>Datos</strong> → <strong>Cuenta y privacidad</strong> → <strong>Eliminar cuenta y datos</strong>. Esto borra permanentemente tus armas, campos, sesiones, registros de mantenimiento y tu cuenta de acceso.</li>
+          <li><strong>Exportar en cualquier momento:</strong> Toca el <strong>ícono de engranaje</strong> en la esquina superior derecha para abrir <strong>Ajustes y datos</strong> y exportar todo tu historial en CSV o JSON.</li>
+          <li><strong>Eliminar cuenta desde la app:</strong> Ve a <strong>Ajustes y datos</strong> → <strong>Cuenta, privacidad y soporte</strong> → <strong>Eliminar cuenta y todos los datos</strong>. Esto borra permanentemente tus armas, campos, sesiones, registros de mantenimiento y tu cuenta de acceso.</li>
           <li><strong>Solicitud por correo:</strong> También puedes solicitar la eliminación total escribiendo a <a class="inline" href="mailto:justinbrought@gmail.com?subject=Solicitud%20de%20eliminacion%20de%20cuenta%20RangeVault">justinbrought@gmail.com</a> desde el correo de tu cuenta.</li>
         </ul>
 
@@ -190,7 +191,7 @@
     </main>
 
     <footer>
-      © 2026 RangeVault &nbsp;•&nbsp; <a class="inline" href="/privacy">Privacy</a> &nbsp;•&nbsp; <a class="inline" href="/support">Support</a>
+      © 2026 RangeVault &nbsp;•&nbsp; <a class="inline" href="/privacy">Privacy</a> &nbsp;•&nbsp; <a class="inline" href="/terms">Terms</a> &nbsp;•&nbsp; <a class="inline" href="/support">Support</a>
     </footer>
   </div>
 
