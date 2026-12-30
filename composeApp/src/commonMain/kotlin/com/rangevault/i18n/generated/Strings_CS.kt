@@ -514,7 +514,7 @@ internal object Strings_CS {
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "Grafy trendů MOA a skóre, souhrnná diagnostika POI a vývoj nejlepšího i průměrného času sušení."
         m["paywall.monthly_pro"] = "Měsíční Pro"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Zaplaťte jednou — RangeVault Pro navždy"
-        m["paywall.payment_will_be_charged_to_your_apple"] = "Platba bude stržena z vašeho účtu Apple ID nebo Google Play při potvrzení nákupu (nebo po skončení 14denní zkušební doby). Předplatné se automaticky obnovuje, pokud jej nezrušíte nejméně 24 hodin před koncem aktuálního období. Spravovat nebo zrušit jej můžete v nastavení účtu obchodu."
+        m["paywall.payment_will_be_charged_to_your_apple"] = "Platba bude stržena z vašeho účtu Apple ID nebo Google Play při potvrzení nákupu (nebo po skončení případné bezplatné zkušební doby). Předplatné se automaticky obnovuje, pokud jej nezrušíte nejméně 24 hodin před koncem aktuálního období. Spravovat nebo zrušit jej můžete v nastavení účtu obchodu."
         m["paywall.privacy_policy"] = "Zásady ochrany soukromí"
         m["paywall.processing"] = "Zpracování..."
         m["paywall.restore_purchases"] = "Obnovit nákupy"

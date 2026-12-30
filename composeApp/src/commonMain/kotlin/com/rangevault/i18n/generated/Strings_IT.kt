@@ -514,7 +514,7 @@ internal object Strings_IT {
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "Grafici MOA e punteggio, diagnostica POI combinata e trend di velocità nel tiro in bianco."
         m["paywall.monthly_pro"] = "Pro Mensile"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Paghi una volta — RangeVault Pro tuo per sempre"
-        m["paywall.payment_will_be_charged_to_your_apple"] = "Il pagamento verrà addebitato sul tuo account Apple ID o Google Play alla conferma (o al termine della prova gratuita di 14 giorni). L'abbonamento si rinnova automaticamente salvo disdetta almeno 24 ore prima della scadenza. Gestisci o annulla nelle impostazioni dello store."
+        m["paywall.payment_will_be_charged_to_your_apple"] = "Il pagamento verrà addebitato sul tuo account Apple ID o Google Play alla conferma (o al termine di un'eventuale prova gratuita). L'abbonamento si rinnova automaticamente salvo disdetta almeno 24 ore prima della scadenza. Gestisci o annulla nelle impostazioni dello store."
         m["paywall.privacy_policy"] = "Informativa privacy"
         m["paywall.processing"] = "Elaborazione..."
         m["paywall.restore_purchases"] = "Ripristina acquisti"

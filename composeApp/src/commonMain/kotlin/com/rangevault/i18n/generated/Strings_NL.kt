@@ -514,7 +514,7 @@ internal object Strings_NL {
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "MOA- & scoregrafieken, gecombineerde POI-coaching en droogvuur Beste/Gem.-snelheidstrends."
         m["paywall.monthly_pro"] = "Maand Pro"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Eenmalig betalen — voor altijd RangeVault Pro"
-        m["paywall.payment_will_be_charged_to_your_apple"] = "Betaling wordt afgeschreven via je Apple ID of Google Play-account bij bevestiging (of na de gratis proefperiode van 14 dagen). Abonnementen verlengen automatisch tenzij minstens 24 uur vóór einde periode opgezegd. Beheer in je store-instellingen."
+        m["paywall.payment_will_be_charged_to_your_apple"] = "Betaling wordt afgeschreven via je Apple ID of Google Play-account bij bevestiging (of na afloop van een eventuele gratis proefperiode). Abonnementen verlengen automatisch tenzij minstens 24 uur vóór einde periode opgezegd. Beheer in je store-instellingen."
         m["paywall.privacy_policy"] = "Privacybeleid"
         m["paywall.processing"] = "Verwerken..."
         m["paywall.restore_purchases"] = "Aankopen herstellen"

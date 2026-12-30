@@ -514,7 +514,7 @@ internal object Strings_DE {
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "MOA- & Wertungs-Trends, kombinierte POI-Diagnose sowie Best- & Ø-Tempo im Trockentraining."
         m["paywall.monthly_pro"] = "Pro Monatlich"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Einmal zahlen — RangeVault Pro dauerhaft nutzen"
-        m["paywall.payment_will_be_charged_to_your_apple"] = "Die Zahlung erfolgt bei Kaufbestätigung (bzw. nach Ablauf einer 14-tägigen Testphase) über deine Apple-ID oder dein Google-Play-Konto. Abos verlängern sich automatisch, sofern sie nicht mindestens 24 Stunden vor Laufzeitende gekündigt werden. Verwaltung jederzeit in den Store-Einstellungen."
+        m["paywall.payment_will_be_charged_to_your_apple"] = "Die Zahlung erfolgt bei Kaufbestätigung (bzw. nach Ablauf einer kostenlosen Testphase) über deine Apple-ID oder dein Google-Play-Konto. Abos verlängern sich automatisch, sofern sie nicht mindestens 24 Stunden vor Laufzeitende gekündigt werden. Verwaltung jederzeit in den Store-Einstellungen."
         m["paywall.privacy_policy"] = "Datenschutz"
         m["paywall.processing"] = "Wird verarbeitet..."
         m["paywall.restore_purchases"] = "Käufe wiederherstellen"

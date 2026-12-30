@@ -514,7 +514,7 @@ internal object Strings_FI {
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "MOA- ja pistetrendit, yhdistetty POI-ohjaus sekä kylmäharjoittelun paras ja ka. nopeuskehitys."
         m["paywall.monthly_pro"] = "Kuukausi-Pro"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Maksa kerran — omista RangeVault Pro ikuisesti"
-        m["paywall.payment_will_be_charged_to_your_apple"] = "Maksu veloitetaan Apple ID- tai Google Play -tililtäsi oston vahvistuksen jälkeen (tai 14 pv ilmaisen kokeilun päätyttyä). Tilaus uusiutuu automaattisesti, ellei sitä peruta vähintään 24 h ennen kauden päättymistä. Hallitse tai peru tilaus tilisi asetuksissa."
+        m["paywall.payment_will_be_charged_to_your_apple"] = "Maksu veloitetaan Apple ID- tai Google Play -tililtäsi oston vahvistuksen jälkeen (tai mahdollisen ilmaisen kokeilun päätyttyä). Tilaus uusiutuu automaattisesti, ellei sitä peruta vähintään 24 h ennen kauden päättymistä. Hallitse tai peru tilaus tilisi asetuksissa."
         m["paywall.privacy_policy"] = "Tietosuojakäytäntö"
         m["paywall.processing"] = "Käsitellään..."
         m["paywall.restore_purchases"] = "Palauta ostot"

@@ -514,7 +514,7 @@ internal object Strings_SV {
         m["paywall.moa_score_trend_charts_composite_poi_c"] = "Trenddiagram för MOA & poäng, samlad POI-coaching samt bästa och genomsnittliga torrklickningstider."
         m["paywall.monthly_pro"] = "Månatlig Pro"
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Betala en gång — äg RangeVault Pro för alltid"
-        m["paywall.payment_will_be_charged_to_your_apple"] = "Betalningen debiteras ditt Apple ID- eller Google Play-konto vid bekräftelse av köp (eller efter en 14 dagars gratis provperiod). Prenumerationer förnyas automatiskt om de inte sägs upp minst 24 timmar före aktuell periods slut. Hantera eller avsluta när som helst i butikens kontoinställningar."
+        m["paywall.payment_will_be_charged_to_your_apple"] = "Betalningen debiteras ditt Apple ID- eller Google Play-konto vid bekräftelse av köp (eller efter en eventuell gratis provperiod). Prenumerationer förnyas automatiskt om de inte sägs upp minst 24 timmar före aktuell periods slut. Hantera eller avsluta när som helst i butikens kontoinställningar."
         m["paywall.privacy_policy"] = "Integritetspolicy"
         m["paywall.processing"] = "Bearbetar..."
         m["paywall.restore_purchases"] = "Återställ köp"
