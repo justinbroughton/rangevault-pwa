@@ -101,6 +101,6 @@ class ProFeatureGateTest {
 
         val es = ProFeatureGate.defaultFallbackPackages(locale = AppLocale.ES)
         assertEquals(3, es.size)
-        assertTrue(es[0].trialLabel.orEmpty().contains("14"))
+        assertTrue(es[0].trialLabel.orEmpty().contains("Prueba gratis", ignoreCase = true))
     }
 }

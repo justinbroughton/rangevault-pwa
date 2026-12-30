@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.ActivityCounts
 import com.rangevault.domain.CleaningHealthStatus
+import com.rangevault.domain.DryFireTimerEngine
 import com.rangevault.domain.LocalMeasurementSystem
 import com.rangevault.domain.PartnerShop
 import com.rangevault.domain.PartnerShopCatalog
@@ -926,7 +927,7 @@ internal fun SessionDetailDialog(
                                 drill.bestTimeSec?.let { t("analytics.best_s", it) }
                             ).joinToString(" • ")
                             Text(
-                                text = "• ${drill.name}" + (if (metrics.isNotBlank()) " ($metrics)" else "") +
+                                text = "• ${DryFireTimerEngine.localizedDrillName(drill.name, LocalAppLocale.current)}" + (if (metrics.isNotBlank()) " ($metrics)" else "") +
                                     (drill.scoreOrNotes?.let { " — $it" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall
                             )

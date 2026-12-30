@@ -38,13 +38,41 @@ object DryFireTimerEngine {
         "Transición de blancos"
     )
 
-    fun defaultDrillPresets(locale: AppLocale): List<String> = listOf(
-        L10n.str(locale, "dryfire.preset.draw"),
-        L10n.str(locale, "dryfire.preset.reload"),
-        L10n.str(locale, "dryfire.preset.ready"),
-        L10n.str(locale, "dryfire.preset.wall"),
-        L10n.str(locale, "dryfire.preset.transition")
+    private val defaultPresetKeys: List<String> = listOf(
+        "dryfire.preset.draw",
+        "dryfire.preset.reload",
+        "dryfire.preset.ready",
+        "dryfire.preset.wall",
+        "dryfire.preset.transition"
     )
+
+    private val presetKeyByLowerName: Map<String, String> by lazy {
+        buildMap {
+            for (loc in AppLocale.entries) {
+                for (key in defaultPresetKeys) {
+                    put(L10n.str(loc, key).trim().lowercase(), key)
+                }
+            }
+            defaultDrillPresetsEn.forEachIndexed { idx, label ->
+                put(label.trim().lowercase(), defaultPresetKeys[idx])
+            }
+            defaultDrillPresetsEs.forEachIndexed { idx, label ->
+                put(label.trim().lowercase(), defaultPresetKeys[idx])
+            }
+        }
+    }
+
+    /**
+     * Maps any of the 5 built-in dry-fire drill preset names (saved in any supported locale)
+     * to its localized display label in [locale]. Custom user-entered drill names pass through unchanged.
+     */
+    fun localizedDrillName(rawName: String, locale: AppLocale): String {
+        val key = presetKeyByLowerName[rawName.trim().lowercase()] ?: return rawName
+        return L10n.str(locale, key)
+    }
+
+    fun defaultDrillPresets(locale: AppLocale): List<String> =
+        defaultPresetKeys.map { L10n.str(locale, it) }
 
     private val wallKeywords = listOf("wall", "pared", "parede", "mur", "wand", "muro", "ściana", "zeď", "muur", "vägg", "vegg", "seinä", "trigger press", "control de gatillo", "abzugskontrolle")
     private val readyOrTransitionKeywords = listOf(

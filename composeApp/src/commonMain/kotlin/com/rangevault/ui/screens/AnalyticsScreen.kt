@@ -540,7 +540,7 @@ fun AnalyticsScreen(
                                             dfSelectedDrill = if (dfSelectedDrill.equals(drill, ignoreCase = true)) null else drill
                                             dfSelectedPointIdx = null
                                         },
-                                        label = { Text(drill) },
+                                        label = { Text(DryFireTimerEngine.localizedDrillName(drill, locale)) },
                                         modifier = Modifier.testTag(TestTags.analyticsDryFireDrillChip(drill))
                                     )
                                 }
@@ -749,7 +749,7 @@ fun AnalyticsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${pt.sessionDate} • ${pt.drillName}",
+                                        text = "${pt.sessionDate} • ${DryFireTimerEngine.localizedDrillName(pt.drillName, locale)}",
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -1948,7 +1948,7 @@ private fun DryFireSpeedTrendChartCard(
                             text = if (selBucket.pointCount > 1) {
                                 t("analytics.strings_2", selBucket.fullDateLabel, selBucket.pointCount)
                             } else {
-                                "${selBucket.fullDateLabel} • ${selBucket.representative.drillName} (${selBucket.representative.firearmName})"
+                                "${selBucket.fullDateLabel} • ${DryFireTimerEngine.localizedDrillName(selBucket.representative.drillName, LocalAppLocale.current)} (${selBucket.representative.firearmName})"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold

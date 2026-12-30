@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rangevault.domain.DryFireTimerEngine
 import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.LocalMeasurementSystem
 import com.rangevault.domain.RangePresetCatalog
@@ -1462,13 +1463,14 @@ private fun PistolEntryEditorCard(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     autocomplete.drillNames.take(5).forEach { suggestion ->
+                                        val displayLabel = DryFireTimerEngine.localizedDrillName(suggestion, LocalAppLocale.current)
                                         AssistChip(
                                             onClick = {
                                                 val updated = entry.drills.toMutableList()
-                                                updated[dIdx] = drill.copy(name = suggestion)
+                                                updated[dIdx] = drill.copy(name = displayLabel)
                                                 onChange(entry.copy(drills = updated))
                                             },
-                                            label = { Text(suggestion, style = MaterialTheme.typography.labelSmall) }
+                                            label = { Text(displayLabel, style = MaterialTheme.typography.labelSmall) }
                                         )
                                     }
                                 }

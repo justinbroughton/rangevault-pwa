@@ -1324,7 +1324,7 @@ fun DryFireTimerDialog(
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = "#${idx + 1} ${str.drillName}" + (str.firearm?.name?.let { " • $it" } ?: ""),
+                                                text = "#${idx + 1} ${DryFireTimerEngine.localizedDrillName(str.drillName, locale)}" + (str.firearm?.name?.let { " • $it" } ?: ""),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.SemiBold
                                             )

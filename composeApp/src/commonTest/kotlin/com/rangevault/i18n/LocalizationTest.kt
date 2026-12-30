@@ -76,4 +76,21 @@ class LocalizationTest {
         vm.setAppLanguage(AppLanguage.AUTO)
         assertEquals(AppLocale.EN, vm.uiState.value.activeLocale)
     }
+
+    @Test
+    fun localizedDrillNameTranslatesBuiltInPresetsAndPreservesCustomNames() {
+        val enDraw = com.rangevault.domain.DryFireTimerEngine.defaultDrillPresets(AppLocale.EN).first()
+        val deDraw = com.rangevault.domain.DryFireTimerEngine.defaultDrillPresets(AppLocale.DE).first()
+        val frReload = com.rangevault.domain.DryFireTimerEngine.defaultDrillPresets(AppLocale.FR)[1]
+        val enReload = com.rangevault.domain.DryFireTimerEngine.defaultDrillPresets(AppLocale.EN)[1]
+
+        // Cross-language round-trip on saved preset names
+        assertEquals(deDraw, com.rangevault.domain.DryFireTimerEngine.localizedDrillName(enDraw, AppLocale.DE))
+        assertEquals(enDraw, com.rangevault.domain.DryFireTimerEngine.localizedDrillName(deDraw, AppLocale.EN))
+        assertEquals(enReload, com.rangevault.domain.DryFireTimerEngine.localizedDrillName(frReload, AppLocale.EN))
+        // Legacy Spanish preset spelling maps cleanly too
+        assertEquals(enDraw, com.rangevault.domain.DryFireTimerEngine.localizedDrillName("Desenfunde al primer tiro", AppLocale.EN))
+        // Custom user-entered drill names remain untouched
+        assertEquals("Bill Drill @ 7 yd", com.rangevault.domain.DryFireTimerEngine.localizedDrillName("Bill Drill @ 7 yd", AppLocale.DE))
+    }
 }
