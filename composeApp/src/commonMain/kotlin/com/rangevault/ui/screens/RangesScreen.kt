@@ -42,10 +42,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -704,8 +708,10 @@ private fun RangeEditorDialog(
         },
         text = {
             val focusManager = LocalFocusManager.current
+            val dialogScrollState = rememberScrollState()
+            val coroutineScope = rememberCoroutineScope()
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier.verticalScroll(dialogScrollState),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 errorMessage?.let {
@@ -947,7 +953,17 @@ private fun RangeEditorDialog(
                     onValueChange = { notes = it },
                     label = { Text(t("ranges.notes_bay_distances_hours_membership")) },
                     minLines = 2,
-                    modifier = Modifier.fillMaxWidth().testTag(TestTags.RANGE_NOTES_INPUT)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focusState ->
+                            if (focusState.isFocused) {
+                                coroutineScope.launch {
+                                    delay(250)
+                                    dialogScrollState.animateScrollTo(dialogScrollState.maxValue)
+                                }
+                            }
+                        }
+                        .testTag(TestTags.RANGE_NOTES_INPUT)
                 )
             }
         },
