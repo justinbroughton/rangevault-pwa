@@ -15,17 +15,21 @@ class RangesPage(
 
     fun addRange(name: String, notes: String = "") {
         openAddRangeDialog()
-        typeIntoTag(E2eTags.RANGE_NAME_INPUT, name)
+        typeIntoTag(E2eTags.RANGE_NAME_INPUT, name, hideKeyboardAfter = platform != TargetPlatform.IOS)
         if (platform == TargetPlatform.IOS) {
-            // Dismiss via keyboard key or safe tap on the dialog title so RANGE_NAME_INPUT resigns focus
-            runCatching { driver.findElement(io.appium.java_client.AppiumBy.accessibilityId("return")).click() }
-            runCatching { (driver as? io.appium.java_client.ios.IOSDriver)?.hideKeyboard("return") }
+            // RANGE_NAME_INPUT uses ImeAction.Done -> focusManager.clearFocus(); sending "\n" dismisses
+            // the keyboard across iOS 15–26 regardless of the Return/Done key label or glyph.
+            runCatching { waitTag(E2eTags.RANGE_NAME_INPUT, timeoutSec = 3).sendKeys("\n") }
             Thread.sleep(250)
+            hideKeyboardSafe()
+            val kbShown = runCatching { (driver as? io.appium.java_client.ios.IOSDriver)?.isKeyboardShown }.getOrNull()
+            println("[e2eAppium] RangesPage after name input: iosKeyboardShown=$kbShown")
         }
         if (notes.isNotBlank()) {
-            // On iOS Compose/Skiko, rv_range_notes_input can report isDisplayed=true while tucked behind
-            // the pinned Save Range footer or keyboard; scroll it cleanly into the middle of the dialog.
-            repeat(6) {
+            // Drag along the dialog's inner left margin (xRatio = 0.135) so touch events scroll the
+            // AlertDialog column instead of getting captured by Street Address / URL TextFields.
+            val scrollX = if (platform == TargetPlatform.IOS) 0.135 else 0.50
+            repeat(8) {
                 val notesEl = runCatching { waitTag(E2eTags.RANGE_NOTES_INPUT, timeoutSec = 2) }.getOrNull()
                 val saveEl = runCatching { waitTag(E2eTags.RANGE_SAVE_BTN, timeoutSec = 2) }.getOrNull()
                 if (notesEl != null && saveEl != null && notesEl.rect.y + notesEl.rect.height < saveEl.rect.y - 8) {
@@ -36,7 +40,7 @@ class RangesPage(
                 } else {
                     0.50
                 }
-                swipeVertical(startRatio = startY, endRatio = 0.22, durationMs = 300, xRatio = 0.50)
+                swipeVertical(startRatio = startY, endRatio = 0.22, durationMs = 300, xRatio = scrollX)
                 Thread.sleep(200)
             }
             typeIntoTag(E2eTags.RANGE_NOTES_INPUT, notes)
