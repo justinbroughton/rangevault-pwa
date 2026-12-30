@@ -36,7 +36,7 @@ object IsoDatePickerUtils {
     fun isoToUtcMillis(isoDate: String): Long? {
         val trimmed = isoDate.trim()
         val parsed = runCatching { LocalDate.parse(trimmed) }.getOrNull() ?: return null
-        return parsed.toEpochDays().toLong() * MILLIS_PER_DAY
+        return parsed.toEpochDays() * MILLIS_PER_DAY
     }
 
     fun utcMillisToIso(millis: Long): String {

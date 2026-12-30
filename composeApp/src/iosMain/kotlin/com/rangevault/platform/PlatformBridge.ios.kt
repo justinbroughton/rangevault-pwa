@@ -15,6 +15,7 @@ import platform.Foundation.NSTimeZone
 import platform.Foundation.NSUUID
 import platform.Foundation.localTimeZone
 import platform.Foundation.timeZoneForSecondsFromGMT
+import platform.UIKit.UIPasteboard
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -145,6 +146,10 @@ actual object PlatformBridge {
             },
             onError = onError
         )
+    }
+
+    actual fun copyTextToClipboard(text: String) {
+        UIPasteboard.generalPasteboard.string = text
     }
 
     actual fun flushPendingPhotos(

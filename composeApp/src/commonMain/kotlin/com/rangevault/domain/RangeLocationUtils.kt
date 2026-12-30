@@ -3,7 +3,7 @@ package com.rangevault.domain
 import com.rangevault.model.RangeLocation
 import com.rangevault.model.Session
 import com.rangevault.model.SessionType
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlin.math.max
 import kotlin.math.roundToInt
 

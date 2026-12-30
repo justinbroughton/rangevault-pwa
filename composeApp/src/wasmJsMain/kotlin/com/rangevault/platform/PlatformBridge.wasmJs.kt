@@ -31,6 +31,7 @@ private external object NativeRangeBridge {
     fun pickTargetPhotoFromGooglePhotos(userId: String, sessionId: String, onCaptured: (String) -> Unit, onError: (String) -> Unit)
     fun cancelGooglePhotosPicker()
     fun pasteTargetPhotoFromClipboard(userId: String, sessionId: String, onCaptured: (String) -> Unit, onError: (String) -> Unit)
+    fun copyTextToClipboard(text: String)
     fun flushPendingPhotos(userId: String, onUploaded: (String) -> Unit, onPendingCountChanged: (Int) -> Unit)
     fun getPendingPhotoCount(onCount: (Int) -> Unit)
     fun deletePendingPhoto(photoId: String)
@@ -170,6 +171,8 @@ actual object PlatformBridge {
             onError
         )
     }
+
+    actual fun copyTextToClipboard(text: String) = NativeRangeBridge.copyTextToClipboard(text)
 
     actual fun flushPendingPhotos(
         userId: String,

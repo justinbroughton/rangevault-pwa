@@ -829,7 +829,7 @@ fun DataImportExportScreen(
         // Developer & Demo-Mode Testing Tools (never shown to regular live users)
         if (state.user?.isDeveloper == true || state.user?.isDemoMode == true) {
             item {
-                val isDev = state.user?.isDeveloper == true
+                val isDev = state.user.isDeveloper
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),

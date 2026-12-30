@@ -39,9 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -124,7 +122,6 @@ fun DryFireClickReportDialog(
     onDismiss: () -> Unit
 ) {
     val locale = LocalAppLocale.current
-    val clipboardManager = LocalClipboardManager.current
     var manufacturerDraft by remember(initialManufacturer) { mutableStateOf(initialManufacturer.trim().take(100)) }
     var modelDraft by remember(initialModel) { mutableStateOf(initialModel.trim().take(100)) }
     var userNote by remember { mutableStateOf("") }
@@ -869,7 +866,7 @@ fun DryFireClickReportDialog(
                             OutlinedButton(
                                 onClick = {
                                     val text = buildPayload().formatShareSummary()
-                                    clipboardManager.setText(AnnotatedString(text))
+                                    PlatformBridge.copyTextToClipboard(text)
                                     copiedFlash = true
                                 },
                                 enabled = !sending,

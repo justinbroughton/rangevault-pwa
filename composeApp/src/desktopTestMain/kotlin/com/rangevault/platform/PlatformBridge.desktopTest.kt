@@ -42,6 +42,7 @@ actual object PlatformBridge {
         onCaptured: (CapturedPhotoResult) -> Unit,
         onError: (String) -> Unit
     ) {}
+    actual fun copyTextToClipboard(text: String) {}
     actual fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,

@@ -409,6 +409,14 @@ export function captureAndQueuePhoto(userId, sessionId, onCaptured, onError) {
   input.click();
 }
 
+export function copyTextToClipboard(text) {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(String(text || "")).catch(() => {});
+    }
+  } catch (_) {}
+}
+
 export function pasteTargetPhotoFromClipboard(userId, sessionId, onCaptured, onError) {
   cancelGooglePhotosPicker();
   if (typeof navigator === "undefined" || !navigator.clipboard || typeof navigator.clipboard.read !== "function") {

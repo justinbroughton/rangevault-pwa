@@ -102,6 +102,7 @@ expect object PlatformBridge {
         onCaptured: (CapturedPhotoResult) -> Unit,
         onError: (String) -> Unit
     )
+    fun copyTextToClipboard(text: String)
     fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,

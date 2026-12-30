@@ -6,6 +6,7 @@ import com.rangevault.model.Firearm
 import com.rangevault.model.RangeLocation
 import com.rangevault.model.UserProfile
 import com.rangevault.platform.PlatformBridge
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -13,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class OnboardingAndNearbyRangesTest {
 
     @Test

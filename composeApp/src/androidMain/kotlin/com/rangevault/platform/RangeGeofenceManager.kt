@@ -591,7 +591,7 @@ object RangeGeofenceManager {
     private fun localizedResources(context: Context): android.content.res.Resources {
         val code = resolveLocaleCode(context)
         val cfg = android.content.res.Configuration(context.resources.configuration)
-        cfg.setLocale(java.util.Locale(code))
+        cfg.setLocale(java.util.Locale.forLanguageTag(code))
         return context.createConfigurationContext(cfg).resources
     }
 

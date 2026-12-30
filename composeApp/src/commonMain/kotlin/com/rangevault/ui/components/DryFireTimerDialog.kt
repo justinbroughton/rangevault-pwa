@@ -41,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1746,13 +1747,19 @@ fun DryFireTimerDialog(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    val micSliderState = rememberSliderState(value = micSensitivity, trackRange = 0f..1f)
+                                    LaunchedEffect(micSensitivity) {
+                                        if (!micSliderState.isDragging && micSliderState.value != micSensitivity) {
+                                            micSliderState.value = micSensitivity
+                                        }
+                                    }
                                     Slider(
-                                        value = micSensitivity,
+                                        state = micSliderState,
                                         onValueChange = { v ->
+                                            micSliderState.value = v
                                             micSensitivity = v
                                             PlatformBridge.setLocalStringPref(PREF_DRY_FIRE_SENSITIVITY, v.toString())
-                                        },
-                                        valueRange = 0f..1f
+                                        }
                                     )
                                     if (dryFireModelBetaEnabled && phase == DryFirePhase.IDLE) {
                                         Row(

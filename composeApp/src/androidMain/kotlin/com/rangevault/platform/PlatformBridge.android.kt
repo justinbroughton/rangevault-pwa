@@ -181,6 +181,12 @@ actual object PlatformBridge {
         AndroidHostBridge.pasteImageFromClipboard(onCaptured, onError)
     }
 
+    actual fun copyTextToClipboard(text: String) {
+        val ctx = AndroidHostBridge.contextOrNull() ?: return
+        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("RangeVault", text))
+    }
+
     actual fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,
@@ -1977,6 +1983,7 @@ actual object PlatformBridge {
         }
     }
 
+    @Suppress("UNCHECKED_CAST")
     actual fun commitImportChunk(
         userId: String,
         firearmsJson: String,

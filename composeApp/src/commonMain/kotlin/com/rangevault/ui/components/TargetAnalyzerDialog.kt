@@ -39,6 +39,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -717,15 +718,23 @@ fun TargetAnalyzerDialog(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    val radiusVal = calibration.radiusNorm.toFloat().coerceIn(0.04f, 0.48f)
+                                    val radiusSliderState = rememberSliderState(value = radiusVal, trackRange = 0.04f..0.48f)
+                                    LaunchedEffect(radiusVal) {
+                                        if (!radiusSliderState.isDragging && radiusSliderState.value != radiusVal) {
+                                            radiusSliderState.value = radiusVal
+                                        }
+                                    }
                                     Slider(
-                                        value = calibration.radiusNorm.toFloat().coerceIn(0.04f, 0.48f),
+                                        state = radiusSliderState,
                                         onValueChange = { r ->
+                                            val clamped = r.coerceIn(0.04f, 0.48f)
+                                            radiusSliderState.value = clamped
                                             calibration = calibration.copy(
                                                 calibrationMode = CalibrationMode.CIRCLE_RING,
-                                                radiusNorm = r.toDouble().coerceIn(0.04, 0.48)
+                                                radiusNorm = clamped.toDouble()
                                             )
-                                        },
-                                        valueRange = 0.04f..0.48f
+                                        }
                                     )
                                     if (decodedBitmap != null) {
                                         HorizontalDivider()
@@ -1248,10 +1257,18 @@ private fun DetectorControlsSection(
                 )
             }
         }
+        val sensitivitySliderState = rememberSliderState(value = sensitivity, trackRange = 0f..1f)
+        LaunchedEffect(sensitivity) {
+            if (!sensitivitySliderState.isDragging && sensitivitySliderState.value != sensitivity) {
+                sensitivitySliderState.value = sensitivity
+            }
+        }
         Slider(
-            value = sensitivity,
-            onValueChange = onSensitivityChanged,
-            valueRange = 0f..1f
+            state = sensitivitySliderState,
+            onValueChange = { v ->
+                sensitivitySliderState.value = v
+                onSensitivityChanged(v)
+            }
         )
     }
 }

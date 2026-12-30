@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import kotlinx.datetime.number
 
 const val INITIAL_SESSION_WINDOW = 150
 
@@ -874,7 +875,7 @@ class DemoRangeRepository(
 
         var globalIdx = 0
         for ((yearOffset, year) in targetYears.withIndex()) {
-            val maxMonth = if (year == today.year) today.monthNumber else 12
+            val maxMonth = if (year == today.year) today.month.number else 12
             val sessionsThisYear = if (yearOffset == targetYears.lastIndex) {
                 (count - generated.size).coerceAtLeast(1)
             } else {
@@ -888,7 +889,7 @@ class DemoRangeRepository(
                     4, 6, 9, 11 -> 30
                     else -> 31
                 }.let { mDay ->
-                    if (year == today.year && month == today.monthNumber) minOf(mDay, today.dayOfMonth) else mDay
+                    if (year == today.year && month == today.month.number) minOf(mDay, today.day) else mDay
                 }
                 val day = ((i * 7 + yearOffset * 3) % maxDay.coerceAtLeast(1)) + 1
                 val isoDate = "$year-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
