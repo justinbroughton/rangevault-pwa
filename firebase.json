@@ -71,7 +71,7 @@
         ]
       },
       {
-        "source": "/@(index.html|boot.js|styles.css|firebase-config.js|manifest.json|rangevault-wasm.js|e2.html|e2.js|legal-lang.js|legal-data.js|support.html|privacy.html|terms.html)",
+        "source": "/@(index.html|boot.js|styles.css|firebase-config.js|manifest.json|rangevault-wasm.js|e2.html|e2.js|legal-lang.js|legal-data.js|support|support.html|privacy|privacy.html|terms|terms.html)",
         "headers": [
           {
             "key": "Cache-Control",
