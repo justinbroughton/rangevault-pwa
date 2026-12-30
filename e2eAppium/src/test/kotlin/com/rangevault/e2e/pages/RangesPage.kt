@@ -26,21 +26,15 @@ class RangesPage(
             println("[e2eAppium] RangesPage after name input: iosKeyboardShown=$kbShown")
         }
         if (notes.isNotBlank()) {
-            // Drag along the dialog's inner left margin (xRatio = 0.135) so touch events scroll the
-            // AlertDialog column instead of getting captured by Street Address / URL TextFields.
-            val scrollX = if (platform == TargetPlatform.IOS) 0.135 else 0.50
-            repeat(8) {
+            // Keyboard is now dismissed; drag inside the scrollable dialog Column (xRatio = 0.50)
+            // until rv_range_notes_input is cleanly above the pinned Save Range footer.
+            repeat(6) {
                 val notesEl = runCatching { waitTag(E2eTags.RANGE_NOTES_INPUT, timeoutSec = 2) }.getOrNull()
                 val saveEl = runCatching { waitTag(E2eTags.RANGE_SAVE_BTN, timeoutSec = 2) }.getOrNull()
                 if (notesEl != null && saveEl != null && notesEl.rect.y + notesEl.rect.height < saveEl.rect.y - 8) {
                     return@repeat
                 }
-                val startY = if (saveEl != null) {
-                    ((saveEl.rect.y.toDouble() / driver.manage().window().size.height.toDouble()) - 0.08).coerceIn(0.35, 0.70)
-                } else {
-                    0.50
-                }
-                swipeVertical(startRatio = startY, endRatio = 0.22, durationMs = 300, xRatio = scrollX)
+                swipeVertical(startRatio = 0.68, endRatio = 0.26, durationMs = 300, xRatio = 0.50)
                 Thread.sleep(200)
             }
             typeIntoTag(E2eTags.RANGE_NOTES_INPUT, notes)
