@@ -389,6 +389,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         pendingAmmoOcrCallback = nil
 
         guard let provider = results.first?.itemProvider else {
+            DispatchQueue.main.async { ocrCb?.onError("") }
             return
         }
         guard provider.canLoadObject(ofClass: UIImage.self) else {

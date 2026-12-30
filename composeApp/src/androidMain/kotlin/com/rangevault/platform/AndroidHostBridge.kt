@@ -114,8 +114,15 @@ object AndroidHostBridge {
         ) { uri ->
             val callbacks = pendingAmmoOcrCallback
             pendingAmmoOcrCallback = null
-            if (uri == null || callbacks == null) return@registerForActivityResult
-            val ctx = appContext ?: return@registerForActivityResult
+            if (callbacks == null) return@registerForActivityResult
+            if (uri == null) {
+                runOnMain { callbacks.second("") }
+                return@registerForActivityResult
+            }
+            val ctx = appContext ?: run {
+                runOnMain { callbacks.second("Unable to open selected image.") }
+                return@registerForActivityResult
+            }
             ioExecutor.execute {
                 runCatching {
                     val image = InputImage.fromFilePath(ctx, uri)

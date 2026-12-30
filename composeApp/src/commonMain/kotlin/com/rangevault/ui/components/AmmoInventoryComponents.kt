@@ -609,7 +609,7 @@ fun AmmoAddDialog(
                                     },
                                     onError = { err ->
                                         scanBusy = false
-                                        statusError = err
+                                        if (err.isNotBlank()) statusError = err
                                     }
                                 )
                             },
@@ -1018,7 +1018,7 @@ fun AmmoAddDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag(TestTags.AMMO_CANCEL_BTN)) {
-                Text(t("common.cancel"))
+                Text(t("dfreport.cancel"))
             }
         }
     )
