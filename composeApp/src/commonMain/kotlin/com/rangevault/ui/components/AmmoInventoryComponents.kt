@@ -533,9 +533,6 @@ fun AmmoAddDialog(
     var busyInput by remember { mutableStateOf<String?>(null) }
     val scanBusy = busyInput != null
     var statusError by remember { mutableStateOf<String?>(null) }
-    var scanDiagText by remember { mutableStateOf(PlatformBridge.getScanDiagnostics()) }
-    var showScanDiag by remember { mutableStateOf(false) }
-    var scanDiagCopied by remember { mutableStateOf(false) }
     var detectedBanner by remember { mutableStateOf<Pair<String, String>?>(null) }
     val receiptItems = remember { mutableStateListOf<ReceiptItemDraft>() }
 
@@ -665,7 +662,6 @@ fun AmmoAddDialog(
                                 PlatformBridge.scanAmmoBoxImage(
                                     onText = { ocrText ->
                                         busyInput = null
-                                        scanDiagText = PlatformBridge.getScanDiagnostics()
                                         val parsed = if (targetMode == AmmoScanSource.RECEIPT) {
                                             AmmoLabelParser.parseReceipt(ocrText)
                                         } else {
@@ -680,7 +676,6 @@ fun AmmoAddDialog(
                                     },
                                     onError = { err ->
                                         busyInput = null
-                                        scanDiagText = PlatformBridge.getScanDiagnostics()
                                         if (err.isNotBlank()) statusError = err
                                     }
                                 )
@@ -713,7 +708,6 @@ fun AmmoAddDialog(
                                 PlatformBridge.importAmmoPdf(
                                     onText = { pdfText ->
                                         busyInput = null
-                                        scanDiagText = PlatformBridge.getScanDiagnostics()
                                         val parsed = AmmoLabelParser.parseReceipt(pdfText)
                                         if (parsed.items.isEmpty()) {
                                             statusError = "No ammo details found in PDF."
@@ -724,7 +718,6 @@ fun AmmoAddDialog(
                                     },
                                     onError = { err ->
                                         busyInput = null
-                                        scanDiagText = PlatformBridge.getScanDiagnostics()
                                         if (err.isNotBlank()) statusError = err
                                     }
                                 )
@@ -816,71 +809,6 @@ fun AmmoAddDialog(
 
                 statusError?.let { err ->
                     Text(err, style = MaterialTheme.typography.bodySmall, color = RangeColors.AlertCrimson)
-                }
-
-                if (scanDiagText.isNotBlank()) {
-                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = t("ammo.scan_log"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable {
-                                        scanDiagText = PlatformBridge.getScanDiagnostics()
-                                        scanDiagCopied = false
-                                        showScanDiag = !showScanDiag
-                                    }
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                        if (showScanDiag) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(
-                                        text = scanDiagText,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        TextButton(
-                                            onClick = {
-                                                PlatformBridge.clearScanDiagnostics()
-                                                scanDiagText = ""
-                                                showScanDiag = false
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(t("ammo.scan_log_clear"), style = MaterialTheme.typography.labelSmall)
-                                        }
-                                        TextButton(
-                                            onClick = {
-                                                PlatformBridge.copyTextToClipboard(scanDiagText)
-                                                scanDiagCopied = true
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                if (scanDiagCopied) t("ammo.scan_log_copied") else t("ammo.scan_log_copy"),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
 
                 if (activeMode == AmmoScanSource.BOX_LABEL) {

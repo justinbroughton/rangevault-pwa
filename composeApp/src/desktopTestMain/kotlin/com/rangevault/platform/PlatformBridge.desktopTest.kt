@@ -47,8 +47,6 @@ actual object PlatformBridge {
     actual fun scanAmmoBoxImage(onText: (String) -> Unit, onError: (String) -> Unit) {}
     actual fun isAmmoPdfImportSupported(): Boolean = false
     actual fun importAmmoPdf(onText: (String) -> Unit, onError: (String) -> Unit) {}
-    actual fun getScanDiagnostics(): String = ""
-    actual fun clearScanDiagnostics() {}
     actual fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,

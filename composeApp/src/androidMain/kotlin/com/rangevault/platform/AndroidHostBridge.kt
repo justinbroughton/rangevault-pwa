@@ -57,43 +57,6 @@ object AndroidHostBridge {
     private var pendingPhotoCallback: Pair<(CapturedPhotoResult) -> Unit, (String) -> Unit>? = null
     private var pendingAmmoOcrCallback: Pair<(String) -> Unit, (String) -> Unit>? = null
     private var pendingAmmoPdfCallback: Pair<(String) -> Unit, (String) -> Unit>? = null
-    private const val OCR_DIAG_PREFS = "rangevault_ocr_diag"
-    private const val OCR_DIAG_KEY = "events"
-    private const val OCR_DIAG_MAX = 15
-
-    fun recordScanEvent(event: String) {
-        val ctx = contextOrNull()
-        val timeFmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
-        val line = "${timeFmt.format(java.util.Date())} $event"
-        runCatching { android.util.Log.d("RangeVaultOCR", line) }
-        if (ctx == null) return
-        runCatching {
-            val prefs = ctx.getSharedPreferences(OCR_DIAG_PREFS, Context.MODE_PRIVATE)
-            val existing = prefs.getString(OCR_DIAG_KEY, "").orEmpty()
-                .lines()
-                .filter { it.isNotBlank() }
-                .toMutableList()
-            existing += line
-            val trimmed = if (existing.size > OCR_DIAG_MAX) existing.takeLast(OCR_DIAG_MAX) else existing
-            prefs.edit().putString(OCR_DIAG_KEY, trimmed.joinToString("\n")).apply()
-        }
-    }
-
-    fun getScanDiagnostics(): String {
-        val ctx = contextOrNull() ?: return ""
-        return runCatching {
-            ctx.getSharedPreferences(OCR_DIAG_PREFS, Context.MODE_PRIVATE)
-                .getString(OCR_DIAG_KEY, "").orEmpty()
-        }.getOrDefault("")
-    }
-
-    fun clearScanDiagnostics() {
-        val ctx = contextOrNull() ?: return
-        runCatching {
-            ctx.getSharedPreferences(OCR_DIAG_PREFS, Context.MODE_PRIVATE)
-                .edit().remove(OCR_DIAG_KEY).apply()
-        }
-    }
     private var pendingCsvCallback: Pair<(String, String) -> Unit, (String) -> Unit>? = null
     private var pendingExportContent: String? = null
     private var pendingGeofencePermCallback: ((GeofenceStatus) -> Unit)? = null
@@ -154,7 +117,6 @@ object AndroidHostBridge {
             val callbacks = pendingAmmoOcrCallback
             pendingAmmoOcrCallback = null
             if (callbacks == null) {
-                recordScanEvent("photo_cb_null uri=${uri != null} scheme=${uri?.scheme ?: "none"}")
                 if (uri != null) {
                     runOnMain {
                         android.widget.Toast.makeText(
@@ -167,42 +129,31 @@ object AndroidHostBridge {
                 return@registerForActivityResult
             }
             if (uri == null) {
-                recordScanEvent("photo_uri_null")
                 runOnMain { callbacks.second("") }
                 return@registerForActivityResult
             }
             val ctx = appContext ?: run {
-                recordScanEvent("photo_ctx_null")
                 runOnMain { callbacks.second("Unable to open selected image.") }
                 return@registerForActivityResult
             }
-            recordScanEvent("photo_start scheme=${uri.scheme ?: "none"}")
             ioExecutor.execute {
                 runCatching {
                     val image = InputImage.fromFilePath(ctx, uri)
-                    recordScanEvent("photo_loaded ${image.width}x${image.height}")
                     val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                     recognizer.process(image)
                         .addOnSuccessListener { result ->
                             val text = reconstructOcrRows(result).trim()
                             recognizer.close()
-                            if (text.isNotEmpty()) {
-                                recordScanEvent("photo_ocr_ok chars=${text.length} lines=${text.lines().size}")
-                                runOnMain { callbacks.first(text) }
-                            } else {
-                                recordScanEvent("photo_ocr_empty")
-                                runOnMain { callbacks.second("No readable text found on the ammo box image.") }
+                            runOnMain {
+                                if (text.isNotEmpty()) callbacks.first(text)
+                                else callbacks.second("No readable text found on the ammo box image.")
                             }
                         }
                         .addOnFailureListener { err ->
                             recognizer.close()
-                            val detail = "${err.javaClass.simpleName}: ${err.message.orEmpty().take(80)}"
-                            recordScanEvent("photo_ocr_fail $detail")
                             runOnMain { callbacks.second(err.message ?: "Could not read text from image.") }
                         }
                 }.onFailure { err ->
-                    val detail = "${err.javaClass.simpleName}: ${err.message.orEmpty().take(80)}"
-                    recordScanEvent("photo_exc $detail")
                     runOnMain { callbacks.second(err.message ?: "Unable to open selected image.") }
                 }
             }
@@ -214,7 +165,6 @@ object AndroidHostBridge {
             val callbacks = pendingAmmoPdfCallback
             pendingAmmoPdfCallback = null
             if (callbacks == null) {
-                recordScanEvent("pdf_cb_null uri=${uri != null}")
                 if (uri != null) {
                     runOnMain {
                         android.widget.Toast.makeText(
@@ -227,16 +177,13 @@ object AndroidHostBridge {
                 return@registerForActivityResult
             }
             if (uri == null) {
-                recordScanEvent("pdf_uri_null")
                 runOnMain { callbacks.second("") }
                 return@registerForActivityResult
             }
             val ctx = appContext ?: run {
-                recordScanEvent("pdf_ctx_null")
                 runOnMain { callbacks.second("Unable to open selected PDF.") }
                 return@registerForActivityResult
             }
-            recordScanEvent("pdf_start scheme=${uri.scheme ?: "none"}")
             ioExecutor.execute {
                 processPdfDocumentForOcr(ctx, uri, callbacks.first, callbacks.second)
             }
@@ -946,17 +893,14 @@ object AndroidHostBridge {
     ) {
         val launcher = ammoBoxPickerLauncher
         if (launcher == null) {
-            recordScanEvent("photo_launcher_null")
             onError("Android Photo Picker is not ready. Please reopen RangeVault.")
             return
         }
-        recordScanEvent("photo_launch")
         pendingAmmoOcrCallback = onText to onError
         runOnMain {
             runCatching {
                 launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }.onFailure { err ->
-                recordScanEvent("photo_launch_fail ${err.javaClass.simpleName}")
                 pendingAmmoOcrCallback = null
                 onError(err.message ?: "Could not open Android Photo Picker.")
             }
@@ -969,17 +913,14 @@ object AndroidHostBridge {
     ) {
         val launcher = openAmmoPdfLauncher
         if (launcher == null) {
-            recordScanEvent("pdf_launcher_null")
             onError("PDF picker is not ready. Please reopen RangeVault.")
             return
         }
-        recordScanEvent("pdf_launch")
         pendingAmmoPdfCallback = onText to onError
         runOnMain {
             runCatching {
                 launcher.launch(arrayOf("application/pdf"))
             }.onFailure { err ->
-                recordScanEvent("pdf_launch_fail ${err.javaClass.simpleName}")
                 pendingAmmoPdfCallback = null
                 onError(err.message ?: "Could not open PDF picker.")
             }
@@ -1016,11 +957,6 @@ object AndroidHostBridge {
             runCatching { recognizer.close() }
             runCatching { renderer.close() }
             runCatching { pfd.close() }
-            if (success != null) {
-                recordScanEvent("pdf_ocr_ok pages=$pageCount chars=${success.length}")
-            } else {
-                recordScanEvent("pdf_ocr_fail ${error.orEmpty().take(80)}")
-            }
             runOnMain {
                 if (success != null) onText(success)
                 else onError(error ?: "No readable text found in PDF.")

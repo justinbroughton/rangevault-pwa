@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_EN {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2090)
+        val map = HashMap<String, String>(2082)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -97,10 +97,6 @@ internal object Strings_EN {
         m["ammo.scan_box_only"] = "Scan Box"
         m["ammo.scan_box_only_sub"] = "Front or flap"
         m["ammo.scan_box_sub"] = "Box flap, receipt, or order screenshot"
-        m["ammo.scan_log"] = "Scan log"
-        m["ammo.scan_log_clear"] = "Clear"
-        m["ammo.scan_log_copied"] = "Copied"
-        m["ammo.scan_log_copy"] = "Copy"
         m["ammo.scan_receipt_only"] = "Scan Receipt"
         m["ammo.scan_receipt_only_sub"] = "Order / receipt"
         m["ammo.scan_tip"] = "Frame the label or order summary showing caliber, type, quantity & price."
@@ -137,13 +133,13 @@ internal object Strings_EN {
         m["analytics.best_s"] = "Best {0}s"
         m["analytics.best_s_avg_s"] = "Best {0}s • Avg {1}s"
         m["analytics.best_time_pr"] = "Best Time PR"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.by_firearm_comparison"] = "By Firearm Comparison"
         m["analytics.composite_poi_diagnostic_12_splatterbu"] = "Composite POI Diagnostic (12\" Splatterburst Scale)"
         m["analytics.dry_fire"] = "Dry Fire"
         m["analytics.dry_fire_speed_consistency"] = "Dry-Fire Speed & Consistency"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.dry_fire_time"] = "Dry-Fire Time"
         m["analytics.extreme_spread_dashed"] = "Extreme Spread (dashed)"
         m["analytics.fastest_rep"] = "fastest rep"
@@ -260,13 +256,13 @@ internal object Strings_EN {
         m["dash.clock_started_on_arrival_and_stops_aut"] = "Clock started on arrival and stops automatically when you leave the range geofence. Tap below to add rounds, ammo, or target photos."
         m["dash.collapse"] = "Collapse"
         m["dash.default"] = "DEFAULT"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.delete"] = "Delete"
         m["dash.drill_many"] = "{0} drills"
         m["dash.drill_one"] = "{0} drill"
         m["dash.dry"] = "Dry: {0}"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.edit"] = "Edit"
         m["dash.expand"] = "Expand"
         m["dash.have_a_spreadsheet_import_csv"] = "Have a spreadsheet? Import CSV"
@@ -383,13 +379,13 @@ internal object Strings_EN {
         m["dryfire.classic_start_par_beep_timer_mic_stays"] = "Classic Start → Par beep timer. Mic stays off."
         m["dryfire.click"] = "Click #{0} ✓"
         m["dryfire.click_3_reset_trigger_s"] = "Click {0}/3 ✓ — reset trigger ({1}s)"
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.clicks_not_registering_send_report"] = "Clicks not registering? Send report"
         m["dryfire.close"] = "Close"
         m["dryfire.completed_reps"] = "Completed Reps ({0})"
         m["dryfire.could_not_calibrate_try_again_closer_t"] = "Could not calibrate — try again closer to phone"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.discard"] = "Discard"
         m["dryfire.discard_all"] = "Discard All"
         m["dryfire.draw_lockout"] = "Draw Lockout:"
@@ -506,13 +502,13 @@ internal object Strings_EN {
         m["firearms.none"] = "None"
         m["firearms.notes_wear_residue_etc"] = "Notes (wear, residue, etc.)"
         m["firearms.parts_replaced_reason"] = "Parts Replaced & Reason"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.prior"] = "Prior: {0}"
         m["firearms.products"] = "Products: {0}"
         m["firearms.products_used"] = "Products Used"
         m["firearms.rds"] = "{0} / {1} rds ({2}%)"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.rds_2"] = "rds"
         m["firearms.rds_3"] = "{0} • {1} rds"
         m["firearms.record_service_fmt"] = "Record {0}"
@@ -629,13 +625,13 @@ internal object Strings_EN {
         m["poi.high_detail"] = "Heeling upward before the break, or your sight hold/elevation prints slightly high at this distance. Verify with calm dry-fire reps."
         m["poi.high_strong_detail"] = "Lifting the muzzle as the shot breaks or pushing with your strong-hand thumb drives shots high toward your strong side. Lock your wrists and confirm your sight hold."
         m["poi.high_strong_title"] = "Breaking Wrist Up / Strong-Side Push"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.high_support_detail"] = "Pushing the heel of your palm upward against anticipated recoil shifts shots high toward your support side. Keep a neutral wrist lock and consistent support-hand pressure."
         m["poi.high_support_title"] = "Heeling / Pushing Grip Upward"
         m["poi.high_title"] = "Breaking Wrist Up / High Hold"
         m["poi.left"] = "{0} Left"
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.low"] = "{0} Low"
         m["poi.low_detail"] = "Breaking the wrist downward right before ignition (or low elevation hold). Watch your front sight/dot through the break during dry-fire reps."
         m["poi.low_strong_detail"] = "Squeezing your lower firing-hand fingers or slapping the trigger pulls impacts low toward your strong side. Isolate your trigger finger and keep support-hand clamp steady."
@@ -752,13 +748,13 @@ internal object Strings_EN {
         m["session.1st_s"] = "1st(s)"
         m["session.add_at_least_one_firearm_to_this_sessi"] = "Add at least one firearm to this session."
         m["session.add_drill"] = "Add Drill"
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.add_drill_to_this_session"] = "Add Drill to This Session"
         m["session.all_active_firearms_added"] = "All active firearms added"
         m["session.all_free_target_analyses_used_tap_belo"] = "All {0} free target analyses used • Tap below to unlock RangeVault Pro"
         m["session.ammo_load"] = "Ammo Load"
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.analyze"] = "Analyze"
         m["session.assign"] = "Assign"
         m["session.attach_analyze_target_photo"] = "Attach & Analyze Target Photo"
@@ -875,13 +871,13 @@ internal object Strings_EN {
         m["settings.new_sessions"] = "New Sessions"
         m["settings.no_firearm_specified"] = "No firearm specified"
         m["settings.oled_dark_theme_active"] = "OLED dark theme active"
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.or_paste_csv_content_here"] = "Or paste CSV content here"
         m["settings.parse_preview_csv"] = "Parse & Preview CSV"
         m["settings.partner_code"] = "Partner Code"
         m["settings.partner_shop_preferred_gunsmith"] = "Partner Shop & Preferred Gunsmith"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.permanently_delete"] = "Permanently Delete"
         m["settings.preview_free_tier_test_paywall"] = "Preview Free Tier (Test Paywall)"
         m["settings.pro_active"] = "PRO ACTIVE"
@@ -998,13 +994,13 @@ internal object Strings_EN {
         m["target_preset.splatterburst_3"] = "3\" Splatterburst"
         m["target_preset.splatterburst_4"] = "4\" Splatterburst"
         m["target_preset.splatterburst_6"] = "6\" Splatterburst"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["target_preset.splatterburst_8"] = "8\" Splatterburst"
         m["target_preset.uspsa_a_zone"] = "USPSA Metric (A/C/D)"
         m["units.auto"] = "Auto"
         m["units.imperial"] = "Imperial"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["units.metric"] = "Metric"
         m["units.subtitle"] = "Choose Imperial (yd, in, ft, MOA) or Metric (m, cm, MRAD). Auto follows your device's measurement setting."
         m["units.title"] = "Measurement Units"

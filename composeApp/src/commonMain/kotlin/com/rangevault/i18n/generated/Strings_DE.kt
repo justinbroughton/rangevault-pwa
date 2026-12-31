@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_DE {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2090)
+        val map = HashMap<String, String>(2082)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -97,10 +97,6 @@ internal object Strings_DE {
         m["ammo.scan_box_only"] = "Packung"
         m["ammo.scan_box_only_sub"] = "Vorne / Lasche"
         m["ammo.scan_box_sub"] = "Packung, Kassenbon oder Bestell-Screenshot"
-        m["ammo.scan_log"] = "Scan-Log"
-        m["ammo.scan_log_clear"] = "Leeren"
-        m["ammo.scan_log_copied"] = "Kopiert"
-        m["ammo.scan_log_copy"] = "Kopieren"
         m["ammo.scan_receipt_only"] = "Beleg"
         m["ammo.scan_receipt_only_sub"] = "Bestellung / Beleg"
         m["ammo.scan_tip"] = "Fotografiere Etikett oder Übersicht mit Kaliber, Typ, Menge & Preis."
@@ -137,13 +133,13 @@ internal object Strings_DE {
         m["analytics.best_s"] = "Beste {0}s"
         m["analytics.best_s_avg_s"] = "Beste {0}s • Ø {1}s"
         m["analytics.best_time_pr"] = "Bestzeit (PB)"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.by_firearm_comparison"] = "Waffenvergleich"
         m["analytics.composite_poi_diagnostic_12_splatterbu"] = "Kombinierte POI-Diagnose (12\" Splatterburst)"
         m["analytics.dry_fire"] = "Trockentraining"
         m["analytics.dry_fire_speed_consistency"] = "Trockentraining: Tempo & Konstanz"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.dry_fire_time"] = "Trockentraining-Zeit"
         m["analytics.extreme_spread_dashed"] = "Max. Streuung (gestrichelt)"
         m["analytics.fastest_rep"] = "schnellste Wdh."
@@ -260,13 +256,13 @@ internal object Strings_DE {
         m["dash.clock_started_on_arrival_and_stops_aut"] = "Die Zeit startete bei Ankunft und stoppt automatisch beim Verlassen der Geofence. Tippe unten, um Schüsse, Munition oder Fotos zu ergänzen."
         m["dash.collapse"] = "Einklappen"
         m["dash.default"] = "STANDARD"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.delete"] = "Löschen"
         m["dash.drill_many"] = "{0} Üb."
         m["dash.drill_one"] = "{0} Üb."
         m["dash.dry"] = "Trocken: {0}"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.edit"] = "Bearbeiten"
         m["dash.expand"] = "Ausklappen"
         m["dash.have_a_spreadsheet_import_csv"] = "Tabelle vorhanden? CSV importieren"
@@ -383,13 +379,13 @@ internal object Strings_DE {
         m["dryfire.classic_start_par_beep_timer_mic_stays"] = "Klassischer Start- → Par-Signal-Timer. Mikrofon bleibt aus."
         m["dryfire.click"] = "Klick #{0} ✓"
         m["dryfire.click_3_reset_trigger_s"] = "Klick {0}/3 ✓ — Abzug zurücksetzen ({1}s)"
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.clicks_not_registering_send_report"] = "Klicks werden nicht erkannt? Bericht senden"
         m["dryfire.close"] = "Schließen"
         m["dryfire.completed_reps"] = "Absolvierte Wdh. ({0})"
         m["dryfire.could_not_calibrate_try_again_closer_t"] = "Kalibrierung fehlgeschlagen — näher am Handy versuchen"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.discard"] = "Verwerfen"
         m["dryfire.discard_all"] = "Alle verwerfen"
         m["dryfire.draw_lockout"] = "Ziehsperre:"
@@ -506,13 +502,13 @@ internal object Strings_DE {
         m["firearms.none"] = "Keine"
         m["firearms.notes_wear_residue_etc"] = "Notizen (Verschleiß, Rückstände usw.)"
         m["firearms.parts_replaced_reason"] = "Ersetzte Teile & Grund"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.prior"] = "Vorher: {0}"
         m["firearms.products"] = "Mittel: {0}"
         m["firearms.products_used"] = "Verwendete Mittel"
         m["firearms.rds"] = "{0} / {1} Sch. ({2}%)"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.rds_2"] = "Sch."
         m["firearms.rds_3"] = "{0} • {1} Sch."
         m["firearms.record_service_fmt"] = "{0} erfassen"
@@ -629,13 +625,13 @@ internal object Strings_DE {
         m["poi.high_detail"] = "Handgelenk zieht vor dem Brechen hoch oder Haltepunkt/Höheneinstellung liegt leicht hoch. Mit ruhigen Trockentraining-Wdh. prüfen."
         m["poi.high_strong_detail"] = "Anheben der Mündung beim Schuss oder Druck mit dem Daumen der Schusshand treibt Treffer hoch zur starken Seite. Handgelenke fixieren und Haltepunkt prüfen."
         m["poi.high_strong_title"] = "Handgelenk nach oben / Schub starke Seite"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.high_support_detail"] = "Gegendruck mit dem Handballen gegen erwarteten Rückstoß schiebt Treffer hoch zur Stützseite. Neutralen Handgelenkwinkel und konstanten Griffdruck halten."
         m["poi.high_support_title"] = "Abkippen / Griff nach oben drücken"
         m["poi.high_title"] = "Handgelenk nach oben / Hoher Haltepunkt"
         m["poi.left"] = "{0} links"
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.low"] = "{0} tief"
         m["poi.low_detail"] = "Handgelenk knickt kurz vor dem Schuss ab (oder zu tiefer Haltepunkt). Korn/Rotpunkt im Trockentraining beim Abschlagen beobachten."
         m["poi.low_strong_detail"] = "Zudrücken der unteren Finger der Schusshand oder Durchreißen zieht Treffer tief zur starken Seite. Abzugsfinger isolieren, Stützhand stabil halten."
@@ -752,13 +748,13 @@ internal object Strings_DE {
         m["session.1st_s"] = "1.(s)"
         m["session.add_at_least_one_firearm_to_this_sessi"] = "Füge dieser Einheit mindestens eine Waffe hinzu."
         m["session.add_drill"] = "Übung"
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.add_drill_to_this_session"] = "Übung hinzufügen"
         m["session.all_active_firearms_added"] = "Alle aktiven Waffen hinzugefügt"
         m["session.all_free_target_analyses_used_tap_belo"] = "Alle {0} kostenlosen Scheibenanalysen genutzt • Unten RangeVault Pro freischalten"
         m["session.ammo_load"] = "Munition"
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.analyze"] = "Analysieren"
         m["session.assign"] = "Zuweisen"
         m["session.attach_analyze_target_photo"] = "Scheibenfoto anhängen & analysieren"
@@ -875,13 +871,13 @@ internal object Strings_DE {
         m["settings.new_sessions"] = "Neue Einheiten"
         m["settings.no_firearm_specified"] = "Keine Waffe angegeben"
         m["settings.oled_dark_theme_active"] = "OLED-Dunkeldesign aktiv"
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.or_paste_csv_content_here"] = "Oder CSV-Inhalt hier einfügen"
         m["settings.parse_preview_csv"] = "CSV prüfen & anzeigen"
         m["settings.partner_code"] = "Partnercode"
         m["settings.partner_shop_preferred_gunsmith"] = "Partner & Büchsenmacher"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.permanently_delete"] = "Endgültig löschen"
         m["settings.preview_free_tier_test_paywall"] = "Gratis-Tarif testen (Paywall)"
         m["settings.pro_active"] = "PRO AKTIV"
@@ -998,13 +994,13 @@ internal object Strings_DE {
         m["target_preset.splatterburst_3"] = "3\" Splatterburst"
         m["target_preset.splatterburst_4"] = "4\" Splatterburst"
         m["target_preset.splatterburst_6"] = "6\" Splatterburst"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["target_preset.splatterburst_8"] = "8\" Splatterburst"
         m["target_preset.uspsa_a_zone"] = "USPSA Metric (A/C/D)"
         m["units.auto"] = "Auto"
         m["units.imperial"] = "Imperial"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["units.metric"] = "Metrisch"
         m["units.subtitle"] = "Wähle Imperial (yd, in, ft, MOA) oder Metrisch (m, cm, MRAD). Auto folgt der Geräteeinstellung."
         m["units.title"] = "Maßeinheiten"
