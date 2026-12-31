@@ -226,8 +226,8 @@ object AmmoLabelParser {
     private val FPS_RE = Regex("""\b(\d{3,4})\s*fps\b""", RegexOption.IGNORE_CASE)
     private val GRAIN_RE = Regex("""\b(\d{2,3})\s*(?:gr|grain|grains)\.?\b""", RegexOption.IGNORE_CASE)
     private val PRICE_RE = Regex("""\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""")
-    private val TOTAL_RE = Regex("""\btotal\s*:?\s*\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
-    private val SUBTOTAL_RE = Regex("""\bsubtotal\s*:?\s*\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
+    private val TOTAL_RE = Regex("""\btotal\s*:?\s*(?:usd\s*)?\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
+    private val SUBTOTAL_RE = Regex("""\bsubtotal\b[^\n$]*\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
     private val SHIPPING_RE = Regex("""\bshipping\s*:?\s*\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
     private val TAXES_RE = Regex("""\btax(?:es)?\s*:?\s*\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
     private val MULTIPLIER_RE = Regex("""[×xX]\s*(\d{1,3})\s*$""")
@@ -259,9 +259,10 @@ object AmmoLabelParser {
         // Focus on the Order Summary section if present (prevents picking up headers/footers/URLs)
         val summaryStart = Regex("""(?im)^\s*order\s+summary\s*$""").find(text)?.range?.last?.plus(1)
             ?: Regex("""(?im)^\s*items\s+in\s+this\s+shipment\s*$""").find(text)?.range?.last?.plus(1)
+            ?: Regex("""(?im)leave\s+review\s+with\s+shop[^\n]*""").find(text)?.range?.last?.plus(1)
             ?: 0
         val scopedText = text.substring(summaryStart)
-        val endMatch = Regex("""(?im)^\s*(?:customer\s+information|shipping\s+address|billing\s+address|payment\b|if\s+you\s+have\s+any\s+questions)""").find(scopedText)
+        val endMatch = Regex("""(?im)^\s*(?:customer\s+information|shipping\s+address|billing\s+address|contact\b|ship\s+to\b|payment\b|if\s+you\s+have\s+any\s+questions)""").find(scopedText)
         val body = if (endMatch != null) scopedText.substring(0, endMatch.range.first) else scopedText
 
         val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.all { ch -> ch == '-' || ch == '*' } }
@@ -277,11 +278,21 @@ object AmmoLabelParser {
 
         // Stop scanning line items once we hit Subtotal/Shipping/Taxes/Total
         val itemLines = mutableListOf<String>()
+        val trailingPrices = mutableListOf<Double>()
+        var hitTotals = false
         for (line in lines) {
-            if (Regex("""^(?:subtotal|shipping|taxes?|total)\b""", RegexOption.IGNORE_CASE).containsMatchIn(line) &&
+            if (!hitTotals &&
+                Regex("""^(?:subtotal|shipping|taxes?|total)\b""", RegexOption.IGNORE_CASE).containsMatchIn(line) &&
                 !Regex("""shipping\s+insurance|shipping\s+items|shipping\s+not\s+required""", RegexOption.IGNORE_CASE).containsMatchIn(line)
             ) {
-                break
+                hitTotals = true
+                continue
+            }
+            if (hitTotals) {
+                if (Regex("""^\$\s*\d{1,5}(?:,\d{3})*\.\d{2}$""").matches(line)) {
+                    PRICE_RE.find(line)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()?.let { trailingPrices += it }
+                }
+                continue
             }
             if (Regex("""^(?:shipping\s+items|shipping\s+not\s+required\s+items|standard\s+shipping)\b""", RegexOption.IGNORE_CASE).containsMatchIn(line)) {
                 continue
@@ -289,30 +300,68 @@ object AmmoLabelParser {
             itemLines += line
         }
 
-        // Group lines into blocks ending at any line containing a `$price` (handles both Shopify multi-line emails and OCR'd same-line receipt rows)
         val blocks = mutableListOf<List<String>>()
-        val current = mutableListOf<String>()
-        for (line in itemLines) {
-            current += line
-            if (PRICE_RE.containsMatchIn(line)) {
-                blocks += current.toList()
-                current.clear()
+        val priceLineIndices = itemLines.withIndex().filter { PRICE_RE.containsMatchIn(it.value) }.map { it.index }
+        val firstPriceIdx = priceLineIndices.firstOrNull()
+        // Detect Shopify mobile screenshot layout where `$price` sits on the FIRST line of each item
+        // (e.g., "MaxxTech - 9mm Luger Ammunition  $274.49" followed by "115 Grain ..." and "1000").
+        val priceStartsItem = firstPriceIdx != null &&
+            firstPriceIdx == 0 &&
+            itemLines.size > 1 &&
+            detectCaliber(itemLines[0]).second &&
+            !PRICE_RE.containsMatchIn(itemLines[1])
+
+        if (priceLineIndices.isEmpty()) {
+            // Column-separated OCR fallback (all descriptions first, all `$prices` grouped at bottom):
+            // split right after each standalone pack size (e.g., "1000", "50").
+            val current = mutableListOf<String>()
+            for (line in itemLines) {
+                current += line
+                if (STANDALONE_PACK_RE.matches(line) && current.any { detectCaliber(it).second }) {
+                    blocks += current.toList()
+                    current.clear()
+                }
             }
-        }
-        if (current.isNotEmpty() && current.any { MULTIPLIER_RE.containsMatchIn(it) || INLINE_MULTIPLIER_RE.containsMatchIn(it) }) {
-            blocks += current.toList()
+            if (current.isNotEmpty() && current.any { detectCaliber(it).second }) {
+                blocks += current.toList()
+            }
+        } else if (priceStartsItem) {
+            val current = mutableListOf<String>()
+            for (line in itemLines) {
+                if (PRICE_RE.containsMatchIn(line) && current.isNotEmpty()) {
+                    blocks += current.toList()
+                    current.clear()
+                }
+                current += line
+            }
+            if (current.isNotEmpty()) {
+                blocks += current.toList()
+            }
+        } else {
+            // Standard layout (email confirmation or same-line receipt row): `$price` closes each item block.
+            val current = mutableListOf<String>()
+            for (line in itemLines) {
+                current += line
+                if (PRICE_RE.containsMatchIn(line)) {
+                    blocks += current.toList()
+                    current.clear()
+                }
+            }
+            if (current.isNotEmpty() && current.any { MULTIPLIER_RE.containsMatchIn(it) || INLINE_MULTIPLIER_RE.containsMatchIn(it) }) {
+                blocks += current.toList()
+            }
         }
 
         if (blocks.isEmpty()) return emptyList()
 
         data class RawOrderItem(val item: ParsedAmmoItem, val linePrice: Double?)
         val rawParsed = mutableListOf<RawOrderItem>()
-        for (block in blocks) {
+        blocks.forEachIndexed { idx, block ->
             val joined = block.joinToString(" ")
             val lower = joined.lowercase()
-            if (NON_AMMO_KEYWORDS.any { lower.contains(it) }) continue
+            if (NON_AMMO_KEYWORDS.any { lower.contains(it) }) return@forEachIndexed
             val (caliber, hasCal) = detectCaliber(joined)
-            if (!hasCal) continue
+            if (!hasCal) return@forEachIndexed
 
             val (category, hasCat) = detectCategory(joined, caliber)
             val multiplier = block.firstNotNullOfOrNull { line ->
@@ -324,7 +373,7 @@ object AmmoLabelParser {
             val roundsPerBox = variantQty ?: 50
             val linePrice = block.reversed().firstNotNullOfOrNull { line ->
                 PRICE_RE.find(line)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
-            }
+            } ?: if (priceLineIndices.isEmpty() && idx < trailingPrices.size) trailingPrices[idx] else null
             val note = buildShortNote(block.firstOrNull { !STANDALONE_PACK_RE.matches(it) && !PRICE_RE.matches(it) } ?: joined)
 
             rawParsed += RawOrderItem(

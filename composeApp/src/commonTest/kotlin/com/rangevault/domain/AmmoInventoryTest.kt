@@ -270,6 +270,72 @@ class AmmoInventoryTest {
     }
 
     @Test
+    fun parsesShopifyMobileScreenshotRowOrderedAndColumnOrdered() {
+        // 1. Row-reconstructed output (Android ML Kit & iOS Apple Vision with boundingBox row sorting)
+        val rowOrdered = """
+            Delivered Nov 30
+            Leave review with shop
+            MaxxTech - 9mm Luger Ammunition  ${'$'}274.49
+            115 Grain Full Metal Jacket 1150 FPS
+            1000
+            Hornady Critical Duty +P FlexLock Duty  ${'$'}68.74
+            Hornady FlexLock 135 Grain 9mm
+            Luger/Parabellum 1110 fps
+            000000000000
+            50
+            Subtotal · 2 items  ${'$'}343.23
+            Shipping  Free
+            Taxes  ${'$'}33.46
+            Total  USD ${'$'}376.69
+            Contact
+            example@example.com
+        """.trimIndent()
+        val rowItems = AmmoLabelParser.parse(rowOrdered)
+        assertEquals(2, rowItems.size, "Expected both ammo items from row-ordered Shopify screenshot")
+        assertEquals("9mm", rowItems[0].caliber)
+        assertEquals(AmmoCategory.PRACTICE, rowItems[0].category)
+        assertEquals(1000, rowItems[0].totalRounds)
+        assertEquals("9mm", rowItems[1].caliber)
+        assertEquals(AmmoCategory.DEFENSE, rowItems[1].category)
+        assertEquals(50, rowItems[1].totalRounds)
+        assertNotNull(rowItems[0].totalPaid)
+        assertNotNull(rowItems[1].totalPaid)
+        assertTrue(abs(rowItems[0].totalPaid!! + rowItems[1].totalPaid!! - 376.69) < 0.05)
+
+        // 2. Column-separated fallback (all descriptions first, all prices at bottom)
+        val colOrdered = """
+            Delivered Nov 30
+            Leave review with shop
+            MaxxTech - 9mm Luger Ammunition
+            115 Grain Full Metal Jacket 1150 FPS
+            1000
+            Hornady Critical Duty +P FlexLock Duty
+            Hornady FlexLock 135 Grain 9mm
+            Luger/Parabellum 1110 fps
+            000000000000
+            50
+            Subtotal · 2 items
+            Shipping
+            Taxes
+            Total
+            ${'$'}274.49
+            ${'$'}68.74
+            ${'$'}343.23
+            Free
+            ${'$'}33.46
+            USD ${'$'}376.69
+        """.trimIndent()
+        val colItems = AmmoLabelParser.parse(colOrdered)
+        assertEquals(2, colItems.size, "Expected both ammo items from column-separated OCR fallback")
+        assertEquals(1000, colItems[0].totalRounds)
+        assertEquals(AmmoCategory.PRACTICE, colItems[0].category)
+        assertEquals(50, colItems[1].totalRounds)
+        assertEquals(AmmoCategory.DEFENSE, colItems[1].category)
+        assertNotNull(colItems[0].totalPaid)
+        assertNotNull(colItems[1].totalPaid)
+    }
+
+    @Test
     fun caliberMatchingNormalizesRifleAndPistolAliases() {
         assertTrue(AmmoInventoryEngine.caliberMatches("5.56 / .223", "5.56"))
         assertTrue(AmmoInventoryEngine.caliberMatches("9mm Luger", "9mm"))

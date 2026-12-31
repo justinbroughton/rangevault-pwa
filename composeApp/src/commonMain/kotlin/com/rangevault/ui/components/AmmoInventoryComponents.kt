@@ -872,13 +872,16 @@ fun AmmoAddDialog(
                         )
                     }
 
-                    // Quick pack-size chips
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // Quick pack-size chips (single scrollable row so `1000` never orphans onto line 2)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         AmmoInventoryEngine.QUICK_PACK_SIZES.forEach { pack ->
                             FilterChip(
                                 selected = roundsPerBox == pack,
                                 onClick = { roundsPerBoxText = pack.toString() },
-                                label = { Text(pack.toString(), style = MaterialTheme.typography.labelSmall) },
+                                label = { Text(pack.toString(), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                                 modifier = Modifier.testTag(TestTags.ammoPackChip(pack))
                             )
                         }
@@ -1025,9 +1028,12 @@ fun AmmoAddDialog(
                     modifier = Modifier.testTag(TestTags.AMMO_SAVE_BTN)
                 ) {
                     Text(
-                        if (matchingBucket != null) t("ammo.save_add", totalRounds, bucketLabel)
+                        text = if (matchingBucket != null) t("ammo.save_add", totalRounds, bucketLabel)
                         else t("ammo.save_create", bucketLabel, totalRounds),
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelLarge
                     )
                 }
             }

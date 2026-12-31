@@ -129,7 +129,7 @@ object AndroidHostBridge {
                     val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                     recognizer.process(image)
                         .addOnSuccessListener { result ->
-                            val text = result.text.orEmpty().trim()
+                            val text = reconstructOcrRows(result).trim()
                             recognizer.close()
                             runOnMain {
                                 if (text.isNotEmpty()) callbacks.first(text)
@@ -797,6 +797,49 @@ object AndroidHostBridge {
                 pendingPhotoCallback = null
                 onError(err.message ?: "Could not open Android Photo Picker.")
             }
+        }
+    }
+
+    /**
+     * Reconstructs OCR output in visual reading order (top-to-bottom rows, left-to-right columns)
+     * instead of ML Kit's default column-grouped block order, so 2-column receipts/screenshots keep
+     * each item paired with its right-aligned price.
+     */
+    private fun reconstructOcrRows(result: com.google.mlkit.vision.text.Text): String {
+        data class OcrLineBox(val text: String, val left: Int, val midY: Float, val height: Int)
+        val allLines = mutableListOf<OcrLineBox>()
+        for (block in result.textBlocks) {
+            for (line in block.lines) {
+                val txt = line.text.trim()
+                if (txt.isEmpty()) continue
+                val box = line.boundingBox
+                if (box != null) {
+                    allLines += OcrLineBox(txt, box.left, box.exactCenterY(), box.height().coerceAtLeast(1))
+                } else {
+                    allLines += OcrLineBox(txt, 0, Float.MAX_VALUE, 1)
+                }
+            }
+        }
+        if (allLines.isEmpty()) return result.text.orEmpty()
+        val positioned = allLines.filter { it.midY != Float.MAX_VALUE }.sortedBy { it.midY }
+        if (positioned.isEmpty()) return allLines.joinToString("\n") { it.text }
+
+        val medianHeight = positioned.map { it.height }.sorted()[positioned.size / 2].toFloat()
+        val rowTol = (medianHeight * 0.55f).coerceAtLeast(10f)
+        val rows = mutableListOf<MutableList<OcrLineBox>>()
+        for (ln in positioned) {
+            val matchRow = rows.lastOrNull()?.takeIf { row ->
+                val anchorY = row.map { it.midY }.average().toFloat()
+                kotlin.math.abs(ln.midY - anchorY) <= rowTol
+            }
+            if (matchRow != null) {
+                matchRow += ln
+            } else {
+                rows += mutableListOf(ln)
+            }
+        }
+        return rows.joinToString("\n") { row ->
+            row.sortedBy { it.left }.joinToString("  ") { it.text }
         }
     }
 

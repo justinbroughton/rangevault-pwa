@@ -424,7 +424,37 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
                             return
                         }
                         let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
-                        let lines = observations.compactMap { $0.topCandidates(1).first?.string }
+                        // Vision boundingBox uses bottom-left origin (y=0 bottom, y=1 top): flip to top-down rows
+                        struct OcrBox {
+                            let text: String
+                            let left: CGFloat
+                            let midY: CGFloat
+                            let height: CGFloat
+                        }
+                        let boxes: [OcrBox] = observations.compactMap { obs in
+                            guard let txt = obs.topCandidates(1).first?.string.trimmingCharacters(in: .whitespacesAndNewlines), !txt.isEmpty else {
+                                return nil
+                            }
+                            let b = obs.boundingBox
+                            let topMidY = 1.0 - (b.origin.y + b.size.height * 0.5)
+                            return OcrBox(text: txt, left: b.origin.x, midY: topMidY, height: max(b.size.height, 0.005))
+                        }.sorted { $0.midY < $1.midY }
+                        let medianH = boxes.isEmpty ? 0.02 : boxes.map { $0.height }.sorted()[boxes.count / 2]
+                        let rowTol = max(medianH * 0.55, 0.012)
+                        var rows: [[OcrBox]] = []
+                        for box in boxes {
+                            if let last = rows.last {
+                                let anchorY = last.map { $0.midY }.reduce(0, +) / CGFloat(last.count)
+                                if abs(box.midY - anchorY) <= rowTol {
+                                    rows[rows.count - 1].append(box)
+                                    continue
+                                }
+                            }
+                            rows.append([box])
+                        }
+                        let lines = rows.map { row in
+                            row.sorted { $0.left < $1.left }.map { $0.text }.joined(separator: "  ")
+                        }
                         let joined = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
                         DispatchQueue.main.async {
                             if !joined.isEmpty {
