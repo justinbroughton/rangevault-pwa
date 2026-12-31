@@ -232,7 +232,7 @@ object AmmoInventoryEngine {
 
         val matches = mutableListOf<PastSessionMatch>()
         sessions
-            .filter { it.sessionType == SessionType.LIVE_FIRE && it.sessionDate.isNotBlank() && it.sessionDate >= purchaseDate }
+            .filter { it.sessionType != SessionType.DRY_FIRE && it.sessionDate.isNotBlank() && it.sessionDate >= purchaseDate }
             .sortedByDescending { it.sessionDate }
             .forEach { session ->
                 session.firearmEntries.forEachIndexed { entryIdx, entry ->

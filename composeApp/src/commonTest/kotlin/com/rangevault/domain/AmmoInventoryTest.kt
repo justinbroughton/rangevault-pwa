@@ -564,16 +564,31 @@ class AmmoInventoryTest {
             sessionType = com.rangevault.model.SessionType.DRY_FIRE,
             firearmEntries = listOf(FirearmEntry(firearmId = "f1", firearmNameSnapshot = "HK VP9", roundsFired = 50))
         )
+        val matchSession = Session(
+            id = "s_match",
+            sessionDate = "2026-12-14",
+            sessionType = com.rangevault.model.SessionType.MATCH,
+            firearmEntries = listOf(FirearmEntry(firearmId = "f1", firearmNameSnapshot = "HK VP9", roundsFired = 180))
+        )
+        val classSession = Session(
+            id = "s_class",
+            sessionDate = "2026-12-16",
+            sessionType = com.rangevault.model.SessionType.CLASS,
+            firearmEntries = listOf(FirearmEntry(firearmId = "f1", firearmNameSnapshot = "HK VP9", roundsFired = 250))
+        )
 
         val matches = AmmoInventoryEngine.findUnlinkedSessionsForBuckets(
-            sessions = listOf(before, afterMatch, alreadyLinked, dryFire),
+            sessions = listOf(before, afterMatch, alreadyLinked, dryFire, matchSession, classSession),
             firearms = listOf(f9, f45),
             purchaseDate = "2026-11-30",
             savedBuckets = listOf("9mm" to AmmoCategory.DEFENSE, "9mm" to AmmoCategory.PRACTICE)
         )
-        assertEquals(1, matches.size, "Only unlinked LIVE_FIRE 9mm entries on/after purchaseDate should match")
-        assertEquals("s1", matches.first().session.id)
-        assertEquals(150, matches.first().roundsFired)
+        assertEquals(
+            listOf("s_class", "s_match", "s1"),
+            matches.map { it.session.id },
+            "All unlinked non-DRY_FIRE (LIVE_FIRE, MATCH, CLASS) 9mm entries on/after purchaseDate should match"
+        )
+        assertEquals(250, matches.first().roundsFired)
         assertEquals("9mm__practice", matches.first().defaultBucketId, "Should default to Practice when both Practice & Defense saved")
         assertEquals(2, matches.first().candidateBuckets.size)
 
