@@ -234,7 +234,10 @@ object AmmoLabelParser {
 
     private val UPC_RE = Regex("""\b\d{11,14}\b""")
     private val FPS_RE = Regex("""\b(\d{3,4})\s*fps\b""", RegexOption.IGNORE_CASE)
-    private val GRAIN_RE = Regex("""\b(\d{2,3})\s*(?:gr|grain|grains)\.?\b""", RegexOption.IGNORE_CASE)
+    private val GRAIN_RE = Regex("""\b(\d\s+\d{2}|\d{2,3})\s*(?:gr|grain|grains)\.?\b""", RegexOption.IGNORE_CASE)
+    private val BOX_BOILERPLATE_RE = Regex(
+        """(?i)(?:\bpowered\s+by\b|\bmade\s+in\s+(?:the\s+)?u\.?\s*s\.?\s*a\.?\b|\bmade\s+in\b|\bu\.?\s*s\.?\s*a\.?\b|\bwarning\s*:.*$|\bsee\s+all\s+warnings.*$|\bcenterfire\b|\bcartridges?\s*/\s*cartouches?\b|\bcartridges?\b|\bcartouches?\b|\bbrass\s+case\b|\bammunition\b|\bfor\s+target\s+shooting\b)""",
+    )
     private val PRICE_RE = Regex("""\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""")
     private val TOTAL_RE = Regex("""\btotal\s*:?\s*(?:usd\s*)?\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
     private val SUBTOTAL_RE = Regex("""\bsubtotal\b[^\n$]*\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
@@ -547,11 +550,11 @@ object AmmoLabelParser {
     private fun detectCategory(text: String, caliber: String): Pair<AmmoCategory, Boolean> {
         val t = text.lowercase()
         val fps = FPS_RE.find(t)?.groupValues?.get(1)?.toIntOrNull()
-        val grain = GRAIN_RE.find(t)?.groupValues?.get(1)?.toIntOrNull()
+        val grain = GRAIN_RE.find(t)?.groupValues?.get(1)?.replace(Regex("\\s+"), "")?.toIntOrNull()
 
         return when {
             // Defense loads (check before FMJ/subsonic since e.g. 147gr HST is Defense)
-            Regex("""\b(?:jhp|gdhp|hst|gold\s*dot|critical\s*duty|critical\s*defense|flexlock|xtp|hollow\s*point|self[- ]?defense|personal\s*defense|00\s*buck|#00\s*buck|buckshot)\b""")
+            Regex("""\b(?:jhp|gdhp|hst|gold\s*dot|critical\s*duty|critical\s*defense|flexlock|xtp|hollow[\s-]*point|self[- ]?defense|personal\s*defense|00\s*buck|#00\s*buck|buckshot)\b""")
                 .containsMatchIn(t) -> AmmoCategory.DEFENSE to true
 
             // Subsonic / suppressor / quiet loads
@@ -595,10 +598,17 @@ object AmmoLabelParser {
         return null
     }
 
+    private fun normalizeOcrGrains(text: String): String =
+        GRAIN_RE.replace(text) { match ->
+            val digits = match.groupValues[1].replace(Regex("\\s+"), "")
+            "${digits}gr"
+        }
+
     private fun buildShortNote(text: String): String? {
-        val cleaned = stripUpcs(text)
+        val cleaned = normalizeOcrGrains(stripUpcs(text))
             .replace(MULTIPLIER_RE, "")
             .replace(PRICE_RE, "")
+            .replace(BOX_BOILERPLATE_RE, " ")
             .replace(Regex("""^[1-9]\s+"""), "")
             .replace(Regex("""\b\d{3,4}\s*fps\b""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""\s+"""), " ")

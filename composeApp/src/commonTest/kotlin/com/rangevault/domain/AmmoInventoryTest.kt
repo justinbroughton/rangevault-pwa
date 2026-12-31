@@ -491,6 +491,34 @@ class AmmoInventoryTest {
     }
 
     @Test
+    fun boxLabelNormalizesSplitGrainDigitsStripsBoilerplateAndDetectsHyphenatedHollowPoint() {
+        val blazerOcr = """
+            CCi Powered by USA MADE IN
+            BLaZeA 9MM BLAZPR
+            1 15 Grain Jacketed Hollow-Point
+            20
+            BRASS CASE CENTERFIRE CARTRIDGES/CARTOUCHES
+            WARNING: See all warnings on back panel
+        """.trimIndent()
+        val res = AmmoLabelParser.parseBoxLabel(blazerOcr)
+        assertEquals(AmmoScanSource.BOX_LABEL, res.source)
+        val item = res.items.single()
+        assertEquals("9mm", item.caliber)
+        assertEquals(AmmoCategory.DEFENSE, item.category)
+        assertEquals(20, item.roundsPerBox)
+        val note = item.note.orEmpty()
+        assertTrue(note.contains("115gr"), "Expected normalized '115gr' in note, got: $note")
+        assertFalse(note.contains("Powered by", ignoreCase = true), "Expected boilerplate stripped, got: $note")
+        assertFalse(note.contains("MADE IN", ignoreCase = true), "Expected boilerplate stripped, got: $note")
+        assertFalse(note.contains("WARNING", ignoreCase = true), "Expected warning stripped, got: $note")
+
+        // Split digits on 147gr must still detect Subsonic correctly
+        val subsonicSplit = AmmoLabelParser.parseBoxLabel("9mm Luger\n1 47 Grain FMJ\n50").items.single()
+        assertEquals(AmmoCategory.SUBSONIC, subsonicSplit.category)
+        assertTrue(subsonicSplit.note.orEmpty().contains("147gr"))
+    }
+
+    @Test
     fun caliberMatchingNormalizesRifleAndPistolAliases() {
         assertTrue(AmmoInventoryEngine.caliberMatches("5.56 / .223", "5.56"))
         assertTrue(AmmoInventoryEngine.caliberMatches("9mm Luger", "9mm"))
