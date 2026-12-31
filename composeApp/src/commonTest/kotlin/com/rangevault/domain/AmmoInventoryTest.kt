@@ -576,6 +576,30 @@ class AmmoInventoryTest {
         assertEquals(150, matches.first().roundsFired)
         assertEquals("9mm__practice", matches.first().defaultBucketId, "Should default to Practice when both Practice & Defense saved")
         assertEquals(2, matches.first().candidateBuckets.size)
+
+        // Session pointing to a deleted bucket must be treated as unlinked when existingBucketIds is provided
+        val orphanedSession = Session(
+            id = "s4",
+            sessionDate = "2026-12-15",
+            sessionType = com.rangevault.model.SessionType.LIVE_FIRE,
+            firearmEntries = listOf(
+                FirearmEntry(
+                    firearmId = "f1",
+                    firearmNameSnapshot = "HK VP9",
+                    roundsFired = 75,
+                    ammoBucketId = "9mm__defense",
+                    ammoDeductedRounds = 75
+                )
+            )
+        )
+        val orphanMatches = AmmoInventoryEngine.findUnlinkedSessionsForBuckets(
+            sessions = listOf(alreadyLinked, orphanedSession),
+            firearms = listOf(f9),
+            purchaseDate = "2026-11-30",
+            savedBuckets = listOf("9mm" to AmmoCategory.PRACTICE),
+            existingBucketIds = setOf("9mm__practice")
+        )
+        assertEquals(listOf("s4"), orphanMatches.map { it.session.id }, "Orphaned session pointing to deleted bucket must reappear")
     }
 
     @Test

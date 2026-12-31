@@ -221,7 +221,8 @@ object AmmoInventoryEngine {
         sessions: List<Session>,
         firearms: List<Firearm>,
         purchaseDate: String,
-        savedBuckets: List<Pair<String, AmmoCategory>>
+        savedBuckets: List<Pair<String, AmmoCategory>>,
+        existingBucketIds: Set<String> = emptySet()
     ): List<PastSessionMatch> {
         if (purchaseDate.isBlank() || savedBuckets.isEmpty()) return emptyList()
         val firearmMap = firearms.associateBy { it.id }
@@ -236,7 +237,11 @@ object AmmoInventoryEngine {
             .forEach { session ->
                 session.firearmEntries.forEachIndexed { entryIdx, entry ->
                     if (entry.roundsFired <= 0) return@forEachIndexed
-                    if (!entry.ammoBucketId.isNullOrBlank() && entry.ammoDeductedRounds > 0) return@forEachIndexed
+                    val linkedId = entry.ammoBucketId?.trim().orEmpty()
+                    val isLinkedToLiveBucket = linkedId.isNotEmpty() &&
+                        entry.ammoDeductedRounds > 0 &&
+                        (existingBucketIds.isEmpty() || linkedId in existingBucketIds)
+                    if (isLinkedToLiveBucket) return@forEachIndexed
                     val firearmCal = firearmMap[entry.firearmId]?.caliber?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
                     val matching = distinctBuckets.filter { (cal, _) -> caliberMatches(firearmCal, cal) }
                     if (matching.isEmpty()) return@forEachIndexed

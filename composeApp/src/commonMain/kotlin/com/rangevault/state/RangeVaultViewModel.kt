@@ -2266,13 +2266,16 @@ class RangeVaultViewModel(
         if (deductions.isEmpty()) return
         val bySession = deductions.groupBy { it.sessionId }
         val currentSessions = _uiState.value.sessions.associateBy { it.id }
+        val liveBucketIds = _uiState.value.ammoBuckets.map { it.id }.toSet()
         scope.launch {
             bySession.forEach { (sessionId, items) ->
                 val session = currentSessions[sessionId] ?: return@forEach
                 val idxToBucket = items.associate { it.entryIndex to it.bucketId }
                 val updatedEntries = session.firearmEntries.mapIndexed { idx, entry ->
                     val targetBucket = idxToBucket[idx]
-                    if (targetBucket != null && entry.roundsFired > 0 && entry.ammoBucketId.isNullOrBlank()) {
+                    val currentId = entry.ammoBucketId?.trim().orEmpty()
+                    val canLink = currentId.isEmpty() || entry.ammoDeductedRounds <= 0 || currentId !in liveBucketIds
+                    if (targetBucket != null && entry.roundsFired > 0 && canLink) {
                         entry.copy(ammoBucketId = targetBucket, ammoDeductedRounds = entry.roundsFired)
                     } else {
                         entry
@@ -2301,8 +2304,24 @@ class RangeVaultViewModel(
 
     fun deleteAmmoBucket(bucketId: String) {
         val repo = repository ?: return
+        val affectedSessions = _uiState.value.sessions.filter { session ->
+            session.firearmEntries.any { it.ammoBucketId == bucketId }
+        }
         scope.launch {
+            // Delete the bucket first so applyAmmoBucketDeltas won't write back to it while unlinking.
             repo.deleteAmmoBucket(bucketId)
+            affectedSessions.forEach { session ->
+                val clearedEntries = session.firearmEntries.map { entry ->
+                    if (entry.ammoBucketId == bucketId) {
+                        entry.copy(ammoBucketId = null, ammoDeductedRounds = 0)
+                    } else {
+                        entry
+                    }
+                }
+                if (clearedEntries != session.firearmEntries) {
+                    repo.saveSession(session.copy(firearmEntries = clearedEntries))
+                }
+            }
         }
     }
 

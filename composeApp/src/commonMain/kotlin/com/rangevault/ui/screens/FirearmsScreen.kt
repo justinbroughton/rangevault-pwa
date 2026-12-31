@@ -548,7 +548,8 @@ fun FirearmsScreen(
                         sessions = state.sessions,
                         firearms = state.firearms,
                         purchaseDate = purchaseDate,
-                        savedBuckets = savedBuckets
+                        savedBuckets = savedBuckets,
+                        existingBucketIds = state.ammoBuckets.map { it.id }.toSet()
                     )
                     if (matches.isNotEmpty()) {
                         pendingRetroMatches = purchaseDate to matches
