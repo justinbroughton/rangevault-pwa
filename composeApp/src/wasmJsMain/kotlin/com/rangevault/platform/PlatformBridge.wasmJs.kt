@@ -189,6 +189,10 @@ actual object PlatformBridge {
     actual fun importAmmoPdf(onText: (String) -> Unit, onError: (String) -> Unit) =
         NativeRangeBridge.importAmmoPdf(onText, onError)
 
+    actual fun getScanDiagnostics(): String = ""
+
+    actual fun clearScanDiagnostics() {}
+
     actual fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,

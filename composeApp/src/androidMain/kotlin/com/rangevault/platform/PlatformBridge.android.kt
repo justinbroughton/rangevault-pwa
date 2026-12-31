@@ -199,6 +199,10 @@ actual object PlatformBridge {
         AndroidHostBridge.launchAmmoPdfPicker(onText, onError)
     }
 
+    actual fun getScanDiagnostics(): String = AndroidHostBridge.getScanDiagnostics()
+
+    actual fun clearScanDiagnostics() = AndroidHostBridge.clearScanDiagnostics()
+
     actual fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,

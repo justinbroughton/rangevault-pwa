@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_FI {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2082)
+        val map = HashMap<String, String>(2090)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -97,6 +97,10 @@ internal object Strings_FI {
         m["ammo.scan_box_only"] = "Skannaa rasia"
         m["ammo.scan_box_only_sub"] = "Etu- tai pääty"
         m["ammo.scan_box_sub"] = "Rasia, kuitti tai tilauksen kuvakaappaus"
+        m["ammo.scan_log"] = "Skannausloki"
+        m["ammo.scan_log_clear"] = "Tyhjennä"
+        m["ammo.scan_log_copied"] = "Kopioitu"
+        m["ammo.scan_log_copy"] = "Kopioi"
         m["ammo.scan_receipt_only"] = "Skannaa kuitti"
         m["ammo.scan_receipt_only_sub"] = "Tilaus / kuitti"
         m["ammo.scan_tip"] = "Kuvaa etiketti tai yhteenveto jossa kaliiperi, tyyppi, määrä & hinta."
@@ -133,13 +137,13 @@ internal object Strings_FI {
         m["analytics.best_s"] = "Paras {0}s"
         m["analytics.best_s_avg_s"] = "Paras {0}s • Ka. {1}s"
         m["analytics.best_time_pr"] = "Paras aika (PR)"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.by_firearm_comparison"] = "Vertailu aseittain"
         m["analytics.composite_poi_diagnostic_12_splatterbu"] = "Yhdistetty POI-analyysi (12\" Splatterburst)"
         m["analytics.dry_fire"] = "Kylmäharjoittelu"
         m["analytics.dry_fire_speed_consistency"] = "Kylmäharjoittelu: nopeus ja tasaisuus"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.dry_fire_time"] = "Kylmäharj. aika"
         m["analytics.extreme_spread_dashed"] = "Suurin hajonta (katkov.)"
         m["analytics.fastest_rep"] = "nopein toisto"
@@ -256,13 +260,13 @@ internal object Strings_FI {
         m["dash.clock_started_on_arrival_and_stops_aut"] = "Kello käynnistyi saapuessasi ja pysähtyy automaattisesti poistuessasi geoaidasta. Lisää laukaukset, patruunat tai taulukuvat alta."
         m["dash.collapse"] = "Supista"
         m["dash.default"] = "OLETUS"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.delete"] = "Poista"
         m["dash.drill_many"] = "{0} harj."
         m["dash.drill_one"] = "{0} harj."
         m["dash.dry"] = "Kylmä: {0}"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.edit"] = "Muokkaa"
         m["dash.expand"] = "Laajenna"
         m["dash.have_a_spreadsheet_import_csv"] = "Onko sinulla taulukko? Tuo CSV"
@@ -379,13 +383,13 @@ internal object Strings_FI {
         m["dryfire.classic_start_par_beep_timer_mic_stays"] = "Perinteinen aloitus → Par-ääniajastin. Mikrofoni pysyy pois päältä."
         m["dryfire.click"] = "Naksaus #{0} ✓"
         m["dryfire.click_3_reset_trigger_s"] = "Naksaus {0}/3 ✓ — vapauta liipaisin ({1}s)"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.clicks_not_registering_send_report"] = "Eivätkö naksaukset rekisteröidy? Lähetä raportti"
         m["dryfire.close"] = "Sulje"
         m["dryfire.completed_reps"] = "Valmiit toistot ({0})"
         m["dryfire.could_not_calibrate_try_again_closer_t"] = "Kalibrointi epäonnistui — kokeile lähempänä puhelinta"
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.discard"] = "Hylkää"
         m["dryfire.discard_all"] = "Hylkää kaikki"
         m["dryfire.draw_lockout"] = "Vetolukko:"
@@ -502,13 +506,13 @@ internal object Strings_FI {
         m["firearms.none"] = "Ei"
         m["firearms.notes_wear_residue_etc"] = "Muistiinpanot (kuluma, lika jne.)"
         m["firearms.parts_replaced_reason"] = "Vaihdetut osat ja syy"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.prior"] = "Aiemmin: {0}"
         m["firearms.products"] = "Tuotteet: {0}"
         m["firearms.products_used"] = "Käytetyt tuotteet"
         m["firearms.rds"] = "{0} / {1} lauk. ({2}%)"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.rds_2"] = "lauk."
         m["firearms.rds_3"] = "{0} • {1} lauk."
         m["firearms.record_service_fmt"] = "Kirjaa {0}"
@@ -625,13 +629,13 @@ internal object Strings_FI {
         m["poi.high_detail"] = "Ote nousee juuri ennen laukausta tai tähtäinkuva/korko on hieman ylhäällä tällä etäisyydellä. Tarkista rauhallisella kylmäharjoittelulla."
         m["poi.high_strong_detail"] = "Piipun nostaminen laukaushetkellä tai työntäminen ampumakäden peukalolla vie osumia ylös ampumakäden puolelle. Lukitse ranteet ja tarkista tähtäinkuva."
         m["poi.high_strong_title"] = "Ranteen taivutus ylös / peukalotyöntö"
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.high_support_detail"] = "Kämmenpohjan työntäminen ylös rekyyliä vastaan siirtää osumia ylös tukikäden puolelle. Pidä ranteet suorina ja tukikäden puristus tasaisena."
         m["poi.high_support_title"] = "Oteen nostaminen / työntö ylös"
         m["poi.high_title"] = "Ranteen taivutus ylös / korkea tähtäys"
         m["poi.left"] = "{0} vas."
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.low"] = "{0} alas"
         m["poi.low_detail"] = "Ranne taipuu alas juuri ennen laukausta (tai matala tähtäys). Seuraa etutähtäintä/pistettä laukauksen läpi kylmäharjoittelussa."
         m["poi.low_strong_detail"] = "Ampumakäden alempien sormien puristaminen tai nykäisy vetää osumia alas ampumakäden puolelle. Eristä liipaisinsormi ja pidä tukikäsi vakaana."
@@ -748,13 +752,13 @@ internal object Strings_FI {
         m["session.1st_s"] = "1. (s)"
         m["session.add_at_least_one_firearm_to_this_sessi"] = "Lisää vähintään yksi ase tähän kertaan."
         m["session.add_drill"] = "Lisää harj."
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.add_drill_to_this_session"] = "Lisää harjoitus tähän kertaan"
         m["session.all_active_firearms_added"] = "Kaikki aktiiviset aseet lisätty"
         m["session.all_free_target_analyses_used_tap_belo"] = "Kaikki {0} ilmaista tauluanalyysiä käytetty • Avaa RangeVault Pro alta"
         m["session.ammo_load"] = "Patruuna"
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.analyze"] = "Analysoi"
         m["session.assign"] = "Liitä"
         m["session.attach_analyze_target_photo"] = "Liitä ja analysoi taulukuva"
@@ -871,13 +875,13 @@ internal object Strings_FI {
         m["settings.new_sessions"] = "Uudet kerrat"
         m["settings.no_firearm_specified"] = "Asetta ei määritelty"
         m["settings.oled_dark_theme_active"] = "OLED tumma teema käytössä"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.or_paste_csv_content_here"] = "Tai liitä CSV-sisältö tähän"
         m["settings.parse_preview_csv"] = "Jäsennä ja esikatsele CSV"
         m["settings.partner_code"] = "Kumppanikoodi"
         m["settings.partner_shop_preferred_gunsmith"] = "Kumppaniliike ja suosikkiaseseppä"
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.permanently_delete"] = "Poista pysyvästi"
         m["settings.preview_free_tier_test_paywall"] = "Esikatsele ilmaistaso (testaa maksumuuri)"
         m["settings.pro_active"] = "PRO KÄYTÖSSÄ"
@@ -994,13 +998,13 @@ internal object Strings_FI {
         m["target_preset.splatterburst_3"] = "3\" Splatterburst"
         m["target_preset.splatterburst_4"] = "4\" Splatterburst"
         m["target_preset.splatterburst_6"] = "6\" Splatterburst"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["target_preset.splatterburst_8"] = "8\" Splatterburst"
         m["target_preset.uspsa_a_zone"] = "USPSA Metric (A/C/D)"
         m["units.auto"] = "Auto"
         m["units.imperial"] = "Imperial"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["units.metric"] = "Metrinen"
         m["units.subtitle"] = "Valitse imperiaalinen (yd, in, ft, MOA) tai metrinen (m, cm, MRAD). Auto seuraa laitteen asetusta."
         m["units.title"] = "Mittayksiköt"

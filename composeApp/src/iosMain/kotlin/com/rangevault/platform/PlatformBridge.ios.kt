@@ -172,6 +172,10 @@ actual object PlatformBridge {
         h.importAmmoPdf(onText = onText, onError = onError)
     }
 
+    actual fun getScanDiagnostics(): String = ""
+
+    actual fun clearScanDiagnostics() {}
+
     actual fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,
