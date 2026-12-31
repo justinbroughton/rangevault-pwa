@@ -236,7 +236,7 @@ object AmmoLabelParser {
         """\b(\d{1,4}(?:,\d{3})?)\s*(?:rd|rds|round|rounds|cartridge|cartridges|shells?|ct|count|pack)\b""",
         RegexOption.IGNORE_CASE
     )
-    private val STANDALONE_PACK_RE = Regex("""^\s*(10|20|25|40|50|100|150|200|250|300|400|500|1000|1500|2000)\s*$""")
+    private val STANDALONE_PACK_RE = Regex("""^\s*(?:(?:10|20|25|40|50|100|150|200|250|300|400|500|1000|1500|2000)\s+)*(10|20|25|40|50|100|150|200|250|300|400|500|1000|1500|2000)\s*$""")
     private val VALID_PACK_SIZES = setOf(5, 10, 15, 20, 25, 30, 40, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 1000, 1500, 2000)
 
     /**
@@ -370,8 +370,9 @@ object AmmoLabelParser {
                 MULTIPLIER_RE.find(line)?.groupValues?.get(1)?.toIntOrNull()
                     ?: INLINE_MULTIPLIER_RE.find(line)?.groupValues?.get(1)?.toIntOrNull()
             } ?: 1
-            val variantQty = block.firstNotNullOfOrNull { STANDALONE_PACK_RE.find(it)?.groupValues?.get(1)?.toIntOrNull() }
-                ?: detectRoundCount(stripUpcs(joined))
+            val variantQty = block.reversed().firstNotNullOfOrNull { line ->
+                STANDALONE_PACK_RE.find(line)?.groupValues?.get(1)?.toIntOrNull()
+            } ?: detectRoundCount(stripUpcs(joined))
             val roundsPerBox = variantQty ?: 50
             val linePrice = block.reversed().firstNotNullOfOrNull { line ->
                 PRICE_RE.find(line)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()

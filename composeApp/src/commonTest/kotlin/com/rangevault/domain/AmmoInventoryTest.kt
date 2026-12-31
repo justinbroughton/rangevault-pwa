@@ -276,8 +276,8 @@ class AmmoInventoryTest {
             Delivered Nov 30
             Leave review with shop
             MaxxTech - 9mm Luger Ammunition  ${'$'}274.49
-            115 Grain Full Metal Jacket 1150 FPS
-            1000
+            Tech  115 Grain Full Metal Jacket 1150 FPS
+            50  1000
             Hornady Critical Duty +P FlexLock Duty  ${'$'}68.74
             Hornady FlexLock 135 Grain 9mm
             Luger/Parabellum 1110 fps
@@ -341,6 +341,7 @@ class AmmoInventoryTest {
             Leave review with shop
             1
             MaxxTech - 9mm Luger Ammunition  ${'$'}274.49
+            50
             115 Grain Full Metal Jacket 1150 FPS
             1000
             1
