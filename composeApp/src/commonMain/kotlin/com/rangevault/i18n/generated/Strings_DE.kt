@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_DE {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2064)
+        val map = HashMap<String, String>(2082)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -51,17 +51,25 @@ internal object Strings_DE {
         m["ammo.history_count"] = "Verlauf ({0})"
         m["ammo.home_low_body"] = "{0}: nur noch {1} Schuss (Warnung bei {2})."
         m["ammo.home_low_title"] = "Wenig Munition"
+        m["ammo.input_paste"] = "Einfügen"
+        m["ammo.input_pdf"] = "PDF"
+        m["ammo.input_photo"] = "Foto"
         m["ammo.kpi_low"] = "Niedrig"
         m["ammo.kpi_rounds"] = "Schuss"
         m["ammo.kpi_value"] = "Schätzwert"
         m["ammo.low_alert_at"] = "Warnung ab (Schuss)"
         m["ammo.low_banner"] = "Niedrig: {0} ({1} Schuss)"
         m["ammo.matches_existing"] = "Passt zu Bestand ({0} Schuss)"
+        m["ammo.mode_box"] = "Packung"
+        m["ammo.mode_receipt"] = "Beleg"
+        m["ammo.mode_receipt_empty_mobile"] = "Scanne ein Belegfoto, importiere ein PDF oder füge Bestelltext ein, um Positionen zu prüfen."
+        m["ammo.mode_receipt_empty_web"] = "Importiere ein Beleg-PDF oder füge Bestelltext ein, um Positionen zu prüfen."
         m["ammo.new_bucket_hint"] = "Neue Kategorie wird automatisch erstellt"
         m["ammo.note_label"] = "Marke / Grain Notiz (opt.)"
         m["ammo.note_placeholder"] = "z. B. Fiocchi 124gr FMJ"
         m["ammo.ocr_failed"] = "Text nicht lesbar. Versuche die Seitenlasche bei gutem Licht."
         m["ammo.or_paste_text"] = "Text einfügen"
+        m["ammo.paste_box_placeholder"] = "Etikettentext der Packung einfügen..."
         m["ammo.paste_order"] = "Bestellung"
         m["ammo.paste_order_sub"] = "Beleg / E-Mail"
         m["ammo.paste_placeholder"] = "Bestellbestätigung oder Belegtext einfügen..."
@@ -76,6 +84,7 @@ internal object Strings_DE {
         m["ammo.receipt_review_single"] = "1 Artikel · abwählen zum Überspringen, tippen zum Bearbeiten"
         m["ammo.receipt_review_title"] = "Belegprüfung"
         m["ammo.receipt_rounds_label"] = "Schuss"
+        m["ammo.receipt_save_empty"] = "Artikel hinzufügen"
         m["ammo.receipt_save_multi"] = "{0} Artikel hinzufügen (+{1} Schuss)"
         m["ammo.receipt_save_one"] = "1 Artikel hinzufügen (+{0} Schuss)"
         m["ammo.receipt_total_label"] = "Gesamt {0}"
@@ -128,6 +137,9 @@ internal object Strings_DE {
         m["analytics.composite_poi_diagnostic_12_splatterbu"] = "Kombinierte POI-Diagnose (12\" Splatterburst)"
         m["analytics.dry_fire"] = "Trockentraining"
         m["analytics.dry_fire_speed_consistency"] = "Trockentraining: Tempo & Konstanz"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.dry_fire_time"] = "Trockentraining-Zeit"
         m["analytics.extreme_spread_dashed"] = "Max. Streuung (gestrichelt)"
         m["analytics.fastest_rep"] = "schnellste Wdh."
@@ -137,9 +149,6 @@ internal object Strings_DE {
         m["analytics.inches"] = "Zoll"
         m["analytics.inspect"] = "Prüfen"
         m["analytics.load_full_history"] = "Gesamten Verlauf laden"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.load_more_strings_remaining"] = "{0} weitere Serien laden ({1} übrig)"
         m["analytics.load_more_targets_remaining"] = "{0} weitere Scheiben laden ({1} übrig)"
         m["analytics.loading"] = "Laden..."
@@ -251,6 +260,9 @@ internal object Strings_DE {
         m["dash.drill_many"] = "{0} Üb."
         m["dash.drill_one"] = "{0} Üb."
         m["dash.dry"] = "Trocken: {0}"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.edit"] = "Bearbeiten"
         m["dash.expand"] = "Ausklappen"
         m["dash.have_a_spreadsheet_import_csv"] = "Tabelle vorhanden? CSV importieren"
@@ -260,9 +272,6 @@ internal object Strings_DE {
         m["dash.log_clean"] = "Reinigen"
         m["dash.match"] = "Match: {0}"
         m["dash.mic_click_stop_par_beep_logs_to_home"] = "Mikro-Klickstopp • Par-Signal • Zu Hause"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.need_a_deep_clean"] = "Grundreinigung nötig? → {0}"
         m["dash.no_active_firearms_yet_add_your_firear"] = "Noch keine aktiven Waffen. Füge sie im Tab „Waffen“ hinzu oder importiere eine CSV."
         m["dash.no_sessions_logged_yet_tap_log_session"] = "Noch keine Einheiten erfasst. Tippe auf + Training, um deinen Besuch zu speichern."
@@ -374,6 +383,9 @@ internal object Strings_DE {
         m["dryfire.close"] = "Schließen"
         m["dryfire.completed_reps"] = "Absolvierte Wdh. ({0})"
         m["dryfire.could_not_calibrate_try_again_closer_t"] = "Kalibrierung fehlgeschlagen — näher am Handy versuchen"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.discard"] = "Verwerfen"
         m["dryfire.discard_all"] = "Alle verwerfen"
         m["dryfire.draw_lockout"] = "Ziehsperre:"
@@ -383,9 +395,6 @@ internal object Strings_DE {
         m["dryfire.dry_fire_par_timer_2"] = "Trockentraining-Par-Timer"
         m["dryfire.dry_fire_safety_check"] = "SICHERHEITSCHECK TROCKENTRAINING"
         m["dryfire.end"] = "Ende"
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.finish_log_strings_home"] = "Beenden & {0} Serien speichern"
         m["dryfire.go_listening_rep"] = "LOS! HÖRE ZU — WDH. {0} / {1}"
         m["dryfire.high_beep_go_draw_dry_fire"] = "Hoher Ton = LOS (Ziehen & abschlagen)"
@@ -497,6 +506,9 @@ internal object Strings_DE {
         m["firearms.products"] = "Mittel: {0}"
         m["firearms.products_used"] = "Verwendete Mittel"
         m["firearms.rds"] = "{0} / {1} Sch. ({2}%)"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.rds_2"] = "Sch."
         m["firearms.rds_3"] = "{0} • {1} Sch."
         m["firearms.record_service_fmt"] = "{0} erfassen"
@@ -506,9 +518,6 @@ internal object Strings_DE {
         m["firearms.retired_hidden_from_quick_entry"] = "Inaktiv (aus Schnellauswahl ausgeblendet)"
         m["firearms.rounds_before_rangevault_tracking"] = "Schüsse vor RangeVault-Erfassung"
         m["firearms.rounds_fired"] = "Abgegebene Schüsse"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.save_changes"] = "Speichern"
         m["firearms.save_firearm"] = "Waffe speichern"
         m["firearms.select_a_manufacturer_model_or_enter_a"] = "Wähle Hersteller & Modell oder gib einen Spitznamen ein."
@@ -620,6 +629,9 @@ internal object Strings_DE {
         m["poi.high_support_title"] = "Abkippen / Griff nach oben drücken"
         m["poi.high_title"] = "Handgelenk nach oben / Hoher Haltepunkt"
         m["poi.left"] = "{0} links"
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.low"] = "{0} tief"
         m["poi.low_detail"] = "Handgelenk knickt kurz vor dem Schuss ab (oder zu tiefer Haltepunkt). Korn/Rotpunkt im Trockentraining beim Abschlagen beobachten."
         m["poi.low_strong_detail"] = "Zudrücken der unteren Finger der Schusshand oder Durchreißen zieht Treffer tief zur starken Seite. Abzugsfinger isolieren, Stützhand stabil halten."
@@ -629,9 +641,6 @@ internal object Strings_DE {
         m["poi.low_title"] = "Mündung nach unten / Rückstoßerwartung"
         m["poi.right"] = "{0} rechts"
         m["poi.strong_detail"] = "Zu viel Finger am Abzug oder Daumendruck treibt Treffer zur starken Seite. Fingerbeere mittig auf dem Abzug positionieren."
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.strong_title"] = "Zu viel Abzugsfinger / Daumendruck ({0})"
         m["poi.support_detail"] = "Zu wenig Finger am Abzug drückt Treffer zur Stützseite. Zeigefingerbeere mittig anlegen und gerade nach hinten ziehen."
         m["poi.support_title"] = "Zu wenig Abzugsfinger ({0})"
@@ -743,6 +752,9 @@ internal object Strings_DE {
         m["session.all_active_firearms_added"] = "Alle aktiven Waffen hinzugefügt"
         m["session.all_free_target_analyses_used_tap_belo"] = "Alle {0} kostenlosen Scheibenanalysen genutzt • Unten RangeVault Pro freischalten"
         m["session.ammo_load"] = "Munition"
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.analyze"] = "Analysieren"
         m["session.assign"] = "Zuweisen"
         m["session.attach_analyze_target_photo"] = "Scheibenfoto anhängen & analysieren"
@@ -752,9 +764,6 @@ internal object Strings_DE {
         m["session.caption_optional"] = "Bildunterschrift (optional)"
         m["session.date"] = "Datum"
         m["session.date_must_be_formatted_as_yyyy_mm_dd"] = "Datum muss im Format JJJJ-MM-TT vorliegen."
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.default"] = " • Standard"
         m["session.delete_session_recalculate_rounds"] = "Einheit löschen & Schusszahl korrigieren"
         m["session.dismiss_message"] = "Hinweis schließen"
@@ -866,6 +875,9 @@ internal object Strings_DE {
         m["settings.parse_preview_csv"] = "CSV prüfen & anzeigen"
         m["settings.partner_code"] = "Partnercode"
         m["settings.partner_shop_preferred_gunsmith"] = "Partner & Büchsenmacher"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.permanently_delete"] = "Endgültig löschen"
         m["settings.preview_free_tier_test_paywall"] = "Gratis-Tarif testen (Paywall)"
         m["settings.pro_active"] = "PRO AKTIV"
@@ -875,9 +887,6 @@ internal object Strings_DE {
         m["settings.row_errors"] = "Zeilenfehler"
         m["settings.seed_200_multi_year_sessions"] = "200 Mehrjahres-Einheiten erzeugen"
         m["settings.seed_200_multi_year_sessions_locally_i"] = "Erzeugt lokal 200 Einheiten im Demomodus, um Jahresfilter, Monatsgruppen, Suche und Langzeitanalysen zu testen."
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.select_csv_file"] = "CSV-Datei wählen"
         m["settings.shooter_handedness"] = "Schusshand"
         m["settings.support_faq"] = "Support & FAQ"
@@ -989,6 +998,9 @@ internal object Strings_DE {
         m["target_preset.uspsa_a_zone"] = "USPSA Metric (A/C/D)"
         m["units.auto"] = "Auto"
         m["units.imperial"] = "Imperial"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["units.metric"] = "Metrisch"
         m["units.subtitle"] = "Wähle Imperial (yd, in, ft, MOA) oder Metrisch (m, cm, MRAD). Auto folgt der Geräteeinstellung."
         m["units.title"] = "Maßeinheiten"
@@ -998,9 +1010,6 @@ internal object Strings_DE {
         m["visits.discard_visit"] = "Besuch verwerfen"
         m["visits.discard_visit_title"] = "Besuch bei {0} verwerfen?"
         m["visits.fill_in_entry"] = "Eintrag ausfüllen"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["visits.fill_in_or_discard_past_range_trips_be"] = "Fülle frühere Schießstandbesuche aus oder verwirf sie, bevor du fortfährst."
         m["visits.needs_details"] = "DETAILS FEHLEN"
         m["visits.new_visit_timer_running_in_background"] = "NEUER BESUCHSTIMER LÄUFT IM HINTERGRUND"

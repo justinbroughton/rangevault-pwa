@@ -1351,6 +1351,8 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             ${'$'}376.69 USD
         """.trimIndent()
         firearmsPage.tapTag(E2eTags.AMMO_ADD_BTN)
+        firearmsPage.tapTag(E2eTags.AMMO_ADD_MODE_RECEIPT)
+        firearmsPage.waitTag(E2eTags.AMMO_PDF_BTN, timeoutSec = 5)
         firearmsPage.tapTag(E2eTags.AMMO_PASTE_TOGGLE_BTN)
         firearmsPage.typeIntoTag(E2eTags.AMMO_PASTE_INPUT, mixedOrder)
         firearmsPage.hideKeyboardSafe()
@@ -1372,6 +1374,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             ${'$'}572.87 USD
         """.trimIndent()
         firearmsPage.tapTag(E2eTags.AMMO_ADD_BTN)
+        firearmsPage.tapTag(E2eTags.AMMO_ADD_MODE_RECEIPT)
         firearmsPage.tapTag(E2eTags.AMMO_PASTE_TOGGLE_BTN)
         firearmsPage.typeIntoTag(E2eTags.AMMO_PASTE_INPUT, subsonicOrder)
         firearmsPage.hideKeyboardSafe()

@@ -23,6 +23,7 @@ interface IosNativeHost {
     fun pickCsvDocument(onLoaded: (String, String) -> Unit, onError: (String) -> Unit)
     fun pickTargetPhoto(onCapturedJson: (String) -> Unit, onError: (String) -> Unit)
     fun scanAmmoBoxImage(onText: (String) -> Unit, onError: (String) -> Unit)
+    fun importAmmoPdf(onText: (String) -> Unit, onError: (String) -> Unit)
     fun pasteClipboardPhoto(onCapturedJson: (String) -> Unit, onError: (String) -> Unit)
 
     fun initFirebase(onAuthJson: (String) -> Unit, onSyncMetaJson: (String) -> Unit)

@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_NL {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2064)
+        val map = HashMap<String, String>(2082)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -51,17 +51,25 @@ internal object Strings_NL {
         m["ammo.history_count"] = "Geschiedenis ({0})"
         m["ammo.home_low_body"] = "{0} heeft nog {1} st. (limiet {2})."
         m["ammo.home_low_title"] = "Lage munitievoorraad"
+        m["ammo.input_paste"] = "Plakken"
+        m["ammo.input_pdf"] = "PDF"
+        m["ammo.input_photo"] = "Foto"
         m["ammo.kpi_low"] = "Laag"
         m["ammo.kpi_rounds"] = "Patronen"
         m["ammo.kpi_value"] = "Geschatte waarde"
         m["ammo.low_alert_at"] = "Waarschuwing bij (st.)"
         m["ammo.low_banner"] = "Lage voorraad: {0} ({1} st.)"
         m["ammo.matches_existing"] = "Bestaande groep ({0} st.)"
+        m["ammo.mode_box"] = "Doos"
+        m["ammo.mode_receipt"] = "Bon"
+        m["ammo.mode_receipt_empty_mobile"] = "Scan een bonfoto, importeer een PDF of plak besteltekst om regels te controleren."
+        m["ammo.mode_receipt_empty_web"] = "Importeer een bon-PDF of plak besteltekst om regels te controleren."
         m["ammo.new_bucket_hint"] = "Nieuwe groep wordt automatisch gemaakt"
         m["ammo.note_label"] = "Merk / grain notitie (opt.)"
         m["ammo.note_placeholder"] = "bijv. Fiocchi 124gr FMJ"
         m["ammo.ocr_failed"] = "Geen leesbare tekst gevonden. Probeer de zijklep bij goed licht."
         m["ammo.or_paste_text"] = "Plak tekst"
+        m["ammo.paste_box_placeholder"] = "Plak de tekst van het dooslabel..."
         m["ammo.paste_order"] = "Plak order"
         m["ammo.paste_order_sub"] = "Bon / e-mail"
         m["ammo.paste_placeholder"] = "Plak orderbevestiging of bonnetje..."
@@ -76,6 +84,7 @@ internal object Strings_NL {
         m["ammo.receipt_review_single"] = "1 item · uitvinken om over te slaan, tik om te bewerken"
         m["ammo.receipt_review_title"] = "Boncontrole"
         m["ammo.receipt_rounds_label"] = "Patronen"
+        m["ammo.receipt_save_empty"] = "Items toevoegen"
         m["ammo.receipt_save_multi"] = "{0} items toevoegen (+{1} pat.)"
         m["ammo.receipt_save_one"] = "1 item toevoegen (+{0} pat.)"
         m["ammo.receipt_total_label"] = "Totaal {0}"
@@ -128,6 +137,9 @@ internal object Strings_NL {
         m["analytics.composite_poi_diagnostic_12_splatterbu"] = "Gecombineerde POI-diagnose (12\" Splatterburst-schaal)"
         m["analytics.dry_fire"] = "Droogvuren"
         m["analytics.dry_fire_speed_consistency"] = "Snelheid & regelmaat (droogvuren)"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.dry_fire_time"] = "Droogvuurtijd"
         m["analytics.extreme_spread_dashed"] = "Max. spreiding (stippel)"
         m["analytics.fastest_rep"] = "snelste herh."
@@ -137,9 +149,6 @@ internal object Strings_NL {
         m["analytics.inches"] = "Inches"
         m["analytics.inspect"] = "Bekijken"
         m["analytics.load_full_history"] = "Volledige historie laden"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.load_more_strings_remaining"] = "Laad {0} extra series ({1} over)"
         m["analytics.load_more_targets_remaining"] = "Laad {0} extra doelen ({1} over)"
         m["analytics.loading"] = "Laden..."
@@ -251,6 +260,9 @@ internal object Strings_NL {
         m["dash.drill_many"] = "{0} oef."
         m["dash.drill_one"] = "{0} oef."
         m["dash.dry"] = "Droog: {0}"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.edit"] = "Bewerken"
         m["dash.expand"] = "Uitklappen"
         m["dash.have_a_spreadsheet_import_csv"] = "Spreadsheet? Importeer CSV"
@@ -260,9 +272,6 @@ internal object Strings_NL {
         m["dash.log_clean"] = "Reiniging"
         m["dash.match"] = "Wedstrijd: {0}"
         m["dash.mic_click_stop_par_beep_logs_to_home"] = "Mic-klikstop • Par-piep • Logt naar Thuis"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.need_a_deep_clean"] = "Grondige reiniging nodig? → {0}"
         m["dash.no_active_firearms_yet_add_your_firear"] = "Nog geen actieve wapens. Voeg vuurwapens toe onder Wapens of importeer een CSV."
         m["dash.no_sessions_logged_yet_tap_log_session"] = "Nog geen sessies gelogd. Tik op + Sessie loggen om je bezoek vast te leggen."
@@ -374,6 +383,9 @@ internal object Strings_NL {
         m["dryfire.close"] = "Sluiten"
         m["dryfire.completed_reps"] = "Voltooide herhalingen ({0})"
         m["dryfire.could_not_calibrate_try_again_closer_t"] = "Kalibreren mislukt — probeer dichter bij telefoon"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.discard"] = "Negeren"
         m["dryfire.discard_all"] = "Alles wissen"
         m["dryfire.draw_lockout"] = "Draw-blokkade:"
@@ -383,9 +395,6 @@ internal object Strings_NL {
         m["dryfire.dry_fire_par_timer_2"] = "Droogvuur par-timer"
         m["dryfire.dry_fire_safety_check"] = "VEILIGHEIDSCHECK DROOGVUREN"
         m["dryfire.end"] = "Einde"
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.finish_log_strings_home"] = "Afronden & {0} series loggen (Thuis)"
         m["dryfire.go_listening_rep"] = "GO! LUISTERT — HERH. {0} / {1}"
         m["dryfire.high_beep_go_draw_dry_fire"] = "Hoge piep = GO (trekken & droogvuren)"
@@ -497,6 +506,9 @@ internal object Strings_NL {
         m["firearms.products"] = "Producten: {0}"
         m["firearms.products_used"] = "Gebruikte producten"
         m["firearms.rds"] = "{0} / {1} patr. ({2}%)"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.rds_2"] = "patr."
         m["firearms.rds_3"] = "{0} • {1} patr."
         m["firearms.record_service_fmt"] = "{0} vastleggen"
@@ -506,9 +518,6 @@ internal object Strings_NL {
         m["firearms.retired_hidden_from_quick_entry"] = "Gearchiveerd (verborgen bij snel invoeren)"
         m["firearms.rounds_before_rangevault_tracking"] = "Patronen vóór RangeVault"
         m["firearms.rounds_fired"] = "Patronen verschoten"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.save_changes"] = "Opslaan"
         m["firearms.save_firearm"] = "Wapen opslaan"
         m["firearms.select_a_manufacturer_model_or_enter_a"] = "Kies een fabrikant & model of voer een bijnaam in."
@@ -620,6 +629,9 @@ internal object Strings_NL {
         m["poi.high_support_title"] = "Greep omhoog duwen"
         m["poi.high_title"] = "Pols omhoog / hoog richten"
         m["poi.left"] = "{0} links"
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.low"] = "{0} laag"
         m["poi.low_detail"] = "Pols omlaag breken vlak voor ontsteking (of te laag richten). Let op korrel/punt tijdens droogvuren."
         m["poi.low_strong_detail"] = "Knijpen met onderste vingers van de schiethand of slaan op de trekker trekt schoten laag-sterke zijde. Isoleer je wijsvinger."
@@ -629,9 +641,6 @@ internal object Strings_NL {
         m["poi.low_title"] = "Loop omlaag duwen / anticiperen"
         m["poi.right"] = "{0} rechts"
         m["poi.strong_detail"] = "Te veel vinger in de trekkerbeugel of duwen met de duim stuurt naar sterke zijde. Centreer het topkussentje op de trekker."
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.strong_title"] = "Te veel trekkervinger / duimduw ({0})"
         m["poi.support_detail"] = "Te weinig vinger op de trekker duwt naar steunzijde. Centreer je wijsvingertop en druk recht naar achter."
         m["poi.support_title"] = "Te weinig trekkervinger ({0})"
@@ -743,6 +752,9 @@ internal object Strings_NL {
         m["session.all_active_firearms_added"] = "Alle actieve wapens toegevoegd"
         m["session.all_free_target_analyses_used_tap_belo"] = "Alle {0} gratis doelanalyses gebruikt • Tik hieronder voor RangeVault Pro"
         m["session.ammo_load"] = "Munitie"
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.analyze"] = "Analyseren"
         m["session.assign"] = "Toewijzen"
         m["session.attach_analyze_target_photo"] = "Doelfoto koppelen & analyseren"
@@ -752,9 +764,6 @@ internal object Strings_NL {
         m["session.caption_optional"] = "Bijschrift (optioneel)"
         m["session.date"] = "Datum"
         m["session.date_must_be_formatted_as_yyyy_mm_dd"] = "Datum moet in het formaat JJJJ-MM-DD staan."
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.default"] = " • Standaard"
         m["session.delete_session_recalculate_rounds"] = "Sessie verwijderen & herberekenen"
         m["session.dismiss_message"] = "Melding sluiten"
@@ -866,6 +875,9 @@ internal object Strings_NL {
         m["settings.parse_preview_csv"] = "CSV verwerken & bekijken"
         m["settings.partner_code"] = "Partnercode"
         m["settings.partner_shop_preferred_gunsmith"] = "Partnerzaak & favoriete wapenmaker"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.permanently_delete"] = "Definitief verwijderen"
         m["settings.preview_free_tier_test_paywall"] = "Gratis versie testen (paywall)"
         m["settings.pro_active"] = "PRO ACTIEF"
@@ -875,9 +887,6 @@ internal object Strings_NL {
         m["settings.row_errors"] = "Rijfouten"
         m["settings.seed_200_multi_year_sessions"] = "200 meerjarige sessies vullen"
         m["settings.seed_200_multi_year_sessions_locally_i"] = "Vul lokaal 200 sessies in demomodus om jaarfilters, maandgroepering, zoeken en analyses te testen."
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.select_csv_file"] = "Selecteer CSV-bestand"
         m["settings.shooter_handedness"] = "Schietende hand"
         m["settings.support_faq"] = "Support & FAQ"
@@ -989,6 +998,9 @@ internal object Strings_NL {
         m["target_preset.uspsa_a_zone"] = "USPSA Metric (A/C/D)"
         m["units.auto"] = "Auto"
         m["units.imperial"] = "Imperiaal"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["units.metric"] = "Metrisch"
         m["units.subtitle"] = "Kies Imperiaal (yd, in, ft, MOA) of Metrisch (m, cm, MRAD). Auto volgt de apparaatinstelling."
         m["units.title"] = "Meeteenheden"
@@ -998,9 +1010,6 @@ internal object Strings_NL {
         m["visits.discard_visit"] = "Bezoek wissen"
         m["visits.discard_visit_title"] = "Bezoek bij {0} wissen?"
         m["visits.fill_in_entry"] = "Invullen"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["visits.fill_in_or_discard_past_range_trips_be"] = "Vul eerdere baanbezoeken aan of wis ze om door te gaan."
         m["visits.needs_details"] = "AANVULLEN"
         m["visits.new_visit_timer_running_in_background"] = "NIEUWE BEZOEKKLOK LOOPT OP ACHTERGROND"

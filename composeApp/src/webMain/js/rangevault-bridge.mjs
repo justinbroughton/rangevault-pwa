@@ -417,6 +417,113 @@ export function copyTextToClipboard(text) {
   } catch (_) {}
 }
 
+let pdfJsPromise = null;
+async function loadPdfJsLazy() {
+  if (!pdfJsPromise) {
+    pdfJsPromise = import(/* webpackChunkName: "pdfjs-lazy" */ "pdfjs-dist").then((mod) => {
+      try {
+        mod.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+      } catch (_) {}
+      return mod;
+    });
+  }
+  return pdfJsPromise;
+}
+
+function reconstructPdfRows(items) {
+  const boxes = [];
+  for (const item of items || []) {
+    const txt = String(item && item.str ? item.str : "").trim();
+    if (!txt) continue;
+    const tr = item.transform || [1, 0, 0, 1, 0, 0];
+    const x = Number(tr[4]) || 0;
+    const y = Number(tr[5]) || 0;
+    const h = Math.max(Math.abs(Number(item.height) || Number(tr[3]) || 10), 4);
+    boxes.push({ text: txt, x, y, h });
+  }
+  if (boxes.length === 0) return "";
+  // PDF coordinates have y=0 at bottom, increasing upward: sort descending y (top-to-bottom)
+  boxes.sort((a, b) => b.y - a.y);
+  const heights = boxes.map((b) => b.h).sort((a, b) => a - b);
+  const medianH = heights[Math.floor(heights.length / 2)] || 10;
+  const rowTol = Math.max(medianH * 0.55, 4);
+  const rows = [];
+  for (const b of boxes) {
+    const last = rows.length > 0 ? rows[rows.length - 1] : null;
+    if (last) {
+      const anchorY = last.reduce((s, item) => s + item.y, 0) / last.length;
+      if (Math.abs(b.y - anchorY) <= rowTol) {
+        last.push(b);
+        continue;
+      }
+    }
+    rows.push([b]);
+  }
+  return rows
+    .map((row) => row.sort((a, b) => a.x - b.x).map((r) => r.text).join("  "))
+    .join("\n");
+}
+
+export function importAmmoPdf(onText, onError) {
+  const MAX_PDF_BYTES = 15 * 1024 * 1024;
+  const MAX_PAGES = 5;
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "application/pdf,.pdf";
+  input.style.display = "none";
+
+  let settled = false;
+  const finishErr = (msg) => {
+    if (settled) return;
+    settled = true;
+    input.remove();
+    onError(msg);
+  };
+
+  input.addEventListener("cancel", () => finishErr(""));
+  input.addEventListener("change", async () => {
+    const file = input.files && input.files[0];
+    input.remove();
+    if (!file) {
+      finishErr("");
+      return;
+    }
+    if (file.size > MAX_PDF_BYTES) {
+      finishErr("PDF file exceeds the 15 MB limit.");
+      return;
+    }
+    try {
+      const pdfjs = await loadPdfJsLazy();
+      const buf = await file.arrayBuffer();
+      const task = pdfjs.getDocument({ data: new Uint8Array(buf) });
+      const pdf = await task.promise;
+      const pageCount = Math.min(pdf.numPages || 0, MAX_PAGES);
+      const pageTexts = [];
+      for (let i = 1; i <= pageCount; i++) {
+        const page = await pdf.getPage(i);
+        const tc = await page.getTextContent();
+        const reconstructed = reconstructPdfRows(tc.items).trim();
+        if (reconstructed) pageTexts.push(reconstructed);
+      }
+      if (typeof pdf.destroy === "function") {
+        pdf.destroy().catch(() => {});
+      }
+      const combined = pageTexts.join("\n").trim();
+      settled = true;
+      if (combined) {
+        onText(combined);
+      } else {
+        onError("No selectable text found in PDF. Try a screenshot on mobile or paste the order text.");
+      }
+    } catch (err) {
+      finishErr((err && err.message) ? String(err.message) : "Could not read PDF file.");
+    }
+  });
+
+  document.body.appendChild(input);
+  input.click();
+}
+
 export function pasteTargetPhotoFromClipboard(userId, sessionId, onCaptured, onError) {
   cancelGooglePhotosPicker();
   if (typeof navigator === "undefined" || !navigator.clipboard || typeof navigator.clipboard.read !== "function") {

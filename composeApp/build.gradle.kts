@@ -114,14 +114,17 @@ kotlin {
         webMain.dependencies {
             implementation(libs.kotlinx.browser)
             implementation(npm("firebase", "11.9.1"))
+            implementation(npm("pdfjs-dist", "4.10.38"))
         }
 
         wasmJsMain.dependencies {
             implementation(npm("firebase", "11.9.1"))
+            implementation(npm("pdfjs-dist", "4.10.38"))
         }
 
         jsMain.dependencies {
             implementation(npm("firebase", "11.9.1"))
+            implementation(npm("pdfjs-dist", "4.10.38"))
         }
     }
 }

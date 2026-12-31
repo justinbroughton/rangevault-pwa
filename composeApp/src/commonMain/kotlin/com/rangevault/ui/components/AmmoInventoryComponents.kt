@@ -513,6 +513,8 @@ fun AmmoAddDialog(
     onDismiss: () -> Unit
 ) {
     val scanSupported = remember { PlatformBridge.isAmmoBoxScanSupported() }
+    val pdfSupported = remember { PlatformBridge.isAmmoPdfImportSupported() }
+    var activeMode by remember(initialBucket) { mutableStateOf(AmmoScanSource.BOX_LABEL) }
     var caliber by remember(initialBucket) { mutableStateOf(initialBucket?.caliber ?: "9mm") }
     var category by remember(initialBucket) { mutableStateOf(initialBucket?.category ?: AmmoCategory.PRACTICE) }
     var roundsPerBoxText by remember { mutableStateOf("50") }
@@ -528,8 +530,8 @@ fun AmmoAddDialog(
 
     var showPasteBox by remember { mutableStateOf(false) }
     var pasteDraft by remember { mutableStateOf("") }
-    var scanTarget by remember { mutableStateOf<AmmoScanSource?>(null) }
-    val scanBusy = scanTarget != null
+    var busyInput by remember { mutableStateOf<String?>(null) }
+    val scanBusy = busyInput != null
     var statusError by remember { mutableStateOf<String?>(null) }
     var detectedBanner by remember { mutableStateOf<Pair<String, String>?>(null) }
     val receiptItems = remember { mutableStateListOf<ReceiptItemDraft>() }
@@ -544,8 +546,9 @@ fun AmmoAddDialog(
     val totalPaid = totalPaidText.replace("$", "").replace(",", "").trim().toDoubleOrNull()?.takeIf { it > 0.0 }
     val unitPrice = if (totalPaid != null && totalRounds > 0) totalPaid / totalRounds.toDouble() else null
 
-    val scanBoxLabel = t("ammo.scan_box_only")
-    val pasteOrderLabel = t("ammo.paste_order")
+    val photoLabel = t("ammo.input_photo")
+    val pdfLabel = t("ammo.input_pdf")
+    val pasteLabel = t("ammo.input_paste")
 
     fun applyBoxItem(item: ParsedAmmoItem, sourceLabel: String) {
         receiptItems.clear()
@@ -600,158 +603,163 @@ fun AmmoAddDialog(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Two explicit scan buttons (mobile) or Paste Order button (web)
-                if (scanSupported) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    scanTarget = AmmoScanSource.RECEIPT
-                                    statusError = null
-                                    PlatformBridge.scanAmmoBoxImage(
-                                        onText = { ocrText ->
-                                            scanTarget = null
-                                            val parsed = AmmoLabelParser.parseReceipt(ocrText)
-                                            if (parsed.items.isEmpty()) {
-                                                statusError = "No ammo details found."
-                                            } else {
-                                                showPasteBox = false
-                                                applyParsedResult(parsed, pasteOrderLabel)
-                                            }
-                                        },
-                                        onError = { err ->
-                                            scanTarget = null
-                                            if (err.isNotBlank()) statusError = err
-                                        }
-                                    )
-                                },
-                                enabled = !scanBusy,
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.65f)),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
-                                modifier = Modifier.weight(1f).testTag(TestTags.AMMO_SCAN_RECEIPT_BTN)
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Icon(RangeIcons.SessionLog, contentDescription = null, tint = RangeColors.TacticalAmber, modifier = Modifier.size(16.dp))
-                                        Text(
-                                            if (scanTarget == AmmoScanSource.RECEIPT) t("ammo.scanning_receipt") else t("ammo.scan_receipt_only"),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = RangeColors.TacticalAmber,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                // Unified Receipt | Ammo Box segmented mode toggle
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(modifier = Modifier.padding(3.dp)) {
+                        listOf(
+                            AmmoScanSource.RECEIPT to t("ammo.mode_receipt"),
+                            AmmoScanSource.BOX_LABEL to t("ammo.mode_box")
+                        ).forEach { (mode, label) ->
+                            val selected = activeMode == mode
+                            val accent = if (mode == AmmoScanSource.RECEIPT) RangeColors.TacticalAmber else RangeColors.SkyInfo
+                            Surface(
+                                shape = RoundedCornerShape(9.dp),
+                                color = if (selected) accent else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable {
+                                        activeMode = mode
+                                        statusError = null
                                     }
-                                    Text(
-                                        t("ammo.scan_receipt_only_sub"),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                    .testTag(
+                                        if (mode == AmmoScanSource.RECEIPT) TestTags.AMMO_ADD_MODE_RECEIPT
+                                        else TestTags.AMMO_ADD_MODE_BOX
                                     )
-                                }
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    scanTarget = AmmoScanSource.BOX_LABEL
-                                    statusError = null
-                                    PlatformBridge.scanAmmoBoxImage(
-                                        onText = { ocrText ->
-                                            scanTarget = null
-                                            val parsed = AmmoLabelParser.parseBoxLabel(ocrText)
-                                            if (parsed.items.isEmpty()) {
-                                                statusError = "No ammo details found."
-                                            } else {
-                                                showPasteBox = false
-                                                applyParsedResult(parsed, scanBoxLabel)
-                                            }
-                                        },
-                                        onError = { err ->
-                                            scanTarget = null
-                                            if (err.isNotBlank()) statusError = err
-                                        }
-                                    )
-                                },
-                                enabled = !scanBusy,
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.65f)),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
-                                modifier = Modifier.weight(1f).testTag(TestTags.AMMO_SCAN_BTN)
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Icon(RangeIcons.Camera, contentDescription = null, tint = RangeColors.SkyInfo, modifier = Modifier.size(16.dp))
-                                        Text(
-                                            if (scanTarget == AmmoScanSource.BOX_LABEL) t("ammo.scanning") else t("ammo.scan_box_only"),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = RangeColors.SkyInfo,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Text(
-                                        t("ammo.scan_box_only_sub"),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = t("ammo.scan_tip"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f).padding(end = 6.dp)
-                            )
-                            TextButton(
-                                onClick = { showPasteBox = !showPasteBox },
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                                modifier = Modifier.testTag(TestTags.AMMO_PASTE_TOGGLE_BTN)
                             ) {
                                 Text(
-                                    t("ammo.or_paste_text"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = RangeColors.TacticalAmber,
-                                    maxLines = 1
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp)
                                 )
                             }
                         }
                     }
-                } else {
+                }
+
+                // Clean input row tailored to the active mode (Photo / PDF / Paste for Receipt; Photo / Paste for Ammo Box)
+                val modeAccent = if (activeMode == AmmoScanSource.RECEIPT) RangeColors.TacticalAmber else RangeColors.SkyInfo
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (scanSupported) {
+                        OutlinedButton(
+                            onClick = {
+                                busyInput = "photo"
+                                statusError = null
+                                val targetMode = activeMode
+                                PlatformBridge.scanAmmoBoxImage(
+                                    onText = { ocrText ->
+                                        busyInput = null
+                                        val parsed = if (targetMode == AmmoScanSource.RECEIPT) {
+                                            AmmoLabelParser.parseReceipt(ocrText)
+                                        } else {
+                                            AmmoLabelParser.parseBoxLabel(ocrText)
+                                        }
+                                        if (parsed.items.isEmpty()) {
+                                            statusError = "No ammo details found."
+                                        } else {
+                                            showPasteBox = false
+                                            applyParsedResult(parsed, photoLabel)
+                                        }
+                                    },
+                                    onError = { err ->
+                                        busyInput = null
+                                        if (err.isNotBlank()) statusError = err
+                                    }
+                                )
+                            },
+                            enabled = !scanBusy,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, modeAccent.copy(alpha = 0.6f)),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f).testTag(TestTags.AMMO_SCAN_BTN)
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Icon(RangeIcons.Camera, contentDescription = null, tint = modeAccent, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = if (busyInput == "photo") t("ammo.scanning_receipt") else photoLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = modeAccent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    if (activeMode == AmmoScanSource.RECEIPT && pdfSupported) {
+                        OutlinedButton(
+                            onClick = {
+                                busyInput = "pdf"
+                                statusError = null
+                                PlatformBridge.importAmmoPdf(
+                                    onText = { pdfText ->
+                                        busyInput = null
+                                        val parsed = AmmoLabelParser.parseReceipt(pdfText)
+                                        if (parsed.items.isEmpty()) {
+                                            statusError = "No ammo details found in PDF."
+                                        } else {
+                                            showPasteBox = false
+                                            applyParsedResult(parsed, pdfLabel)
+                                        }
+                                    },
+                                    onError = { err ->
+                                        busyInput = null
+                                        if (err.isNotBlank()) statusError = err
+                                    }
+                                )
+                            },
+                            enabled = !scanBusy,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, modeAccent.copy(alpha = 0.6f)),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f).testTag(TestTags.AMMO_PDF_BTN)
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Icon(RangeIcons.Download, contentDescription = null, tint = modeAccent, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = if (busyInput == "pdf") t("ammo.scanning_receipt") else pdfLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = modeAccent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
                     OutlinedButton(
                         onClick = { showPasteBox = !showPasteBox },
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.55f)),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                        modifier = Modifier.fillMaxWidth().testTag(TestTags.AMMO_PASTE_TOGGLE_BTN)
+                        enabled = !scanBusy,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (showPasteBox) modeAccent else modeAccent.copy(alpha = 0.6f)
+                        ),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f).testTag(TestTags.AMMO_PASTE_TOGGLE_BTN)
                     ) {
-                        Icon(RangeIcons.SessionLog, contentDescription = null, tint = RangeColors.TacticalAmber, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Icon(RangeIcons.SessionLog, contentDescription = null, tint = modeAccent, modifier = Modifier.size(18.dp))
                             Text(
-                                t("ammo.paste_order"),
-                                style = MaterialTheme.typography.titleSmall,
+                                text = pasteLabel,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = RangeColors.TacticalAmber,
-                                maxLines = 1
-                            )
-                            Text(
-                                t("ammo.paste_order_sub"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = modeAccent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -764,7 +772,13 @@ fun AmmoAddDialog(
                         OutlinedTextField(
                             value = pasteDraft,
                             onValueChange = { pasteDraft = it },
-                            placeholder = { Text(t("ammo.paste_placeholder"), style = MaterialTheme.typography.bodySmall) },
+                            placeholder = {
+                                Text(
+                                    text = if (activeMode == AmmoScanSource.RECEIPT) t("ammo.paste_placeholder")
+                                    else t("ammo.paste_box_placeholder"),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            },
                             minLines = 3,
                             maxLines = 6,
                             modifier = Modifier.fillMaxWidth().testTag(TestTags.AMMO_PASTE_INPUT)
@@ -772,10 +786,14 @@ fun AmmoAddDialog(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             Button(
                                 onClick = {
-                                    val parsed = AmmoLabelParser.parseReceipt(pasteDraft)
+                                    val parsed = if (activeMode == AmmoScanSource.RECEIPT) {
+                                        AmmoLabelParser.parseReceipt(pasteDraft)
+                                    } else {
+                                        AmmoLabelParser.parseBoxLabel(pasteDraft)
+                                    }
                                     if (parsed.items.isNotEmpty()) {
                                         showPasteBox = false
-                                        applyParsedResult(parsed, pasteOrderLabel)
+                                        applyParsedResult(parsed, pasteLabel)
                                     }
                                 },
                                 enabled = pasteDraft.isNotBlank(),
@@ -793,26 +811,45 @@ fun AmmoAddDialog(
                     Text(err, style = MaterialTheme.typography.bodySmall, color = RangeColors.AlertCrimson)
                 }
 
-                detectedBanner?.let { (source, summary) ->
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = RangeColors.SyncEmerald.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, RangeColors.SyncEmerald.copy(alpha = 0.45f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                t("ammo.detected_from", source),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = RangeColors.SyncEmerald
-                            )
-                            Text(summary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                if (activeMode == AmmoScanSource.BOX_LABEL) {
+                    detectedBanner?.let { (source, summary) ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = RangeColors.SyncEmerald.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, RangeColors.SyncEmerald.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    t("ammo.detected_from", source),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = RangeColors.SyncEmerald
+                                )
+                                Text(summary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
 
-                if (receiptItems.isNotEmpty()) {
+                if (activeMode == AmmoScanSource.RECEIPT && receiptItems.isEmpty()) {
+                    // Empty Receipt Mode prompt (never show the box stepper under Receipt mode)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (scanSupported) t("ammo.mode_receipt_empty_mobile")
+                            else t("ammo.mode_receipt_empty_web"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 18.dp)
+                        )
+                    }
+                } else if (activeMode == AmmoScanSource.RECEIPT && receiptItems.isNotEmpty()) {
                     // Receipt Review Mode: consistent checklist UI for 1 item or N items (no box stepper)
                     val selectedTotalPaid = receiptItems.filter { it.selected }.mapNotNull { it.item.totalPaid }.sum()
                     val hasAnyPrice = receiptItems.any { it.selected && it.item.totalPaid != null }
@@ -1260,7 +1297,7 @@ fun AmmoAddDialog(
             }
         },
         confirmButton = {
-            if (receiptItems.isNotEmpty()) {
+            if (activeMode == AmmoScanSource.RECEIPT) {
                 val chosen = receiptItems.filter { it.selected }.map { it.item }
                 val totalSelectedRounds = chosen.sumOf { it.totalRounds }
                 Button(
@@ -1281,8 +1318,11 @@ fun AmmoAddDialog(
                     modifier = Modifier.testTag(TestTags.AMMO_SAVE_BTN)
                 ) {
                     Text(
-                        text = if (chosen.size == 1) t("ammo.receipt_save_one", totalSelectedRounds)
-                        else t("ammo.receipt_save_multi", chosen.size, totalSelectedRounds),
+                        text = when (chosen.size) {
+                            0 -> t("ammo.receipt_save_empty")
+                            1 -> t("ammo.receipt_save_one", totalSelectedRounds)
+                            else -> t("ammo.receipt_save_multi", chosen.size, totalSelectedRounds)
+                        },
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

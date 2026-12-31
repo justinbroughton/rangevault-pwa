@@ -49,12 +49,14 @@ object AndroidHostBridge {
     private var activityRef: WeakReference<ComponentActivity>? = null
     private var photoPickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>? = null
     private var ammoBoxPickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>? = null
+    private var openAmmoPdfLauncher: ActivityResultLauncher<Array<String>>? = null
     private var openCsvLauncher: ActivityResultLauncher<Array<String>>? = null
     private var createFileLauncher: ActivityResultLauncher<String>? = null
     private var permissionsLauncher: ActivityResultLauncher<Array<String>>? = null
 
     private var pendingPhotoCallback: Pair<(CapturedPhotoResult) -> Unit, (String) -> Unit>? = null
     private var pendingAmmoOcrCallback: Pair<(String) -> Unit, (String) -> Unit>? = null
+    private var pendingAmmoPdfCallback: Pair<(String) -> Unit, (String) -> Unit>? = null
     private var pendingCsvCallback: Pair<(String, String) -> Unit, (String) -> Unit>? = null
     private var pendingExportContent: String? = null
     private var pendingGeofencePermCallback: ((GeofenceStatus) -> Unit)? = null
@@ -143,6 +145,25 @@ object AndroidHostBridge {
                 }.onFailure { err ->
                     runOnMain { callbacks.second(err.message ?: "Unable to open selected image.") }
                 }
+            }
+        }
+
+        openAmmoPdfLauncher = activity.registerForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            val callbacks = pendingAmmoPdfCallback
+            pendingAmmoPdfCallback = null
+            if (callbacks == null) return@registerForActivityResult
+            if (uri == null) {
+                runOnMain { callbacks.second("") }
+                return@registerForActivityResult
+            }
+            val ctx = appContext ?: run {
+                runOnMain { callbacks.second("Unable to open selected PDF.") }
+                return@registerForActivityResult
+            }
+            ioExecutor.execute {
+                processPdfDocumentForOcr(ctx, uri, callbacks.first, callbacks.second)
             }
         }
 
@@ -241,6 +262,7 @@ object AndroidHostBridge {
             activityRef = null
             photoPickerLauncher = null
             ammoBoxPickerLauncher = null
+            openAmmoPdfLauncher = null
             openCsvLauncher = null
             createFileLauncher = null
             permissionsLauncher = null
@@ -861,6 +883,103 @@ object AndroidHostBridge {
                 onError(err.message ?: "Could not open Android Photo Picker.")
             }
         }
+    }
+
+    fun launchAmmoPdfPicker(
+        onText: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val launcher = openAmmoPdfLauncher
+        if (launcher == null) {
+            onError("PDF picker is not ready. Please reopen RangeVault.")
+            return
+        }
+        pendingAmmoPdfCallback = onText to onError
+        runOnMain {
+            runCatching {
+                launcher.launch(arrayOf("application/pdf"))
+            }.onFailure { err ->
+                pendingAmmoPdfCallback = null
+                onError(err.message ?: "Could not open PDF picker.")
+            }
+        }
+    }
+
+    private fun processPdfDocumentForOcr(
+        ctx: Context,
+        uri: Uri,
+        onText: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val pfd = runCatching { ctx.contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
+        if (pfd == null) {
+            runOnMain { onError("Unable to open selected PDF.") }
+            return
+        }
+        val renderer = runCatching { android.graphics.pdf.PdfRenderer(pfd) }.getOrElse { err ->
+            runCatching { pfd.close() }
+            runOnMain { onError(err.message ?: "Could not read PDF file.") }
+            return
+        }
+        val pageCount = renderer.pageCount.coerceAtMost(5)
+        if (pageCount <= 0) {
+            runCatching { renderer.close() }
+            runCatching { pfd.close() }
+            runOnMain { onError("PDF has no pages.") }
+            return
+        }
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val collectedPages = mutableListOf<String>()
+
+        fun finish(success: String?, error: String?) {
+            runCatching { recognizer.close() }
+            runCatching { renderer.close() }
+            runCatching { pfd.close() }
+            runOnMain {
+                if (success != null) onText(success)
+                else onError(error ?: "No readable text found in PDF.")
+            }
+        }
+
+        fun renderAndRecognizePage(index: Int) {
+            if (index >= pageCount) {
+                val combined = collectedPages.joinToString("\n").trim()
+                if (combined.isNotEmpty()) finish(combined, null)
+                else finish(null, "No readable text found in PDF.")
+                return
+            }
+            val bitmap = runCatching {
+                renderer.openPage(index).use { page ->
+                    val maxEdge = 2200f
+                    val baseW = page.width.coerceAtLeast(1).toFloat()
+                    val baseH = page.height.coerceAtLeast(1).toFloat()
+                    val scale = (maxEdge / maxOf(baseW, baseH)).coerceIn(1.5f, 3.0f)
+                    val bmpW = (baseW * scale).toInt().coerceAtLeast(1)
+                    val bmpH = (baseH * scale).toInt().coerceAtLeast(1)
+                    val bmp = android.graphics.Bitmap.createBitmap(bmpW, bmpH, android.graphics.Bitmap.Config.ARGB_8888)
+                    bmp.eraseColor(android.graphics.Color.WHITE)
+                    page.render(bmp, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    bmp
+                }
+            }.getOrElse { err ->
+                finish(null, err.message ?: "Failed to render PDF page.")
+                return
+            }
+            val image = InputImage.fromBitmap(bitmap, 0)
+            recognizer.process(image)
+                .addOnSuccessListener { result ->
+                    val text = reconstructOcrRows(result).trim()
+                    if (text.isNotEmpty()) collectedPages += text
+                    bitmap.recycle()
+                    renderAndRecognizePage(index + 1)
+                }
+                .addOnFailureListener { err ->
+                    bitmap.recycle()
+                    finish(null, err.message ?: "Could not read text from PDF.")
+                }
+        }
+
+        renderAndRecognizePage(0)
     }
 
     fun pasteImageFromClipboard(

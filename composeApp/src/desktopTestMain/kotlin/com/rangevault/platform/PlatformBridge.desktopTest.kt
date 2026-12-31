@@ -45,6 +45,8 @@ actual object PlatformBridge {
     actual fun copyTextToClipboard(text: String) {}
     actual fun isAmmoBoxScanSupported(): Boolean = false
     actual fun scanAmmoBoxImage(onText: (String) -> Unit, onError: (String) -> Unit) {}
+    actual fun isAmmoPdfImportSupported(): Boolean = false
+    actual fun importAmmoPdf(onText: (String) -> Unit, onError: (String) -> Unit) {}
     actual fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,

@@ -32,6 +32,7 @@ private external object NativeRangeBridge {
     fun cancelGooglePhotosPicker()
     fun pasteTargetPhotoFromClipboard(userId: String, sessionId: String, onCaptured: (String) -> Unit, onError: (String) -> Unit)
     fun copyTextToClipboard(text: String)
+    fun importAmmoPdf(onText: (String) -> Unit, onError: (String) -> Unit)
     fun flushPendingPhotos(userId: String, onUploaded: (String) -> Unit, onPendingCountChanged: (Int) -> Unit)
     fun getPendingPhotoCount(onCount: (Int) -> Unit)
     fun deletePendingPhoto(photoId: String)
@@ -182,6 +183,11 @@ actual object PlatformBridge {
     actual fun scanAmmoBoxImage(onText: (String) -> Unit, onError: (String) -> Unit) {
         onError("Box label scanning is available on Android and iOS. Use Paste Order on web.")
     }
+
+    actual fun isAmmoPdfImportSupported(): Boolean = true
+
+    actual fun importAmmoPdf(onText: (String) -> Unit, onError: (String) -> Unit) =
+        NativeRangeBridge.importAmmoPdf(onText, onError)
 
     actual fun flushPendingPhotos(
         userId: String,

@@ -4,6 +4,7 @@ import Network
 import MapKit
 import CoreLocation
 import PhotosUI
+import PDFKit
 import Vision
 import UniformTypeIdentifiers
 import AuthenticationServices
@@ -40,6 +41,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
 
     private var pendingPhotoCallback: ((onCaptured: (String) -> Void, onError: (String) -> Void))?
     private var pendingAmmoOcrCallback: ((onText: (String) -> Void, onError: (String) -> Void))?
+    private var pendingAmmoPdfCallback: ((onText: (String) -> Void, onError: (String) -> Void))?
     private var pendingCsvCallback: ((onLoaded: (String, String) -> Void, onError: (String) -> Void))?
     private var pendingAppleNonce: String?
     private var pendingAppleCallback: ((onSuccess: () -> Void, onError: (String) -> Void))?
@@ -323,7 +325,65 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         }
     }
 
+    func importAmmoPdf(onText: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
+        DispatchQueue.main.async {
+            guard let presenter = Self.topViewController() else {
+                onError("iOS Document Picker is unavailable.")
+                return
+            }
+            self.pendingCsvCallback = nil
+            self.pendingAmmoPdfCallback = (onText, onError)
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.pdf], asCopy: true)
+            picker.delegate = self
+            picker.allowsMultipleSelection = false
+            presenter.present(picker, animated: true)
+        }
+    }
+
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        if let pdfCb = pendingAmmoPdfCallback {
+            pendingAmmoPdfCallback = nil
+            guard let url = urls.first else {
+                DispatchQueue.main.async { pdfCb.onError("") }
+                return
+            }
+            ioQueue.async {
+                let accessed = url.startAccessingSecurityScopedResource()
+                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                guard let doc = PDFDocument(url: url), doc.pageCount > 0 else {
+                    DispatchQueue.main.async { pdfCb.onError("Could not read PDF file.") }
+                    return
+                }
+                let maxPages = min(doc.pageCount, 5)
+                var pageTexts: [String] = []
+                for idx in 0..<maxPages {
+                    guard let page = doc.page(at: idx) else { continue }
+                    let nativeText = page.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    if !nativeText.isEmpty {
+                        pageTexts.append(nativeText)
+                        continue
+                    }
+                    // Fallback for scanned image-only PDFs: render page and run Apple Vision OCR
+                    let bounds = page.bounds(for: .mediaBox)
+                    let scale: CGFloat = min(2200.0 / max(bounds.width, bounds.height, 1.0), 3.0)
+                    let targetSize = CGSize(width: max(bounds.width * scale, 1), height: max(bounds.height * scale, 1))
+                    let img = page.thumbnail(of: targetSize, for: .mediaBox)
+                    if let cgImage = img.cgImage, let ocrText = Self.runVisionOcrSync(cgImage: cgImage), !ocrText.isEmpty {
+                        pageTexts.append(ocrText)
+                    }
+                }
+                let combined = pageTexts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+                DispatchQueue.main.async {
+                    if !combined.isEmpty {
+                        pdfCb.onText(combined)
+                    } else {
+                        pdfCb.onError("No readable text found in PDF.")
+                    }
+                }
+            }
+            return
+        }
+
         let cb = pendingCsvCallback
         pendingCsvCallback = nil
         guard let url = urls.first, let cb else { return }
@@ -342,7 +402,48 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        if let pdfCb = pendingAmmoPdfCallback {
+            pendingAmmoPdfCallback = nil
+            DispatchQueue.main.async { pdfCb.onError("") }
+        }
         pendingCsvCallback = nil
+    }
+
+    private static func runVisionOcrSync(cgImage: CGImage) -> String? {
+        let sem = DispatchSemaphore(value: 0)
+        var resultText: String? = nil
+        let req = VNRecognizeTextRequest { request, _ in
+            defer { sem.signal() }
+            let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
+            struct OcrBox { let text: String; let left: CGFloat; let midY: CGFloat; let height: CGFloat }
+            let boxes: [OcrBox] = observations.compactMap { obs in
+                guard let txt = obs.topCandidates(1).first?.string.trimmingCharacters(in: .whitespacesAndNewlines), !txt.isEmpty else { return nil }
+                let b = obs.boundingBox
+                return OcrBox(text: txt, left: b.origin.x, midY: 1.0 - (b.origin.y + b.size.height * 0.5), height: max(b.size.height, 0.005))
+            }.sorted { $0.midY < $1.midY }
+            let medianH = boxes.isEmpty ? 0.02 : boxes.map { $0.height }.sorted()[boxes.count / 2]
+            let rowTol = max(medianH * 0.55, 0.012)
+            var rows: [[OcrBox]] = []
+            for box in boxes {
+                if let last = rows.last {
+                    let anchorY = last.map { $0.midY }.reduce(0, +) / CGFloat(last.count)
+                    if abs(box.midY - anchorY) <= rowTol {
+                        rows[rows.count - 1].append(box)
+                        continue
+                    }
+                }
+                rows.append([box])
+            }
+            let lines = rows.map { row in row.sorted { $0.left < $1.left }.map { $0.text }.joined(separator: "  ") }
+            resultText = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = true
+        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+        if (try? handler.perform([req])) != nil {
+            sem.wait()
+        }
+        return resultText
     }
 
     // MARK: - Native iOS Photo Picker & Clipboard

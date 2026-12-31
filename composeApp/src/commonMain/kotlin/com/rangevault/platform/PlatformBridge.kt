@@ -105,6 +105,8 @@ expect object PlatformBridge {
     fun copyTextToClipboard(text: String)
     fun isAmmoBoxScanSupported(): Boolean
     fun scanAmmoBoxImage(onText: (String) -> Unit, onError: (String) -> Unit)
+    fun isAmmoPdfImportSupported(): Boolean
+    fun importAmmoPdf(onText: (String) -> Unit, onError: (String) -> Unit)
     fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,

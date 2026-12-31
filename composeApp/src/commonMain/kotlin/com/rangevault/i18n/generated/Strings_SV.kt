@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_SV {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2064)
+        val map = HashMap<String, String>(2082)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -51,17 +51,25 @@ internal object Strings_SV {
         m["ammo.history_count"] = "Historik ({0})"
         m["ammo.home_low_body"] = "{0} har bara {1} st kvar (varning vid {2})."
         m["ammo.home_low_title"] = "Lågt ammunitionslager"
+        m["ammo.input_paste"] = "Klistra in"
+        m["ammo.input_pdf"] = "PDF"
+        m["ammo.input_photo"] = "Foto"
         m["ammo.kpi_low"] = "Lågt lager"
         m["ammo.kpi_rounds"] = "Skott"
         m["ammo.kpi_value"] = "Uppsk. värde"
         m["ammo.low_alert_at"] = "Varning vid (st)"
         m["ammo.low_banner"] = "Lågt lager: {0} ({1} st)"
         m["ammo.matches_existing"] = "Matchar befintligt lager ({0} st)"
+        m["ammo.mode_box"] = "Ask"
+        m["ammo.mode_receipt"] = "Kvitto"
+        m["ammo.mode_receipt_empty_mobile"] = "Skanna ett kvittofoto, importera en PDF eller klistra in ordertext för att granska rader."
+        m["ammo.mode_receipt_empty_web"] = "Importera en kvitto-PDF eller klistra in ordertext för att granska rader."
         m["ammo.new_bucket_hint"] = "Ny kategori skapas automatiskt"
         m["ammo.note_label"] = "Märke / grain notering (valfritt)"
         m["ammo.note_placeholder"] = "t.ex. Fiocchi 124gr FMJ"
         m["ammo.ocr_failed"] = "Kunde inte läsa texten. Prova kortsidan i bra ljus."
         m["ammo.or_paste_text"] = "Klistra text"
+        m["ammo.paste_box_placeholder"] = "Klistra in text från asketiketten..."
         m["ammo.paste_order"] = "Klistra order"
         m["ammo.paste_order_sub"] = "Kvitto / mejl"
         m["ammo.paste_placeholder"] = "Klistra in orderbekräftelse eller kvitto..."
@@ -76,6 +84,7 @@ internal object Strings_SV {
         m["ammo.receipt_review_single"] = "1 artikel · avmarkera för att hoppa över, tryck för att redigera"
         m["ammo.receipt_review_title"] = "Kvittoöversikt"
         m["ammo.receipt_rounds_label"] = "Skott"
+        m["ammo.receipt_save_empty"] = "Lägg till"
         m["ammo.receipt_save_multi"] = "Lägg till {0} artiklar (+{1} skott)"
         m["ammo.receipt_save_one"] = "Lägg till 1 artikel (+{0} skott)"
         m["ammo.receipt_total_label"] = "Totalt {0}"
@@ -128,6 +137,9 @@ internal object Strings_SV {
         m["analytics.composite_poi_diagnostic_12_splatterbu"] = "Samlad POI-diagnostik (12\" Splatterburst-skala)"
         m["analytics.dry_fire"] = "Torrklickning"
         m["analytics.dry_fire_speed_consistency"] = "Snabbhet & jämnhet i torrklickning"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.dry_fire_time"] = "Tid för torrklickning"
         m["analytics.extreme_spread_dashed"] = "Max spridning (streckad)"
         m["analytics.fastest_rep"] = "snabbaste rep."
@@ -137,9 +149,6 @@ internal object Strings_SV {
         m["analytics.inches"] = "Tum"
         m["analytics.inspect"] = "Granska"
         m["analytics.load_full_history"] = "Ladda hela historiken"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.load_more_strings_remaining"] = "Ladda {0} serier till ({1} kvar)"
         m["analytics.load_more_targets_remaining"] = "Ladda {0} tavlor till ({1} kvar)"
         m["analytics.loading"] = "Laddar..."
@@ -251,6 +260,9 @@ internal object Strings_SV {
         m["dash.drill_many"] = "{0} övn."
         m["dash.drill_one"] = "{0} övn."
         m["dash.dry"] = "Torrklick: {0}"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.edit"] = "Redigera"
         m["dash.expand"] = "Visa mer"
         m["dash.have_a_spreadsheet_import_csv"] = "Har du ett kalkylark? Importera CSV"
@@ -260,9 +272,6 @@ internal object Strings_SV {
         m["dash.log_clean"] = "Logga rengöring"
         m["dash.match"] = "Tävling: {0}"
         m["dash.mic_click_stop_par_beep_logs_to_home"] = "Mikrofonklick • Par-pip • Loggas till Hemma"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.need_a_deep_clean"] = "Behövs en storrengöring? → {0}"
         m["dash.no_active_firearms_yet_add_your_firear"] = "Inga aktiva skjutvapen ännu. Lägg till dina vapen under fliken Skjutvapen eller importera en CSV."
         m["dash.no_sessions_logged_yet_tap_log_session"] = "Inga pass loggade ännu. Tryck på + Logga pass för att registrera ditt besök."
@@ -374,6 +383,9 @@ internal object Strings_SV {
         m["dryfire.close"] = "Stäng"
         m["dryfire.completed_reps"] = "Klara repetitioner ({0})"
         m["dryfire.could_not_calibrate_try_again_closer_t"] = "Kunde inte kalibrera — prova närmare mobilen"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.discard"] = "Kasta"
         m["dryfire.discard_all"] = "Kasta alla"
         m["dryfire.draw_lockout"] = "Dragspärr:"
@@ -383,9 +395,6 @@ internal object Strings_SV {
         m["dryfire.dry_fire_par_timer_2"] = "Par-timer för torrklickning"
         m["dryfire.dry_fire_safety_check"] = "SÄKERHETSKONTROLL TORRKLICKNING"
         m["dryfire.end"] = "Avsluta"
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.finish_log_strings_home"] = "Slutför & logga {0} serier (Hemma)"
         m["dryfire.go_listening_rep"] = "KÖR! LYSSNAR — REP. {0} / {1}"
         m["dryfire.high_beep_go_draw_dry_fire"] = "Högt pip = KÖR (dra & torrklicka)"
@@ -497,6 +506,9 @@ internal object Strings_SV {
         m["firearms.products"] = "Produkter: {0}"
         m["firearms.products_used"] = "Använda produkter"
         m["firearms.rds"] = "{0} / {1} skott ({2}%)"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.rds_2"] = "skott"
         m["firearms.rds_3"] = "{0} • {1} skott"
         m["firearms.record_service_fmt"] = "Registrera {0}"
@@ -506,9 +518,6 @@ internal object Strings_SV {
         m["firearms.retired_hidden_from_quick_entry"] = "Avvecklad (dold i snabbval)"
         m["firearms.rounds_before_rangevault_tracking"] = "Skott före RangeVault-spårning"
         m["firearms.rounds_fired"] = "Avfyrade skott"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.save_changes"] = "Spara ändringar"
         m["firearms.save_firearm"] = "Spara skjutvapen"
         m["firearms.select_a_manufacturer_model_or_enter_a"] = "Välj tillverkare & modell eller ange ett smeknamn."
@@ -620,6 +629,9 @@ internal object Strings_SV {
         m["poi.high_support_title"] = "Trycker greppet uppåt"
         m["poi.high_title"] = "Handled uppåt / högt siktesläge"
         m["poi.left"] = "{0} vänster"
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.low"] = "{0} lågt"
         m["poi.low_detail"] = "Bryter handleden nedåt strax före avfyrning (eller lågt siktesläge). Håll fokus på korn/röd punkt genom hela avfyrningen vid torrklickning."
         m["poi.low_strong_detail"] = "Att krama nedre fingrarna i skjuthanden eller slå avtryckaren drar träffarna lågt mot stark sida. Isolera avtryckarfingret och håll stödhanden stabil."
@@ -629,9 +641,6 @@ internal object Strings_SV {
         m["poi.low_title"] = "Trycker mynningen ner / rekylrädsla"
         m["poi.right"] = "{0} höger"
         m["poi.strong_detail"] = "För mycket finger i varbygeln eller tumtryck driver skotten mot stark sida. Centrera fingerdynan mot avtryckaren."
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.strong_title"] = "För mycket avtryckarfinger / tumtryck ({0})"
         m["poi.support_detail"] = "För lite finger på avtryckaren trycker skotten mot stödhandssidan. Centrera pekfingrets dyna och pressa rakt bakåt."
         m["poi.support_title"] = "För lite avtryckarfinger ({0})"
@@ -743,6 +752,9 @@ internal object Strings_SV {
         m["session.all_active_firearms_added"] = "Alla aktiva skjutvapen tillagda"
         m["session.all_free_target_analyses_used_tap_belo"] = "Alla {0} gratis tavelanalyser använda • Tryck nedan för att låsa upp RangeVault Pro"
         m["session.ammo_load"] = "Ammunition"
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.analyze"] = "Analysera"
         m["session.assign"] = "Tilldela"
         m["session.attach_analyze_target_photo"] = "Bifoga & analysera tavelbild"
@@ -752,9 +764,6 @@ internal object Strings_SV {
         m["session.caption_optional"] = "Bildtext (valfri)"
         m["session.date"] = "Datum"
         m["session.date_must_be_formatted_as_yyyy_mm_dd"] = "Datum måste ha formatet YYYY-MM-DD."
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.default"] = " • Standard"
         m["session.delete_session_recalculate_rounds"] = "Ta bort pass & räkna om skott"
         m["session.dismiss_message"] = "Stäng meddelande"
@@ -866,6 +875,9 @@ internal object Strings_SV {
         m["settings.parse_preview_csv"] = "Tolka & förhandsgranska CSV"
         m["settings.partner_code"] = "Partnerkod"
         m["settings.partner_shop_preferred_gunsmith"] = "Partnerbutik & favoritvapensmed"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.permanently_delete"] = "Radera permanent"
         m["settings.preview_free_tier_test_paywall"] = "Förhandsgranska gratisnivå (testa betalvägg)"
         m["settings.pro_active"] = "PRO AKTIV"
@@ -875,9 +887,6 @@ internal object Strings_SV {
         m["settings.row_errors"] = "Radfel"
         m["settings.seed_200_multi_year_sessions"] = "Skapa 200 fleråriga testpass"
         m["settings.seed_200_multi_year_sessions_locally_i"] = "Skapar 200 fleråriga pass lokalt i demoläge för att testa årsfilter, månadsgruppering, sökning och flerårsanalys."
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.select_csv_file"] = "Välj CSV-fil"
         m["settings.shooter_handedness"] = "Skjuthand"
         m["settings.support_faq"] = "Support & FAQ"
@@ -989,6 +998,9 @@ internal object Strings_SV {
         m["target_preset.uspsa_a_zone"] = "USPSA Metric (A/C/D)"
         m["units.auto"] = "Auto"
         m["units.imperial"] = "Imperiskt"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["units.metric"] = "Metriskt"
         m["units.subtitle"] = "Välj imperial (yd, in, ft, MOA) eller metrisk (m, cm, MRAD). Auto följer enhetens inställning."
         m["units.title"] = "Måttenheter"
@@ -998,9 +1010,6 @@ internal object Strings_SV {
         m["visits.discard_visit"] = "Kasta besök"
         m["visits.discard_visit_title"] = "Kasta besök på {0}?"
         m["visits.fill_in_entry"] = "Fyll i post"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["visits.fill_in_or_discard_past_range_trips_be"] = "Fyll i eller kasta tidigare banbesök innan du fortsätter."
         m["visits.needs_details"] = "SAKNAR DETALJER"
         m["visits.new_visit_timer_running_in_background"] = "NY BESÖKSTIMER KÖR I BAKGRUNDEN"

@@ -162,6 +162,16 @@ actual object PlatformBridge {
         h.scanAmmoBoxImage(onText = onText, onError = onError)
     }
 
+    actual fun isAmmoPdfImportSupported(): Boolean = host() != null
+
+    actual fun importAmmoPdf(onText: (String) -> Unit, onError: (String) -> Unit) {
+        val h = host() ?: run {
+            onError("iOS PDF import is unavailable.")
+            return
+        }
+        h.importAmmoPdf(onText = onText, onError = onError)
+    }
+
     actual fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,

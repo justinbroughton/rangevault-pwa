@@ -193,6 +193,12 @@ actual object PlatformBridge {
         AndroidHostBridge.launchAmmoBoxScanner(onText, onError)
     }
 
+    actual fun isAmmoPdfImportSupported(): Boolean = true
+
+    actual fun importAmmoPdf(onText: (String) -> Unit, onError: (String) -> Unit) {
+        AndroidHostBridge.launchAmmoPdfPicker(onText, onError)
+    }
+
     actual fun flushPendingPhotos(
         userId: String,
         onUploaded: (PhotoUploadedEvent) -> Unit,
