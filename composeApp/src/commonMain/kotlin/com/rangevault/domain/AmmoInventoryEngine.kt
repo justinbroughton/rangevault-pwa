@@ -595,13 +595,22 @@ object AmmoLabelParser {
             }
         } else {
             // Standard layout (email confirmation or same-line receipt row): `$price` closes each item block.
+            // If the line immediately after `$price` is a standalone pack size (e.g., Ammo Hero puts "2000"
+            // on the row right below "124Gr FMJ Ammunition 1150 FPS × 1  $619.89"), attach it before closing.
             val current = mutableListOf<String>()
-            for (line in cleanedItemLines) {
+            var i = 0
+            while (i < cleanedItemLines.size) {
+                val line = cleanedItemLines[i]
                 current += line
                 if (PRICE_RE.containsMatchIn(line)) {
+                    if (i + 1 < cleanedItemLines.size && STANDALONE_PACK_RE.matches(cleanedItemLines[i + 1])) {
+                        i++
+                        current += cleanedItemLines[i]
+                    }
                     blocks += current.toList()
                     current.clear()
                 }
+                i++
             }
             if (current.isNotEmpty() && current.any { MULTIPLIER_RE.containsMatchIn(it) || INLINE_MULTIPLIER_RE.containsMatchIn(it) }) {
                 blocks += current.toList()

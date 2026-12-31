@@ -579,6 +579,42 @@ class AmmoInventoryTest {
     }
 
     @Test
+    fun parsesAmmoHeroPdfWhereVariantCountSitsBelowPriceLine() {
+        // Mirrors real 2-page print-to-PDF layout where "$619.89" aligns with the middle
+        // description line ("124Gr FMJ ... × 1") and "2000" sits on the line right below it.
+        val pdfText = """
+            Order confirmed
+            Tue, Nov 17, 2026 at 3:09 PM
+            Order summary
+            Shipping items
+            Standard Shipping - Ground
+            Fiocchi Pistol Shooting Dynamics 9mm Luger
+            124Gr FMJ Ammunition 1150 FPS × 1  ${'$'}619.89
+            2000
+            Shipping not required items
+            Shipping Insurance × 1  ${'$'}43.39
+            1
+            Subtotal  ${'$'}663.28
+            Shipping  ${'$'}0.00
+            Taxes  ${'$'}60.44
+            Total  ${'$'}723.72 USD
+            Customer information
+        """.trimIndent()
+        val res = AmmoLabelParser.parseReceipt(pdfText, todayIso = "2026-12-31")
+        assertEquals(AmmoScanSource.RECEIPT, res.source)
+        assertEquals("2026-11-17", res.detectedDate)
+        assertEquals(1, res.items.size, "Shipping Insurance must be skipped, leaving 1 ammo item")
+        val item = res.items.single()
+        assertEquals("9mm", item.caliber)
+        assertEquals(AmmoCategory.PRACTICE, item.category)
+        assertEquals(2000, item.roundsPerBox)
+        assertEquals(1, item.boxCount)
+        assertEquals(2000, item.totalRounds)
+        assertTrue(abs(item.totalPaid!! - 680.33) < 0.02, "Expected ammo+tax 680.33, got ${item.totalPaid}")
+        assertTrue(item.note.orEmpty().contains("Fiocchi"))
+    }
+
+    @Test
     fun caliberMatchingNormalizesRifleAndPistolAliases() {
         assertTrue(AmmoInventoryEngine.caliberMatches("5.56 / .223", "5.56"))
         assertTrue(AmmoInventoryEngine.caliberMatches("9mm Luger", "9mm"))
