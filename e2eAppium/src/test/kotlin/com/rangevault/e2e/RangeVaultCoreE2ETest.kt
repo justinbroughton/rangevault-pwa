@@ -1321,33 +1321,16 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
                 Thread.sleep(900)
                 (driver as io.appium.java_client.android.AndroidDriver).navigate().back()
             } else {
-                // iOS PHPickerViewController renders out-of-process with "Cancel" (iOS <=18) or an "×" button (iOS 26+)
-                Thread.sleep(1200)
+                // iOS PHPickerViewController runs out-of-process, so WDA cannot query its remote buttons.
+                // Wait for presentation, then tap the top-left close ("×" / "Cancel") button directly;
+                // fall back to swiping down on the right edge of the sheet header (clear of Photos|Collections).
+                Thread.sleep(2000)
                 val winSize = driver.manage().window().size
-                val deadline = System.currentTimeMillis() + 7_000L
-                var dismissed = false
-                while (System.currentTimeMillis() < deadline && !dismissed) {
-                    val cancelBtn = runCatching {
-                        driver.findElements(
-                            io.appium.java_client.AppiumBy.iOSNsPredicateString(
-                                "type == 'XCUIElementTypeButton' AND name != '${E2eTags.AMMO_ADD_MODE_RECEIPT}' AND name != '${E2eTags.AMMO_ADD_MODE_BOX}'"
-                            )
-                        ).firstOrNull { btn ->
-                            btn.isDisplayed &&
-                                btn.rect.y < (winSize.height * 0.20) &&
-                                btn.rect.x < (winSize.width * 0.28)
-                        }
-                    }.getOrNull()
-                    if (cancelBtn != null) {
-                        cancelBtn.click()
-                        dismissed = true
-                        break
-                    }
-                    Thread.sleep(300)
-                }
-                if (!dismissed) {
-                    // Fallback: swipe the sheet down (also verifies UIAdaptivePresentationControllerDelegate!)
-                    firearmsPage.swipeVertical(startRatio = 0.12, endRatio = 0.85, durationMs = 350)
+                firearmsPage.tapAt((winSize.width * 0.093).toInt(), (winSize.height * 0.126).toInt())
+                Thread.sleep(1000)
+                if (!firearmsPage.isTagVisible(E2eTags.AMMO_SCAN_BTN, timeoutSec = 2)) {
+                    firearmsPage.swipeVertical(startRatio = 0.10, endRatio = 0.88, durationMs = 400, xRatio = 0.85)
+                    Thread.sleep(800)
                 }
             }
             Thread.sleep(700)
