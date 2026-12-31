@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_FI {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2030)
+        val map = HashMap<String, String>(2064)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -67,15 +67,32 @@ internal object Strings_FI {
         m["ammo.paste_placeholder"] = "Liitä tilausvahvistus tai kuitti..."
         m["ammo.quick_add"] = "+ Lisää"
         m["ammo.rds_left"] = "kpl"
+        m["ammo.receipt_done"] = "Valmis"
+        m["ammo.receipt_edit_as_box"] = "Muokkaa rasiana"
+        m["ammo.receipt_existing_bucket"] = "{0} patruunaa varastossa"
+        m["ammo.receipt_new_bucket"] = "Uusi varasto"
+        m["ammo.receipt_price_label"] = "Hinta"
+        m["ammo.receipt_review_multi"] = "{0} kohdetta · poista valinta ohittaaksesi, napauta muokataksesi"
+        m["ammo.receipt_review_single"] = "1 kohde · poista valinta ohittaaksesi, napauta muokataksesi"
+        m["ammo.receipt_review_title"] = "Kuitin tarkistus"
+        m["ammo.receipt_rounds_label"] = "Patruunat"
+        m["ammo.receipt_save_multi"] = "Lisää {0} kohdetta (+{1} ptr)"
+        m["ammo.receipt_save_one"] = "Lisää 1 kohde (+{0} ptr)"
+        m["ammo.receipt_total_label"] = "Yhteensä {0}"
         m["ammo.restock"] = "Täydennä"
         m["ammo.rounds_per_box"] = "Kpl / rasia"
         m["ammo.save_add"] = "Lisää +{0} → {1}"
         m["ammo.save_create"] = "Luo {0} (+{1} kpl)"
         m["ammo.save_multi"] = "Lisää {0} valittua"
         m["ammo.scan_box"] = "Skannaa rasia tai kuitti"
+        m["ammo.scan_box_only"] = "Skannaa rasia"
+        m["ammo.scan_box_only_sub"] = "Etu- tai pääty"
         m["ammo.scan_box_sub"] = "Rasia, kuitti tai tilauksen kuvakaappaus"
+        m["ammo.scan_receipt_only"] = "Skannaa kuitti"
+        m["ammo.scan_receipt_only_sub"] = "Tilaus / kuitti"
         m["ammo.scan_tip"] = "Kuvaa etiketti tai yhteenveto jossa kaliiperi, tyyppi, määrä & hinta."
         m["ammo.scanning"] = "Luetaan etikettiä..."
+        m["ammo.scanning_receipt"] = "Luetaan..."
         m["ammo.session_deduct_title"] = "Vähennä varastosta"
         m["ammo.session_dont_deduct"] = "Älä vähennä"
         m["ammo.session_est_cost"] = "n. {0}"
@@ -120,6 +137,9 @@ internal object Strings_FI {
         m["analytics.inches"] = "Tuumat"
         m["analytics.inspect"] = "Tutki"
         m["analytics.load_full_history"] = "Lataa koko historia"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.load_more_strings_remaining"] = "Lataa {0} sarjaa lisää ({1} jäljellä)"
         m["analytics.load_more_targets_remaining"] = "Lataa {0} taulua lisää ({1} jäljellä)"
         m["analytics.loading"] = "Ladataan..."
@@ -137,9 +157,6 @@ internal object Strings_FI {
         m["analytics.open_dry_fire_par_timer"] = "Avaa kylmäharjoittelun par-ajastin"
         m["analytics.open_the_dry_fire_par_timer_run_a_stri"] = "Avaa kylmäharjoittelun par-ajastin, suorita sarja, napauta Tallenna sarja ja seuraa parhaan ja keskimääräisen ajan kehitystä."
         m["analytics.par_s_under_par"] = "Par {0}s • {1}/{2} alle par-ajan"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.plots_each_analyzed_target_s_group_cen"] = "Piirtää jokaisen analysoidun taulun keskipisteen (MPI) suhteessa punaiseen kymppiin sivu- ja korkeusvirheiden havaitsemiseksi."
         m["analytics.recorded_dry_fire_strings"] = "Tallennetut sarjat ({0})"
         m["analytics.rep_time_trend_seconds"] = "Toistoajan kehitys (s)"
@@ -243,6 +260,9 @@ internal object Strings_FI {
         m["dash.log_clean"] = "Kirjaa puhd."
         m["dash.match"] = "Kilp.: {0}"
         m["dash.mic_click_stop_par_beep_logs_to_home"] = "Mikrofoni • Par-ääni • Kirjataan Kotiin"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.need_a_deep_clean"] = "Tarvitseeko perushuollon? → {0}"
         m["dash.no_active_firearms_yet_add_your_firear"] = "Ei aktiivisia aseita vielä. Lisää aseet Aseet-välilehdellä tai tuo CSV."
         m["dash.no_sessions_logged_yet_tap_log_session"] = "Ei kirjattuja kertoja vielä. Napauta + Kirjaa kerta tallentaaksesi käynnin."
@@ -260,9 +280,6 @@ internal object Strings_FI {
         m["dash.rounds_fired"] = "laukausta"
         m["dash.see_all"] = "Näytä kaikki ({0}) →"
         m["dash.sessions"] = "{0} kertaa"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.shooting_range"] = "Ampumarata"
         m["dash.shots_moa_mr_es"] = "{0} lauk. • {1} MOA MR • {2}\" ES • {3}%"
         m["dash.show_all_active_firearms_more"] = "Näytä kaikki {0} aktiivista asetta (+{1} lisää)"
@@ -366,6 +383,9 @@ internal object Strings_FI {
         m["dryfire.dry_fire_par_timer_2"] = "Kylmäharj. par-ajastin"
         m["dryfire.dry_fire_safety_check"] = "KYLMÄHARJOITTELUN TURVATARKISTUS"
         m["dryfire.end"] = "Lopeta"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.finish_log_strings_home"] = "Valmis ja kirjaa {0} sarjaa (Koti)"
         m["dryfire.go_listening_rep"] = "NYT! KUUNTELEE — TOISTO {0} / {1}"
         m["dryfire.high_beep_go_draw_dry_fire"] = "Korkea piip = NYT (veto ja laukaisu)"
@@ -383,9 +403,6 @@ internal object Strings_FI {
         m["dryfire.par_time_goal_seconds"] = "Par-aikatavoite (sekuntia)"
         m["dryfire.par_time_only_home"] = "Vain par-aika • Koti"
         m["dryfire.par_time_only_mode"] = "Vain par-aika -tila"
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.preset.draw"] = "Veto 1. laukaukseen"
         m["dryfire.preset.ready"] = "Nosto valmiudesta"
         m["dryfire.preset.reload"] = "Lippaanvaihto"
@@ -489,6 +506,9 @@ internal object Strings_FI {
         m["firearms.retired_hidden_from_quick_entry"] = "Poistettu käytöstä (piilotettu pikavalinnoista)"
         m["firearms.rounds_before_rangevault_tracking"] = "Laukaukset ennen RangeVaultia"
         m["firearms.rounds_fired"] = "Laukauksia"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.save_changes"] = "Tallenna muutokset"
         m["firearms.save_firearm"] = "Tallenna ase"
         m["firearms.select_a_manufacturer_model_or_enter_a"] = "Valitse valmistaja ja malli tai anna lempinimi."
@@ -506,9 +526,6 @@ internal object Strings_FI {
         m["hand.left"] = "Vasenkätinen"
         m["hand.left.short"] = "Vasen"
         m["hand.right"] = "Oikeakätinen"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["hand.right.short"] = "Oikea"
         m["history.undated"] = "Ei päivää"
         m["month.full.1"] = "Tammikuu"
@@ -612,6 +629,9 @@ internal object Strings_FI {
         m["poi.low_title"] = "Piipun painaminen alas / rekyylin ennakointi"
         m["poi.right"] = "{0} oik."
         m["poi.strong_detail"] = "Liikaa sormea liipaisinkaarella tai peukalotyöntö vie osumia ampumakäden puolelle. Keskitä sormenpää liipaisimelle."
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.strong_title"] = "Liikaa liipaisinsormea / peukalotyöntö ({0})"
         m["poi.support_detail"] = "Liian vähän sormea liipaisimella työntää osumia tukikäden puolelle. Keskitä etusormen pää ja purista suoraan taakse."
         m["poi.support_title"] = "Liian vähän liipaisinsormea ({0})"
@@ -629,9 +649,6 @@ internal object Strings_FI {
         m["ranges.add_selected"] = "Lisää valitut ({0})"
         m["ranges.add_selected_ranges"] = "Lisää valitut radat"
         m["ranges.add_shooting_range"] = "Lisää ampumarata"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["ranges.all_dry_fire_sessions_are_automaticall"] = "Kaikki kylmäharjoitukset lukitaan automaattisesti Kotiin eivätkä ne koskaan kysy ampumarataa. Kotia ei seurata geoaidalla."
         m["ranges.allow_background"] = "Salli taustalla"
         m["ranges.allow_background_location"] = "Salli taustasijainti"
@@ -735,6 +752,9 @@ internal object Strings_FI {
         m["session.caption_optional"] = "Kuvateksti (valinn.)"
         m["session.date"] = "Päivä"
         m["session.date_must_be_formatted_as_yyyy_mm_dd"] = "Päiväyksen tulee olla muodossa VVVV-KK-PP."
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.default"] = " • Oletus"
         m["session.delete_session_recalculate_rounds"] = "Poista kerta ja laske laukaukset"
         m["session.dismiss_message"] = "Sulje viesti"
@@ -752,9 +772,6 @@ internal object Strings_FI {
         m["session.keep_editing"] = "Jatka muokkausta"
         m["session.live_range_visit"] = "Aktiivinen ratakäynti"
         m["session.live_range_visit_in_progress"] = "Aktiivinen ratakäynti käynnissä"
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.location_home"] = "Sijainti: Koti"
         m["session.log_session"] = "Kirjaa kerta"
         m["session.new_owned_firearm"] = "+ Uusi oma ase..."
@@ -858,6 +875,9 @@ internal object Strings_FI {
         m["settings.row_errors"] = "Rivivirheet"
         m["settings.seed_200_multi_year_sessions"] = "Luo 200 testikertaa"
         m["settings.seed_200_multi_year_sessions_locally_i"] = "Luo 200 monivuotista kertaa paikallisesti demotilassa vuosisuodattimien, haun ja analytiikan testaamiseksi."
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.select_csv_file"] = "Valitse CSV-tiedosto"
         m["settings.shooter_handedness"] = "Ampujan kätisyys"
         m["settings.support_faq"] = "Tuki ja UKK"
@@ -875,9 +895,6 @@ internal object Strings_FI {
         m["sync.change_one"] = "{0} muutos"
         m["sync.demo_local"] = "Demo paikall."
         m["sync.demo_offline"] = "Demo offline"
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["sync.offline"] = "Offline"
         m["sync.pending_changes"] = "odottavaa muutosta"
         m["sync.photo_many"] = "{0} kuvaa"
@@ -981,6 +998,9 @@ internal object Strings_FI {
         m["visits.discard_visit"] = "Hylkää käynti"
         m["visits.discard_visit_title"] = "Hylätäänkö käynti: {0}?"
         m["visits.fill_in_entry"] = "Täydennä merkintä"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["visits.fill_in_or_discard_past_range_trips_be"] = "Täydennä tai hylkää aiemmat ratakäynnit ennen jatkamista."
         m["visits.needs_details"] = "TARVITSEE TIEDOT"
         m["visits.new_visit_timer_running_in_background"] = "UUSI KÄYNTIAJASTIN KÄYNNISSÄ TAUSTALLA"
@@ -998,9 +1018,6 @@ internal object Strings_FI {
         m["vm.could_not_stop_visit_clock"] = "Kellon pysäytys epäonnistui: {0}"
         m["vm.csv_exported"] = "Viety {0} harjoitusta CSV-muotoon."
         m["vm.csv_import_failed"] = "Tuonti epäonnistui: {0}"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["vm.csv_imported_summary"] = "Tuotu {0} harjoitusta ({1} kaksoiskappaletta ohitettu)."
         m["vm.csv_load_error"] = "CSV-latausvirhe: {0}"
         m["vm.csv_no_eligible"] = "Ei uusia tuotavia harjoituksia."

@@ -8,6 +8,16 @@ import com.rangevault.model.Session
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+enum class AmmoScanSource {
+    BOX_LABEL,
+    RECEIPT
+}
+
+data class ParsedAmmoResult(
+    val source: AmmoScanSource,
+    val items: List<ParsedAmmoItem>
+)
+
 /**
  * Result of parsing an ammo box label (via on-device OCR) or pasted order/receipt text.
  */
@@ -239,20 +249,55 @@ object AmmoLabelParser {
     private val STANDALONE_PACK_RE = Regex("""^\s*(?:(?:10|20|25|40|50|100|150|200|250|300|400|500|1000|1500|2000)\s+)*(10|20|25|40|50|100|150|200|250|300|400|500|1000|1500|2000)\s*$""")
     private val VALID_PACK_SIZES = setOf(5, 10, 15, 20, 25, 30, 40, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 1000, 1500, 2000)
 
+    private val RECEIPT_SIGNAL_RE = Regex(
+        """(?im)(?:\b(?:order\s+summary|items\s+in\s+this\s+shipment|leave\s+review\s+with\s+shop|subtotal|invoice|receipt|shopify|ship\s+to|billing\s+address|shipping\s+address|order\s*(?:#|number|no\.?)?\s*\d{4,}|delivered\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|taxes?\s*:?\s*\$|shipping\s*:?\s*(?:\$|free)|total\s*:?\s*(?:usd\s*)?\$|qty\s*:?\s*\d))""",
+    )
+
     /**
-     * Parses either a single ammo box label OCR dump or a pasted multi-line order confirmation.
+     * Parses either a single ammo box label OCR dump or a multi-line order/receipt.
      * Always returns at least 1 item when [rawText] contains non-blank text (falling back to editable defaults).
      */
-    fun parse(rawText: String): List<ParsedAmmoItem> {
+    fun parse(rawText: String): List<ParsedAmmoItem> = parseWithSource(rawText).items
+
+    /**
+     * Explicit receipt / order parse (never guesses box vs receipt).
+     */
+    fun parseReceipt(rawText: String): ParsedAmmoResult {
         val cleaned = rawText.replace("\r\n", "\n").replace("\r", "\n").trim()
-        if (cleaned.isEmpty()) return emptyList()
+        if (cleaned.isEmpty()) return ParsedAmmoResult(AmmoScanSource.RECEIPT, emptyList())
+        val items = parseOrderSummary(cleaned).ifEmpty { listOf(parseSingleLabel(cleaned)) }
+        return ParsedAmmoResult(AmmoScanSource.RECEIPT, items)
+    }
+
+    /**
+     * Explicit single ammo box label parse (never guesses box vs receipt).
+     */
+    fun parseBoxLabel(rawText: String): ParsedAmmoResult {
+        val cleaned = rawText.replace("\r\n", "\n").replace("\r", "\n").trim()
+        if (cleaned.isEmpty()) return ParsedAmmoResult(AmmoScanSource.BOX_LABEL, emptyList())
+        return ParsedAmmoResult(AmmoScanSource.BOX_LABEL, listOf(parseSingleLabel(cleaned)))
+    }
+
+    /**
+     * Same as [parse], plus classifies the input as [AmmoScanSource.RECEIPT] vs [AmmoScanSource.BOX_LABEL]
+     * so the UI can show a consistent Receipt Review checklist for 1+ item receipts or the Box/Manual stepper for box labels.
+     */
+    fun parseWithSource(rawText: String): ParsedAmmoResult {
+        val cleaned = rawText.replace("\r\n", "\n").replace("\r", "\n").trim()
+        if (cleaned.isEmpty()) return ParsedAmmoResult(AmmoScanSource.BOX_LABEL, emptyList())
 
         // Try structured Shopify / multi-item order parsing first (e.g., Ammo Hero order summary)
         val orderItems = parseOrderSummary(cleaned)
-        if (orderItems.isNotEmpty()) return orderItems
+        if (orderItems.isNotEmpty()) {
+            val isReceipt = orderItems.size > 1 ||
+                RECEIPT_SIGNAL_RE.containsMatchIn(cleaned) ||
+                cleaned.lines().any { MULTIPLIER_RE.containsMatchIn(it) || INLINE_MULTIPLIER_RE.containsMatchIn(it) }
+            val source = if (isReceipt) AmmoScanSource.RECEIPT else AmmoScanSource.BOX_LABEL
+            return ParsedAmmoResult(source, orderItems)
+        }
 
         // Fallback: single box label OCR text
-        return listOf(parseSingleLabel(cleaned))
+        return ParsedAmmoResult(AmmoScanSource.BOX_LABEL, listOf(parseSingleLabel(cleaned)))
     }
 
     private fun parseOrderSummary(text: String): List<ParsedAmmoItem> {

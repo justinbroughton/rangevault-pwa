@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_EN {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2030)
+        val map = HashMap<String, String>(2064)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -67,15 +67,32 @@ internal object Strings_EN {
         m["ammo.paste_placeholder"] = "Paste order confirmation or receipt text..."
         m["ammo.quick_add"] = "+ Add"
         m["ammo.rds_left"] = "rds"
+        m["ammo.receipt_done"] = "Done"
+        m["ammo.receipt_edit_as_box"] = "Edit as box"
+        m["ammo.receipt_existing_bucket"] = "{0} rds on hand"
+        m["ammo.receipt_new_bucket"] = "New bucket"
+        m["ammo.receipt_price_label"] = "Price"
+        m["ammo.receipt_review_multi"] = "{0} items · uncheck to skip, tap to edit"
+        m["ammo.receipt_review_single"] = "1 item · uncheck to skip, tap to edit"
+        m["ammo.receipt_review_title"] = "Receipt Review"
+        m["ammo.receipt_rounds_label"] = "Rounds"
+        m["ammo.receipt_save_multi"] = "Add {0} items (+{1} rds)"
+        m["ammo.receipt_save_one"] = "Add 1 item (+{0} rds)"
+        m["ammo.receipt_total_label"] = "Total {0}"
         m["ammo.restock"] = "Restock"
         m["ammo.rounds_per_box"] = "Rounds / box"
         m["ammo.save_add"] = "Add +{0} to {1}"
         m["ammo.save_create"] = "Create {0} (+{1} rds)"
         m["ammo.save_multi"] = "Add {0} selected items"
         m["ammo.scan_box"] = "Scan Box or Receipt"
+        m["ammo.scan_box_only"] = "Scan Box"
+        m["ammo.scan_box_only_sub"] = "Front or flap"
         m["ammo.scan_box_sub"] = "Box flap, receipt, or order screenshot"
+        m["ammo.scan_receipt_only"] = "Scan Receipt"
+        m["ammo.scan_receipt_only_sub"] = "Order / receipt"
         m["ammo.scan_tip"] = "Frame the label or order summary showing caliber, type, quantity & price."
         m["ammo.scanning"] = "Reading label..."
+        m["ammo.scanning_receipt"] = "Reading..."
         m["ammo.session_deduct_title"] = "Deduct from Ammo Stock"
         m["ammo.session_dont_deduct"] = "Don't deduct"
         m["ammo.session_est_cost"] = "est. {0}"
@@ -120,6 +137,9 @@ internal object Strings_EN {
         m["analytics.inches"] = "Inches"
         m["analytics.inspect"] = "Inspect"
         m["analytics.load_full_history"] = "Load Full History"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.load_more_strings_remaining"] = "Load {0} more strings ({1} remaining)"
         m["analytics.load_more_targets_remaining"] = "Load {0} more targets ({1} remaining)"
         m["analytics.loading"] = "Loading..."
@@ -137,9 +157,6 @@ internal object Strings_EN {
         m["analytics.open_dry_fire_par_timer"] = "Open Dry-Fire Par Timer"
         m["analytics.open_the_dry_fire_par_timer_run_a_stri"] = "Open the Dry-Fire Par Timer, run a string, tap Save String to keep your best strings, and watch your Best & Average times improve over time."
         m["analytics.par_s_under_par"] = "Par {0}s • {1}/{2} under par"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.plots_each_analyzed_target_s_group_cen"] = "Plots each analyzed target's group center (MPI) relative to the red bullseye to spot systematic windage/elevation bias."
         m["analytics.recorded_dry_fire_strings"] = "Recorded Dry-Fire Strings ({0})"
         m["analytics.rep_time_trend_seconds"] = "Rep Time Trend (seconds)"
@@ -243,6 +260,9 @@ internal object Strings_EN {
         m["dash.log_clean"] = "Log Clean"
         m["dash.match"] = "Match: {0}"
         m["dash.mic_click_stop_par_beep_logs_to_home"] = "Mic click stop • Par beep • Logs to Home"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.need_a_deep_clean"] = "Need a deep clean? → {0}"
         m["dash.no_active_firearms_yet_add_your_firear"] = "No active firearms yet. Add your firearms in the Firearms tab or import a CSV."
         m["dash.no_sessions_logged_yet_tap_log_session"] = "No sessions logged yet. Tap + Log Session to record your visit."
@@ -260,9 +280,6 @@ internal object Strings_EN {
         m["dash.rounds_fired"] = "rounds fired"
         m["dash.see_all"] = "See All ({0}) →"
         m["dash.sessions"] = "{0} sessions"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.shooting_range"] = "Shooting Range"
         m["dash.shots_moa_mr_es"] = "{0} shots • {1} MOA MR • {2}\" ES • {3}%"
         m["dash.show_all_active_firearms_more"] = "Show all {0} active firearms (+{1} more)"
@@ -366,6 +383,9 @@ internal object Strings_EN {
         m["dryfire.dry_fire_par_timer_2"] = "Dry-Fire Par Timer"
         m["dryfire.dry_fire_safety_check"] = "DRY-FIRE SAFETY CHECK"
         m["dryfire.end"] = "End"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.finish_log_strings_home"] = "Finish & Log {0} Strings (Home)"
         m["dryfire.go_listening_rep"] = "GO! LISTENING — REP {0} / {1}"
         m["dryfire.high_beep_go_draw_dry_fire"] = "High beep = GO (draw & dry-fire)"
@@ -383,9 +403,6 @@ internal object Strings_EN {
         m["dryfire.par_time_goal_seconds"] = "Par Time Goal (seconds)"
         m["dryfire.par_time_only_home"] = "Par-Time-Only • Home"
         m["dryfire.par_time_only_mode"] = "Par-time-only mode"
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.preset.draw"] = "Draw to First Shot"
         m["dryfire.preset.ready"] = "Presentation from Ready"
         m["dryfire.preset.reload"] = "Reload Drill"
@@ -489,6 +506,9 @@ internal object Strings_EN {
         m["firearms.retired_hidden_from_quick_entry"] = "Retired (hidden from quick-entry)"
         m["firearms.rounds_before_rangevault_tracking"] = "Rounds Before RangeVault Tracking"
         m["firearms.rounds_fired"] = "Rounds fired"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.save_changes"] = "Save Changes"
         m["firearms.save_firearm"] = "Save Firearm"
         m["firearms.select_a_manufacturer_model_or_enter_a"] = "Select a Manufacturer & Model or enter a Nickname."
@@ -506,9 +526,6 @@ internal object Strings_EN {
         m["hand.left"] = "Left-Handed"
         m["hand.left.short"] = "Left"
         m["hand.right"] = "Right-Handed"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["hand.right.short"] = "Right"
         m["history.undated"] = "Undated"
         m["month.full.1"] = "January"
@@ -612,6 +629,9 @@ internal object Strings_EN {
         m["poi.low_title"] = "Pushing Muzzle Down / Anticipating Recoil"
         m["poi.right"] = "{0} Right"
         m["poi.strong_detail"] = "Hooking too much finger into the trigger guard or pushing with your thumb drives shots toward your strong side. Center the pad of your finger on the trigger."
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.strong_title"] = "Too Much Trigger Finger / Thumbing ({0})"
         m["poi.support_detail"] = "Too little finger on the trigger face pushes shots toward your support side. Center the pad of your index fingertip and press straight to the rear."
         m["poi.support_title"] = "Too Little Trigger Finger ({0})"
@@ -629,9 +649,6 @@ internal object Strings_EN {
         m["ranges.add_selected"] = "Add Selected ({0})"
         m["ranges.add_selected_ranges"] = "Add Selected Ranges"
         m["ranges.add_shooting_range"] = "Add Shooting Range"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["ranges.all_dry_fire_sessions_are_automaticall"] = "All Dry Fire sessions are automatically locked to Home and never prompt for a shooting range. Home is never geofence-tracked."
         m["ranges.allow_background"] = "Allow Background"
         m["ranges.allow_background_location"] = "Allow Background Location"
@@ -735,6 +752,9 @@ internal object Strings_EN {
         m["session.caption_optional"] = "Caption (optional)"
         m["session.date"] = "Date"
         m["session.date_must_be_formatted_as_yyyy_mm_dd"] = "Date must be formatted as YYYY-MM-DD."
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.default"] = " • Default"
         m["session.delete_session_recalculate_rounds"] = "Delete Session & Recalculate Rounds"
         m["session.dismiss_message"] = "Dismiss message"
@@ -752,9 +772,6 @@ internal object Strings_EN {
         m["session.keep_editing"] = "Keep Editing"
         m["session.live_range_visit"] = "Live Range Visit"
         m["session.live_range_visit_in_progress"] = "Live Range Visit In Progress"
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["session.location_home"] = "Location: Home"
         m["session.log_session"] = "Log Session"
         m["session.new_owned_firearm"] = "+ New Owned Firearm..."
@@ -858,6 +875,9 @@ internal object Strings_EN {
         m["settings.row_errors"] = "Row Errors"
         m["settings.seed_200_multi_year_sessions"] = "Seed 200 Multi-Year Sessions"
         m["settings.seed_200_multi_year_sessions_locally_i"] = "Seed 200 multi-year sessions locally in Demo Mode to test year filters, month grouping, search, and multi-year analytics."
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.select_csv_file"] = "Select CSV File"
         m["settings.shooter_handedness"] = "Shooter Handedness"
         m["settings.support_faq"] = "Support & FAQ"
@@ -875,9 +895,6 @@ internal object Strings_EN {
         m["sync.change_one"] = "{0} change"
         m["sync.demo_local"] = "Demo local"
         m["sync.demo_offline"] = "Demo offline"
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["sync.offline"] = "Offline"
         m["sync.pending_changes"] = "pending changes"
         m["sync.photo_many"] = "{0} photos"
@@ -981,6 +998,9 @@ internal object Strings_EN {
         m["visits.discard_visit"] = "Discard Visit"
         m["visits.discard_visit_title"] = "Discard visit at {0}?"
         m["visits.fill_in_entry"] = "Fill In Entry"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["visits.fill_in_or_discard_past_range_trips_be"] = "Fill in or discard past range trips before continuing."
         m["visits.needs_details"] = "NEEDS DETAILS"
         m["visits.new_visit_timer_running_in_background"] = "NEW VISIT TIMER RUNNING IN BACKGROUND"
@@ -998,9 +1018,6 @@ internal object Strings_EN {
         m["vm.could_not_stop_visit_clock"] = "Could not stop visit clock: {0}"
         m["vm.csv_exported"] = "Exported {0} sessions to CSV."
         m["vm.csv_import_failed"] = "Import failed: {0}"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["vm.csv_imported_summary"] = "Imported {0} sessions ({1} duplicates skipped)."
         m["vm.csv_load_error"] = "CSV load error: {0}"
         m["vm.csv_no_eligible"] = "No new eligible sessions to import."

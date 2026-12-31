@@ -279,6 +279,7 @@ object TestTags {
     const val AMMO_MODE_AMMO = "rv_ammo_mode_ammo"
     const val AMMO_ADD_BTN = "rv_ammo_add_btn"
     const val AMMO_SCAN_BTN = "rv_ammo_scan_btn"
+    const val AMMO_SCAN_RECEIPT_BTN = "rv_ammo_scan_receipt_btn"
     const val AMMO_PASTE_TOGGLE_BTN = "rv_ammo_paste_toggle_btn"
     const val AMMO_PASTE_INPUT = "rv_ammo_paste_input"
     const val AMMO_DETECT_BTN = "rv_ammo_detect_btn"
@@ -296,6 +297,8 @@ object TestTags {
     const val AMMO_HOME_DISMISS_BTN = "rv_ammo_home_dismiss_btn"
     const val AMMO_SESSION_NONE_CHIP = "rv_ammo_session_none_chip"
 
+    fun ammoReceiptRow(index: Int): String = "rv_ammo_receipt_row_$index"
+    fun ammoReceiptEditBtn(index: Int): String = "rv_ammo_receipt_edit_$index"
     fun ammoCaliberChip(cal: String): String = "rv_ammo_cal_${cal.filter { it.isLetterOrDigit() }.lowercase()}"
     fun ammoPackChip(size: Int): String = "rv_ammo_pack_$size"
     fun ammoBucketCard(id: String): String = "rv_ammo_bucket_$id"

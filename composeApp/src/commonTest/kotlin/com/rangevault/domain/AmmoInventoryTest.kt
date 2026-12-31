@@ -367,6 +367,72 @@ class AmmoInventoryTest {
     }
 
     @Test
+    fun parseWithSourceSeparatesReceiptsFromBoxLabels() {
+        // 1. Single-item receipt with totals must be classified as RECEIPT
+        val singleReceipt = """
+            Order summary
+            Remington UMC Full Metal Jacket 147 Grain 9mm Luger 990 fps × 2
+            1000
+            ${'$'}524.98
+            Subtotal  ${'$'}524.98
+            Shipping  Free
+            Taxes  ${'$'}47.89
+            Total  ${'$'}572.87
+        """.trimIndent()
+        val singleReceiptRes = AmmoLabelParser.parseWithSource(singleReceipt)
+        assertEquals(AmmoScanSource.RECEIPT, singleReceiptRes.source)
+        assertEquals(1, singleReceiptRes.items.size)
+        assertEquals(2000, singleReceiptRes.items.first().totalRounds)
+
+        // 2. Multi-item receipt must be classified as RECEIPT
+        val twoItemReceipt = """
+            MaxxTech - 9mm Luger Ammunition  ${'$'}274.49
+            115 Grain Full Metal Jacket 1150 FPS
+            1000
+            Hornady Critical Duty +P FlexLock Duty  ${'$'}68.74
+            135 Grain 9mm Luger
+            50
+            Subtotal  ${'$'}343.23
+            Taxes  ${'$'}33.46
+            Total  USD ${'$'}376.69
+        """.trimIndent()
+        val twoItemRes = AmmoLabelParser.parseWithSource(twoItemReceipt)
+        assertEquals(AmmoScanSource.RECEIPT, twoItemRes.source)
+        assertEquals(2, twoItemRes.items.size)
+
+        // 3. Plain box flap must be classified as BOX_LABEL
+        val boxFlap = """
+            Blazer Brass
+            9mm Luger
+            115 Grain FMJ
+            50
+        """.trimIndent()
+        val boxRes = AmmoLabelParser.parseWithSource(boxFlap)
+        assertEquals(AmmoScanSource.BOX_LABEL, boxRes.source)
+        assertEquals(1, boxRes.items.size)
+
+        // 4. Box flap with a single price sticker (no receipt totals/order markers) stays BOX_LABEL
+        val boxWithSticker = """
+            Federal American Eagle
+            9mm Luger 115 Grain FMJ
+            50
+            ${'$'}14.99
+        """.trimIndent()
+        val stickerRes = AmmoLabelParser.parseWithSource(boxWithSticker)
+        assertEquals(AmmoScanSource.BOX_LABEL, stickerRes.source)
+        assertEquals(1, stickerRes.items.size)
+        assertEquals(50, stickerRes.items.first().roundsPerBox)
+
+        // 5. Explicit button entrypoints never guess
+        val explicitReceipt = AmmoLabelParser.parseReceipt(boxWithSticker)
+        assertEquals(AmmoScanSource.RECEIPT, explicitReceipt.source)
+        assertEquals(1, explicitReceipt.items.size)
+        val explicitBox = AmmoLabelParser.parseBoxLabel(singleReceipt)
+        assertEquals(AmmoScanSource.BOX_LABEL, explicitBox.source)
+        assertEquals(1, explicitBox.items.size)
+    }
+
+    @Test
     fun caliberMatchingNormalizesRifleAndPistolAliases() {
         assertTrue(AmmoInventoryEngine.caliberMatches("5.56 / .223", "5.56"))
         assertTrue(AmmoInventoryEngine.caliberMatches("9mm Luger", "9mm"))

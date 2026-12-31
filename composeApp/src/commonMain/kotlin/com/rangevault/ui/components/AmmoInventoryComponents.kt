@@ -61,7 +61,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rangevault.domain.AmmoInventoryEngine
 import com.rangevault.domain.AmmoLabelParser
+import com.rangevault.domain.AmmoScanSource
 import com.rangevault.domain.ParsedAmmoItem
+import com.rangevault.domain.ParsedAmmoResult
 import com.rangevault.i18n.LocalAppLocale
 import com.rangevault.i18n.t
 import com.rangevault.model.AmmoBucket
@@ -488,17 +490,19 @@ private fun AmmoBucketCard(
     }
 }
 
-private data class MultiItemDraft(
+private data class ReceiptItemDraft(
     val item: ParsedAmmoItem,
-    val selected: Boolean = true
+    val selected: Boolean = true,
+    val editing: Boolean = false
 )
 
 /**
- * Single unified Add / Scan Ammo dialog:
- *  - Scan Box (on-device OCR on Android ML Kit / iOS Apple Vision, hidden on Web)
- *  - Paste Order / Receipt text (multi-item Shopify orders supported)
- *  - Quick pack-size chips + `Rounds / box` × `Boxes` stepper + optional Total Paid & Brand/Grain note
- *  - Auto-creates new Caliber + Category buckets automatically on save
+ * Single unified Add / Scan Ammo dialog with two distinct confirmation modes:
+ *  - Receipt Review (`AmmoScanSource.RECEIPT`): consistent checklist UI whether 1 item or many;
+ *    tap any row (or edit icon) to adjust caliber, category, rounds, price, or note inline.
+ *    No box stepper since receipt quantities and prices are already accounted for.
+ *  - Box / Manual Entry (`AmmoScanSource.BOX_LABEL` or manual): caliber/category pickers,
+ *    pack-size chips, `Rounds / box × Boxes` stepper, optional Total Paid & Brand/Grain note.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -524,10 +528,11 @@ fun AmmoAddDialog(
 
     var showPasteBox by remember { mutableStateOf(false) }
     var pasteDraft by remember { mutableStateOf("") }
-    var scanBusy by remember { mutableStateOf(false) }
+    var scanTarget by remember { mutableStateOf<AmmoScanSource?>(null) }
+    val scanBusy = scanTarget != null
     var statusError by remember { mutableStateOf<String?>(null) }
     var detectedBanner by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val multiItems = remember { mutableStateListOf<MultiItemDraft>() }
+    val receiptItems = remember { mutableStateListOf<ReceiptItemDraft>() }
 
     val matchingBucket = remember(existingBuckets, caliber, category) {
         val targetId = AmmoInventoryEngine.bucketId(caliber, category)
@@ -539,33 +544,41 @@ fun AmmoAddDialog(
     val totalPaid = totalPaidText.replace("$", "").replace(",", "").trim().toDoubleOrNull()?.takeIf { it > 0.0 }
     val unitPrice = if (totalPaid != null && totalRounds > 0) totalPaid / totalRounds.toDouble() else null
 
-    fun applyParsedItems(items: List<ParsedAmmoItem>, sourceLabel: String) {
+    val scanBoxLabel = t("ammo.scan_box_only")
+    val pasteOrderLabel = t("ammo.paste_order")
+
+    fun applyBoxItem(item: ParsedAmmoItem, sourceLabel: String) {
+        receiptItems.clear()
+        caliber = item.caliber
+        category = item.category
+        roundsPerBoxText = item.roundsPerBox.toString()
+        boxesCount = item.boxCount.coerceAtLeast(1)
+        totalPaidText = item.totalPaid?.let { ((it * 100.0).roundToInt() / 100.0).toString() }.orEmpty()
+        noteText = item.note.orEmpty()
+        lowThresholdText = (
+            existingBuckets.firstOrNull { it.id == AmmoInventoryEngine.bucketId(item.caliber, item.category) }
+                ?.lowStockThreshold
+                ?: AmmoInventoryEngine.defaultLowThreshold(item.caliber, item.category)
+            ).toString()
+        val summary = buildList {
+            add(item.caliber)
+            add(item.category.name.lowercase().replaceFirstChar { it.uppercase() })
+            add("+${item.totalRounds}")
+            item.totalPaid?.let { add(AmmoInventoryEngine.formatMoney(it)) }
+        }.joinToString(" · ")
+        detectedBanner = sourceLabel to summary
+    }
+
+    fun applyParsedResult(result: ParsedAmmoResult, sourceLabel: String) {
+        val items = result.items
         if (items.isEmpty()) return
         statusError = null
-        multiItems.clear()
-        if (items.size == 1) {
-            val item = items.first()
-            caliber = item.caliber
-            category = item.category
-            roundsPerBoxText = item.roundsPerBox.toString()
-            boxesCount = item.boxCount.coerceAtLeast(1)
-            totalPaidText = item.totalPaid?.let { ((it * 100.0).roundToInt() / 100.0).toString() }.orEmpty()
-            noteText = item.note.orEmpty()
-            lowThresholdText = (
-                existingBuckets.firstOrNull { it.id == AmmoInventoryEngine.bucketId(item.caliber, item.category) }
-                    ?.lowStockThreshold
-                    ?: AmmoInventoryEngine.defaultLowThreshold(item.caliber, item.category)
-                ).toString()
-            val summary = buildList {
-                add(item.caliber)
-                add(item.category.name.lowercase().replaceFirstChar { it.uppercase() })
-                add("+${item.totalRounds}")
-                item.totalPaid?.let { add(AmmoInventoryEngine.formatMoney(it)) }
-            }.joinToString(" · ")
-            detectedBanner = sourceLabel to summary
+        receiptItems.clear()
+        if (result.source == AmmoScanSource.RECEIPT) {
+            receiptItems.addAll(items.map { ReceiptItemDraft(it, selected = true, editing = false) })
+            detectedBanner = null
         } else {
-            multiItems.addAll(items.map { MultiItemDraft(it, selected = true) })
-            detectedBanner = sourceLabel to "${items.size} items"
+            applyBoxItem(items.first(), sourceLabel)
         }
     }
 
@@ -587,55 +600,109 @@ fun AmmoAddDialog(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Unified Scan button (mobile) or Paste Order button (web)
-                val scanBoxLabel = t("ammo.scan_box")
-                val pasteOrderLabel = t("ammo.paste_order")
+                // Two explicit scan buttons (mobile) or Paste Order button (web)
                 if (scanSupported) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                scanBusy = true
-                                statusError = null
-                                PlatformBridge.scanAmmoBoxImage(
-                                    onText = { ocrText ->
-                                        scanBusy = false
-                                        val parsed = AmmoLabelParser.parse(ocrText)
-                                        if (parsed.isEmpty()) {
-                                            statusError = "No ammo details found."
-                                        } else {
-                                            showPasteBox = false
-                                            applyParsedItems(parsed, scanBoxLabel)
-                                        }
-                                    },
-                                    onError = { err ->
-                                        scanBusy = false
-                                        if (err.isNotBlank()) statusError = err
-                                    }
-                                )
-                            },
-                            enabled = !scanBusy,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.6f)),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                            modifier = Modifier.fillMaxWidth().testTag(TestTags.AMMO_SCAN_BTN)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(RangeIcons.Camera, contentDescription = null, tint = RangeColors.SkyInfo, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                                Text(
-                                    if (scanBusy) t("ammo.scanning") else t("ammo.scan_box"),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = RangeColors.SkyInfo,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    t("ammo.scan_box_sub"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            OutlinedButton(
+                                onClick = {
+                                    scanTarget = AmmoScanSource.RECEIPT
+                                    statusError = null
+                                    PlatformBridge.scanAmmoBoxImage(
+                                        onText = { ocrText ->
+                                            scanTarget = null
+                                            val parsed = AmmoLabelParser.parseReceipt(ocrText)
+                                            if (parsed.items.isEmpty()) {
+                                                statusError = "No ammo details found."
+                                            } else {
+                                                showPasteBox = false
+                                                applyParsedResult(parsed, pasteOrderLabel)
+                                            }
+                                        },
+                                        onError = { err ->
+                                            scanTarget = null
+                                            if (err.isNotBlank()) statusError = err
+                                        }
+                                    )
+                                },
+                                enabled = !scanBusy,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.65f)),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                                modifier = Modifier.weight(1f).testTag(TestTags.AMMO_SCAN_RECEIPT_BTN)
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Icon(RangeIcons.SessionLog, contentDescription = null, tint = RangeColors.TacticalAmber, modifier = Modifier.size(16.dp))
+                                        Text(
+                                            if (scanTarget == AmmoScanSource.RECEIPT) t("ammo.scanning_receipt") else t("ammo.scan_receipt_only"),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = RangeColors.TacticalAmber,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Text(
+                                        t("ammo.scan_receipt_only_sub"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    scanTarget = AmmoScanSource.BOX_LABEL
+                                    statusError = null
+                                    PlatformBridge.scanAmmoBoxImage(
+                                        onText = { ocrText ->
+                                            scanTarget = null
+                                            val parsed = AmmoLabelParser.parseBoxLabel(ocrText)
+                                            if (parsed.items.isEmpty()) {
+                                                statusError = "No ammo details found."
+                                            } else {
+                                                showPasteBox = false
+                                                applyParsedResult(parsed, scanBoxLabel)
+                                            }
+                                        },
+                                        onError = { err ->
+                                            scanTarget = null
+                                            if (err.isNotBlank()) statusError = err
+                                        }
+                                    )
+                                },
+                                enabled = !scanBusy,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.65f)),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                                modifier = Modifier.weight(1f).testTag(TestTags.AMMO_SCAN_BTN)
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Icon(RangeIcons.Camera, contentDescription = null, tint = RangeColors.SkyInfo, modifier = Modifier.size(16.dp))
+                                        Text(
+                                            if (scanTarget == AmmoScanSource.BOX_LABEL) t("ammo.scanning") else t("ammo.scan_box_only"),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = RangeColors.SkyInfo,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Text(
+                                        t("ammo.scan_box_only_sub"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                         Row(
@@ -705,10 +772,10 @@ fun AmmoAddDialog(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             Button(
                                 onClick = {
-                                    val parsed = AmmoLabelParser.parse(pasteDraft)
-                                    if (parsed.isNotEmpty()) {
+                                    val parsed = AmmoLabelParser.parseReceipt(pasteDraft)
+                                    if (parsed.items.isNotEmpty()) {
                                         showPasteBox = false
-                                        applyParsedItems(parsed, pasteOrderLabel)
+                                        applyParsedResult(parsed, pasteOrderLabel)
                                     }
                                 },
                                 enabled = pasteDraft.isNotBlank(),
@@ -745,48 +812,252 @@ fun AmmoAddDialog(
                     }
                 }
 
-                if (multiItems.isNotEmpty()) {
-                    Text(
-                        t("ammo.detected_multi", multiItems.size),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    multiItems.forEachIndexed { idx, draft ->
-                        val catLabel = t(draft.item.category.labelKey)
+                if (receiptItems.isNotEmpty()) {
+                    // Receipt Review Mode: consistent checklist UI for 1 item or N items (no box stepper)
+                    val selectedTotalPaid = receiptItems.filter { it.selected }.mapNotNull { it.item.totalPaid }.sum()
+                    val hasAnyPrice = receiptItems.any { it.selected && it.item.totalPaid != null }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = RangeColors.SyncEmerald.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, RangeColors.SyncEmerald.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    t("ammo.receipt_review_title"),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = RangeColors.SyncEmerald
+                                )
+                                Text(
+                                    text = if (receiptItems.size == 1) t("ammo.receipt_review_single")
+                                    else t("ammo.receipt_review_multi", receiptItems.size),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (hasAnyPrice) {
+                                Text(
+                                    t("ammo.receipt_total_label", AmmoInventoryEngine.formatMoney(selectedTotalPaid)),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    receiptItems.forEachIndexed { idx, draft ->
+                        val item = draft.item
+                        val catLabel = t(item.category.labelKey)
+                        val existingMatch = existingBuckets.firstOrNull {
+                            it.id == AmmoInventoryEngine.bucketId(item.caliber, item.category)
+                        }
+                        val rowCpr = item.totalPaid?.takeIf { it > 0.0 && item.totalRounds > 0 }
+                            ?.let { it / item.totalRounds.toDouble() }
+
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                multiItems[idx] = draft.copy(selected = !draft.selected)
-                            }
+                            border = BorderStroke(
+                                1.dp,
+                                if (draft.editing) RangeColors.SkyInfo.copy(alpha = 0.65f)
+                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                            ),
+                            modifier = Modifier.fillMaxWidth().testTag(TestTags.ammoReceiptRow(idx))
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Checkbox(
-                                    checked = draft.selected,
-                                    onCheckedChange = { multiItems[idx] = draft.copy(selected = it) }
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        "${draft.item.caliber} • $catLabel (+${draft.item.totalRounds})",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Bold
+                            if (draft.editing) {
+                                var rowCalOpen by remember(idx) { mutableStateOf(false) }
+                                var rowCatOpen by remember(idx) { mutableStateOf(false) }
+                                var rowRoundsText by remember(idx, item.totalRounds) { mutableStateOf(item.totalRounds.toString()) }
+                                var rowPriceText by remember(idx, item.totalPaid) {
+                                    mutableStateOf(item.totalPaid?.let { ((it * 100.0).roundToInt() / 100.0).toString() }.orEmpty())
+                                }
+                                var rowNoteText by remember(idx, item.note) { mutableStateOf(item.note.orEmpty()) }
+
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            OutlinedButton(
+                                                onClick = { rowCalOpen = true },
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                                            ) {
+                                                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                                                    Text(t("ammo.caliber"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(item.caliber, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                                                }
+                                            }
+                                            DropdownMenu(expanded = rowCalOpen, onDismissRequest = { rowCalOpen = false }) {
+                                                AmmoInventoryEngine.SUPPORTED_CALIBERS.forEach { cal ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(cal) },
+                                                        onClick = {
+                                                            receiptItems[idx] = draft.copy(item = item.copy(caliber = cal))
+                                                            rowCalOpen = false
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            OutlinedButton(
+                                                onClick = { rowCatOpen = true },
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                                            ) {
+                                                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                                                    Text(t("ammo.category"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(catLabel, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                                                }
+                                            }
+                                            DropdownMenu(expanded = rowCatOpen, onDismissRequest = { rowCatOpen = false }) {
+                                                AmmoCategory.entries.forEach { cat ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(t(cat.labelKey)) },
+                                                        onClick = {
+                                                            receiptItems[idx] = draft.copy(item = item.copy(category = cat))
+                                                            rowCatOpen = false
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedTextField(
+                                            value = rowRoundsText,
+                                            onValueChange = { raw ->
+                                                val digits = raw.filter(Char::isDigit).take(6)
+                                                rowRoundsText = digits
+                                                val parsedRounds = digits.toIntOrNull()?.coerceAtLeast(1)
+                                                if (parsedRounds != null) {
+                                                    receiptItems[idx] = receiptItems[idx].copy(
+                                                        item = receiptItems[idx].item.copy(roundsPerBox = parsedRounds, boxCount = 1)
+                                                    )
+                                                }
+                                            },
+                                            label = { Text(t("ammo.receipt_rounds_label"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        OutlinedTextField(
+                                            value = rowPriceText,
+                                            onValueChange = { raw ->
+                                                val filtered = raw.filter { ch -> ch.isDigit() || ch == '.' }.take(10)
+                                                rowPriceText = filtered
+                                                val parsedPrice = filtered.toDoubleOrNull()?.takeIf { it > 0.0 }
+                                                receiptItems[idx] = receiptItems[idx].copy(
+                                                    item = receiptItems[idx].item.copy(totalPaid = parsedPrice)
+                                                )
+                                            },
+                                            label = { Text(t("ammo.receipt_price_label"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                            modifier = Modifier.weight(1.1f)
+                                        )
+                                    }
+
+                                    OutlinedTextField(
+                                        value = rowNoteText,
+                                        onValueChange = { raw ->
+                                            val trimmed = raw.take(120)
+                                            rowNoteText = trimmed
+                                            receiptItems[idx] = receiptItems[idx].copy(
+                                                item = receiptItems[idx].item.copy(note = trimmed.trim().takeIf { it.isNotEmpty() })
+                                            )
+                                        },
+                                        label = { Text(t("ammo.note_label")) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
                                     )
-                                    val sub = buildList {
-                                        if (draft.item.boxCount > 1) add("${draft.item.roundsPerBox} × ${draft.item.boxCount}")
-                                        draft.item.totalPaid?.let { add(AmmoInventoryEngine.formatMoney(it)) }
-                                        draft.item.note?.let { add(it) }
-                                    }.joinToString(" · ")
-                                    if (sub.isNotBlank()) {
+
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        TextButton(
+                                            onClick = { receiptItems[idx] = receiptItems[idx].copy(editing = false) },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                        ) {
+                                            Icon(RangeIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(t("ammo.receipt_done"), fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { receiptItems[idx] = draft.copy(editing = true) }
+                                        .padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = draft.selected,
+                                        onCheckedChange = { receiptItems[idx] = draft.copy(selected = it) }
+                                    )
+                                    Column(modifier = Modifier.weight(1f).padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
-                                            sub,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            "${item.caliber} • $catLabel (+${item.totalRounds})",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        val sub = buildList {
+                                            if (item.boxCount > 1) add("${item.roundsPerBox} × ${item.boxCount}")
+                                            item.totalPaid?.let { add(AmmoInventoryEngine.formatMoney(it)) }
+                                            rowCpr?.let { add("${AmmoInventoryEngine.formatMoney(it)}/rd") }
+                                            item.note?.let { add(it) }
+                                        }.joinToString(" · ")
+                                        if (sub.isNotBlank()) {
+                                            Text(
+                                                sub,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        val badgeColor = if (existingMatch != null) RangeColors.SyncEmerald else RangeColors.SkyInfo
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = badgeColor.copy(alpha = 0.12f),
+                                            border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.4f)),
+                                            modifier = Modifier.padding(top = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = if (existingMatch != null) t("ammo.receipt_existing_bucket", existingMatch.roundsRemaining)
+                                                else t("ammo.receipt_new_bucket"),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = badgeColor,
+                                                maxLines = 1,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { receiptItems[idx] = draft.copy(editing = true) }
+                                            .testTag(TestTags.ammoReceiptEditBtn(idx)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = RangeIcons.Edit,
+                                            contentDescription = t("ammo.receipt_review_title"),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
@@ -989,8 +1260,9 @@ fun AmmoAddDialog(
             }
         },
         confirmButton = {
-            if (multiItems.isNotEmpty()) {
-                val chosen = multiItems.filter { it.selected }.map { it.item }
+            if (receiptItems.isNotEmpty()) {
+                val chosen = receiptItems.filter { it.selected }.map { it.item }
+                val totalSelectedRounds = chosen.sumOf { it.totalRounds }
                 Button(
                     onClick = {
                         chosen.forEach { item ->
@@ -1008,7 +1280,14 @@ fun AmmoAddDialog(
                     enabled = chosen.isNotEmpty(),
                     modifier = Modifier.testTag(TestTags.AMMO_SAVE_BTN)
                 ) {
-                    Text(t("ammo.save_multi", chosen.size), fontWeight = FontWeight.Bold)
+                    Text(
+                        text = if (chosen.size == 1) t("ammo.receipt_save_one", totalSelectedRounds)
+                        else t("ammo.receipt_save_multi", chosen.size, totalSelectedRounds),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             } else {
                 val bucketLabel = "$caliber • ${t(category.labelKey)}"
