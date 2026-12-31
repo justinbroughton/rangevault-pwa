@@ -372,7 +372,12 @@ object AmmoLabelParser {
             if (current.isNotEmpty() && current.any { detectCaliber(it).second }) {
                 blocks += current.toList()
             }
-        } else if (priceStartsItem) {
+        } else if (priceLineIndices.size == 1) {
+            // Single-price order (e.g., Gmail screenshot where `$price` is vertically centered next
+            // to the middle of a wrapped description): keep all item lines together as one block.
+            blocks += cleanedItemLines
+        } else if (priceStartsItem && firstPriceIdx == 0) {
+            // Shopify mobile screenshot layout: `$price` sits on the FIRST line of every item.
             val current = mutableListOf<String>()
             for (line in cleanedItemLines) {
                 if (PRICE_RE.containsMatchIn(line) && current.isNotEmpty()) {
@@ -380,6 +385,30 @@ object AmmoLabelParser {
                     current.clear()
                 }
                 current += line
+            }
+            if (current.isNotEmpty()) {
+                blocks += current.toList()
+            }
+        } else if (priceStartsItem && firstPriceIdx > 0) {
+            // Vertically centered multi-item email layout: description lines wrap above AND below
+            // `$price`. Wait until a block has seen a `$price`, then close it on its trailing pack size.
+            val current = mutableListOf<String>()
+            var blockHasPrice = false
+            for (line in cleanedItemLines) {
+                if (PRICE_RE.containsMatchIn(line) && blockHasPrice) {
+                    // Safety fallback if the previous item lacked a standalone pack-size line.
+                    blocks += current.toList()
+                    current.clear()
+                    blockHasPrice = false
+                }
+                current += line
+                if (PRICE_RE.containsMatchIn(line)) {
+                    blockHasPrice = true
+                } else if (blockHasPrice && STANDALONE_PACK_RE.matches(line)) {
+                    blocks += current.toList()
+                    current.clear()
+                    blockHasPrice = false
+                }
             }
             if (current.isNotEmpty()) {
                 blocks += current.toList()

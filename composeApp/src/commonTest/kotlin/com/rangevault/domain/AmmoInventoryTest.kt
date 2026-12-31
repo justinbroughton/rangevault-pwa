@@ -433,6 +433,64 @@ class AmmoInventoryTest {
     }
 
     @Test
+    fun parsesGmailVerticallyCenteredPriceWithoutSplittingItem() {
+        // Real Gmail mobile email layout where `$521.98` is vertically centered next to
+        // "Luger/Parabellum" instead of the first or last line of the item block.
+        val gmailSingle = """
+            Order summary
+            Remington UMC
+            Full Metal Jacket
+            147 Grain 9mm
+            Luger/Parabellum  ${'$'}521.98
+            990 fps
+            000000000000 × 2
+            1000
+            Subtotal  ${'$'}521.98
+            Shipping  ${'$'}0.00
+            Taxes  ${'$'}50.89
+            Total  ${'$'}572.87 USD
+        """.trimIndent()
+        val singleRes = AmmoLabelParser.parseReceipt(gmailSingle)
+        assertEquals(AmmoScanSource.RECEIPT, singleRes.source)
+        assertEquals(1, singleRes.items.size, "Must NOT split a single wrapped Gmail item at its centered price")
+        val item = singleRes.items.first()
+        assertEquals("9mm", item.caliber)
+        assertEquals(AmmoCategory.SUBSONIC, item.category)
+        assertEquals(1000, item.roundsPerBox)
+        assertEquals(2, item.boxCount)
+        assertEquals(2000, item.totalRounds)
+        assertTrue(abs(item.totalPaid!! - 572.87) < 0.02, "Expected landed total 572.87, got ${item.totalPaid}")
+        assertTrue(item.note.orEmpty().contains("Remington UMC"))
+
+        // Multi-item vertically centered email layout: each item keeps lines above AND below its price.
+        val gmailTwo = """
+            Order summary
+            Remington UMC
+            Full Metal Jacket
+            147 Grain 9mm
+            Luger/Parabellum  ${'$'}260.99
+            990 fps
+            1000
+            Hornady Critical Duty
+            FlexLock 135 Grain 9mm
+            Luger/Parabellum  ${'$'}68.74
+            1110 fps
+            50
+            Subtotal  ${'$'}329.73
+            Shipping  ${'$'}0.00
+            Taxes  ${'$'}32.15
+            Total  ${'$'}361.88 USD
+        """.trimIndent()
+        val twoRes = AmmoLabelParser.parseReceipt(gmailTwo)
+        assertEquals(2, twoRes.items.size, "Expected 2 items in vertically centered multi-item Gmail layout")
+        assertEquals(AmmoCategory.SUBSONIC, twoRes.items[0].category)
+        assertEquals(1000, twoRes.items[0].totalRounds)
+        assertEquals(AmmoCategory.DEFENSE, twoRes.items[1].category)
+        assertEquals(50, twoRes.items[1].totalRounds)
+        assertTrue(abs(twoRes.items[0].totalPaid!! + twoRes.items[1].totalPaid!! - 361.88) < 0.05)
+    }
+
+    @Test
     fun caliberMatchingNormalizesRifleAndPistolAliases() {
         assertTrue(AmmoInventoryEngine.caliberMatches("5.56 / .223", "5.56"))
         assertTrue(AmmoInventoryEngine.caliberMatches("9mm Luger", "9mm"))
