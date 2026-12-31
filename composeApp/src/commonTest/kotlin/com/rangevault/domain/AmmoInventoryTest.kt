@@ -654,6 +654,46 @@ class AmmoInventoryTest {
     }
 
     @Test
+    fun parsesShipStationShipmentTableWithoutMisreadingQtyAsTwoRounds() {
+        // Shape A: OCR places Qty column "2" on the end of line 1 right after "1000"
+        val shapeA = """
+            Your order has been delivered!
+            Tue, Dec 1, 2026 at 2:07 AM
+            This shipment included the following items:
+            Item #  Description  Qty
+            MAG-9B-1000  Magtech Ammo 9mm 124gr FMJ 1109 FPS 50/Box [20 Boxes] 1000  2
+            Rounds Free Shipping
+            Thank you for your business.
+        """.trimIndent()
+        val resA = AmmoLabelParser.parseReceipt(shapeA, todayIso = "2026-12-31")
+        assertEquals("2026-12-01", resA.detectedDate)
+        val itemA = resA.items.single()
+        assertEquals("9mm", itemA.caliber)
+        assertEquals(AmmoCategory.PRACTICE, itemA.category)
+        assertEquals(1000, itemA.roundsPerBox)
+        assertEquals(2, itemA.boxCount)
+        assertEquals(2000, itemA.totalRounds)
+        assertTrue(itemA.note.orEmpty().contains("Magtech"), "Expected brand in note, got: ${itemA.note}")
+
+        // Shape B: Qty column "2" sits standalone below the wrapped description
+        val shapeB = """
+            Your order has been delivered!
+            Tue, Dec 1, 2026 at 2:07 AM
+            This shipment included the following items:
+            Item #  Description  Qty
+            MAG-9B-1000
+            Magtech Ammo 9mm 124gr FMJ 1109 FPS 50/Box [20 Boxes] 1000
+            Rounds Free Shipping
+            2
+            Thank you for your business.
+        """.trimIndent()
+        val resB = AmmoLabelParser.parseReceipt(shapeB, todayIso = "2026-12-31")
+        assertEquals(2000, resB.items.single().totalRounds)
+        assertEquals(1000, resB.items.single().roundsPerBox)
+        assertEquals(2, resB.items.single().boxCount)
+    }
+
+    @Test
     fun removePurchaseSubtractsRoundsAndRecalculatesAvgCpr() {
         val b1 = AmmoInventoryEngine.applyRestock(
             existing = null,

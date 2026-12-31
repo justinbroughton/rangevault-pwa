@@ -358,7 +358,13 @@ object AmmoLabelParser {
     private val VALID_PACK_SIZES = setOf(5, 10, 15, 20, 25, 30, 40, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 1000, 1500, 2000)
 
     private val RECEIPT_SIGNAL_RE = Regex(
-        """(?im)(?:\b(?:order\s+summary|items\s+in\s+this\s+shipment|leave\s+review\s+with\s+shop|subtotal|invoice|receipt|shopify|ship\s+to|billing\s+address|shipping\s+address|order\s*(?:#|number|no\.?)?\s*\d{4,}|delivered\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|taxes?\s*:?\s*\$|shipping\s*:?\s*(?:\$|free)|total\s*:?\s*(?:usd\s*)?\$|qty\s*:?\s*\d))""",
+        """(?im)(?:\b(?:order\s+summary|items\s+in\s+this\s+shipment|this\s+shipment\s+included|leave\s+review\s+with\s+shop|subtotal|invoice|receipt|shopify|ship\s+to|billing\s+address|shipping\s+address|order\s*(?:#|number|no\.?)?\s*\d{4,}|delivered\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|taxes?\s*:?\s*\$|shipping\s*:?\s*(?:\$|free)|total\s*:?\s*(?:usd\s*)?\$|qty\s*:?\s*\d))""",
+    )
+    private val TABLE_HEADER_RE = Regex("""^(?:item\s*#?|sku|product)\b.*\bdescription\b.*\bqty\b""", RegexOption.IGNORE_CASE)
+    private val TRAILING_TABLE_QTY_RE = Regex("""^(.*?)\s{2,}(\d{1,3})\s*$""")
+    private val PACK_THEN_QTY_ROUNDS_RE = Regex(
+        """\b(20|25|40|50|100|150|200|250|300|400|500|1000|1500|2000)\s+(\d{1,2})\s+(?:rd|rds|round|rounds)\b""",
+        RegexOption.IGNORE_CASE
     )
 
     /**
@@ -518,13 +524,14 @@ object AmmoLabelParser {
     }
 
     private fun parseOrderSummary(text: String): List<ParsedAmmoItem> {
-        // Focus on the Order Summary section if present (prevents picking up headers/footers/URLs)
+        // Focus on the Order Summary / shipment items section if present (prevents picking up headers/footers/URLs)
         val summaryStart = Regex("""(?im)^\s*order\s+summary\s*$""").find(text)?.range?.last?.plus(1)
             ?: Regex("""(?im)^\s*items\s+in\s+this\s+shipment\s*$""").find(text)?.range?.last?.plus(1)
+            ?: Regex("""(?im)this\s+shipment\s+included[^\n]*""").find(text)?.range?.last?.plus(1)
             ?: Regex("""(?im)leave\s+review\s+with\s+shop[^\n]*""").find(text)?.range?.last?.plus(1)
             ?: 0
         val scopedText = text.substring(summaryStart)
-        val endMatch = Regex("""(?im)^\s*(?:customer\s+information|shipping\s+address|billing\s+address|contact\b|ship\s+to\b|payment\b|if\s+you\s+have\s+any\s+questions)""").find(scopedText)
+        val endMatch = Regex("""(?im)^\s*(?:customer\s+information|shipping\s+address|billing\s+address|contact\b|ship\s+to\b|payment\b|if\s+you\s+have\s+any\s+questions|thank\s+you\s+for\s+your\s+business)""").find(scopedText)
         val body = if (endMatch != null) scopedText.substring(0, endMatch.range.first) else scopedText
 
         val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.all { ch -> ch == '-' || ch == '*' } }
@@ -539,6 +546,7 @@ object AmmoLabelParser {
         val taxes = TAXES_RE.find(body)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() ?: 0.0
 
         // Stop scanning line items once we hit Subtotal/Shipping/Taxes/Total
+        val hasQtyTableHeader = lines.any { TABLE_HEADER_RE.containsMatchIn(it) }
         val itemLines = mutableListOf<String>()
         val trailingPrices = mutableListOf<Double>()
         var hitTotals = false
@@ -559,10 +567,17 @@ object AmmoLabelParser {
             if (Regex("""^(?:shipping\s+items|shipping\s+not\s+required\s+items|standard\s+shipping)\b""", RegexOption.IGNORE_CASE).containsMatchIn(line)) {
                 continue
             }
+            if (TABLE_HEADER_RE.containsMatchIn(line)) {
+                continue
+            }
             itemLines += line
         }
 
         val blocks = mutableListOf<List<String>>()
+        val tableQtyByBlock = mutableMapOf<Int, Int>()
+        val rawStandaloneQty = if (hasQtyTableHeader) {
+            itemLines.lastOrNull()?.trim()?.toIntOrNull()?.takeIf { it in 1..99 }
+        } else null
         val cleanedItemLines = itemLines.filterNot { Regex("""^[1-9]$""").matches(it) }
         val priceLineIndices = cleanedItemLines.withIndex().filter { PRICE_RE.containsMatchIn(it.value) }.map { it.index }
         val firstPriceIdx = priceLineIndices.firstOrNull()
@@ -575,7 +590,27 @@ object AmmoLabelParser {
             firstPriceIdx + 1 < cleanedItemLines.size &&
             !PRICE_RE.containsMatchIn(cleanedItemLines[firstPriceIdx + 1])
 
-        if (priceLineIndices.isEmpty()) {
+        if (priceLineIndices.isEmpty() && hasQtyTableHeader) {
+            // ShipStation / AE Ammo shipping notice table (Item # | Description | Qty, no prices).
+            // Strip any trailing Qty-column integer from reconstructed rows so "1000  2" + "Rounds"
+            // does NOT get misread as "2 Rounds"!
+            val sanitized = mutableListOf<String>()
+            var detectedQty: Int? = rawStandaloneQty
+            for (line in cleanedItemLines) {
+                val m = TRAILING_TABLE_QTY_RE.matchEntire(line)
+                val q = m?.groupValues?.get(2)?.toIntOrNull()
+                if (m != null && q != null && q in 1..99 && !GRAIN_RE.containsMatchIn(m.groupValues[2])) {
+                    sanitized += m.groupValues[1].trim()
+                    detectedQty = q
+                } else {
+                    sanitized += line
+                }
+            }
+            if (sanitized.any { detectCaliber(it).second }) {
+                tableQtyByBlock[blocks.size] = detectedQty ?: 1
+                blocks += sanitized
+            }
+        } else if (priceLineIndices.isEmpty()) {
             // Column-separated OCR fallback (all descriptions first, all `$prices` grouped at bottom):
             // split right after each standalone pack size (e.g., "1000", "50").
             val current = mutableListOf<String>()
@@ -666,10 +701,13 @@ object AmmoLabelParser {
             if (!hasCal) return@forEachIndexed
 
             val (category, hasCat) = detectCategory(joined, caliber)
-            val multiplier = block.firstNotNullOfOrNull { line ->
-                MULTIPLIER_RE.find(line)?.groupValues?.get(1)?.toIntOrNull()
-                    ?: INLINE_MULTIPLIER_RE.find(line)?.groupValues?.get(1)?.toIntOrNull()
-            } ?: 1
+            val multiplier = tableQtyByBlock[idx]
+                ?: block.firstNotNullOfOrNull { line ->
+                    MULTIPLIER_RE.find(line)?.groupValues?.get(1)?.toIntOrNull()
+                        ?: INLINE_MULTIPLIER_RE.find(line)?.groupValues?.get(1)?.toIntOrNull()
+                }
+                ?: PACK_THEN_QTY_ROUNDS_RE.find(joined)?.groupValues?.get(2)?.toIntOrNull()
+                ?: 1
             val variantQty = block.reversed().firstNotNullOfOrNull { line ->
                 STANDALONE_PACK_RE.find(line)?.groupValues?.get(1)?.toIntOrNull()
             } ?: detectRoundCount(stripUpcs(joined))
@@ -681,7 +719,8 @@ object AmmoLabelParser {
                 block.firstOrNull { line ->
                     !STANDALONE_PACK_RE.matches(line) &&
                         !PRICE_RE.matches(line) &&
-                        !Regex("""^\d{1,4}$""").matches(line.trim())
+                        !Regex("""^\d{1,4}$""").matches(line.trim()) &&
+                        !Regex("""^[A-Z0-9]+-[A-Z0-9-]+$""").matches(line.trim())
                 } ?: joined
             )
 
@@ -807,6 +846,11 @@ object AmmoLabelParser {
     }
 
     private fun detectRoundCount(text: String): Int? {
+        // Guard against OCR merging a Qty column between a pack size and "Rounds"
+        // (e.g., "... 1000  2 Rounds Free Shipping" -> 1000 rounds/box, NOT 2!)
+        PACK_THEN_QTY_ROUNDS_RE.find(text)?.groupValues?.get(1)?.toIntOrNull()?.let { n ->
+            return n
+        }
         EXPLICIT_QTY_RE.find(text)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()?.let { n ->
             if (n in 1..10_000) return n
         }
