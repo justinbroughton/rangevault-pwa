@@ -34,7 +34,7 @@
   "privacy.s1_i4": "<strong>Offline demoläge:</strong> Om du använder Offline demoläge utan att logga in skapas inget konto och ingen data lämnar din enhet.",
   "privacy.s2_h2": "2. Enhetsbehörigheter &amp; hur de används",
   "privacy.s2_i1": "<strong>Plats &amp; plats i bakgrunden (valfritt):</strong> Begärs endast om du aktiverar automatisk tidtagning vid ankomst/avresa på skjutbana (geofence-radie per bana, standard 500 ft / 150 m) eller trycker på \"I närheten\" (50 mi / 80 km). Geofence-övervakning körs lokalt på din enhet via Android Play Services / Apple CoreLocation för att känna av ankomst och avresa vid skjutbanor du uttryckligen har sparat. Vi spårar aldrig kontinuerliga GPS-spår och delar aldrig din plats med tredje part.",
-  "privacy.s2_i2": "<strong>Kamera &amp; bilder (Valfritt):</strong> Används endast vid målanalys eller skanning av ammunitionsaskar. Både träffdetektering och OCR körs 100% lokalt; askfoton sparas eller laddas aldrig upp.",
+  "privacy.s2_i2": "<strong>Kamera &amp; bilder (Valfritt):</strong> Endast för målanalys eller skanning av askar, kvitton eller skärmbilder. Detektering och OCR körs 100% lokalt; dessa foton sparas eller laddas aldrig upp.",
   "privacy.s2_i3": "<strong>Mikrofon (valfritt — Par-timer för torrklickning):</strong> Åtkomst sker endast medan du aktivt kör par-timern för torrklickning med mikrofonens klickdetektering aktiverad (eller dess valfria guidade klickkontroll). Ljud analyseras i realtid på enheten enbart för att upptäcka det skarpa akustiska klicket vid en torravfyrning. <strong>Inget ljud spelas någonsin in, sparas lokalt eller laddas upp till någon server.</strong> Valfria klickrapporter som initieras av användaren innehåller enbart numeriska mätvärden.",
   "privacy.s2_i4": "<strong>Notiser (valfritt):</strong> Används lokalt för att visa en pågående besökstimer eller påminna dig om att fylla i ett avslutat automatiskt loggat besök.",
   "privacy.s3_h2": "3. Lagring, säkerhet &amp; tredjepartstjänster",
@@ -65,5 +65,5 @@
   "terms.s4_h2": "4. Kontakt",
   "terms.s4_p": "Frågor om dessa villkor eller din prenumeration? Mejla <a class=\"inline\" href=\"mailto:justinbrought@gmail.com\">justinbrought@gmail.com</a> eller besök vår <a class=\"inline\" href=\"/support\">supportsida</a>.",
   "support.q7": "Hur fungerar ammunitionslagret och skanning av askar?",
-  "support.a7": "Öppna fliken <strong>Vapen</strong> och växla till <strong>Ammunition</strong>. Lagret grupperas per kaliber och syfte (Träning, Försvar, Subsonic, Match, Mål, Jakt). Tryck på <strong>Lägg till / Skanna</strong> för att läsa en ask lokalt i mobilen (Android &amp; iOS), klistra in en order eller ange med <strong>× Askar</strong>."
+  "support.a7": "Öppna fliken <strong>Vapen</strong> och växla till <strong>Ammunition</strong>. Lagret grupperas per kaliber och syfte (Träning, Försvar, Subsonic, Match, Mål, Jakt). Använd <strong>Skanna ask eller kvitto</strong> för askar, kvitton eller skärmbilder (100% lokalt på Android &amp; iOS) eller <strong>× Askar</strong>."
 }

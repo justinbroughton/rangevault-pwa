@@ -1305,9 +1305,29 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         firearmsPage.tapTag(E2eTags.AMMO_MODE_AMMO)
         assertTrue(firearmsPage.isTagVisible(E2eTags.AMMO_ADD_BTN, timeoutSec = 8), "Expected Add / Scan button on Ammo tab.")
 
-        // 1. Add via unified Add sheet using × Boxes stepper (50 × 4 = +200 rds) -> creates 9mm • Practice or adds to it
+        // 1. Open unified Add / Scan sheet, verify localized Cancel button (no raw "common.cancel"),
+        //    and verify canceling the photo picker resets Scan Box or Receipt cleanly (not stuck reading)
         firearmsPage.tapTag(E2eTags.AMMO_ADD_BTN)
         firearmsPage.waitTag(E2eTags.AMMO_SAVE_BTN, timeoutSec = 8)
+        assertFalse(
+            firearmsPage.isTextVisible("common.cancel", timeoutSec = 1),
+            "Cancel button must be localized, not raw key 'common.cancel'."
+        )
+        if (firearmsPage.isTagVisible(E2eTags.AMMO_SCAN_BTN, timeoutSec = 3)) {
+            firearmsPage.tapTag(E2eTags.AMMO_SCAN_BTN)
+            Thread.sleep(900)
+            (driver as? io.appium.java_client.android.AndroidDriver)?.navigate()?.back()
+            Thread.sleep(500)
+            // Confirm picker dismissed and Scan button is re-enabled & not stuck on "Reading label..."
+            val scanEl = firearmsPage.waitTag(E2eTags.AMMO_SCAN_BTN, timeoutSec = 6)
+            assertTrue(scanEl.isEnabled, "Scan button must be re-enabled after canceling photo picker.")
+            assertFalse(
+                firearmsPage.isTextVisible("Reading label", timeoutSec = 1),
+                "Scan button must not stay stuck on 'Reading label...' after cancel."
+            )
+        }
+
+        // 2. Add via unified Add sheet using × Boxes stepper (50 × 4 = +200 rds) -> creates 9mm • Practice or adds to it
         firearmsPage.tapTag(E2eTags.ammoPackChip(50))
         repeat(3) { firearmsPage.tapTag(E2eTags.AMMO_BOX_PLUS_BTN) }
         firearmsPage.typeIntoTag(E2eTags.AMMO_PAID_INPUT, "49.96")

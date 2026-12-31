@@ -225,12 +225,13 @@ object AmmoLabelParser {
     private val UPC_RE = Regex("""\b\d{11,14}\b""")
     private val FPS_RE = Regex("""\b(\d{3,4})\s*fps\b""", RegexOption.IGNORE_CASE)
     private val GRAIN_RE = Regex("""\b(\d{2,3})\s*(?:gr|grain|grains)\.?\b""", RegexOption.IGNORE_CASE)
-    private val PRICE_RE = Regex("""\$(\d{1,5}(?:,\d{3})*\.\d{2})""")
-    private val TOTAL_RE = Regex("""\btotal\s*:?\s*\$(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
-    private val SUBTOTAL_RE = Regex("""\bsubtotal\s*:?\s*\$(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
-    private val SHIPPING_RE = Regex("""\bshipping\s*:?\s*\$(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
-    private val TAXES_RE = Regex("""\btax(?:es)?\s*:?\s*\$(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
-    private val MULTIPLIER_RE = Regex("""[×x]\s*(\d{1,3})\s*$""")
+    private val PRICE_RE = Regex("""\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""")
+    private val TOTAL_RE = Regex("""\btotal\s*:?\s*\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
+    private val SUBTOTAL_RE = Regex("""\bsubtotal\s*:?\s*\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
+    private val SHIPPING_RE = Regex("""\bshipping\s*:?\s*\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
+    private val TAXES_RE = Regex("""\btax(?:es)?\s*:?\s*\$\s*(\d{1,5}(?:,\d{3})*\.\d{2})""", RegexOption.IGNORE_CASE)
+    private val MULTIPLIER_RE = Regex("""[×xX]\s*(\d{1,3})\s*$""")
+    private val INLINE_MULTIPLIER_RE = Regex("""(?:\s|^)[×xX]\s*(\d{1,3})(?:\s|$)""")
     private val EXPLICIT_QTY_RE = Regex(
         """\b(\d{1,4}(?:,\d{3})?)\s*(?:rd|rds|round|rounds|cartridge|cartridges|shells?|ct|count|pack)\b""",
         RegexOption.IGNORE_CASE
@@ -264,7 +265,8 @@ object AmmoLabelParser {
         val body = if (endMatch != null) scopedText.substring(0, endMatch.range.first) else scopedText
 
         val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.all { ch -> ch == '-' || ch == '*' } }
-        if (lines.none { MULTIPLIER_RE.containsMatchIn(it) } && lines.size < 2) {
+        val hasPriceOrMultiplier = lines.any { MULTIPLIER_RE.containsMatchIn(it) || INLINE_MULTIPLIER_RE.containsMatchIn(it) || PRICE_RE.containsMatchIn(it) }
+        if (!hasPriceOrMultiplier && lines.size < 2) {
             return emptyList()
         }
 
@@ -287,18 +289,17 @@ object AmmoLabelParser {
             itemLines += line
         }
 
-        // Group lines into blocks ending at a `$price` line (Shopify email pattern) or containing `× N`
+        // Group lines into blocks ending at any line containing a `$price` (handles both Shopify multi-line emails and OCR'd same-line receipt rows)
         val blocks = mutableListOf<List<String>>()
         val current = mutableListOf<String>()
         for (line in itemLines) {
             current += line
-            val isPriceLine = Regex("""^\$\d{1,5}(?:,\d{3})*\.\d{2}$""").matches(line)
-            if (isPriceLine) {
+            if (PRICE_RE.containsMatchIn(line)) {
                 blocks += current.toList()
                 current.clear()
             }
         }
-        if (current.isNotEmpty() && current.any { MULTIPLIER_RE.containsMatchIn(it) }) {
+        if (current.isNotEmpty() && current.any { MULTIPLIER_RE.containsMatchIn(it) || INLINE_MULTIPLIER_RE.containsMatchIn(it) }) {
             blocks += current.toList()
         }
 
@@ -314,7 +315,10 @@ object AmmoLabelParser {
             if (!hasCal) continue
 
             val (category, hasCat) = detectCategory(joined, caliber)
-            val multiplier = block.firstNotNullOfOrNull { MULTIPLIER_RE.find(it)?.groupValues?.get(1)?.toIntOrNull() } ?: 1
+            val multiplier = block.firstNotNullOfOrNull { line ->
+                MULTIPLIER_RE.find(line)?.groupValues?.get(1)?.toIntOrNull()
+                    ?: INLINE_MULTIPLIER_RE.find(line)?.groupValues?.get(1)?.toIntOrNull()
+            } ?: 1
             val variantQty = block.firstNotNullOfOrNull { STANDALONE_PACK_RE.find(it)?.groupValues?.get(1)?.toIntOrNull() }
                 ?: detectRoundCount(stripUpcs(joined))
             val roundsPerBox = variantQty ?: 50

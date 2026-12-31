@@ -587,11 +587,11 @@ fun AmmoAddDialog(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Unified Scan / Paste strip
+                // Unified Scan button (mobile) or Paste Order button (web)
                 val scanBoxLabel = t("ammo.scan_box")
                 val pasteOrderLabel = t("ammo.paste_order")
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (scanSupported) {
+                if (scanSupported) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         OutlinedButton(
                             onClick = {
                                 scanBusy = true
@@ -614,17 +614,17 @@ fun AmmoAddDialog(
                                 )
                             },
                             enabled = !scanBusy,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.55f)),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                            modifier = Modifier.weight(1f).testTag(TestTags.AMMO_SCAN_BTN)
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.6f)),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth().testTag(TestTags.AMMO_SCAN_BTN)
                         ) {
-                            Icon(RangeIcons.Camera, contentDescription = null, tint = RangeColors.SkyInfo, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Column(horizontalAlignment = Alignment.Start) {
+                            Icon(RangeIcons.Camera, contentDescription = null, tint = RangeColors.SkyInfo, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                                 Text(
                                     if (scanBusy) t("ammo.scanning") else t("ammo.scan_box"),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = RangeColors.SkyInfo,
                                     maxLines = 1
@@ -638,21 +638,45 @@ fun AmmoAddDialog(
                                 )
                             }
                         }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = t("ammo.scan_tip"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f).padding(end = 6.dp)
+                            )
+                            TextButton(
+                                onClick = { showPasteBox = !showPasteBox },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                modifier = Modifier.testTag(TestTags.AMMO_PASTE_TOGGLE_BTN)
+                            ) {
+                                Text(
+                                    t("ammo.or_paste_text"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = RangeColors.TacticalAmber,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
-
+                } else {
                     OutlinedButton(
                         onClick = { showPasteBox = !showPasteBox },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.55f)),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        modifier = Modifier.weight(1f).testTag(TestTags.AMMO_PASTE_TOGGLE_BTN)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().testTag(TestTags.AMMO_PASTE_TOGGLE_BTN)
                     ) {
                         Icon(RangeIcons.SessionLog, contentDescription = null, tint = RangeColors.TacticalAmber, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Column(horizontalAlignment = Alignment.Start) {
+                        Spacer(Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                             Text(
                                 t("ammo.paste_order"),
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = RangeColors.TacticalAmber,
                                 maxLines = 1
@@ -666,14 +690,6 @@ fun AmmoAddDialog(
                             )
                         }
                     }
-                }
-
-                if (scanSupported) {
-                    Text(
-                        text = t("ammo.scan_tip"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
 
                 if (showPasteBox) {

@@ -249,6 +249,27 @@ class AmmoInventoryTest {
     }
 
     @Test
+    fun parsesOcrReceiptQuirksSameLineAndAsciiMultiplier() {
+        val ocrReceipt = """
+            Order summary
+            MaxxTech 9mm Luger 115 GR FMJ x 2 1000 ${'$'} 274.49
+            Hornady Critical Duty 9mm 135gr FlexLock 50 ${'$'} 68.74
+            Shipping Insurance x1 ${'$'} 19.99
+            Subtotal ${'$'} 363.22
+            Taxes ${'$'} 33.46
+            Total ${'$'} 396.68
+        """.trimIndent()
+        val items = AmmoLabelParser.parse(ocrReceipt)
+        assertEquals(2, items.size)
+        assertEquals("9mm", items[0].caliber)
+        assertEquals(AmmoCategory.PRACTICE, items[0].category)
+        assertEquals(2000, items[0].totalRounds)
+        assertEquals("9mm", items[1].caliber)
+        assertEquals(AmmoCategory.DEFENSE, items[1].category)
+        assertEquals(50, items[1].totalRounds)
+    }
+
+    @Test
     fun caliberMatchingNormalizesRifleAndPistolAliases() {
         assertTrue(AmmoInventoryEngine.caliberMatches("5.56 / .223", "5.56"))
         assertTrue(AmmoInventoryEngine.caliberMatches("9mm Luger", "9mm"))
