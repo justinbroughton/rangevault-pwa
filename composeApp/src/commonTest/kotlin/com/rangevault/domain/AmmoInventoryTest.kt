@@ -333,6 +333,36 @@ class AmmoInventoryTest {
         assertEquals(AmmoCategory.DEFENSE, colItems[1].category)
         assertNotNull(colItems[0].totalPaid)
         assertNotNull(colItems[1].totalPaid)
+
+        // 3. Thumbnail badge "1" right above first price line (exact real-device Pixel ML Kit output
+        //    that caused Note="1" and $274.49 + $33.46 = $307.95 in v2.12.58!)
+        val badgePrefixed = """
+            Delivered Nov 30
+            Leave review with shop
+            1
+            MaxxTech - 9mm Luger Ammunition  ${'$'}274.49
+            115 Grain Full Metal Jacket 1150 FPS
+            1000
+            1
+            Hornady Critical Duty +P FlexLock Duty  ${'$'}68.74
+            Hornady FlexLock 135 Grain 9mm
+            Luger/Parabellum 1110 fps
+            000000000000
+            50
+            Subtotal · 2 items  ${'$'}343.23
+            Shipping  Free
+            Taxes  ${'$'}33.46
+            Total  USD ${'$'}376.69
+        """.trimIndent()
+        val badgeItems = AmmoLabelParser.parse(badgePrefixed)
+        assertEquals(2, badgeItems.size, "Expected both ammo items even with thumbnail '1' badges")
+        assertEquals(1000, badgeItems[0].totalRounds)
+        assertEquals(AmmoCategory.PRACTICE, badgeItems[0].category)
+        assertTrue(badgeItems[0].note.orEmpty().contains("MaxxTech"), "Note must not be thumbnail badge '1'")
+        assertEquals(50, badgeItems[1].totalRounds)
+        assertEquals(AmmoCategory.DEFENSE, badgeItems[1].category)
+        assertTrue(badgeItems[1].note.orEmpty().contains("Hornady"))
+        assertTrue(abs(badgeItems[0].totalPaid!! + badgeItems[1].totalPaid!! - 376.69) < 0.05)
     }
 
     @Test
