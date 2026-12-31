@@ -1321,22 +1321,33 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
                 Thread.sleep(900)
                 (driver as io.appium.java_client.android.AndroidDriver).navigate().back()
             } else {
-                // iOS PHPickerViewController renders out-of-process and shows a top "Cancel" button
-                val winHeight = driver.manage().window().size.height
+                // iOS PHPickerViewController renders out-of-process with "Cancel" (iOS <=18) or an "×" button (iOS 26+)
+                Thread.sleep(1200)
+                val winSize = driver.manage().window().size
                 val deadline = System.currentTimeMillis() + 7_000L
-                while (System.currentTimeMillis() < deadline) {
+                var dismissed = false
+                while (System.currentTimeMillis() < deadline && !dismissed) {
                     val cancelBtn = runCatching {
                         driver.findElements(
                             io.appium.java_client.AppiumBy.iOSNsPredicateString(
-                                "type == 'XCUIElementTypeButton' AND (label == 'Cancel' OR name == 'Cancel' OR label == 'Close')"
+                                "type == 'XCUIElementTypeButton' AND name != '${E2eTags.AMMO_ADD_MODE_RECEIPT}' AND name != '${E2eTags.AMMO_ADD_MODE_BOX}'"
                             )
-                        ).firstOrNull { it.isDisplayed && it.rect.y < (winHeight * 0.25) }
+                        ).firstOrNull { btn ->
+                            btn.isDisplayed &&
+                                btn.rect.y < (winSize.height * 0.20) &&
+                                btn.rect.x < (winSize.width * 0.28)
+                        }
                     }.getOrNull()
                     if (cancelBtn != null) {
                         cancelBtn.click()
+                        dismissed = true
                         break
                     }
                     Thread.sleep(300)
+                }
+                if (!dismissed) {
+                    // Fallback: swipe the sheet down (also verifies UIAdaptivePresentationControllerDelegate!)
+                    firearmsPage.swipeVertical(startRatio = 0.12, endRatio = 0.85, durationMs = 350)
                 }
             }
             Thread.sleep(700)
