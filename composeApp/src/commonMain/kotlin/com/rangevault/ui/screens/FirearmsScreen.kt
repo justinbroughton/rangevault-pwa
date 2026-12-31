@@ -84,8 +84,12 @@ import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
+import com.rangevault.domain.AmmoInventoryEngine
+import com.rangevault.domain.PastSessionMatch
+import com.rangevault.domain.RetroactiveDeduction
 import com.rangevault.ui.components.AmmoAddDialog
 import com.rangevault.ui.components.AmmoBucketSegmentedToggle
+import com.rangevault.ui.components.AmmoRetroactiveDeductionDialog
 import com.rangevault.ui.components.CoachArrowDirection
 import com.rangevault.ui.components.CoachmarkBubble
 import com.rangevault.ui.components.IsoDatePickerField
@@ -103,7 +107,8 @@ fun FirearmsScreen(
     onSetDefaultFirearm: (String) -> Unit,
     onLogMaintenance: (MaintenanceLog) -> Unit,
     onDeleteMaintenance: (String) -> Unit = {},
-    onRestockAmmo: (caliber: String, category: AmmoCategory, qty: Int, totalPaid: Double?, note: String?, lowThresholdOverride: Int?) -> Unit = { _, _, _, _, _, _ -> },
+    onRestockAmmo: (caliber: String, category: AmmoCategory, qty: Int, totalPaid: Double?, note: String?, lowThresholdOverride: Int?, purchaseDate: String) -> Unit = { _, _, _, _, _, _, _ -> },
+    onApplyRetroactiveDeductions: (List<RetroactiveDeduction>) -> Unit = {},
     onAdjustAmmo: (bucketId: String, delta: Int) -> Unit = { _, _ -> },
     onDeleteAmmoBucket: (bucketId: String) -> Unit = {},
     onOpenExternalUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
@@ -116,6 +121,7 @@ fun FirearmsScreen(
     var expandedAmmoBucketId by remember { mutableStateOf<String?>(null) }
     var showAmmoAddDialog by remember { mutableStateOf(false) }
     var ammoDialogInitialBucket by remember { mutableStateOf<AmmoBucket?>(null) }
+    var pendingRetroMatches by remember { mutableStateOf<Pair<String, List<PastSessionMatch>>?>(null) }
     var showRetired by remember { mutableStateOf(false) }
     var selectedTypeFilter by remember { mutableStateOf<FirearmType?>(null) }
     var editingFirearm by remember { mutableStateOf<Firearm?>(null) }
@@ -532,11 +538,40 @@ fun FirearmsScreen(
         AmmoAddDialog(
             existingBuckets = state.ammoBuckets,
             initialBucket = ammoDialogInitialBucket,
-            onSaveRestock = onRestockAmmo,
+            onSaveRestock = { cal, cat, qty, paid, note, threshold, purchaseDate ->
+                onRestockAmmo(cal, cat, qty, paid, note, threshold, purchaseDate)
+            },
+            onReceiptSaved = { purchaseDate, savedBuckets ->
+                val today = PlatformBridge.todayIsoDate()
+                if (purchaseDate < today && savedBuckets.isNotEmpty()) {
+                    val matches = AmmoInventoryEngine.findUnlinkedSessionsForBuckets(
+                        sessions = state.sessions,
+                        firearms = state.firearms,
+                        purchaseDate = purchaseDate,
+                        savedBuckets = savedBuckets
+                    )
+                    if (matches.isNotEmpty()) {
+                        pendingRetroMatches = purchaseDate to matches
+                    }
+                }
+            },
             onDismiss = {
                 showAmmoAddDialog = false
                 ammoDialogInitialBucket = null
             }
+        )
+    }
+
+    pendingRetroMatches?.let { (purchaseDate, matches) ->
+        AmmoRetroactiveDeductionDialog(
+            purchaseDate = purchaseDate,
+            matches = matches,
+            currentBuckets = state.ammoBuckets,
+            onApply = { deductions ->
+                onApplyRetroactiveDeductions(deductions)
+                pendingRetroMatches = null
+            },
+            onSkip = { pendingRetroMatches = null }
         )
     }
 

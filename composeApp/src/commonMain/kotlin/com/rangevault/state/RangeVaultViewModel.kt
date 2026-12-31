@@ -2236,11 +2236,14 @@ class RangeVaultViewModel(
         qty: Int,
         totalPaid: Double?,
         note: String?,
-        lowStockThresholdOverride: Int? = null
+        lowStockThresholdOverride: Int? = null,
+        purchaseDate: String = PlatformBridge.todayIsoDate()
     ) {
         val repo = repository ?: return
         val id = AmmoInventoryEngine.bucketId(caliber, category)
         val existing = _uiState.value.ammoBuckets.firstOrNull { it.id == id }
+        val safeDate = purchaseDate.trim().takeIf { Regex("""^\d{4}-\d{2}-\d{2}$""").matches(it) }
+            ?: PlatformBridge.todayIsoDate()
         val updated = AmmoInventoryEngine.applyRestock(
             existing = existing,
             caliber = caliber,
@@ -2248,13 +2251,37 @@ class RangeVaultViewModel(
             qty = qty,
             totalPaid = totalPaid,
             note = note,
-            purchaseDate = PlatformBridge.todayIsoDate(),
+            purchaseDate = safeDate,
             purchaseId = "ap-${PlatformBridge.generateUuid().take(10)}",
             nowIso = PlatformBridge.nowIsoTimestamp(),
             lowStockThresholdOverride = lowStockThresholdOverride
         )
         scope.launch {
             repo.saveAmmoBucket(updated)
+        }
+    }
+
+    fun applyRetroactiveAmmoDeductions(deductions: List<com.rangevault.domain.RetroactiveDeduction>) {
+        val repo = repository ?: return
+        if (deductions.isEmpty()) return
+        val bySession = deductions.groupBy { it.sessionId }
+        val currentSessions = _uiState.value.sessions.associateBy { it.id }
+        scope.launch {
+            bySession.forEach { (sessionId, items) ->
+                val session = currentSessions[sessionId] ?: return@forEach
+                val idxToBucket = items.associate { it.entryIndex to it.bucketId }
+                val updatedEntries = session.firearmEntries.mapIndexed { idx, entry ->
+                    val targetBucket = idxToBucket[idx]
+                    if (targetBucket != null && entry.roundsFired > 0 && entry.ammoBucketId.isNullOrBlank()) {
+                        entry.copy(ammoBucketId = targetBucket, ammoDeductedRounds = entry.roundsFired)
+                    } else {
+                        entry
+                    }
+                }
+                if (updatedEntries != session.firearmEntries) {
+                    repo.saveSession(session.copy(firearmEntries = updatedEntries))
+                }
+            }
         }
     }
 

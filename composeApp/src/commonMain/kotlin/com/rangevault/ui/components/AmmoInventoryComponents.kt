@@ -64,6 +64,8 @@ import com.rangevault.domain.AmmoLabelParser
 import com.rangevault.domain.AmmoScanSource
 import com.rangevault.domain.ParsedAmmoItem
 import com.rangevault.domain.ParsedAmmoResult
+import com.rangevault.domain.PastSessionMatch
+import com.rangevault.domain.RetroactiveDeduction
 import com.rangevault.i18n.LocalAppLocale
 import com.rangevault.i18n.t
 import com.rangevault.model.AmmoBucket
@@ -509,12 +511,15 @@ private data class ReceiptItemDraft(
 fun AmmoAddDialog(
     existingBuckets: List<AmmoBucket>,
     initialBucket: AmmoBucket?,
-    onSaveRestock: (caliber: String, category: AmmoCategory, qty: Int, totalPaid: Double?, note: String?, lowThresholdOverride: Int?) -> Unit,
+    onSaveRestock: (caliber: String, category: AmmoCategory, qty: Int, totalPaid: Double?, note: String?, lowThresholdOverride: Int?, purchaseDate: String) -> Unit,
+    onReceiptSaved: (purchaseDate: String, savedBuckets: List<Pair<String, AmmoCategory>>) -> Unit = { _, _ -> },
     onDismiss: () -> Unit
 ) {
     val scanSupported = remember { PlatformBridge.isAmmoBoxScanSupported() }
     val pdfSupported = remember { PlatformBridge.isAmmoPdfImportSupported() }
+    val todayIso = remember { PlatformBridge.todayIsoDate() }
     var activeMode by remember(initialBucket) { mutableStateOf(AmmoScanSource.BOX_LABEL) }
+    var purchaseDate by remember { mutableStateOf(todayIso) }
     var caliber by remember(initialBucket) { mutableStateOf(initialBucket?.caliber ?: "9mm") }
     var category by remember(initialBucket) { mutableStateOf(initialBucket?.category ?: AmmoCategory.PRACTICE) }
     var roundsPerBoxText by remember { mutableStateOf("50") }
@@ -579,6 +584,7 @@ fun AmmoAddDialog(
         receiptItems.clear()
         if (result.source == AmmoScanSource.RECEIPT) {
             receiptItems.addAll(items.map { ReceiptItemDraft(it, selected = true, editing = false) })
+            result.detectedDate?.let { purchaseDate = it }
             detectedBanner = null
         } else {
             applyBoxItem(items.first(), sourceLabel)
@@ -663,7 +669,7 @@ fun AmmoAddDialog(
                                     onText = { ocrText ->
                                         busyInput = null
                                         val parsed = if (targetMode == AmmoScanSource.RECEIPT) {
-                                            AmmoLabelParser.parseReceipt(ocrText)
+                                            AmmoLabelParser.parseReceipt(ocrText, todayIso = todayIso)
                                         } else {
                                             AmmoLabelParser.parseBoxLabel(ocrText)
                                         }
@@ -708,7 +714,7 @@ fun AmmoAddDialog(
                                 PlatformBridge.importAmmoPdf(
                                     onText = { pdfText ->
                                         busyInput = null
-                                        val parsed = AmmoLabelParser.parseReceipt(pdfText)
+                                        val parsed = AmmoLabelParser.parseReceipt(pdfText, todayIso = todayIso)
                                         if (parsed.items.isEmpty()) {
                                             statusError = "No ammo details found in PDF."
                                         } else {
@@ -787,7 +793,7 @@ fun AmmoAddDialog(
                             Button(
                                 onClick = {
                                     val parsed = if (activeMode == AmmoScanSource.RECEIPT) {
-                                        AmmoLabelParser.parseReceipt(pasteDraft)
+                                        AmmoLabelParser.parseReceipt(pasteDraft, todayIso = todayIso)
                                     } else {
                                         AmmoLabelParser.parseBoxLabel(pasteDraft)
                                     }
@@ -889,6 +895,14 @@ fun AmmoAddDialog(
                             }
                         }
                     }
+
+                    // Editable Purchase Date (receipt-only; auto-filled from receipt text when detected)
+                    IsoDatePickerField(
+                        value = purchaseDate,
+                        onValueChange = { purchaseDate = it },
+                        label = t("ammo.purchase_date"),
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     receiptItems.forEachIndexed { idx, draft ->
                         val item = draft.item
@@ -1309,10 +1323,13 @@ fun AmmoAddDialog(
                                 item.totalRounds,
                                 item.totalPaid,
                                 item.note,
-                                null
+                                null,
+                                purchaseDate
                             )
                         }
+                        val savedPairs = chosen.map { it.caliber to it.category }
                         onDismiss()
+                        onReceiptSaved(purchaseDate, savedPairs)
                     },
                     enabled = chosen.isNotEmpty(),
                     modifier = Modifier.testTag(TestTags.AMMO_SAVE_BTN)
@@ -1339,7 +1356,8 @@ fun AmmoAddDialog(
                             totalRounds.coerceAtLeast(1),
                             totalPaid,
                             noteText.trim().takeIf { it.isNotEmpty() },
-                            lowThresholdText.toIntOrNull()
+                            lowThresholdText.toIntOrNull(),
+                            todayIso
                         )
                         onDismiss()
                     },
@@ -1360,6 +1378,177 @@ fun AmmoAddDialog(
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag(TestTags.AMMO_CANCEL_BTN)) {
                 Text(t("dfreport.cancel"))
+            }
+        }
+    )
+}
+
+@Composable
+fun AmmoRetroactiveDeductionDialog(
+    purchaseDate: String,
+    matches: List<PastSessionMatch>,
+    currentBuckets: List<AmmoBucket>,
+    onApply: (List<RetroactiveDeduction>) -> Unit,
+    onSkip: () -> Unit
+) {
+    // All unchecked by default so Defense / Subsonic stock is never drained accidentally.
+    val selectedKeys = remember(matches) { mutableStateListOf<String>() }
+    val targetBucketByKey = remember(matches) {
+        mutableStateOf(matches.associate { "${it.session.id}__${it.entryIndex}" to it.defaultBucketId })
+    }
+
+    val chosenDeductions = matches.mapNotNull { m ->
+        val key = "${m.session.id}__${m.entryIndex}"
+        if (key !in selectedKeys) return@mapNotNull null
+        val bucketId = targetBucketByKey.value[key] ?: m.defaultBucketId
+        RetroactiveDeduction(m.session.id, m.entryIndex, bucketId) to m.roundsFired
+    }
+    val totalDeductedRounds = chosenDeductions.sumOf { it.second }
+    val deductedByBucket = chosenDeductions.groupBy({ it.first.bucketId }, { it.second })
+        .mapValues { (_, list) -> list.sum() }
+
+    AlertDialog(
+        onDismissRequest = onSkip,
+        modifier = Modifier.enableTestTagsAsResourceId(),
+        title = {
+            Text(t("ammo.retro_title"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    t("ammo.retro_body", purchaseDate),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                matches.forEach { m ->
+                    val key = "${m.session.id}__${m.entryIndex}"
+                    val checked = key in selectedKeys
+                    val chosenBucketId = targetBucketByKey.value[key] ?: m.defaultBucketId
+                    val chosenLabel = m.candidateBuckets.firstOrNull { it.first == chosenBucketId }?.second
+                        ?: m.candidateBuckets.first().second
+                    var menuOpen by remember(key) { mutableStateOf(false) }
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (checked) RangeColors.TacticalOrange.copy(alpha = 0.65f)
+                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        ),
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            if (checked) selectedKeys.remove(key) else selectedKeys.add(key)
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = { want ->
+                                    if (want && key !in selectedKeys) selectedKeys.add(key)
+                                    else if (!want) selectedKeys.remove(key)
+                                }
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    "${m.session.sessionDate} · ${m.firearmName}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val sub = buildList {
+                                    add("${m.roundsFired} ${t("ammo.rds_left")}")
+                                    m.session.location?.takeIf { it.isNotBlank() }?.let { add(it) }
+                                }.joinToString(" · ")
+                                Text(
+                                    sub,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Box {
+                                    val canSwitch = m.candidateBuckets.size > 1
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = RangeColors.SkyInfo.copy(alpha = 0.14f),
+                                        border = BorderStroke(1.dp, RangeColors.SkyInfo.copy(alpha = 0.45f)),
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .then(if (canSwitch) Modifier.clickable { menuOpen = true } else Modifier)
+                                    ) {
+                                        Text(
+                                            text = if (canSwitch) "$chosenLabel ▾" else chosenLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = RangeColors.SkyInfo,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    if (canSwitch) {
+                                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                            m.candidateBuckets.forEach { (bId, bLabel) ->
+                                                DropdownMenuItem(
+                                                    text = { Text(bLabel) },
+                                                    onClick = {
+                                                        targetBucketByKey.value = targetBucketByKey.value + (key to bId)
+                                                        if (key !in selectedKeys) selectedKeys.add(key)
+                                                        menuOpen = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (deductedByBucket.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = RangeColors.TacticalAmber.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            deductedByBucket.forEach { (bId, dec) ->
+                                val bucket = currentBuckets.firstOrNull { it.id == bId }
+                                val label = bucket?.let { "${it.caliber} • ${t(it.category.labelKey)}" } ?: bId
+                                val before = bucket?.roundsRemaining ?: 0
+                                val after = (before - dec).coerceAtLeast(0)
+                                Text(
+                                    "$label: $before → $after ${t("ammo.rds_left")}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = RangeColors.TacticalAmber
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onApply(chosenDeductions.map { it.first }) },
+                enabled = chosenDeductions.isNotEmpty()
+            ) {
+                Text(t("ammo.retro_apply", totalDeductedRounds), fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onSkip) {
+                Text(t("ammo.retro_skip"))
             }
         }
     )

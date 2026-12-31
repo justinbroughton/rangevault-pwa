@@ -519,6 +519,66 @@ class AmmoInventoryTest {
     }
 
     @Test
+    fun detectsPurchaseDatesAndFindsUnlinkedPastSessionsOnly() {
+        // ISO, US slash, and month-name without year (rolls back a year when after todayIso)
+        assertEquals("2026-11-30", AmmoLabelParser.detectPurchaseDate("Order date: 2026-11-30", "2026-12-31"))
+        assertEquals("2026-11-30", AmmoLabelParser.detectPurchaseDate("Purchased 11/30/2026", "2026-12-31"))
+        assertEquals("2026-11-30", AmmoLabelParser.detectPurchaseDate("Delivered Nov 30", "2026-12-31"))
+        assertEquals("2026-11-30", AmmoLabelParser.detectPurchaseDate("Delivered Nov 30", "2027-01-10"))
+        assertEquals(null, AmmoLabelParser.detectPurchaseDate("2027-05-01", "2026-12-31"))
+
+        val f9 = com.rangevault.model.Firearm(id = "f1", name = "HK VP9", caliber = "9mm Luger")
+        val f45 = com.rangevault.model.Firearm(id = "f2", name = "1911", caliber = ".45 ACP")
+        val before = Session(
+            id = "s0",
+            sessionDate = "2026-11-29",
+            sessionType = com.rangevault.model.SessionType.LIVE_FIRE,
+            firearmEntries = listOf(FirearmEntry(firearmId = "f1", firearmNameSnapshot = "HK VP9", roundsFired = 100))
+        )
+        val afterMatch = Session(
+            id = "s1",
+            sessionDate = "2026-12-05",
+            sessionType = com.rangevault.model.SessionType.LIVE_FIRE,
+            firearmEntries = listOf(
+                FirearmEntry(firearmId = "f1", firearmNameSnapshot = "HK VP9", roundsFired = 150),
+                FirearmEntry(firearmId = "f2", firearmNameSnapshot = "1911", roundsFired = 50)
+            )
+        )
+        val alreadyLinked = Session(
+            id = "s2",
+            sessionDate = "2026-12-10",
+            sessionType = com.rangevault.model.SessionType.LIVE_FIRE,
+            firearmEntries = listOf(
+                FirearmEntry(
+                    firearmId = "f1",
+                    firearmNameSnapshot = "HK VP9",
+                    roundsFired = 100,
+                    ammoBucketId = "9mm__practice",
+                    ammoDeductedRounds = 100
+                )
+            )
+        )
+        val dryFire = Session(
+            id = "s3",
+            sessionDate = "2026-12-12",
+            sessionType = com.rangevault.model.SessionType.DRY_FIRE,
+            firearmEntries = listOf(FirearmEntry(firearmId = "f1", firearmNameSnapshot = "HK VP9", roundsFired = 50))
+        )
+
+        val matches = AmmoInventoryEngine.findUnlinkedSessionsForBuckets(
+            sessions = listOf(before, afterMatch, alreadyLinked, dryFire),
+            firearms = listOf(f9, f45),
+            purchaseDate = "2026-11-30",
+            savedBuckets = listOf("9mm" to AmmoCategory.DEFENSE, "9mm" to AmmoCategory.PRACTICE)
+        )
+        assertEquals(1, matches.size, "Only unlinked LIVE_FIRE 9mm entries on/after purchaseDate should match")
+        assertEquals("s1", matches.first().session.id)
+        assertEquals(150, matches.first().roundsFired)
+        assertEquals("9mm__practice", matches.first().defaultBucketId, "Should default to Practice when both Practice & Defense saved")
+        assertEquals(2, matches.first().candidateBuckets.size)
+    }
+
+    @Test
     fun caliberMatchingNormalizesRifleAndPistolAliases() {
         assertTrue(AmmoInventoryEngine.caliberMatches("5.56 / .223", "5.56"))
         assertTrue(AmmoInventoryEngine.caliberMatches("9mm Luger", "9mm"))

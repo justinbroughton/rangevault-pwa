@@ -3,8 +3,10 @@ package com.rangevault.domain
 import com.rangevault.model.AmmoBucket
 import com.rangevault.model.AmmoCategory
 import com.rangevault.model.AmmoPurchase
+import com.rangevault.model.Firearm
 import com.rangevault.model.FirearmEntry
 import com.rangevault.model.Session
+import com.rangevault.model.SessionType
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -15,7 +17,24 @@ enum class AmmoScanSource {
 
 data class ParsedAmmoResult(
     val source: AmmoScanSource,
-    val items: List<ParsedAmmoItem>
+    val items: List<ParsedAmmoItem>,
+    val detectedDate: String? = null
+)
+
+data class PastSessionMatch(
+    val session: Session,
+    val entryIndex: Int,
+    val firearmName: String,
+    val caliber: String,
+    val roundsFired: Int,
+    val candidateBuckets: List<Pair<String, String>>, // (bucketId, displayLabel)
+    val defaultBucketId: String
+)
+
+data class RetroactiveDeduction(
+    val sessionId: String,
+    val entryIndex: Int,
+    val bucketId: String
 )
 
 /**
@@ -198,6 +217,55 @@ object AmmoInventoryEngine {
         return deltas.filterValues { it != 0 }
     }
 
+    fun findUnlinkedSessionsForBuckets(
+        sessions: List<Session>,
+        firearms: List<Firearm>,
+        purchaseDate: String,
+        savedBuckets: List<Pair<String, AmmoCategory>>
+    ): List<PastSessionMatch> {
+        if (purchaseDate.isBlank() || savedBuckets.isEmpty()) return emptyList()
+        val firearmMap = firearms.associateBy { it.id }
+        val distinctBuckets = savedBuckets
+            .map { (cal, cat) -> normalizeCaliber(cal) to cat }
+            .distinct()
+
+        val matches = mutableListOf<PastSessionMatch>()
+        sessions
+            .filter { it.sessionType == SessionType.LIVE_FIRE && it.sessionDate.isNotBlank() && it.sessionDate >= purchaseDate }
+            .sortedByDescending { it.sessionDate }
+            .forEach { session ->
+                session.firearmEntries.forEachIndexed { entryIdx, entry ->
+                    if (entry.roundsFired <= 0) return@forEachIndexed
+                    if (!entry.ammoBucketId.isNullOrBlank() && entry.ammoDeductedRounds > 0) return@forEachIndexed
+                    val firearmCal = firearmMap[entry.firearmId]?.caliber?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
+                    val matching = distinctBuckets.filter { (cal, _) -> caliberMatches(firearmCal, cal) }
+                    if (matching.isEmpty()) return@forEachIndexed
+
+                    val candidates = matching.map { (cal, cat) ->
+                        val catTitle = cat.name.lowercase().replaceFirstChar { it.uppercase() }
+                        bucketId(cal, cat) to "$cal • $catTitle"
+                    }
+                    val defaultId = matching
+                        .firstOrNull { (_, cat) -> cat == AmmoCategory.PRACTICE }
+                        ?.let { (cal, cat) -> bucketId(cal, cat) }
+                        ?: candidates.first().first
+                    val firearmName = entry.firearmNameSnapshot.ifBlank {
+                        firearmMap[entry.firearmId]?.name ?: firearmCal
+                    }
+                    matches += PastSessionMatch(
+                        session = session,
+                        entryIndex = entryIdx,
+                        firearmName = firearmName,
+                        caliber = normalizeCaliber(firearmCal),
+                        roundsFired = entry.roundsFired,
+                        candidateBuckets = candidates,
+                        defaultBucketId = defaultId
+                    )
+                }
+            }
+        return matches
+    }
+
     fun formatMoney(amount: Double): String {
         val absVal = abs(amount)
         val cents = (absVal * 100.0).roundToInt()
@@ -262,14 +330,123 @@ object AmmoLabelParser {
      */
     fun parse(rawText: String): List<ParsedAmmoItem> = parseWithSource(rawText).items
 
+    private val ISO_DATE_RE = Regex("""\b(20\d{2})-(0?[1-9]|1[0-2])-(0?[1-9]|[12]\d|3[01])\b""")
+    private val US_SLASH_DATE_RE = Regex("""\b(0?[1-9]|1[0-2])/(0?[1-9]|[12]\d|3[01])/(20\d{2}|\d{2})\b""")
+    private val MONTH_MAP = mapOf(
+        "jan" to 1, "january" to 1,
+        "feb" to 2, "february" to 2,
+        "mar" to 3, "march" to 3,
+        "apr" to 4, "april" to 4,
+        "may" to 5,
+        "jun" to 6, "june" to 6,
+        "jul" to 7, "july" to 7,
+        "aug" to 8, "august" to 8,
+        "sep" to 9, "sept" to 9, "september" to 9,
+        "oct" to 10, "october" to 10,
+        "nov" to 11, "november" to 11,
+        "dec" to 12, "december" to 12
+    )
+    private val MONTH_NAME_DATE_RE = Regex(
+        """\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s*,?\s*(20\d{2}))?\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val DAY_MONTH_DATE_RE = Regex(
+        """\b(\d{1,2})\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?(?:\s*,?\s*(20\d{2}))?\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private fun isValidCalendarDate(year: Int, month: Int, day: Int): Boolean {
+        if (year !in 2000..2100 || month !in 1..12 || day < 1) return false
+        val maxDay = when (month) {
+            2 -> if ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0) 29 else 28
+            4, 6, 9, 11 -> 30
+            else -> 31
+        }
+        return day <= maxDay
+    }
+
+    private fun formatIsoDate(year: Int, month: Int, day: Int): String =
+        "${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
+
+    /**
+     * Extracts a purchase/delivery date from receipt or order OCR/PDF text as ISO `YYYY-MM-DD`.
+     * Never returns a future date beyond [todayIso]. When a month/day omits the year (e.g., "Nov 30"),
+     * uses [todayIso]'s year (or previous year if that would fall in the future).
+     */
+    fun detectPurchaseDate(rawText: String, todayIso: String): String? {
+        val todayParts = todayIso.split("-")
+        val todayYear = todayParts.getOrNull(0)?.toIntOrNull() ?: return null
+        val cleaned = rawText.replace("\r\n", "\n").replace("\r", "\n")
+
+        ISO_DATE_RE.find(cleaned)?.let { m ->
+            val y = m.groupValues[1].toIntOrNull() ?: return@let
+            val mo = m.groupValues[2].toIntOrNull() ?: return@let
+            val d = m.groupValues[3].toIntOrNull() ?: return@let
+            if (isValidCalendarDate(y, mo, d)) {
+                val iso = formatIsoDate(y, mo, d)
+                if (iso <= todayIso) return iso
+            }
+        }
+
+        US_SLASH_DATE_RE.find(cleaned)?.let { m ->
+            val mo = m.groupValues[1].toIntOrNull() ?: return@let
+            val d = m.groupValues[2].toIntOrNull() ?: return@let
+            val rawY = m.groupValues[3].toIntOrNull() ?: return@let
+            val y = if (rawY < 100) 2000 + rawY else rawY
+            if (isValidCalendarDate(y, mo, d)) {
+                val iso = formatIsoDate(y, mo, d)
+                if (iso <= todayIso) return iso
+            }
+        }
+
+        val monthMatch = MONTH_NAME_DATE_RE.find(cleaned)
+        if (monthMatch != null) {
+            val mo = MONTH_MAP[monthMatch.groupValues[1].lowercase()]
+            val d = monthMatch.groupValues[2].toIntOrNull()
+            val explicitY = monthMatch.groupValues[3].toIntOrNull()
+            if (mo != null && d != null) {
+                var y = explicitY ?: todayYear
+                if (isValidCalendarDate(y, mo, d)) {
+                    var iso = formatIsoDate(y, mo, d)
+                    if (explicitY == null && iso > todayIso) {
+                        y -= 1
+                        if (isValidCalendarDate(y, mo, d)) iso = formatIsoDate(y, mo, d)
+                    }
+                    if (iso <= todayIso) return iso
+                }
+            }
+        }
+
+        val dayMonthMatch = DAY_MONTH_DATE_RE.find(cleaned)
+        if (dayMonthMatch != null) {
+            val d = dayMonthMatch.groupValues[1].toIntOrNull()
+            val mo = MONTH_MAP[dayMonthMatch.groupValues[2].lowercase()]
+            val explicitY = dayMonthMatch.groupValues[3].toIntOrNull()
+            if (mo != null && d != null) {
+                var y = explicitY ?: todayYear
+                if (isValidCalendarDate(y, mo, d)) {
+                    var iso = formatIsoDate(y, mo, d)
+                    if (explicitY == null && iso > todayIso) {
+                        y -= 1
+                        if (isValidCalendarDate(y, mo, d)) iso = formatIsoDate(y, mo, d)
+                    }
+                    if (iso <= todayIso) return iso
+                }
+            }
+        }
+
+        return null
+    }
+
     /**
      * Explicit receipt / order parse (never guesses box vs receipt).
      */
-    fun parseReceipt(rawText: String): ParsedAmmoResult {
+    fun parseReceipt(rawText: String, todayIso: String? = null): ParsedAmmoResult {
         val cleaned = rawText.replace("\r\n", "\n").replace("\r", "\n").trim()
         if (cleaned.isEmpty()) return ParsedAmmoResult(AmmoScanSource.RECEIPT, emptyList())
         val items = parseOrderSummary(cleaned).ifEmpty { listOf(parseSingleLabel(cleaned)) }
-        return ParsedAmmoResult(AmmoScanSource.RECEIPT, items)
+        val detectedDate = todayIso?.let { detectPurchaseDate(cleaned, it) }
+        return ParsedAmmoResult(AmmoScanSource.RECEIPT, items, detectedDate)
     }
 
     /**
