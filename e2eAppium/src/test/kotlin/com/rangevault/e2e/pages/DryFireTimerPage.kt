@@ -19,6 +19,9 @@ class DryFireTimerPage(
             isTextVisible("SEGURIDAD EN TIRO EN SECO", timeoutSec = 2)
 
     fun toggleMicDetection() {
+        if (!isTagVisible(E2eTags.DRY_FIRE_MIC_SWITCH, timeoutSec = 1)) {
+            scrollToTop()
+        }
         scrollToTag(E2eTags.DRY_FIRE_MIC_SWITCH).click()
     }
 

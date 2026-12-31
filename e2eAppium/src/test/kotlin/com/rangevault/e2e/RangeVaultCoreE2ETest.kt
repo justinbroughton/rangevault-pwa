@@ -1102,12 +1102,13 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
 
             // 2. Dashboard shows combined milestone card listing both high-mileage firearms -> tap Log Service on HK VP9
             shellPage.waitTag(E2eTags.NAV_DASHBOARD, timeoutSec = 10)
+            shellPage.scrollToTop()
             assertTrue(
                 runCatching { shellPage.scrollToTag(E2eTags.DASH_MILESTONE_CARD, timeoutSec = 10); true }.getOrDefault(false),
                 "Expected gunsmithing milestone card on Dashboard after activating E2 Gun Vault demo."
             )
-            assertTrue(shellPage.isTextVisible("Staccato HD P4", timeoutSec = 4), "Expected Staccato HD P4 in combined milestone card.")
-            assertTrue(shellPage.isTextVisible("HK VP9", timeoutSec = 4), "Expected HK VP9 in combined milestone card.")
+            assertTrue(shellPage.isTextVisible("Staccato HD P4", timeoutSec = 6), "Expected Staccato HD P4 in combined milestone card.")
+            assertTrue(shellPage.isTextVisible("HK VP9", timeoutSec = 6), "Expected HK VP9 in combined milestone card.")
             shellPage.tapTag(E2eTags.dashMilestoneLogServiceBtn("hk-vp9"))
 
             // 3. Maintenance dialog opens directly for HK VP9 with compact Preferred Shop card for E2 Gun Vault
@@ -1122,6 +1123,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
 
             // 4. Returning to Dashboard without logging a service keeps combined milestone card visible -> Dismiss All hides it
             shellPage.openDashboard()
+            shellPage.scrollToTop()
             assertTrue(
                 runCatching { shellPage.scrollToTag(E2eTags.DASH_MILESTONE_CARD, timeoutSec = 8); true }.getOrDefault(false),
                 "Expected milestone card to stay visible after opening Log Service without saving."

@@ -66,7 +66,13 @@ class SessionLoggerPage(
             TargetPlatform.ANDROID -> {
                 val android = driver as AndroidDriver
                 android.setClipboardText("data:image/png;base64,$b64")
-                scrollToTag(pasteButtonTag).click()
+                val el = scrollToTag(pasteButtonTag)
+                val winHeight = driver.manage().window().size.height
+                if (el.rect.y > (winHeight * 0.72).toInt()) {
+                    swipeUpSmall()
+                    Thread.sleep(200)
+                }
+                waitTag(pasteButtonTag, timeoutSec = 8).click()
             }
             TargetPlatform.IOS -> {
                 val ios = driver as IOSDriver
