@@ -21,7 +21,7 @@ import ComposeApp
 /// Connects RangeVault's shared Compose Multiplatform UI to native iOS Firebase Auth/Firestore,
 /// Google Sign-In, Sign in with Apple, PHPickerViewController, UIDocumentPickerViewController,
 /// NWPathMonitor, CoreLocation, and AVAudioEngine dry-fire click detection.
-final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPickerViewControllerDelegate, UIDocumentPickerDelegate, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPickerViewControllerDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     static let shared = IosNativeHostImpl()
 
     private let firestoreCacheBytes: Int64 = 100 * 1024 * 1024
@@ -320,6 +320,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             let types: [UTType] = [.commaSeparatedText, .plainText, .data]
             let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
             picker.delegate = self
+            picker.presentationController?.delegate = self
             picker.allowsMultipleSelection = false
             presenter.present(picker, animated: true)
         }
@@ -335,6 +336,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             self.pendingAmmoPdfCallback = (onText, onError)
             let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.pdf], asCopy: true)
             picker.delegate = self
+            picker.presentationController?.delegate = self
             picker.allowsMultipleSelection = false
             presenter.present(picker, animated: true)
         }
@@ -409,6 +411,21 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         pendingCsvCallback = nil
     }
 
+    /// Fires when the user swipe-dismisses a PHPickerViewController or UIDocumentPickerViewController
+    /// sheet on iOS 13+, where delegate cancel callbacks are not always invoked.
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        if let ocrCb = pendingAmmoOcrCallback {
+            pendingAmmoOcrCallback = nil
+            DispatchQueue.main.async { ocrCb.onError("") }
+        }
+        if let pdfCb = pendingAmmoPdfCallback {
+            pendingAmmoPdfCallback = nil
+            DispatchQueue.main.async { pdfCb.onError("") }
+        }
+        pendingPhotoCallback = nil
+        pendingCsvCallback = nil
+    }
+
     private static func runVisionOcrSync(cgImage: CGImage) -> String? {
         let sem = DispatchSemaphore(value: 0)
         var resultText: String? = nil
@@ -461,6 +478,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             config.selectionLimit = 1
             let picker = PHPickerViewController(configuration: config)
             picker.delegate = self
+            picker.presentationController?.delegate = self
             presenter.present(picker, animated: true)
         }
     }
@@ -478,6 +496,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             config.selectionLimit = 1
             let picker = PHPickerViewController(configuration: config)
             picker.delegate = self
+            picker.presentationController?.delegate = self
             presenter.present(picker, animated: true)
         }
     }

@@ -17,12 +17,26 @@ class RangesPage(
         openAddRangeDialog()
         typeIntoTag(E2eTags.RANGE_NAME_INPUT, name, hideKeyboardAfter = platform != TargetPlatform.IOS)
         if (platform == TargetPlatform.IOS) {
-            // RANGE_NAME_INPUT uses ImeAction.Done -> focusManager.clearFocus(); sending "\n" dismisses
-            // the keyboard across iOS 15–26 regardless of the Return/Done key label or glyph.
-            runCatching { waitTag(E2eTags.RANGE_NAME_INPUT, timeoutSec = 3).sendKeys("\n") }
-            Thread.sleep(250)
-            hideKeyboardSafe()
-            val kbShown = runCatching { (driver as? io.appium.java_client.ios.IOSDriver)?.isKeyboardShown }.getOrNull()
+            val ios = driver as? io.appium.java_client.ios.IOSDriver
+            // Try the exact lowercase "return" key shown on iOS text inputs, then "\n", then dialog header tap
+            if (runCatching { ios?.isKeyboardShown == true }.getOrDefault(false)) {
+                runCatching { ios?.hideKeyboard("return") }
+            }
+            if (runCatching { ios?.isKeyboardShown == true }.getOrDefault(false)) {
+                runCatching { waitTag(E2eTags.RANGE_NAME_INPUT, timeoutSec = 3).sendKeys("\n") }
+                Thread.sleep(250)
+            }
+            if (runCatching { ios?.isKeyboardShown == true }.getOrDefault(false)) {
+                runCatching {
+                    val titleEl = driver.findElements(byTextContains("Add Shooting Range")).firstOrNull { it.isDisplayed }
+                    titleEl?.click()
+                }
+                Thread.sleep(250)
+            }
+            if (runCatching { ios?.isKeyboardShown == true }.getOrDefault(false)) {
+                hideKeyboardSafe()
+            }
+            val kbShown = runCatching { ios?.isKeyboardShown }.getOrNull()
             println("[e2eAppium] RangesPage after name input: iosKeyboardShown=$kbShown")
         }
         if (notes.isNotBlank()) {

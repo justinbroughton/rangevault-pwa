@@ -1317,15 +1317,36 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         )
         if (firearmsPage.isTagVisible(E2eTags.AMMO_SCAN_BTN, timeoutSec = 3)) {
             firearmsPage.tapTag(E2eTags.AMMO_SCAN_BTN)
-            Thread.sleep(900)
-            (driver as? io.appium.java_client.android.AndroidDriver)?.navigate()?.back()
-            Thread.sleep(500)
-            // Confirm picker dismissed and Scan button is re-enabled & not stuck on "Reading label..."
-            val scanEl = firearmsPage.waitTag(E2eTags.AMMO_SCAN_BTN, timeoutSec = 6)
+            if (driver is io.appium.java_client.android.AndroidDriver) {
+                Thread.sleep(900)
+                (driver as io.appium.java_client.android.AndroidDriver).navigate().back()
+            } else {
+                // iOS PHPickerViewController renders out-of-process and shows a top "Cancel" button
+                val winHeight = driver.manage().window().size.height
+                val deadline = System.currentTimeMillis() + 7_000L
+                while (System.currentTimeMillis() < deadline) {
+                    val cancelBtn = runCatching {
+                        driver.findElements(
+                            io.appium.java_client.AppiumBy.iOSNsPredicateString(
+                                "type == 'XCUIElementTypeButton' AND (label == 'Cancel' OR name == 'Cancel' OR label == 'Close')"
+                            )
+                        ).firstOrNull { it.isDisplayed && it.rect.y < (winHeight * 0.25) }
+                    }.getOrNull()
+                    if (cancelBtn != null) {
+                        cancelBtn.click()
+                        break
+                    }
+                    Thread.sleep(300)
+                }
+            }
+            Thread.sleep(700)
+            // Confirm picker dismissed and Scan button is re-enabled & not stuck on "Reading..."
+            val scanEl = firearmsPage.waitTag(E2eTags.AMMO_SCAN_BTN, timeoutSec = 8)
             assertTrue(scanEl.isEnabled, "Scan button must be re-enabled after canceling photo picker.")
             assertFalse(
-                firearmsPage.isTextVisible("Reading label", timeoutSec = 1),
-                "Scan button must not stay stuck on 'Reading label...' after cancel."
+                firearmsPage.isTextVisible("Reading...", timeoutSec = 1) ||
+                    firearmsPage.isTextVisible("Reading label", timeoutSec = 1),
+                "Scan button must not stay stuck on 'Reading...' after cancel."
             )
         }
 

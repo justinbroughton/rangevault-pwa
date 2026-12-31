@@ -39,9 +39,21 @@ class AppShellPage(
             swipeUpSmall()
             Thread.sleep(250)
         }
-        waitVisible(byTextContains(noteText), timeoutSec = 6).click()
+        // Retry click if Skiko recomposes the session row between locate and tap
+        var clicked = false
+        for (attempt in 1..3) {
+            val res = runCatching { waitVisible(byTextContains(noteText), timeoutSec = 6).click() }
+            if (res.isSuccess) {
+                clicked = true
+                break
+            }
+            Thread.sleep(250)
+        }
+        if (!clicked) {
+            waitVisible(byTextContains(noteText), timeoutSec = 6).click()
+        }
         if (!isTagVisible(E2eTags.SESSION_DETAIL_EDIT_BTN, timeoutSec = 3)) {
-            waitVisible(byTextContains(noteText), timeoutSec = 5).click()
+            runCatching { waitVisible(byTextContains(noteText), timeoutSec = 5).click() }
         }
         waitTag(E2eTags.SESSION_DETAIL_EDIT_BTN, timeoutSec = 10)
         Thread.sleep(300)

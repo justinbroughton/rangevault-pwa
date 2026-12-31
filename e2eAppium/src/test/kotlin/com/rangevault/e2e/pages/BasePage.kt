@@ -18,7 +18,9 @@ open class BasePage(
     protected val platform: TargetPlatform
 ) {
     protected fun wait(seconds: Long = 15): WebDriverWait =
-        WebDriverWait(driver, Duration.ofSeconds(seconds))
+        WebDriverWait(driver, Duration.ofSeconds(seconds)).apply {
+            ignoring(org.openqa.selenium.StaleElementReferenceException::class.java)
+        }
 
     fun byTag(tag: String): By = when (platform) {
         TargetPlatform.ANDROID -> AppiumBy.id(tag)
