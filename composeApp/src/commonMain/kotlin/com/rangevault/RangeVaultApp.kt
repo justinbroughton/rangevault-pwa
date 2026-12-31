@@ -650,6 +650,7 @@ fun RangeVaultApp(
                                     onRestockAmmo = viewModel::restockAmmo,
                                     onApplyRetroactiveDeductions = viewModel::applyRetroactiveAmmoDeductions,
                                     onAdjustAmmo = viewModel::adjustAmmoBucket,
+                                    onDeleteAmmoPurchase = viewModel::deleteAmmoPurchase,
                                     onDeleteAmmoBucket = viewModel::deleteAmmoBucket,
                                     onOpenExternalUrl = viewModel::openExternalUrl,
                                     onConsumedPendingMaintenance = viewModel::clearPendingFirearmMaintenance,

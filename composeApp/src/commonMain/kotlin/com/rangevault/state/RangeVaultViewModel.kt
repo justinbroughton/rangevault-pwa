@@ -2302,6 +2302,20 @@ class RangeVaultViewModel(
         }
     }
 
+    fun deleteAmmoPurchase(bucketId: String, purchaseId: String) {
+        val repo = repository ?: return
+        val current = _uiState.value.ammoBuckets.firstOrNull { it.id == bucketId } ?: return
+        val updated = AmmoInventoryEngine.removePurchase(
+            bucket = current,
+            purchaseId = purchaseId,
+            nowIso = PlatformBridge.nowIsoTimestamp()
+        )
+        if (updated == current) return
+        scope.launch {
+            repo.saveAmmoBucket(updated)
+        }
+    }
+
     fun deleteAmmoBucket(bucketId: String) {
         val repo = repository ?: return
         val affectedSessions = _uiState.value.sessions.filter { session ->

@@ -654,6 +654,46 @@ class AmmoInventoryTest {
     }
 
     @Test
+    fun removePurchaseSubtractsRoundsAndRecalculatesAvgCpr() {
+        val b1 = AmmoInventoryEngine.applyRestock(
+            existing = null,
+            caliber = "9mm",
+            category = AmmoCategory.PRACTICE,
+            qty = 1000,
+            totalPaid = 250.0,
+            note = "First",
+            purchaseDate = "2026-11-01",
+            purchaseId = "p1",
+            nowIso = "2026-11-01T12:00:00Z"
+        )
+        val b2 = AmmoInventoryEngine.applyRestock(
+            existing = b1,
+            caliber = "9mm",
+            category = AmmoCategory.PRACTICE,
+            qty = 2000,
+            totalPaid = 680.0,
+            note = "Bad import",
+            purchaseDate = "2026-12-01",
+            purchaseId = "p2",
+            nowIso = "2026-12-01T12:00:00Z"
+        )
+        assertEquals(3000, b2.roundsRemaining)
+
+        // Removing the bad second purchase leaves the first intact with exact $/rd = $0.25
+        val reverted = AmmoInventoryEngine.removePurchase(b2, "p2", "2026-12-02T12:00:00Z")
+        assertEquals(1000, reverted.roundsRemaining)
+        assertEquals(1, reverted.purchases.size)
+        assertEquals("p1", reverted.purchases.single().id)
+        assertTrue(abs(reverted.weightedAvgCpr!! - 0.25) < 0.001)
+
+        // Removing the last purchase drops rounds to 0 and clears weightedAvgCpr to null
+        val empty = AmmoInventoryEngine.removePurchase(reverted, "p1", "2026-12-03T12:00:00Z")
+        assertEquals(0, empty.roundsRemaining)
+        assertTrue(empty.purchases.isEmpty())
+        assertEquals(null, empty.weightedAvgCpr)
+    }
+
+    @Test
     fun caliberMatchingNormalizesRifleAndPistolAliases() {
         assertTrue(AmmoInventoryEngine.caliberMatches("5.56 / .223", "5.56"))
         assertTrue(AmmoInventoryEngine.caliberMatches("9mm Luger", "9mm"))

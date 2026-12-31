@@ -197,6 +197,38 @@ object AmmoInventoryEngine {
     }
 
     /**
+     * Removes a single [AmmoPurchase] entry from [bucket] without disturbing other purchases
+     * or linked sessions. Subtracts the purchase qty from [AmmoBucket.roundsRemaining] and
+     * recalculates [AmmoBucket.weightedAvgCpr] from remaining priced purchases.
+     */
+    fun removePurchase(
+        bucket: AmmoBucket,
+        purchaseId: String,
+        nowIso: String
+    ): AmmoBucket {
+        val target = bucket.purchases.firstOrNull { it.id == purchaseId } ?: return bucket
+        val remainingPurchases = bucket.purchases.filterNot { it.id == purchaseId }
+        val nextRounds = (bucket.roundsRemaining - target.qty.coerceAtLeast(0)).coerceIn(0, 10_000_000)
+
+        val priced = remainingPurchases.filter { it.qty > 0 && it.totalPaid != null && it.totalPaid > 0.0 && it.totalPaid.isFinite() }
+        val nextAvgCpr = if (priced.isNotEmpty()) {
+            val totalCost = priced.sumOf { it.totalPaid!! }
+            val totalQty = priced.sumOf { it.qty }
+            if (totalQty > 0) roundFourDecimals(totalCost / totalQty.toDouble()) else null
+        } else {
+            null
+        }
+
+        return bucket.copy(
+            roundsRemaining = nextRounds,
+            weightedAvgCpr = nextAvgCpr,
+            purchases = remainingPurchases,
+            dismissedLowStockAt = if (nextRounds > bucket.lowStockThreshold) null else bucket.dismissedLowStockAt,
+            updatedAt = nowIso
+        )
+    }
+
+    /**
      * Computes per-bucket round deltas when transitioning from [oldSession] to [newSession].
      * Negative value = deduct rounds; positive value = restore rounds.
      */

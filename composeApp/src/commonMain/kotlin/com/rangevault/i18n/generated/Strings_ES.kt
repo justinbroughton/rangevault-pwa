@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_ES {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2092)
+        val map = HashMap<String, String>(2098)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -40,6 +40,9 @@ internal object Strings_ES {
         m["ammo.cat_target"] = "Tiro al plato"
         m["ammo.category"] = "Categoría"
         m["ammo.delete_bucket"] = "Eliminar reserva"
+        m["ammo.delete_purchase_body"] = "¿Eliminar +{0} cart. ({1}) de {2}? Tus otras compras y sesiones vinculadas no cambiarán."
+        m["ammo.delete_purchase_confirm"] = "Eliminar"
+        m["ammo.delete_purchase_title"] = "¿Eliminar compra?"
         m["ammo.detect_fill"] = "Detectar y rellenar"
         m["ammo.detected_from"] = "Detectado de {0}"
         m["ammo.detected_multi"] = "Se detectaron {0} artículos — desmarca los que quieras omitir:"
@@ -134,12 +137,12 @@ internal object Strings_ES {
         m["analytics.avg_ring_score"] = "Puntaje prom."
         m["analytics.avg_s"] = "Prom. {0}s"
         m["analytics.best_group_pr"] = "Mejor agrupación"
-        m["analytics.best_rep_solid"] = "Mejor (sólida)"
-        m["analytics.best_s"] = "Mejor {0}s"
-        m["analytics.best_s_avg_s"] = "Mejor {0}s • Prom. {1}s"
     }
 
     private fun fillChunk1(m: HashMap<String, String>) {
+        m["analytics.best_rep_solid"] = "Mejor (sólida)"
+        m["analytics.best_s"] = "Mejor {0}s"
+        m["analytics.best_s_avg_s"] = "Mejor {0}s • Prom. {1}s"
         m["analytics.best_time_pr"] = "Mejor tiempo PR"
         m["analytics.by_firearm_comparison"] = "Comparación por arma"
         m["analytics.composite_poi_diagnostic_12_splatterbu"] = "Diagnóstico compuesto de POI (Escala 12\")"
@@ -257,12 +260,12 @@ internal object Strings_ES {
         m["dash.clean_soon"] = "Limpiar pronto ({0}%)"
         m["dash.cleaning_alert"] = "Alerta de limpieza"
         m["dash.cleaning_due"] = "Requiere limpieza ({0}%)"
-        m["dash.cleaning_health"] = "Estado de limpieza"
-        m["dash.clock_started_on_arrival_and_stops_aut"] = "El reloj inició al llegar y se detiene automáticamente al salir del radio del campo. Toca abajo para agregar disparos, munición o fotos."
-        m["dash.collapse"] = "Contraer"
     }
 
     private fun fillChunk2(m: HashMap<String, String>) {
+        m["dash.cleaning_health"] = "Estado de limpieza"
+        m["dash.clock_started_on_arrival_and_stops_aut"] = "El reloj inició al llegar y se detiene automáticamente al salir del radio del campo. Toca abajo para agregar disparos, munición o fotos."
+        m["dash.collapse"] = "Contraer"
         m["dash.default"] = "PRINCIPAL"
         m["dash.delete"] = "Eliminar"
         m["dash.drill_many"] = "{0} ejercicios"
@@ -380,12 +383,12 @@ internal object Strings_ES {
         m["dryfire.best"] = "Mejor "
         m["dryfire.beta_detector"] = "Detector beta:"
         m["dryfire.cancel_3"] = "Cancelar ({0}/3)"
-        m["dryfire.classic"] = "Clásico"
-        m["dryfire.classic_start_par_beep_timer_mic_stays"] = "Cronómetro clásico de tonos Inicio → Par. Micrófono apagado."
-        m["dryfire.click"] = "Clic #{0} ✓"
     }
 
     private fun fillChunk3(m: HashMap<String, String>) {
+        m["dryfire.classic"] = "Clásico"
+        m["dryfire.classic_start_par_beep_timer_mic_stays"] = "Cronómetro clásico de tonos Inicio → Par. Micrófono apagado."
+        m["dryfire.click"] = "Clic #{0} ✓"
         m["dryfire.click_3_reset_trigger_s"] = "Clic {0}/3 ✓ — rearma ({1}s)"
         m["dryfire.clicks_not_registering_send_report"] = "¿No detecta clics? Enviar reporte"
         m["dryfire.close"] = "Cerrar"
@@ -503,12 +506,12 @@ internal object Strings_ES {
         m["firearms.maintenance_2"] = "Mantenimiento — {0}"
         m["firearms.manufacturer"] = "Marca / Fabricante"
         m["firearms.nickname"] = "Apodo / Nombre"
-        m["firearms.no_maintenance_logs_recorded_yet"] = "Aún no hay registros de mantenimiento."
-        m["firearms.none"] = "Ninguna"
-        m["firearms.notes_wear_residue_etc"] = "Notas (desgaste, residuos, etc.)"
     }
 
     private fun fillChunk4(m: HashMap<String, String>) {
+        m["firearms.no_maintenance_logs_recorded_yet"] = "Aún no hay registros de mantenimiento."
+        m["firearms.none"] = "Ninguna"
+        m["firearms.notes_wear_residue_etc"] = "Notas (desgaste, residuos, etc.)"
         m["firearms.parts_replaced_reason"] = "Piezas reemplazadas y motivo"
         m["firearms.prior"] = "Previos: {0}"
         m["firearms.products"] = "Productos: {0}"
@@ -626,12 +629,12 @@ internal object Strings_ES {
         m["poi.dir_low_right"] = "abajo-derecha"
         m["poi.hand_left"] = "zurdo"
         m["poi.hand_right"] = "diestro"
-        m["poi.high"] = "{0} Alto"
-        m["poi.high_detail"] = "Anticipar levantando la mano, o bien tus miras impactan alto a esta distancia. Confirma primero en tiro en seco."
-        m["poi.high_strong_detail"] = "Elevar la boca del cañón o presionar con el pulgar fuerte desplaza el impacto alto hacia el lado fuerte. Verifica alineación de miras y bloqueo de muñecas."
     }
 
     private fun fillChunk5(m: HashMap<String, String>) {
+        m["poi.high"] = "{0} Alto"
+        m["poi.high_detail"] = "Anticipar levantando la mano, o bien tus miras impactan alto a esta distancia. Confirma primero en tiro en seco."
+        m["poi.high_strong_detail"] = "Elevar la boca del cañón o presionar con el pulgar fuerte desplaza el impacto alto hacia el lado fuerte. Verifica alineación de miras y bloqueo de muñecas."
         m["poi.high_strong_title"] = "Quebrar muñeca hacia arriba / pulgar"
         m["poi.high_support_detail"] = "Empujar con la palma hacia adelante y arriba al anticipar el disparo desvía los impactos hacia arriba y hacia tu mano de apoyo. Bloquea las muñecas en posición neutra."
         m["poi.high_support_title"] = "Empujar con el talón de la mano"
@@ -749,12 +752,12 @@ internal object Strings_ES {
         m["service_type.inspection"] = "Inspección"
         m["service_type.lubrication"] = "Lubricación"
         m["service_type.optic_battery"] = "Batería de mira"
-        m["service_type.parts_replacement"] = "Cambio de piezas"
-        m["session.1st_s"] = "1.º(s)"
-        m["session.add_at_least_one_firearm_to_this_sessi"] = "Agrega al menos un arma a esta sesión."
     }
 
     private fun fillChunk6(m: HashMap<String, String>) {
+        m["service_type.parts_replacement"] = "Cambio de piezas"
+        m["session.1st_s"] = "1.º(s)"
+        m["session.add_at_least_one_firearm_to_this_sessi"] = "Agrega al menos un arma a esta sesión."
         m["session.add_drill"] = "Agregar ejercicio"
         m["session.add_drill_to_this_session"] = "Agregar ejercicio a esta sesión"
         m["session.all_active_firearms_added"] = "Todas las armas activas agregadas"
@@ -872,12 +875,12 @@ internal object Strings_ES {
         m["settings.light_theme_active"] = "Tema claro activo"
         m["settings.load_sample_csv"] = "Cargar CSV de ejemplo"
         m["settings.loaded"] = "Cargado: {0}"
-        m["settings.manage_subscription"] = "Administrar suscripción"
-        m["settings.new_sessions"] = "Nuevas sesiones"
-        m["settings.no_firearm_specified"] = "Sin arma especificada"
     }
 
     private fun fillChunk7(m: HashMap<String, String>) {
+        m["settings.manage_subscription"] = "Administrar suscripción"
+        m["settings.new_sessions"] = "Nuevas sesiones"
+        m["settings.no_firearm_specified"] = "Sin arma especificada"
         m["settings.oled_dark_theme_active"] = "Tema oscuro OLED activo"
         m["settings.or_paste_csv_content_here"] = "O pega el contenido CSV aquí"
         m["settings.parse_preview_csv"] = "Analizar y previsualizar"
@@ -995,12 +998,12 @@ internal object Strings_ES {
         m["target_preset.idpa_silhouette"] = "Silueta IDPA (8\" -0)"
         m["target_preset.sight_in_grid_1"] = "Cuadrícula de ajuste 1\""
         m["target_preset.splatterburst_12"] = "Splatterburst 12\""
-        m["target_preset.splatterburst_2"] = "Splatterburst 2\""
-        m["target_preset.splatterburst_3"] = "Splatterburst 3\""
-        m["target_preset.splatterburst_4"] = "Splatterburst 4\""
     }
 
     private fun fillChunk8(m: HashMap<String, String>) {
+        m["target_preset.splatterburst_2"] = "Splatterburst 2\""
+        m["target_preset.splatterburst_3"] = "Splatterburst 3\""
+        m["target_preset.splatterburst_4"] = "Splatterburst 4\""
         m["target_preset.splatterburst_6"] = "Splatterburst 6\""
         m["target_preset.splatterburst_8"] = "Splatterburst 8\""
         m["target_preset.uspsa_a_zone"] = "USPSA Métrico (A/C/D)"

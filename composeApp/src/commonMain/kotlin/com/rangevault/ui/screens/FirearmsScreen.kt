@@ -110,6 +110,7 @@ fun FirearmsScreen(
     onRestockAmmo: (caliber: String, category: AmmoCategory, qty: Int, totalPaid: Double?, note: String?, lowThresholdOverride: Int?, purchaseDate: String) -> Unit = { _, _, _, _, _, _, _ -> },
     onApplyRetroactiveDeductions: (List<RetroactiveDeduction>) -> Unit = {},
     onAdjustAmmo: (bucketId: String, delta: Int) -> Unit = { _, _ -> },
+    onDeleteAmmoPurchase: (bucketId: String, purchaseId: String) -> Unit = { _, _ -> },
     onDeleteAmmoBucket: (bucketId: String) -> Unit = {},
     onOpenExternalUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
     onConsumedPendingMaintenance: () -> Unit = {},
@@ -243,6 +244,7 @@ fun FirearmsScreen(
                     showAmmoAddDialog = true
                 },
                 onAdjust = onAdjustAmmo,
+                onDeletePurchase = onDeleteAmmoPurchase,
                 onDelete = onDeleteAmmoBucket
             )
         } else {

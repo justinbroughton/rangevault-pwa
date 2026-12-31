@@ -144,6 +144,7 @@ fun LazyListScope.ammoInventoryItems(
     onToggleExpand: (String) -> Unit,
     onOpenAdd: (AmmoBucket?) -> Unit,
     onAdjust: (String, Int) -> Unit,
+    onDeletePurchase: (String, String) -> Unit = { _, _ -> },
     onDelete: (String) -> Unit
 ) {
     item(key = "ammo-kpis") {
@@ -281,6 +282,7 @@ fun LazyListScope.ammoInventoryItems(
                 onToggleExpand = { onToggleExpand(bucket.id) },
                 onMinus50 = { onAdjust(bucket.id, -50) },
                 onAdd = { onOpenAdd(bucket) },
+                onDeletePurchase = { purchaseId -> onDeletePurchase(bucket.id, purchaseId) },
                 onDelete = { onDelete(bucket.id) }
             )
         }
@@ -327,6 +329,7 @@ private fun AmmoBucketCard(
     onToggleExpand: () -> Unit,
     onMinus50: () -> Unit,
     onAdd: () -> Unit,
+    onDeletePurchase: (String) -> Unit,
     onDelete: () -> Unit
 ) {
     val catLabel = t(bucket.category.labelKey)
@@ -334,6 +337,7 @@ private fun AmmoBucketCard(
     val statusColor = ammoBucketStatusColor(bucket)
     val progressRef = max(bucket.lowStockThreshold * 2, max(bucket.roundsRemaining, 1)).toFloat()
     val progress = (bucket.roundsRemaining / progressRef).coerceIn(0.03f, 1f)
+    var pendingDeletePurchase by remember { mutableStateOf<com.rangevault.model.AmmoPurchase?>(null) }
 
     Card(
         shape = RoundedCornerShape(14.dp),
@@ -471,6 +475,21 @@ private fun AmmoBucketCard(
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium
                             )
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = 6.dp)
+                                    .size(28.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { pendingDeletePurchase = purchase },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = RangeIcons.Delete,
+                                    contentDescription = t("ammo.delete_purchase_confirm"),
+                                    tint = RangeColors.AlertCrimson.copy(alpha = 0.8f),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                         }
                     }
                     Row(
@@ -489,6 +508,39 @@ private fun AmmoBucketCard(
                 }
             }
         }
+    }
+
+    pendingDeletePurchase?.let { purchase ->
+        val priceLabel = purchase.totalPaid?.let { AmmoInventoryEngine.formatMoney(it) } ?: "—"
+        val bucketLabel = "${bucket.caliber} • $catLabel"
+        AlertDialog(
+            onDismissRequest = { pendingDeletePurchase = null },
+            title = {
+                Text(t("ammo.delete_purchase_title"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text(
+                    t("ammo.delete_purchase_body", purchase.qty, priceLabel, bucketLabel),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeletePurchase(purchase.id)
+                        pendingDeletePurchase = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = RangeColors.AlertCrimson)
+                ) {
+                    Text(t("ammo.delete_purchase_confirm"), fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeletePurchase = null }) {
+                    Text(t("dfreport.cancel"))
+                }
+            }
+        )
     }
 }
 
