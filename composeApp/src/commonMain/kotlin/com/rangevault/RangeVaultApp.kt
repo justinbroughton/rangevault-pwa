@@ -654,6 +654,8 @@ fun RangeVaultApp(
                                     onUpdateAmmoAlerts = viewModel::updateAmmoBucketAlerts,
                                     onDeleteAmmoPurchase = viewModel::deleteAmmoPurchase,
                                     onDeleteAmmoBucket = viewModel::deleteAmmoBucket,
+                                    onAiScansUsed = viewModel::recordAiAmmoScansUsed,
+                                    onRequestAiUpgrade = { viewModel.openPaywall(PaywallTrigger.AI_AMMO_SCAN) },
                                     onOpenExternalUrl = viewModel::openExternalUrl,
                                     onConsumedPendingMaintenance = viewModel::clearPendingFirearmMaintenance,
                                     onConsumedPendingAmmo = viewModel::clearPendingAmmoNavigation

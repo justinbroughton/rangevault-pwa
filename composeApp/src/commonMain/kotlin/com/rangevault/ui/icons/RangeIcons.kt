@@ -437,4 +437,15 @@ object RangeIcons {
             }
         }
     }
+
+    val Sparkles: ImageVector by lazy {
+        icon("Sparkles") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 3f); lineTo(14.2f, 9.8f); lineTo(21f, 12f); lineTo(14.2f, 14.2f)
+                lineTo(12f, 21f); lineTo(9.8f, 14.2f); lineTo(3f, 12f); lineTo(9.8f, 9.8f); close()
+                moveTo(19f, 3.5f); lineTo(19f, 6.5f)
+                moveTo(17.5f, 5f); lineTo(20.5f, 5f)
+            }
+        }
+    }
 }

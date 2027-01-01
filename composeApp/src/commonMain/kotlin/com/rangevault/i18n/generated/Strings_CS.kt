@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_CS {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2134)
+        val map = HashMap<String, String>(2166)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -13,6 +13,7 @@ internal object Strings_CS {
         fillChunk6(map)
         fillChunk7(map)
         fillChunk8(map)
+        fillChunk9(map)
         map
     }
 
@@ -28,6 +29,19 @@ internal object Strings_CS {
         m["ammo.add_scan"] = "Přidat / Sken"
         m["ammo.add_subtitle"] = "Naskenujte krabičku, účtenku či snímek — nebo zadejte ručně."
         m["ammo.add_title"] = "Přidat střelivo"
+        m["ammo.ai_err_auth"] = "Pro použití AI se prosím přihlaste."
+        m["ammo.ai_err_daily"] = "Denní limit AI byl vyčerpán. Zkuste to zítra."
+        m["ammo.ai_err_empty"] = "Žádný čitelný text pro AI."
+        m["ammo.ai_err_generic"] = "AI nedokázala tento text zpracovat."
+        m["ammo.ai_free_left"] = "{0} zdarma"
+        m["ammo.ai_parse_btn"] = "Chytré zpracování AI"
+        m["ammo.ai_parsing"] = "Zpracovávám AI..."
+        m["ammo.ai_privacy_note"] = "Pouze anonymizovaný text — nikdy fotky ani PDF."
+        m["ammo.ai_report_failed"] = "Hlášení se nepodařilo odeslat."
+        m["ammo.ai_report_wrong"] = "Nahlásit chybu"
+        m["ammo.ai_reported"] = "Díky — chyba nahlášena"
+        m["ammo.ai_reporting"] = "Odesílám..."
+        m["ammo.ai_source_label"] = "Chytrá AI"
         m["ammo.alert_pill_off"] = "Upozornění: Vyp."
         m["ammo.alert_pill_on"] = "Upozornění: ≤{0}"
         m["ammo.alerts_dialog_title"] = "Nastavení upozornění a rotace"
@@ -124,6 +138,9 @@ internal object Strings_CS {
         m["ammo.scan_box_only_sub"] = "Předek / chlopeň"
         m["ammo.scan_box_sub"] = "Krabička, účtenka nebo snímek objednávky"
         m["ammo.scan_receipt_only"] = "Skenovat účtenku"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["ammo.scan_receipt_only_sub"] = "Objednávka / účet"
         m["ammo.scan_tip"] = "Zaberte štítek nebo souhrn s ráží, typem, množstvím a cenou."
         m["ammo.scanning"] = "Čtení štítku..."
@@ -137,9 +154,6 @@ internal object Strings_CS {
         m["ammo.total_paid_label"] = "Celková cena za {0} ks (volit.)"
         m["ammo.total_preview"] = "{0} × {1} = +{2} ks"
         m["ammo.unit_price"] = "Jednotková cena"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.accuracy_over_time_fmt"] = "Přesnost v čase ({0})"
         m["analytics.accuracy_target_analytics"] = "Analytika přesnosti a terčů"
         m["analytics.all"] = "Vše"
@@ -247,6 +261,9 @@ internal object Strings_CS {
         m["auth.privacy_policy"] = "Zásady ochrany soukromí"
         m["auth.support"] = "Podpora"
         m["auth.try_offline_demo_mode"] = "Vyzkoušet offline demo režim"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["clicks.down"] = "{0} Dolů"
         m["clicks.left"] = "{0} Vlevo"
         m["clicks.right"] = "{0} Vpravo"
@@ -260,9 +277,6 @@ internal object Strings_CS {
         m["common.avg_mr_short"] = "prům. MR"
         m["common.batch_many"] = "Dávky"
         m["common.batch_one"] = "Dávka"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["common.drills_short"] = "cv."
         m["common.es_short"] = "ES"
         m["common.no_location"] = "Bez polohy"
@@ -370,6 +384,9 @@ internal object Strings_CS {
         m["dfreport.safety"] = "{0} pojistka"
         m["dfreport.safety_skipped"] = "pojistka přeskočena"
         m["dfreport.send_quick_numeric_measurements_so_we"] = "Pošlete krátká číselná měření, abychom mohli RangeVault vyladit pro vaši zbraň a telefon. Žádný zvuk se nikdy nenahrává, neukládá ani neodesílá."
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dfreport.send_recent_string_data"] = "Odeslat data z poslední série ({0})"
         m["dfreport.send_report"] = "Odeslat hlášení"
         m["dfreport.sending"] = "Odesílání..."
@@ -383,9 +400,6 @@ internal object Strings_CS {
         m["dfreport.step_3_3_safety_clicks"] = "KROK 3/3 • CVAKNUTÍ POJISTKY"
         m["dfreport.step_complete"] = "KROK DOKONČEN"
         m["dfreport.tap_start_when_ready_then_set_your_pho"] = "Až budete připraveni, klepněte na Spustit a během 4s odpočtu položte telefon."
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dfreport.thank_you_your_numeric_click_report_wa"] = "Děkujeme! Vaše číselné hlášení cvaknutí bylo odesláno. Pomůže nám vyladit RangeVault pro vaši zbraň a telefon."
         m["dfreport.unloaded_firearm_only_place_your_phone"] = "Pouze vybitá zbraň. Položte telefon na obvyklé místo pro sušení. 5× stiskněte spoušť — po každém cvaknutí máte 4 s na reset."
         m["dfreport.wait"] = "ČEKEJTE"
@@ -493,6 +507,9 @@ internal object Strings_CS {
         m["firearms.active_shown_in_quick_entry_pickers"] = "Aktivní (zobrazeno v rychlém výběru)"
         m["firearms.add_anyway"] = "Přesto přidat"
         m["firearms.add_firearm"] = "Přidat zbraň"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.add_your_first_firearm"] = "Přidejte svou první zbraň"
         m["firearms.attachments_carry_setup"] = "Příslušenství a způsob nošení"
         m["firearms.caliber"] = "Ráže"
@@ -506,9 +523,6 @@ internal object Strings_CS {
         m["firearms.defaults_to"] = "Výchozí: „{0}“"
         m["firearms.delete_service_confirm_fmt"] = "Smazat záznam {0} z {1}? Počet ran od čištění se automaticky přepočítá."
         m["firearms.delete_service_entry"] = "Smazat servisní záznam?"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.e_g_justin_s_staccato"] = "např. Moje CZ Shadow 2"
         m["firearms.e_g_recoil_spring_5_000_rds_extractor"] = "např. vratná pružina @ 5 000 ran, vytahovač, šroub kolimátoru..."
         m["firearms.e_g_sear_striker_wear_slide_rails_func"] = "např. opotřebení úderníku, vodítka závěru, zkouška funkce..."
@@ -614,7 +628,11 @@ internal object Strings_CS {
         m["partner.your_account_has_already_redeemed_a_pa"] = "Váš účet už partnerský Pro bonus využil, ale stále si můžete uložit {0} pro rychlý přístup k servisu a údržbě."
         m["partner.your_has_passed_rounds_a_good_time_for"] = "Vaše zbraň {0} překročila {1} ran — vhodný čas na kontrolu vratné pružiny, utažení optiky nebo důkladné čištění."
         m["paywall.14_day_free_trial_then_year"] = "Bezplatná zkušební verze, poté {0}/rok"
+        m["paywall.ai_ammo_scan_subtitle"] = "Využili jste všech {0} bezplatných AI analýz střeliva. Upgradujte na RangeVault Pro pro AI (20/den), neomezenou analýzu terčů a statistiky."
         m["paywall.annual_pro"] = "Roční Pro"
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["paywall.automatically_start_your_range_clock_a"] = "Automaticky spustí časovač po 3 minutách v geofence uložené střelnice a zastaví ho při odjezdu."
         m["paywall.background_arrival_departure_range_clo"] = "Časovač příjezdu a odjezdu na pozadí s frontou nedokončených návštěv."
         m["paywall.continue"] = "Pokračovat — {0} {1}"
@@ -629,12 +647,11 @@ internal object Strings_CS {
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Zaplaťte jednou — RangeVault Pro navždy"
         m["paywall.payment_will_be_charged_to_your_apple"] = "Platba bude stržena z vašeho účtu Apple ID nebo Google Play při potvrzení nákupu (nebo po skončení případné bezplatné zkušební doby). Předplatné se automaticky obnovuje, pokud jej nezrušíte nejméně 24 hodin před koncem aktuálního období. Spravovat nebo zrušit jej můžete v nastavení účtu obchodu."
         m["paywall.privacy_policy"] = "Zásady ochrany soukromí"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["paywall.processing"] = "Zpracování..."
         m["paywall.restore_purchases"] = "Obnovit nákupy"
         m["paywall.shoot_smarter_measure_everything"] = "Střílejte chytřeji. Měřte vše."
+        m["paywall.smart_ai_ammo_detail"] = "Záložní AI parser pro složité účtenky a štítky pouze z anonymizovaného textu — nikdy nenahrává fotky ani PDF."
+        m["paywall.smart_ai_ammo_title"] = "AI analýza střeliva"
         m["paywall.start_14_day_free_trial_yr"] = "Spustit zkušební verzi ({0}/rok)"
         m["paywall.terms_of_use"] = "Podmínky použití"
         m["paywall.track_moa_mean_radius_ring_score_poi_c"] = "Sledujte MOA, střední poloměr, skóre %, diagnostiku POI a pokrok rychlosti sušení v čase."
@@ -736,6 +753,9 @@ internal object Strings_CS {
         m["ranges.notes_bay_distances_hours_membership"] = "Poznámky (vzdálenosti, otevírací doba, členství)"
         m["ranges.open_google_maps"] = "Otevřít Google Maps"
         m["ranges.paste_google_maps_url_or_lat_lng"] = "Vložte URL z Google Maps nebo šířku, délku"
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["ranges.radius_ft"] = "Poloměr (ft)"
         m["ranges.radius_label"] = "Poloměr geofence"
         m["ranges.range_name"] = "Název střelnice *"
@@ -752,9 +772,6 @@ internal object Strings_CS {
         m["ranges.select_all"] = "Vybrat vše"
         m["ranges.shooting_ranges_within_50_miles"] = "Střelnice do 50 mil"
         m["ranges.street_address"] = "Ulice a číslo"
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["ranges.subtitle_many"] = "{0} střelnic • domácí místo pro sušení"
         m["ranges.subtitle_one"] = "{0} střelnice • domácí místo pro sušení"
         m["ranges.tap_a_match_to_set_address_gps"] = "Klepnutím na shodu nastavíte adresu a GPS:"
@@ -859,6 +876,9 @@ internal object Strings_CS {
         m["sessions.sessions"] = "Tréninky ({0})"
         m["sessions.sessions_rds_dry_fire_min"] = "{0} • {1} tréninků • {2} ran • {3} min sušení"
         m["sessions.show_all"] = "Zobrazit vše"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.account_privacy_support"] = "Účet, soukromí a podpora"
         m["settings.apply"] = "Použít"
         m["settings.auto_create_missing_firearm_profiles"] = "Automaticky vytvořit chybějící profily zbraní ({0})"
@@ -875,9 +895,6 @@ internal object Strings_CS {
         m["settings.deleting_account"] = "Mazání účtu..."
         m["settings.demo_partner_card_e2_gun_vault"] = "Demo partnerská karta (E2 Gun Vault)"
         m["settings.demo_testing_tools"] = "Testovací nástroje dema"
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.download_csv_template"] = "Stáhnout šablonu CSV"
         m["settings.duplicate_skip"] = "DUPLICITA (PŘESKOČIT)"
         m["settings.duplicates_skipped"] = "Přeskočené duplicity"
@@ -982,6 +999,9 @@ internal object Strings_CS {
         m["target.mark"] = "Označit ({0})"
         m["target.mean_radius"] = "Střední poloměr"
         m["target.nra_b_8_score"] = "Skóre NRA B-8"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.outer_rim"] = "{0}\" vnější okraj"
         m["target.outer_target_diameter_inches"] = "Vnější průměr terče (palce)"
         m["target.paper_cardboard"] = "Papír/karton"
@@ -998,9 +1018,6 @@ internal object Strings_CS {
         m["target.ruler"] = "Pravítko"
         m["target.ruler_in"] = "Pravítko (in)"
         m["target.save_metrics"] = "Uložit metriky"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.shot"] = "Zásah #{0}{1}"
         m["target.sight_in_grid"] = "Nastřelovací mřížka"
         m["target.tan_silhouette_6_11_rectangular_a_box"] = "Hnědá silueta • 6\"×11\" obdélníková A-zóna"
@@ -1105,6 +1122,9 @@ internal object Strings_CS {
         m["vm.undid_dry_fire_session_update"] = "Aktualizace tréninku sušení vrácena zpět."
         m["vm.undid_dry_fire_time_addition"] = "Přidání času sušení vráceno zpět."
         m["vm.undo"] = "Zpět"
+    }
+
+    private fun fillChunk9(m: HashMap<String, String>) {
         m["vm.visit_finished"] = "Návštěva na {0} dokončena ({1} min)."
         m["vm.welcome_to_rangevault_pro_all_features"] = "Vítejte v RangeVault Pro! Všechny funkce odemčeny."
         m["vm.your_account_and_all_cloud_records_hav"] = "Váš účet a všechny cloudové záznamy byly trvale smazány."

@@ -130,7 +130,7 @@
         <h2 data-i18n="privacy.s2_h2">2. Device Permissions &amp; How They Are Used</h2>
         <ul>
           <li data-i18n="privacy.s2_i1"><strong>Location &amp; Background Location (Optional):</strong> Only requested if you enable automatic shooting range arrival/departure timing (per-range geofence radius, default 500 ft / 150 m) or tap "Nearby Ranges" (50 mi / 80 km). Geofence monitoring runs locally on your device using Android Play Services / Apple CoreLocation to detect arrival and departure at ranges you explicitly save. We never track continuous GPS breadcrumbs or share your location with third parties.</li>
-          <li data-i18n="privacy.s2_i2"><strong>Camera, Photo Library &amp; PDF Files (Optional):</strong> Only accessed when you choose to attach or analyze a target photo, or import an ammo box label, receipt photo, order screenshot, or receipt PDF. Target shot detection, ammo OCR, and PDF parsing run 100% locally on your device — box and receipt files are never saved or uploaded, and compact analyzed target thumbnails sync only to your private Firebase account.</li>
+          <li data-i18n="privacy.s2_i2"><strong>Camera, Photo Library &amp; PDF Files (Optional):</strong> Only accessed when you choose to attach or analyze a target photo, or import an ammo box label, receipt photo, order screenshot, or receipt PDF. Target shot detection, ammo OCR, and PDF parsing run locally on your device — box and receipt files are never saved or uploaded, and compact analyzed target thumbnails sync only to your private Firebase account.</li>
           <li data-i18n="privacy.s2_i3"><strong>Microphone (Optional — Dry-Fire Par Timer):</strong> Only accessed while you actively run the Dry-Fire Par Timer with microphone click detection enabled (or its optional guided click check). Audio is analyzed in real time on-device strictly to detect the sharp acoustic click of a dry-fire trigger press. <strong>Zero audio is ever recorded, saved to disk, or uploaded to any server.</strong> Optional user-initiated click reports contain numeric measurements only.</li>
           <li data-i18n="privacy.s2_i4"><strong>Notifications (Optional):</strong> Used locally to display an ongoing range visit timer or remind you to fill in a completed auto-logged visit.</li>
         </ul>
@@ -139,6 +139,7 @@
         <ul>
           <li data-i18n="privacy.s3_i1"><strong>Google Firebase (Authentication &amp; Cloud Firestore):</strong> Your signed-in logbook is stored under your private user path (<code>users/{uid}/...</code>) protected by strict Firestore security rules so only your authenticated account can read or write your records. Data is encrypted in transit (HTTPS/TLS) and at rest.</li>
           <li data-i18n="privacy.s3_i2"><strong>Map &amp; Range Lookup:</strong> When you search for an address or nearby shooting ranges on Android/Web, only the search query or approximate search area is sent to OpenStreetMap / Nominatim / Photon (or Apple MapKit on iOS).</li>
+          <li data-i18n="privacy.s3_i3"><strong>Optional Smart AI Ammo Parsing (User-Initiated Only):</strong> If you tap <em>"Smart Parse with AI"</em> after scanning or pasting a receipt or ammo box label, RangeVault strips personal details (contact, shipping, and payment sections, emails, phone numbers, card digits, and tracking numbers) on your device and again on our server before sending the redacted text to Google Gemini via Firebase Cloud Functions strictly to extract structured caliber, category, round count, and price fields. Photos and PDFs are never uploaded, requests are not used to train AI models, and only aggregate usage counts are stored. If you tap <em>"Report wrong scan"</em>, the redacted text and parsed summary are saved in a write-only collection solely to improve parsing accuracy.</li>
         </ul>
 
         <h2 data-i18n="privacy.s4_h2">4. Data Export &amp; Account Deletion</h2>
@@ -162,7 +163,7 @@
     </footer>
   </div>
 
-  <script src="/legal-data.js?v=20261230c" defer></script>
-  <script src="/legal-lang.js?v=20261230c" defer></script>
+  <script src="/legal-data.js?v=20270101a" defer></script>
+  <script src="/legal-lang.js?v=20270101a" defer></script>
 </body>
 </html>

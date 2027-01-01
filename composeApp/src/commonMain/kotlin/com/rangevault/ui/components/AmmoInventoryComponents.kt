@@ -30,6 +30,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -60,12 +61,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rangevault.domain.AmmoAiClient
+import com.rangevault.domain.AmmoAiOutcome
 import com.rangevault.domain.AmmoInventoryEngine
 import com.rangevault.domain.AmmoLabelParser
 import com.rangevault.domain.AmmoScanSource
 import com.rangevault.domain.ParsedAmmoItem
 import com.rangevault.domain.ParsedAmmoResult
 import com.rangevault.domain.PastSessionMatch
+import com.rangevault.domain.ProEntitlementState
 import com.rangevault.domain.RetroactiveDeduction
 import com.rangevault.i18n.LocalAppLocale
 import com.rangevault.i18n.t
@@ -840,6 +844,9 @@ private data class ReceiptItemDraft(
 fun AmmoAddDialog(
     existingBuckets: List<AmmoBucket>,
     initialBucket: AmmoBucket?,
+    proState: ProEntitlementState = ProEntitlementState(),
+    onAiScansUsed: (Int) -> Unit = {},
+    onRequestAiUpgrade: () -> Unit = {},
     onSaveRestock: (caliber: String, category: AmmoCategory, qty: Int, totalPaid: Double?, note: String?, lowThresholdOverride: Int?, purchaseDate: String) -> Unit,
     onReceiptSaved: (purchaseDate: String, savedBuckets: List<Pair<String, AmmoCategory>>) -> Unit = { _, _ -> },
     onDismiss: () -> Unit
@@ -868,6 +875,11 @@ fun AmmoAddDialog(
     val scanBusy = busyInput != null
     var statusError by remember { mutableStateOf<String?>(null) }
     var detectedBanner by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var lastRawScanText by remember { mutableStateOf("") }
+    var lastParseWasAi by remember { mutableStateOf(false) }
+    var reportBusy by remember { mutableStateOf(false) }
+    var reportSent by remember { mutableStateOf(false) }
+    var reportError by remember { mutableStateOf<String?>(null) }
     val receiptItems = remember { mutableStateListOf<ReceiptItemDraft>() }
 
     val matchingBucket = remember(existingBuckets, caliber, category) {
@@ -883,6 +895,12 @@ fun AmmoAddDialog(
     val photoLabel = t("ammo.input_photo")
     val pdfLabel = t("ammo.input_pdf")
     val pasteLabel = t("ammo.input_paste")
+    val aiSourceLabel = t("ammo.ai_source_label")
+    val aiErrAuth = t("ammo.ai_err_auth")
+    val aiErrDaily = t("ammo.ai_err_daily")
+    val aiErrGeneric = t("ammo.ai_err_generic")
+    val aiErrEmpty = t("ammo.ai_err_empty")
+    val aiReportFail = t("ammo.ai_report_failed")
 
     fun applyBoxItem(item: ParsedAmmoItem, sourceLabel: String) {
         receiptItems.clear()
@@ -918,6 +936,62 @@ fun AmmoAddDialog(
         } else {
             applyBoxItem(items.first(), sourceLabel)
         }
+    }
+
+    fun triggerSmartAiParse() {
+        val raw = lastRawScanText.trim()
+        if (raw.isEmpty()) {
+            statusError = aiErrEmpty
+            return
+        }
+        if (!proState.isPro && proState.aiAmmoScansUsed >= proState.freeAiAmmoScanLimit) {
+            onRequestAiUpgrade()
+            return
+        }
+        busyInput = "ai"
+        statusError = null
+        reportError = null
+        val targetMode = activeMode
+        AmmoAiClient.parseWithAi(
+            rawText = raw,
+            mode = targetMode,
+            todayIso = todayIso,
+            clientIsPro = proState.isPro,
+            onResult = { outcome ->
+                busyInput = null
+                when (outcome) {
+                    is AmmoAiOutcome.Success -> {
+                        onAiScansUsed(outcome.aiScansUsed)
+                        if (outcome.result.items.isEmpty()) {
+                            statusError = aiErrEmpty
+                        } else {
+                            showPasteBox = false
+                            lastParseWasAi = true
+                            reportSent = false
+                            applyParsedResult(outcome.result, aiSourceLabel)
+                        }
+                    }
+                    AmmoAiOutcome.ProRequired -> onRequestAiUpgrade()
+                    AmmoAiOutcome.AuthRequired -> statusError = aiErrAuth
+                    AmmoAiOutcome.DailyLimitReached -> statusError = aiErrDaily
+                    is AmmoAiOutcome.Error -> statusError = outcome.message.ifBlank { aiErrGeneric }
+                }
+            }
+        )
+    }
+
+    fun submitWrongScanReport(summary: String) {
+        if (reportBusy || reportSent || lastRawScanText.isBlank()) return
+        reportBusy = true
+        reportError = null
+        AmmoAiClient.reportWrongScan(
+            rawText = lastRawScanText,
+            parsedSummary = summary,
+            onDone = { ok ->
+                reportBusy = false
+                if (ok) reportSent = true else reportError = aiReportFail
+            }
+        )
     }
 
     AlertDialog(
@@ -997,6 +1071,10 @@ fun AmmoAddDialog(
                                 PlatformBridge.scanAmmoBoxImage(
                                     onText = { ocrText ->
                                         busyInput = null
+                                        lastRawScanText = ocrText
+                                        lastParseWasAi = false
+                                        reportSent = false
+                                        reportError = null
                                         val parsed = if (targetMode == AmmoScanSource.RECEIPT) {
                                             AmmoLabelParser.parseReceipt(ocrText, todayIso = todayIso)
                                         } else {
@@ -1043,6 +1121,10 @@ fun AmmoAddDialog(
                                 PlatformBridge.importAmmoPdf(
                                     onText = { pdfText ->
                                         busyInput = null
+                                        lastRawScanText = pdfText
+                                        lastParseWasAi = false
+                                        reportSent = false
+                                        reportError = null
                                         val parsed = AmmoLabelParser.parseReceipt(pdfText, todayIso = todayIso)
                                         if (parsed.items.isEmpty()) {
                                             statusError = "No ammo details found in PDF."
@@ -1121,6 +1203,10 @@ fun AmmoAddDialog(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             Button(
                                 onClick = {
+                                    lastRawScanText = pasteDraft
+                                    lastParseWasAi = false
+                                    reportSent = false
+                                    reportError = null
                                     val parsed = if (activeMode == AmmoScanSource.RECEIPT) {
                                         AmmoLabelParser.parseReceipt(pasteDraft, todayIso = todayIso)
                                     } else {
@@ -1129,6 +1215,8 @@ fun AmmoAddDialog(
                                     if (parsed.items.isNotEmpty()) {
                                         showPasteBox = false
                                         applyParsedResult(parsed, pasteLabel)
+                                    } else {
+                                        statusError = "No ammo details found."
                                     }
                                 },
                                 enabled = pasteDraft.isNotBlank(),
@@ -1144,6 +1232,136 @@ fun AmmoAddDialog(
 
                 statusError?.let { err ->
                     Text(err, style = MaterialTheme.typography.bodySmall, color = RangeColors.AlertCrimson)
+                }
+
+                // Hybrid Smart AI Parse control: shown after any Photo/PDF/Paste scan, emphasized when offline regex missed rounds or found 0 items.
+                if (lastRawScanText.isNotBlank()) {
+                    val hasUnknownRounds = activeMode == AmmoScanSource.RECEIPT &&
+                        (receiptItems.isEmpty() || receiptItems.any { !it.item.detectedRounds })
+                    val emphasizeAi = hasUnknownRounds || statusError != null
+                    val aiAccent = if (emphasizeAi) RangeColors.TacticalAmber else RangeColors.SkyInfo
+                    val aiBusy = busyInput == "ai"
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(
+                            onClick = { triggerSmartAiParse() },
+                            enabled = !scanBusy,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(
+                                if (emphasizeAi) 1.5.dp else 1.dp,
+                                aiAccent.copy(alpha = if (emphasizeAi) 0.85f else 0.55f)
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (emphasizeAi) aiAccent.copy(alpha = 0.10f) else Color.Transparent,
+                                contentColor = aiAccent
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth().testTag(TestTags.AMMO_AI_PARSE_BTN)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    if (aiBusy) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(15.dp),
+                                            strokeWidth = 2.dp,
+                                            color = aiAccent
+                                        )
+                                    } else {
+                                        Icon(RangeIcons.Sparkles, contentDescription = null, modifier = Modifier.size(16.dp), tint = aiAccent)
+                                    }
+                                    Text(
+                                        text = if (aiBusy) t("ammo.ai_parsing") else t("ammo.ai_parse_btn"),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = aiAccent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (!proState.isPro && !aiBusy) {
+                                    val badgeText = if (proState.remainingFreeAiScans > 0) {
+                                        t("ammo.ai_free_left", proState.remainingFreeAiScans)
+                                    } else {
+                                        "PRO"
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = aiAccent.copy(alpha = 0.18f),
+                                        border = BorderStroke(1.dp, aiAccent.copy(alpha = 0.45f))
+                                    ) {
+                                        Text(
+                                            text = badgeText,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = aiAccent,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (lastParseWasAi) {
+                            val currentSummary = if (activeMode == AmmoScanSource.RECEIPT && receiptItems.isNotEmpty()) {
+                                receiptItems.joinToString("; ") { d ->
+                                    "${d.item.caliber} ${d.item.category.name} ${d.item.totalRounds}rd" +
+                                        (d.item.totalPaid?.let { " $${it}" } ?: "")
+                                }
+                            } else {
+                                "$caliber ${category.name} ${totalRounds}rd" + (totalPaid?.let { " $${it}" } ?: "")
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = t("ammo.ai_privacy_note"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                )
+                                if (reportSent) {
+                                    Text(
+                                        text = t("ammo.ai_reported"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = RangeColors.SyncEmerald
+                                    )
+                                } else {
+                                    Text(
+                                        text = if (reportBusy) t("ammo.ai_reporting") else t("ammo.ai_report_wrong"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .clickable(enabled = !reportBusy) { submitWrongScanReport(currentSummary) }
+                                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                                            .testTag(TestTags.AMMO_AI_REPORT_BTN)
+                                    )
+                                }
+                            }
+                            reportError?.let { rErr ->
+                                Text(
+                                    text = rErr,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = RangeColors.AlertCrimson
+                                )
+                            }
+                        }
+                    }
                 }
 
                 if (activeMode == AmmoScanSource.BOX_LABEL) {

@@ -996,6 +996,16 @@ class RangeVaultViewModel(
         PlatformBridge.openManageSubscriptions()
     }
 
+    fun recordAiAmmoScansUsed(used: Int) {
+        _uiState.update { st ->
+            st.copy(
+                proState = st.proState.copy(
+                    aiAmmoScansUsed = used.coerceAtLeast(0)
+                )
+            )
+        }
+    }
+
     fun setSimulateFreeTier(enabled: Boolean) {
         _uiState.update { st ->
             st.copy(

@@ -2335,3 +2335,55 @@ export function recordPartnerRedemption(shopCode, redeemedDate, platform) {
     platform: safePlatform
   }).catch(() => {});
 }
+
+export function callParseAmmoAi(requestJson, onSuccess, onError) {
+  const user = fbAuth && fbAuth.currentUser;
+  if (!user) {
+    onError(401, "Sign in required for Smart AI parsing.");
+    return;
+  }
+  user.getIdToken(false)
+    .then((token) =>
+      fetch("/api/parse-ammo", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: requestJson
+      })
+    )
+    .then(async (res) => {
+      const body = await res.text();
+      if (res.ok) {
+        onSuccess(body);
+      } else {
+        onError(res.status, body || `HTTP ${res.status}`);
+      }
+    })
+    .catch((err) => onError(0, (err && err.message) || "Network error."));
+}
+
+export function callReportAmmoParse(requestJson, onSuccess, onError) {
+  const user = fbAuth && fbAuth.currentUser;
+  if (!user) {
+    onError("Sign in required.");
+    return;
+  }
+  user.getIdToken(false)
+    .then((token) =>
+      fetch("/api/report-ammo", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: requestJson
+      })
+    )
+    .then((res) => {
+      if (res.ok) onSuccess();
+      else onError(`HTTP ${res.status}`);
+    })
+    .catch((err) => onError((err && err.message) || "Network error."));
+}

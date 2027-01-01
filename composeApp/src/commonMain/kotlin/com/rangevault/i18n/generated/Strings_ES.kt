@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_ES {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2134)
+        val map = HashMap<String, String>(2166)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -13,6 +13,7 @@ internal object Strings_ES {
         fillChunk6(map)
         fillChunk7(map)
         fillChunk8(map)
+        fillChunk9(map)
         map
     }
 
@@ -28,6 +29,19 @@ internal object Strings_ES {
         m["ammo.add_scan"] = "Añadir / Escanear"
         m["ammo.add_subtitle"] = "Escanea una caja, recibo o captura — o ingresa manualmente."
         m["ammo.add_title"] = "Añadir munición"
+        m["ammo.ai_err_auth"] = "Inicia sesión para usar el análisis con IA."
+        m["ammo.ai_err_daily"] = "Límite diario de IA alcanzado. Vuelve mañana."
+        m["ammo.ai_err_empty"] = "No hay texto legible para analizar con IA."
+        m["ammo.ai_err_generic"] = "La IA no pudo analizar este texto."
+        m["ammo.ai_free_left"] = "{0} gratis"
+        m["ammo.ai_parse_btn"] = "Análisis inteligente con IA"
+        m["ammo.ai_parsing"] = "Analizando con IA..."
+        m["ammo.ai_privacy_note"] = "Solo texto redactado — nunca fotos ni PDF."
+        m["ammo.ai_report_failed"] = "No se pudo enviar el reporte. Inténtalo de nuevo."
+        m["ammo.ai_report_wrong"] = "Reportar error"
+        m["ammo.ai_reported"] = "Gracias — error reportado"
+        m["ammo.ai_reporting"] = "Enviando..."
+        m["ammo.ai_source_label"] = "IA inteligente"
         m["ammo.alert_pill_off"] = "Alerta: Desact."
         m["ammo.alert_pill_on"] = "Alerta: ≤{0}"
         m["ammo.alerts_dialog_title"] = "Alertas y rotación"
@@ -124,6 +138,9 @@ internal object Strings_ES {
         m["ammo.scan_box_only_sub"] = "Frente o solapa"
         m["ammo.scan_box_sub"] = "Caja, recibo o captura de pedido"
         m["ammo.scan_receipt_only"] = "Escanear recibo"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["ammo.scan_receipt_only_sub"] = "Pedido / recibo"
         m["ammo.scan_tip"] = "Encuadra la etiqueta o el resumen con calibre, tipo, cantidad y precio."
         m["ammo.scanning"] = "Leyendo etiqueta..."
@@ -137,9 +154,6 @@ internal object Strings_ES {
         m["ammo.total_paid_label"] = "Total pagado por {0} tiros (opcional)"
         m["ammo.total_preview"] = "{0} × {1} = +{2} tiros"
         m["ammo.unit_price"] = "Precio unitario"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.accuracy_over_time_fmt"] = "Precisión en el tiempo ({0})"
         m["analytics.accuracy_target_analytics"] = "Precisión y gráficas de blancos"
         m["analytics.all"] = "Todo"
@@ -247,6 +261,9 @@ internal object Strings_ES {
         m["auth.privacy_policy"] = "Política de privacidad"
         m["auth.support"] = "Soporte"
         m["auth.try_offline_demo_mode"] = "Probar modo demo sin conexión"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["clicks.down"] = "{0} Abajo"
         m["clicks.left"] = "{0} Izquierda"
         m["clicks.right"] = "{0} Derecha"
@@ -260,9 +277,6 @@ internal object Strings_ES {
         m["common.avg_mr_short"] = "RM prom."
         m["common.batch_many"] = "lotes"
         m["common.batch_one"] = "lote"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["common.drills_short"] = "ej."
         m["common.es_short"] = "DM"
         m["common.no_location"] = "Sin ubicación"
@@ -370,6 +384,9 @@ internal object Strings_ES {
         m["dfreport.safety"] = "{0} seguro"
         m["dfreport.safety_skipped"] = "seguro omitido"
         m["dfreport.send_quick_numeric_measurements_so_we"] = "Envía mediciones numéricas rápidas para ajustar RangeVault a tu arma y teléfono. Nunca se graba, guarda ni sube audio."
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dfreport.send_recent_string_data"] = "Enviar datos recientes ({0})"
         m["dfreport.send_report"] = "Enviar reporte"
         m["dfreport.sending"] = "Enviando..."
@@ -383,9 +400,6 @@ internal object Strings_ES {
         m["dfreport.step_3_3_safety_clicks"] = "PASO 3/3 • CLICS DEL SEGURO"
         m["dfreport.step_complete"] = "PASO COMPLETO"
         m["dfreport.tap_start_when_ready_then_set_your_pho"] = "Toca Iniciar cuando estés listo y apoya el teléfono durante la cuenta de 4s."
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dfreport.thank_you_your_numeric_click_report_wa"] = "¡Gracias! Se envió tu reporte numérico. Esto nos ayuda a ajustar RangeVault para tu arma y teléfono."
         m["dfreport.unloaded_firearm_only_place_your_phone"] = "Solo con el arma descargada. Coloca el teléfono en tu posición normal. Acciona el gatillo 5 veces — tendrás 4 segundos tras cada clic para rearmar."
         m["dfreport.wait"] = "ESPERA"
@@ -493,6 +507,9 @@ internal object Strings_ES {
         m["firearms.active_shown_in_quick_entry_pickers"] = "Activa (visible al registrar sesiones)"
         m["firearms.add_anyway"] = "Agregar igual"
         m["firearms.add_firearm"] = "Agregar arma"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.add_your_first_firearm"] = "Agrega tu primera arma"
         m["firearms.attachments_carry_setup"] = "Accesorios y porte"
         m["firearms.caliber"] = "Calibre"
@@ -506,9 +523,6 @@ internal object Strings_ES {
         m["firearms.defaults_to"] = "Por defecto: \"{0}\""
         m["firearms.delete_service_confirm_fmt"] = "¿Eliminar {0} del {1}? El conteo de limpieza se recalculará automáticamente."
         m["firearms.delete_service_entry"] = "¿Eliminar registro?"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.e_g_justin_s_staccato"] = "ej. Staccato de Justin"
         m["firearms.e_g_recoil_spring_5_000_rds_extractor"] = "ej. Resorte recuperador, extractor, tornillo de óptica..."
         m["firearms.e_g_sear_striker_wear_slide_rails_func"] = "ej. Desgaste de aguja/fiador, rieles, prueba de funcionamiento..."
@@ -614,7 +628,11 @@ internal object Strings_ES {
         m["partner.your_account_has_already_redeemed_a_pa"] = "Tu cuenta ya usó un bono Pro de socio, pero puedes guardar a {0} para acceso rápido a armería y mantenimiento."
         m["partner.your_has_passed_rounds_a_good_time_for"] = "Tu {0} superó los {1} disparos — buen momento para revisar resortes, óptica o hacer una limpieza profunda."
         m["paywall.14_day_free_trial_then_year"] = "Prueba gratis, luego {0}/año"
+        m["paywall.ai_ammo_scan_subtitle"] = "Ya usaste los {0} análisis gratuitos de munición con IA. Pásate a RangeVault Pro para IA (20/día), análisis de blancos ilimitado y analíticas completas."
         m["paywall.annual_pro"] = "Pro Anual"
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["paywall.automatically_start_your_range_clock_a"] = "Inicia tu reloj automáticamente tras 3 minutos dentro del radio de tus campos guardados y detenlo al salir."
         m["paywall.background_arrival_departure_range_clo"] = "Reloj automático de llegada y salida en segundo plano con cola de visitas pendientes."
         m["paywall.continue"] = "Continuar — {0} {1}"
@@ -629,12 +647,11 @@ internal object Strings_ES {
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Paga una vez — RangeVault Pro para siempre"
         m["paywall.payment_will_be_charged_to_your_apple"] = "El cobro se aplicará a tu cuenta de Apple ID o Google Play al confirmar (o al finalizar cualquier prueba gratis). La suscripción se renueva automáticamente salvo que se cancele al menos 24 horas antes del final del periodo. Administra o cancela en los ajustes de tu tienda."
         m["paywall.privacy_policy"] = "Privacidad"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["paywall.processing"] = "Procesando..."
         m["paywall.restore_purchases"] = "Restaurar compras"
         m["paywall.shoot_smarter_measure_everything"] = "Entrena mejor. Mide todo."
+        m["paywall.smart_ai_ammo_detail"] = "Analizador IA de respaldo para recibos y cajas complejos usando solo texto redactado — nunca sube fotos ni PDF."
+        m["paywall.smart_ai_ammo_title"] = "Análisis de munición con IA"
         m["paywall.start_14_day_free_trial_yr"] = "Iniciar prueba gratis ({0}/año)"
         m["paywall.terms_of_use"] = "Términos de uso"
         m["paywall.track_moa_mean_radius_ring_score_poi_c"] = "Mide tu MOA, radio medio, puntaje de anillos, guía de POI y evolución de velocidad en tiro en seco."
@@ -736,6 +753,9 @@ internal object Strings_ES {
         m["ranges.notes_bay_distances_hours_membership"] = "Notas (distancias, horarios, membresía)"
         m["ranges.open_google_maps"] = "Abrir Google Maps"
         m["ranges.paste_google_maps_url_or_lat_lng"] = "Pegar URL de Google Maps o lat, lng"
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["ranges.radius_ft"] = "Radio (ft)"
         m["ranges.radius_label"] = "Radio de geocerca"
         m["ranges.range_name"] = "Nombre del campo *"
@@ -752,9 +772,6 @@ internal object Strings_ES {
         m["ranges.select_all"] = "Seleccionar todos"
         m["ranges.shooting_ranges_within_50_miles"] = "Campos de tiro a menos de 50 millas"
         m["ranges.street_address"] = "Dirección"
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["ranges.subtitle_many"] = "{0} campos de tiro • Casa para tiro en seco"
         m["ranges.subtitle_one"] = "{0} campo de tiro • Casa para tiro en seco"
         m["ranges.tap_a_match_to_set_address_gps"] = "Toca un resultado para asignar dirección y GPS:"
@@ -859,6 +876,9 @@ internal object Strings_ES {
         m["sessions.sessions"] = "Sesiones ({0})"
         m["sessions.sessions_rds_dry_fire_min"] = "{0} • {1} sesiones • {2} disp. • {3} min seco"
         m["sessions.show_all"] = "Ver todas"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.account_privacy_support"] = "Cuenta, privacidad y soporte"
         m["settings.apply"] = "Aplicar"
         m["settings.auto_create_missing_firearm_profiles"] = "Crear automáticamente armas faltantes ({0})"
@@ -875,9 +895,6 @@ internal object Strings_ES {
         m["settings.deleting_account"] = "Eliminando cuenta..."
         m["settings.demo_partner_card_e2_gun_vault"] = "Demo tarjeta E2 Gun Vault"
         m["settings.demo_testing_tools"] = "Herramientas de demostración"
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.download_csv_template"] = "Descargar plantilla CSV"
         m["settings.duplicate_skip"] = "DUPLICADO (OMITIR)"
         m["settings.duplicates_skipped"] = "Duplicados"
@@ -982,6 +999,9 @@ internal object Strings_ES {
         m["target.mark"] = "Marcar ({0})"
         m["target.mean_radius"] = "Radio medio"
         m["target.nra_b_8_score"] = "Puntaje NRA B-8"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.outer_rim"] = "borde exterior de {0}\""
         m["target.outer_target_diameter_inches"] = "Diámetro exterior (pulgadas)"
         m["target.paper_cardboard"] = "Papel/Cartón"
@@ -998,9 +1018,6 @@ internal object Strings_ES {
         m["target.ruler"] = "Regla"
         m["target.ruler_in"] = "Regla (in)"
         m["target.save_metrics"] = "Guardar"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.shot"] = "Tiro #{0}{1}"
         m["target.sight_in_grid"] = "Cuadrícula 1\""
         m["target.tan_silhouette_6_11_rectangular_a_box"] = "Silueta cartón • zona A rectangular 6\"×11\""
@@ -1105,6 +1122,9 @@ internal object Strings_ES {
         m["vm.undid_dry_fire_session_update"] = "Se deshizo la actualización de tiro en seco."
         m["vm.undid_dry_fire_time_addition"] = "Se deshizo el tiempo de tiro en seco."
         m["vm.undo"] = "Deshacer"
+    }
+
+    private fun fillChunk9(m: HashMap<String, String>) {
         m["vm.visit_finished"] = "Visita finalizada en {0} ({1} min)."
         m["vm.welcome_to_rangevault_pro_all_features"] = "¡Bienvenido a RangeVault Pro! Todas las funciones desbloqueadas."
         m["vm.your_account_and_all_cloud_records_hav"] = "Tu cuenta y todos tus registros en la nube se eliminaron permanentemente."

@@ -88,6 +88,8 @@ private external object NativeRangeBridge {
     fun savePartnerPreference(userId: String, partnerJson: String, trialCode: String, trialEndsAt: String, updatedAt: String, onSuccess: () -> Unit, onError: (String) -> Unit)
     fun fetchPartnerShop(code: String, onResult: (String) -> Unit)
     fun recordPartnerRedemption(shopCode: String, redeemedDate: String, platform: String)
+    fun callParseAmmoAi(requestJson: String, onSuccess: (String) -> Unit, onError: (Int, String) -> Unit)
+    fun callReportAmmoParse(requestJson: String, onSuccess: () -> Unit, onError: (String) -> Unit)
 }
 
 actual object PlatformBridge {
@@ -556,4 +558,16 @@ actual object PlatformBridge {
         redeemedDate: String,
         platform: String
     ) = NativeRangeBridge.recordPartnerRedemption(shopCode, redeemedDate, platform)
+
+    actual fun callParseAmmoAi(
+        requestJson: String,
+        onSuccess: (responseJson: String) -> Unit,
+        onError: (statusCode: Int, message: String) -> Unit
+    ) = NativeRangeBridge.callParseAmmoAi(requestJson, onSuccess, onError)
+
+    actual fun callReportAmmoParse(
+        requestJson: String,
+        onSuccess: () -> Unit,
+        onError: (message: String) -> Unit
+    ) = NativeRangeBridge.callReportAmmoParse(requestJson, onSuccess, onError)
 }

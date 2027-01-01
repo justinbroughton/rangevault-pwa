@@ -804,4 +804,22 @@ actual object PlatformBridge {
         if (shopCode.isBlank() || redeemedDate.isBlank()) return
         h.recordPartnerRedemption(shopCode, redeemedDate, platform)
     }
+
+    actual fun callParseAmmoAi(
+        requestJson: String,
+        onSuccess: (responseJson: String) -> Unit,
+        onError: (statusCode: Int, message: String) -> Unit
+    ) {
+        val h = host() ?: run { onError(500, "iOS bridge unavailable."); return }
+        h.callParseAmmoAi(requestJson, onSuccess, onError)
+    }
+
+    actual fun callReportAmmoParse(
+        requestJson: String,
+        onSuccess: () -> Unit,
+        onError: (message: String) -> Unit
+    ) {
+        val h = host() ?: run { onError("iOS bridge unavailable."); return }
+        h.callReportAmmoParse(requestJson, onSuccess, onError)
+    }
 }

@@ -353,4 +353,16 @@ actual object PlatformBridge {
         redeemedDate: String,
         platform: String
     ) {}
+
+    actual fun callParseAmmoAi(
+        requestJson: String,
+        onSuccess: (responseJson: String) -> Unit,
+        onError: (statusCode: Int, message: String) -> Unit
+    ) = onError(501, "AI parse unavailable in desktop unit tests.")
+
+    actual fun callReportAmmoParse(
+        requestJson: String,
+        onSuccess: () -> Unit,
+        onError: (message: String) -> Unit
+    ) = onSuccess()
 }

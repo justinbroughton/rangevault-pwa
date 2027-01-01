@@ -976,4 +976,95 @@ class AmmoInventoryTest {
         val missingRes = AmmoLabelParser.parseReceipt(missingCount, todayIso = "2027-01-01")
         assertFalse(missingRes.items.single().detectedRounds)
     }
+
+    @Test
+    fun redactForAiParseStripsPiiAndPreservesOrderItemsAndDates() {
+        val raw = """
+            Order summary
+            Confirmed Feb 1, 2026
+            Magtech 9mm Luger 115 Grain FMJ ${'$'}784.08
+            Quantity: 4000
+            FedEx tracking 385416461846
+            Subtotal ${'$'}784.08
+            Taxes ${'$'}71.55
+            Total USD ${'$'}855.63
+            Contact
+            sample.buyer@example.com
+            555-123-4567
+            Ship to
+            Jane Doe
+            123 Example Street, Anytown CA 94000
+            Payment
+            Visa ending in 4242 · Paid Jan 30, 2026
+        """.trimIndent()
+
+        val redacted = AmmoAiClient.redactForAiParse(raw)
+        assertTrue(redacted.contains("Magtech 9mm Luger 115 Grain FMJ"))
+        assertTrue(redacted.contains("Quantity: 4000"))
+        assertTrue(redacted.contains("Total USD ${'$'}855.63"))
+        assertTrue(redacted.contains("Confirmed Feb 1, 2026"))
+        assertTrue(redacted.contains("Jan 30, 2026"))
+        assertFalse(redacted.contains("sample.buyer@example.com"))
+        assertFalse(redacted.contains("555-123-4567"))
+        assertFalse(redacted.contains("123 Example Street"))
+        assertFalse(redacted.contains("Jane Doe"))
+        assertFalse(redacted.contains("4242"))
+        assertFalse(redacted.contains("385416461846"))
+    }
+
+    @Test
+    fun aiDecodeResponseParsesValidJsonAndHandlesErrors() {
+        val validJson = """
+            {
+              "source": "RECEIPT",
+              "purchaseDate": "2026-02-01",
+              "items": [
+                {
+                  "caliber": "9mm Luger",
+                  "category": "PRACTICE",
+                  "roundsPerBox": 4000,
+                  "boxCount": 1,
+                  "totalPaid": 855.63,
+                  "note": "Magtech 115gr FMJ"
+                }
+              ],
+              "remainingFreeScans": 2,
+              "freeLimit": 3,
+              "aiScansUsed": 1,
+              "isPro": false
+            }
+        """.trimIndent()
+
+        val ok = AmmoAiClient.decodeResponse(validJson, AmmoScanSource.RECEIPT)
+        assertTrue(ok is AmmoAiOutcome.Success)
+        assertEquals("2026-02-01", ok.result.detectedDate)
+        assertEquals(2, ok.remainingFreeScans)
+        assertEquals(1, ok.aiScansUsed)
+        assertFalse(ok.isPro)
+        val item = ok.result.items.single()
+        assertEquals("9mm", item.caliber)
+        assertEquals(AmmoCategory.PRACTICE, item.category)
+        assertEquals(4000, item.totalRounds)
+        assertTrue(item.detectedRounds)
+
+        val bad = AmmoAiClient.decodeResponse("not json", AmmoScanSource.RECEIPT)
+        assertTrue(bad is AmmoAiOutcome.Error)
+    }
+
+    @Test
+    fun proFeatureGateTracksFreeAiAmmoScans() {
+        val freeFresh = ProEntitlementState(isBillingConfigured = true, aiAmmoScansUsed = 0)
+        assertEquals(3, ProFeatureGate.remainingFreeAiAmmoScans(freeFresh))
+        assertTrue(ProFeatureGate.canUseAiAmmoScan(freeFresh))
+
+        val freeExhausted = freeFresh.copy(aiAmmoScansUsed = 3)
+        assertEquals(0, ProFeatureGate.remainingFreeAiAmmoScans(freeExhausted))
+        assertFalse(ProFeatureGate.canUseAiAmmoScan(freeExhausted))
+
+        val proExhausted = freeExhausted.copy(hasActiveSubscription = true)
+        assertTrue(ProFeatureGate.canUseAiAmmoScan(proExhausted))
+
+        val simulatedFree = proExhausted.copy(simulateFreeTier = true)
+        assertFalse(ProFeatureGate.canUseAiAmmoScan(simulatedFree))
+    }
 }

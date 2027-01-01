@@ -113,6 +113,8 @@ fun FirearmsScreen(
     onUpdateAmmoAlerts: (bucketId: String, lowStockThreshold: Int, rotationMonths: Int) -> Unit = { _, _, _ -> },
     onDeleteAmmoPurchase: (bucketId: String, purchaseId: String) -> Unit = { _, _ -> },
     onDeleteAmmoBucket: (bucketId: String) -> Unit = {},
+    onAiScansUsed: (Int) -> Unit = {},
+    onRequestAiUpgrade: () -> Unit = {},
     onOpenExternalUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
     onConsumedPendingMaintenance: () -> Unit = {},
     onConsumedPendingAmmo: () -> Unit = {}
@@ -542,6 +544,9 @@ fun FirearmsScreen(
         AmmoAddDialog(
             existingBuckets = state.ammoBuckets,
             initialBucket = ammoDialogInitialBucket,
+            proState = state.proState,
+            onAiScansUsed = onAiScansUsed,
+            onRequestAiUpgrade = onRequestAiUpgrade,
             onSaveRestock = { cal, cat, qty, paid, note, threshold, purchaseDate ->
                 onRestockAmmo(cal, cat, qty, paid, note, threshold, purchaseDate)
             },

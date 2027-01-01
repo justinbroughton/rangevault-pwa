@@ -370,4 +370,16 @@ expect object PlatformBridge {
         redeemedDate: String,
         platform: String
     )
+
+    fun callParseAmmoAi(
+        requestJson: String,
+        onSuccess: (responseJson: String) -> Unit,
+        onError: (statusCode: Int, message: String) -> Unit
+    )
+
+    fun callReportAmmoParse(
+        requestJson: String,
+        onSuccess: () -> Unit,
+        onError: (message: String) -> Unit
+    )
 }

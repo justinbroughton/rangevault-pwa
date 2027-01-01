@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_NL {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2134)
+        val map = HashMap<String, String>(2166)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -13,6 +13,7 @@ internal object Strings_NL {
         fillChunk6(map)
         fillChunk7(map)
         fillChunk8(map)
+        fillChunk9(map)
         map
     }
 
@@ -28,6 +29,19 @@ internal object Strings_NL {
         m["ammo.add_scan"] = "Toev. / Scan"
         m["ammo.add_subtitle"] = "Scan een doos, bon of screenshot — of vul handmatig in."
         m["ammo.add_title"] = "Munitie toevoegen"
+        m["ammo.ai_err_auth"] = "Log in om Slimme AI te gebruiken."
+        m["ammo.ai_err_daily"] = "Dagelijkse AI-limiet bereikt. Probeer morgen opnieuw."
+        m["ammo.ai_err_empty"] = "Geen leesbare tekst voor AI."
+        m["ammo.ai_err_generic"] = "AI kon deze tekst niet verwerken."
+        m["ammo.ai_free_left"] = "{0} gratis"
+        m["ammo.ai_parse_btn"] = "Slim verwerken met AI"
+        m["ammo.ai_parsing"] = "Analyseren met AI..."
+        m["ammo.ai_privacy_note"] = "Alleen opgeschoonde tekst — nooit foto's of PDF's."
+        m["ammo.ai_report_failed"] = "Melding verzenden mislukt."
+        m["ammo.ai_report_wrong"] = "Fout melden"
+        m["ammo.ai_reported"] = "Bedankt — fout gemeld"
+        m["ammo.ai_reporting"] = "Verzenden..."
+        m["ammo.ai_source_label"] = "Slimme AI"
         m["ammo.alert_pill_off"] = "Melding: Uit"
         m["ammo.alert_pill_on"] = "Melding: ≤{0}"
         m["ammo.alerts_dialog_title"] = "Melding- & rotatie-instellingen"
@@ -124,6 +138,9 @@ internal object Strings_NL {
         m["ammo.scan_box_only_sub"] = "Voor- of zijkant"
         m["ammo.scan_box_sub"] = "Doos, kassabon of bestel-screenshot"
         m["ammo.scan_receipt_only"] = "Bon scannen"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["ammo.scan_receipt_only_sub"] = "Bestelling / bon"
         m["ammo.scan_tip"] = "Kader het label of overzicht met kaliber, type, aantal & prijs."
         m["ammo.scanning"] = "Label lezen..."
@@ -137,9 +154,6 @@ internal object Strings_NL {
         m["ammo.total_paid_label"] = "Totaal betaald voor {0} st. (opt.)"
         m["ammo.total_preview"] = "{0} × {1} = +{2} st."
         m["ammo.unit_price"] = "Stuksprijs"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.accuracy_over_time_fmt"] = "Nauwkeurigheid in de tijd ({0})"
         m["analytics.accuracy_target_analytics"] = "Nauwkeurigheids- & doelanalyses"
         m["analytics.all"] = "Alles"
@@ -247,6 +261,9 @@ internal object Strings_NL {
         m["auth.privacy_policy"] = "Privacybeleid"
         m["auth.support"] = "Support"
         m["auth.try_offline_demo_mode"] = "Probeer offline demomodus"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["clicks.down"] = "{0} omlaag"
         m["clicks.left"] = "{0} links"
         m["clicks.right"] = "{0} rechts"
@@ -260,9 +277,6 @@ internal object Strings_NL {
         m["common.avg_mr_short"] = "gem. MR"
         m["common.batch_many"] = "Batches"
         m["common.batch_one"] = "Batch"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["common.drills_short"] = "oef."
         m["common.es_short"] = "ES"
         m["common.no_location"] = "Geen locatie"
@@ -370,6 +384,9 @@ internal object Strings_NL {
         m["dfreport.safety"] = "{0} veiligheid"
         m["dfreport.safety_skipped"] = "veiligheid overgeslagen"
         m["dfreport.send_quick_numeric_measurements_so_we"] = "Stuur korte numerieke metingen zodat we RangeVault kunnen afstemmen op jouw wapen en telefoon. Er wordt nooit audio opgenomen, opgeslagen of verzonden."
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dfreport.send_recent_string_data"] = "Recente seriegegevens sturen ({0})"
         m["dfreport.send_report"] = "Verzenden"
         m["dfreport.sending"] = "Verzenden..."
@@ -383,9 +400,6 @@ internal object Strings_NL {
         m["dfreport.step_3_3_safety_clicks"] = "STAP 3/3 • VEILIGHEIDSKLIKKEN"
         m["dfreport.step_complete"] = "STAP VOLTOOID"
         m["dfreport.tap_start_when_ready_then_set_your_pho"] = "Tik op Start als je klaar bent en leg je telefoon neer tijdens het aftellen (4s)."
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dfreport.thank_you_your_numeric_click_report_wa"] = "Bedankt! Je numerieke klikrapport is verzonden. Hiermee verbeteren we RangeVault voor jouw wapen en telefoon."
         m["dfreport.unloaded_firearm_only_place_your_phone"] = "Alleen ongeladen vuurwapen. Leg je telefoon op je vaste droogvuurplek. Haal 5 keer de trekker over (4s pauze na elke klik om te resetten)."
         m["dfreport.wait"] = "WACHT"
@@ -493,6 +507,9 @@ internal object Strings_NL {
         m["firearms.active_shown_in_quick_entry_pickers"] = "Actief (zichtbaar bij snel invoeren)"
         m["firearms.add_anyway"] = "Toch toevoegen"
         m["firearms.add_firearm"] = "Wapen toevoegen"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.add_your_first_firearm"] = "Voeg je eerste wapen toe"
         m["firearms.attachments_carry_setup"] = "Accessoires & draagset-up"
         m["firearms.caliber"] = "Kaliber"
@@ -506,9 +523,6 @@ internal object Strings_NL {
         m["firearms.defaults_to"] = "Standaard: \"{0}\""
         m["firearms.delete_service_confirm_fmt"] = "{0} op {1} verwijderen? Patronen sinds reiniging worden herberekend."
         m["firearms.delete_service_entry"] = "Onderhoud verwijderen?"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.e_g_justin_s_staccato"] = "bijv. Justins Staccato"
         m["firearms.e_g_recoil_spring_5_000_rds_extractor"] = "bijv. sluitveer bij 5.000 patr., uitwerper, optiek-schroef..."
         m["firearms.e_g_sear_striker_wear_slide_rails_func"] = "bijv. slijtage slagpin/trekkerstang, sledegeleiders, functietest..."
@@ -614,7 +628,11 @@ internal object Strings_NL {
         m["partner.your_account_has_already_redeemed_a_pa"] = "Je account heeft al een partner-Pro-bonus verzilverd, maar je kunt {0} nog opslaan voor snel onderhoudscontact."
         m["partner.your_has_passed_rounds_a_good_time_for"] = "Je {0} is boven de {1} patr. — een goed moment voor controle van sluitveer, optiek of grondige reiniging."
         m["paywall.14_day_free_trial_then_year"] = "Gratis proefperiode, daarna {0}/jaar"
+        m["paywall.ai_ammo_scan_subtitle"] = "Je hebt alle {0} gratis AI-munitieanalyses gebruikt. Upgrade naar RangeVault Pro voor AI (20/dag), onbeperkte doelanalyse en statistieken."
         m["paywall.annual_pro"] = "Jaar Pro"
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["paywall.automatically_start_your_range_clock_a"] = "Start automatisch je baanklok na 3 minuten binnen de geofence van een opgeslagen schietbaan en stopt bij vertrek."
         m["paywall.background_arrival_departure_range_clo"] = "Achtergrondklok voor aankomst & vertrek met wachtrij voor bezoekreview."
         m["paywall.continue"] = "Doorgaan — {0} {1}"
@@ -629,12 +647,11 @@ internal object Strings_NL {
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Eenmalig betalen — voor altijd RangeVault Pro"
         m["paywall.payment_will_be_charged_to_your_apple"] = "Betaling wordt afgeschreven via je Apple ID of Google Play-account bij bevestiging (of na afloop van een eventuele gratis proefperiode). Abonnementen verlengen automatisch tenzij minstens 24 uur vóór einde periode opgezegd. Beheer in je store-instellingen."
         m["paywall.privacy_policy"] = "Privacybeleid"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["paywall.processing"] = "Verwerken..."
         m["paywall.restore_purchases"] = "Aankopen herstellen"
         m["paywall.shoot_smarter_measure_everything"] = "Schiet slimmer. Meet alles."
+        m["paywall.smart_ai_ammo_detail"] = "Fallback AI-parser voor complexe bonnen en labels met alleen opgeschoonde tekst — uploadt nooit foto's of PDF's."
+        m["paywall.smart_ai_ammo_title"] = "Slimme AI-munitieanalyse"
         m["paywall.start_14_day_free_trial_yr"] = "Start gratis proefperiode ({0}/jr)"
         m["paywall.terms_of_use"] = "Gebruiksvoorwaarden"
         m["paywall.track_moa_mean_radius_ring_score_poi_c"] = "Volg MOA, gem. straal, ringscore %, POI-coaching en droogvuursnelheid in de tijd."
@@ -736,6 +753,9 @@ internal object Strings_NL {
         m["ranges.notes_bay_distances_hours_membership"] = "Notities (baanafstanden, tijden, lidmaatschap)"
         m["ranges.open_google_maps"] = "Open Google Maps"
         m["ranges.paste_google_maps_url_or_lat_lng"] = "Plak Google Maps-URL of lat, lng"
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["ranges.radius_ft"] = "Straal (ft)"
         m["ranges.radius_label"] = "Geofence-straal"
         m["ranges.range_name"] = "Naam schietbaan *"
@@ -752,9 +772,6 @@ internal object Strings_NL {
         m["ranges.select_all"] = "Alles kiezen"
         m["ranges.shooting_ranges_within_50_miles"] = "Schietbanen binnen 50 mijl"
         m["ranges.street_address"] = "Straatadres"
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["ranges.subtitle_many"] = "{0} schietbanen • Thuislocatie droogvuren"
         m["ranges.subtitle_one"] = "{0} schietbaan • Thuislocatie droogvuren"
         m["ranges.tap_a_match_to_set_address_gps"] = "Tik op een resultaat voor adres & GPS:"
@@ -859,6 +876,9 @@ internal object Strings_NL {
         m["sessions.sessions"] = "Sessies ({0})"
         m["sessions.sessions_rds_dry_fire_min"] = "{0} • {1} sessies • {2} patr. • {3} min droog"
         m["sessions.show_all"] = "Alles tonen"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.account_privacy_support"] = "Account, privacy & support"
         m["settings.apply"] = "Toepassen"
         m["settings.auto_create_missing_firearm_profiles"] = "Ontbrekende wapenprofielen auto aanmaken ({0})"
@@ -875,9 +895,6 @@ internal object Strings_NL {
         m["settings.deleting_account"] = "Account verwijderen..."
         m["settings.demo_partner_card_e2_gun_vault"] = "Demo partnerkaart (E2 Gun Vault)"
         m["settings.demo_testing_tools"] = "Demo-testhulpmiddelen"
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.download_csv_template"] = "CSV-sjabloon downloaden"
         m["settings.duplicate_skip"] = "DUBBEL (OVERSLAAN)"
         m["settings.duplicates_skipped"] = "Dubbelen overgeslagen"
@@ -982,6 +999,9 @@ internal object Strings_NL {
         m["target.mark"] = "Markeren ({0})"
         m["target.mean_radius"] = "Gem. straal"
         m["target.nra_b_8_score"] = "NRA B-8-score"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.outer_rim"] = "{0}\" buitenrand"
         m["target.outer_target_diameter_inches"] = "Buitendiameter doel (inch)"
         m["target.paper_cardboard"] = "Papier/karton"
@@ -998,9 +1018,6 @@ internal object Strings_NL {
         m["target.ruler"] = "Liniaal"
         m["target.ruler_in"] = "Liniaal (in)"
         m["target.save_metrics"] = "Metingen opslaan"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.shot"] = "Schot #{0}{1}"
         m["target.sight_in_grid"] = "Inschietraster"
         m["target.tan_silhouette_6_11_rectangular_a_box"] = "Bruin silhouet • 6\"×11\" rechthoekige A-zone"
@@ -1105,6 +1122,9 @@ internal object Strings_NL {
         m["vm.undid_dry_fire_session_update"] = "Droogvuursessie-update ongedaan gemaakt."
         m["vm.undid_dry_fire_time_addition"] = "Toegevoegde droogvuurtijd ongedaan gemaakt."
         m["vm.undo"] = "Ongedaan"
+    }
+
+    private fun fillChunk9(m: HashMap<String, String>) {
         m["vm.visit_finished"] = "Bezoek afgerond bij {0} ({1} min)."
         m["vm.welcome_to_rangevault_pro_all_features"] = "Welkom bij RangeVault Pro! Alle functies zijn ontgrendeld."
         m["vm.your_account_and_all_cloud_records_hav"] = "Je account en alle cloudgegevens zijn definitief verwijderd."

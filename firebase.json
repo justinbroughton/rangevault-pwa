@@ -6,6 +6,19 @@
   "storage": {
     "rules": "storage.rules"
   },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ]
+    }
+  ],
   "hosting": {
     "public": "dist",
     "ignore": [
@@ -99,6 +112,20 @@
       }
     ],
     "rewrites": [
+      {
+        "source": "/api/parse-ammo",
+        "function": {
+          "functionId": "parseAmmoText",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/report-ammo",
+        "function": {
+          "functionId": "reportAmmoParse",
+          "region": "us-central1"
+        }
+      },
       {
         "source": "/privacy",
         "destination": "/privacy.html"

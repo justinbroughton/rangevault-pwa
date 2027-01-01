@@ -304,6 +304,8 @@ object TestTags {
     const val AMMO_ALERT_LOW_SWITCH = "rv_ammo_alert_low_switch"
     const val AMMO_ALERT_ROTATION_SWITCH = "rv_ammo_alert_rotation_switch"
     const val AMMO_SESSION_NONE_CHIP = "rv_ammo_session_none_chip"
+    const val AMMO_AI_PARSE_BTN = "rv_ammo_ai_parse_btn"
+    const val AMMO_AI_REPORT_BTN = "rv_ammo_ai_report_btn"
 
     fun ammoReceiptRow(index: Int): String = "rv_ammo_receipt_row_$index"
     fun ammoReceiptEditBtn(index: Int): String = "rv_ammo_receipt_edit_$index"

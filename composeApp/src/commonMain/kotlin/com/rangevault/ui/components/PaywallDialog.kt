@@ -77,6 +77,7 @@ fun PaywallDialog(
         PaywallTrigger.ANALYTICS -> t("paywall.track_moa_mean_radius_ring_score_poi_c")
         PaywallTrigger.AUTO_GEOFENCING -> t("paywall.automatically_start_your_range_clock_a")
         PaywallTrigger.CSV_IMPORT -> t("paywall.import_years_of_existing_shooting_logs")
+        PaywallTrigger.AI_AMMO_SCAN -> t("paywall.ai_ammo_scan_subtitle", proState.freeAiAmmoScanLimit)
         PaywallTrigger.UPGRADE_BUTTON -> t("paywall.unlock_every_precision_tool_in_rangeva")
     }
 
@@ -176,6 +177,10 @@ fun PaywallDialog(
                             ProFeatureRow(
                                 title = t("paywall.hands_free_range_auto_tracking"),
                                 detail = t("paywall.background_arrival_departure_range_clo")
+                            )
+                            ProFeatureRow(
+                                title = t("paywall.smart_ai_ammo_title"),
+                                detail = t("paywall.smart_ai_ammo_detail")
                             )
                         }
                     }

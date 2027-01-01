@@ -2183,4 +2183,99 @@ actual object PlatformBridge {
         )
         else -> JsonPrimitive(value.toString())
     }
+
+    private const val PARSE_AMMO_AI_URL = "https://us-central1-range-vault.cloudfunctions.net/parseAmmoText"
+    private const val REPORT_AMMO_AI_URL = "https://us-central1-range-vault.cloudfunctions.net/reportAmmoParse"
+
+    actual fun callParseAmmoAi(
+        requestJson: String,
+        onSuccess: (responseJson: String) -> Unit,
+        onError: (statusCode: Int, message: String) -> Unit
+    ) {
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user == null) {
+            onError(401, "Sign in required for Smart AI parsing.")
+            return
+        }
+        user.getIdToken(false)
+            .addOnSuccessListener { tokenResult ->
+                val idToken = tokenResult.token.orEmpty()
+                if (idToken.isBlank()) {
+                    onError(401, "Sign in required for Smart AI parsing.")
+                    return@addOnSuccessListener
+                }
+                Thread {
+                    var conn: java.net.HttpURLConnection? = null
+                    try {
+                        conn = (java.net.URL(PARSE_AMMO_AI_URL).openConnection() as java.net.HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            connectTimeout = 10_000
+                            readTimeout = 25_000
+                            doOutput = true
+                            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                            setRequestProperty("Authorization", "Bearer $idToken")
+                        }
+                        conn.outputStream.use { os ->
+                            os.write(requestJson.toByteArray(Charsets.UTF_8))
+                        }
+                        val code = conn.responseCode
+                        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                        val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                        if (code in 200..299) {
+                            onSuccess(body)
+                        } else {
+                            onError(code, body.ifBlank { "HTTP $code" })
+                        }
+                    } catch (err: Exception) {
+                        onError(0, err.message ?: "Network error.")
+                    } finally {
+                        conn?.disconnect()
+                    }
+                }.start()
+            }
+            .addOnFailureListener { err ->
+                onError(401, err.message ?: "Sign in required for Smart AI parsing.")
+            }
+    }
+
+    actual fun callReportAmmoParse(
+        requestJson: String,
+        onSuccess: () -> Unit,
+        onError: (message: String) -> Unit
+    ) {
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user == null) {
+            onError("Sign in required.")
+            return
+        }
+        user.getIdToken(false)
+            .addOnSuccessListener { tokenResult ->
+                val idToken = tokenResult.token.orEmpty()
+                Thread {
+                    var conn: java.net.HttpURLConnection? = null
+                    try {
+                        conn = (java.net.URL(REPORT_AMMO_AI_URL).openConnection() as java.net.HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            connectTimeout = 10_000
+                            readTimeout = 15_000
+                            doOutput = true
+                            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                            setRequestProperty("Authorization", "Bearer $idToken")
+                        }
+                        conn.outputStream.use { os ->
+                            os.write(requestJson.toByteArray(Charsets.UTF_8))
+                        }
+                        val code = conn.responseCode
+                        if (code in 200..299) onSuccess() else onError("HTTP $code")
+                    } catch (err: Exception) {
+                        onError(err.message ?: "Network error.")
+                    } finally {
+                        conn?.disconnect()
+                    }
+                }.start()
+            }
+            .addOnFailureListener { err ->
+                onError(err.message ?: "Sign in required.")
+            }
+    }
 }

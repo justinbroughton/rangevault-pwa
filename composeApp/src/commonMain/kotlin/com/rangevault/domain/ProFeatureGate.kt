@@ -6,6 +6,7 @@ import com.rangevault.model.Session
 import kotlinx.serialization.Serializable
 
 const val FREE_TARGET_ANALYSIS_LIMIT = 3
+const val FREE_AI_AMMO_SCAN_LIMIT = 3
 const val REVENUECAT_PRO_ENTITLEMENT_ID = "pro"
 const val PRODUCT_ID_ANNUAL = "rangevault_pro_annual"
 const val PRODUCT_ID_MONTHLY = "rangevault_pro_monthly"
@@ -23,6 +24,7 @@ enum class PaywallTrigger {
     ANALYTICS,
     AUTO_GEOFENCING,
     CSV_IMPORT,
+    AI_AMMO_SCAN,
     UPGRADE_BUTTON
 }
 
@@ -59,6 +61,8 @@ data class ProEntitlementState(
     val partnerTrialDaysRemaining: Int = 0,
     val analyzedTargetCount: Int = 0,
     val freeTargetLimit: Int = FREE_TARGET_ANALYSIS_LIMIT,
+    val aiAmmoScansUsed: Int = 0,
+    val freeAiAmmoScanLimit: Int = FREE_AI_AMMO_SCAN_LIMIT,
     val packages: List<PaywallPackage> = ProFeatureGate.defaultFallbackPackages(AppLocale.EN),
     val isLoadingOfferings: Boolean = false,
     val isPurchasing: Boolean = false,
@@ -72,6 +76,12 @@ data class ProEntitlementState(
 
     val canAnalyzeNewTarget: Boolean
         get() = ProFeatureGate.canAnalyzeNewTarget(this)
+
+    val remainingFreeAiScans: Int
+        get() = ProFeatureGate.remainingFreeAiAmmoScans(this)
+
+    val canUseAiAmmoScan: Boolean
+        get() = ProFeatureGate.canUseAiAmmoScan(this)
 
     val canUseAnalytics: Boolean
         get() = ProFeatureGate.canUseAnalytics(this)
@@ -117,6 +127,12 @@ object ProFeatureGate {
 
     fun canAnalyzeNewTarget(state: ProEntitlementState): Boolean =
         isProEffective(state) || state.analyzedTargetCount < state.freeTargetLimit
+
+    fun remainingFreeAiAmmoScans(state: ProEntitlementState): Int =
+        (state.freeAiAmmoScanLimit - state.aiAmmoScansUsed).coerceAtLeast(0)
+
+    fun canUseAiAmmoScan(state: ProEntitlementState): Boolean =
+        isProEffective(state) || state.aiAmmoScansUsed < state.freeAiAmmoScanLimit
 
     fun canUseAnalytics(state: ProEntitlementState): Boolean = isProEffective(state)
 

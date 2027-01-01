@@ -2946,4 +2946,87 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
         }
         return str
     }
+
+    func callParseAmmoAi(
+        requestJson: String,
+        onSuccess: @escaping (String) -> Void,
+        onError: @escaping (KotlinInt, String) -> Void
+    ) {
+        guard let user = Auth.auth().currentUser else {
+            DispatchQueue.main.async { onError(KotlinInt(int: 401), "Sign in required for Smart AI parsing.") }
+            return
+        }
+        user.getIDToken { token, err in
+            guard let idToken = token, err == nil else {
+                DispatchQueue.main.async {
+                    onError(KotlinInt(int: 401), err?.localizedDescription ?? "Sign in required for Smart AI parsing.")
+                }
+                return
+            }
+            guard let url = URL(string: "https://us-central1-range-vault.cloudfunctions.net/parseAmmoText") else {
+                DispatchQueue.main.async { onError(KotlinInt(int: 500), "Invalid endpoint URL.") }
+                return
+            }
+            var req = URLRequest(url: url, timeoutInterval: 25)
+            req.httpMethod = "POST"
+            req.setValue("application/json; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+            req.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+            req.httpBody = requestJson.data(using: .utf8)
+            URLSession.shared.dataTask(with: req) { data, response, netErr in
+                if let netErr {
+                    DispatchQueue.main.async { onError(KotlinInt(int: 0), netErr.localizedDescription) }
+                    return
+                }
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                let body = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                DispatchQueue.main.async {
+                    if (200...299).contains(code) {
+                        onSuccess(body)
+                    } else {
+                        onError(KotlinInt(int: Int32(code)), body.isEmpty ? "HTTP \(code)" : body)
+                    }
+                }
+            }.resume()
+        }
+    }
+
+    func callReportAmmoParse(
+        requestJson: String,
+        onSuccess: @escaping () -> Void,
+        onError: @escaping (String) -> Void
+    ) {
+        guard let user = Auth.auth().currentUser else {
+            DispatchQueue.main.async { onError("Sign in required.") }
+            return
+        }
+        user.getIDToken { token, err in
+            guard let idToken = token, err == nil else {
+                DispatchQueue.main.async { onError(err?.localizedDescription ?? "Sign in required.") }
+                return
+            }
+            guard let url = URL(string: "https://us-central1-range-vault.cloudfunctions.net/reportAmmoParse") else {
+                DispatchQueue.main.async { onError("Invalid endpoint URL.") }
+                return
+            }
+            var req = URLRequest(url: url, timeoutInterval: 15)
+            req.httpMethod = "POST"
+            req.setValue("application/json; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+            req.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+            req.httpBody = requestJson.data(using: .utf8)
+            URLSession.shared.dataTask(with: req) { _, response, netErr in
+                if let netErr {
+                    DispatchQueue.main.async { onError(netErr.localizedDescription) }
+                    return
+                }
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                DispatchQueue.main.async {
+                    if (200...299).contains(code) {
+                        onSuccess()
+                    } else {
+                        onError("HTTP \(code)")
+                    }
+                }
+            }.resume()
+        }
+    }
 }

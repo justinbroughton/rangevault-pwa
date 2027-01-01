@@ -199,6 +199,16 @@ interface IosNativeHost {
     )
     fun fetchPartnerShop(code: String, onResult: (String) -> Unit)
     fun recordPartnerRedemption(shopCode: String, redeemedDate: String, platform: String)
+    fun callParseAmmoAi(
+        requestJson: String,
+        onSuccess: (String) -> Unit,
+        onError: (Int, String) -> Unit
+    )
+    fun callReportAmmoParse(
+        requestJson: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    )
 }
 
 object IosHostRegistry {

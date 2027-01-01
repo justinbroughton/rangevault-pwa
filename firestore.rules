@@ -94,9 +94,12 @@ service cloud.firestore {
         && data.category in ['PRACTICE', 'DEFENSE', 'SUBSONIC', 'MATCH', 'TARGET', 'HUNTING']
         && isNonNegativeInt(data.roundsRemaining, 10000000)
         && isNonNegativeInt(data.lowStockThreshold, 1000000)
+        && (!('customLowStockThreshold' in data) || data.customLowStockThreshold is bool)
+        && (!('rotationMonths' in data) || data.rotationMonths == null || isNonNegativeInt(data.rotationMonths, 120))
         && (!('weightedAvgCpr' in data) || data.weightedAvgCpr == null || (data.weightedAvgCpr is number && data.weightedAvgCpr >= 0 && data.weightedAvgCpr <= 1000))
         && (!('purchases' in data) || (data.purchases is list && data.purchases.size() <= 30))
-        && (!('dismissedLowStockAt' in data) || data.dismissedLowStockAt == null || isNonNegativeInt(data.dismissedLowStockAt, 10000000));
+        && (!('dismissedLowStockAt' in data) || data.dismissedLowStockAt == null || isNonNegativeInt(data.dismissedLowStockAt, 10000000))
+        && (!('dismissedRotationPurchaseId' in data) || isOptionalString(data.dismissedRotationPurchaseId, 128));
     }
 
     function isValidSessionPhotoBlob(data) {
