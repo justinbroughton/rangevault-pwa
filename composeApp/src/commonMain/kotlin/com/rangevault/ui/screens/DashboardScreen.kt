@@ -309,7 +309,12 @@ fun DashboardScreen(
             }
         } else {
             items(recentSessions, key = { "recent-${it.id}" }) { session ->
-                SessionListCard(session = session, onClick = { onSessionClick(session) })
+                SessionListCard(
+                    session = session,
+                    ammoBuckets = state.ammoBuckets,
+                    ranges = state.ranges,
+                    onClick = { onSessionClick(session) }
+                )
             }
         }
 
@@ -766,6 +771,8 @@ private fun FirearmSummaryCard(
 @Composable
 internal fun SessionListCard(
     session: Session,
+    ammoBuckets: List<com.rangevault.model.AmmoBucket> = emptyList(),
+    ranges: List<com.rangevault.model.RangeLocation> = emptyList(),
     onClick: () -> Unit
 ) {
     val locale = LocalAppLocale.current
@@ -839,7 +846,10 @@ internal fun SessionListCard(
 
             val drillCount = session.firearmEntries.sumOf { it.drills.size }
             val photoCount = session.photos.size
-            val totalCost = RoundCountCalculator.sessionTotalCost(session)?.takeIf { it > 0.0 }
+            val bucketsById = remember(ammoBuckets) { ammoBuckets.associateBy { it.id } }
+            val rangesById = remember(ranges) { ranges.associateBy { it.id } }
+            val rangesByName = remember(ranges) { ranges.associateBy { it.name.trim().lowercase() } }
+            val totalCost = RoundCountCalculator.sessionTotalCost(session, bucketsById, rangesById, rangesByName)?.takeIf { it > 0.0 }
             if (drillCount > 0 || photoCount > 0 || totalCost != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (drillCount > 0) {
@@ -896,6 +906,8 @@ internal fun SessionListCard(
 internal fun SessionDetailDialog(
     session: Session,
     firearms: List<Firearm>,
+    ammoBuckets: List<com.rangevault.model.AmmoBucket> = emptyList(),
+    ranges: List<com.rangevault.model.RangeLocation> = emptyList(),
     handedness: ShooterHandedness = ShooterHandedness.RIGHT,
     onSelectHandedness: (ShooterHandedness) -> Unit = {},
     onLoadPhotoBlob: (photoId: String, onLoaded: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
@@ -933,9 +945,12 @@ internal fun SessionDetailDialog(
                     Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
-                val detailRangeCost = RoundCountCalculator.sessionRangeCost(session)
-                val detailAmmoCost = RoundCountCalculator.sessionAmmoCost(session)
-                val detailTotalCost = RoundCountCalculator.sessionTotalCost(session)
+                val detailBucketsById = remember(ammoBuckets) { ammoBuckets.associateBy { it.id } }
+                val detailRangesById = remember(ranges) { ranges.associateBy { it.id } }
+                val detailRangesByName = remember(ranges) { ranges.associateBy { it.name.trim().lowercase() } }
+                val detailRangeCost = RoundCountCalculator.sessionRangeCost(session, detailRangesById, detailRangesByName)
+                val detailAmmoCost = RoundCountCalculator.sessionAmmoCost(session, detailBucketsById)
+                val detailTotalCost = RoundCountCalculator.sessionTotalCost(session, detailBucketsById, detailRangesById, detailRangesByName)
                 if (detailTotalCost != null && detailTotalCost > 0.0) {
                     val costParts = buildList {
                         detailRangeCost?.takeIf { it > 0.0 }?.let {

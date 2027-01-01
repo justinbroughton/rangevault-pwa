@@ -221,44 +221,71 @@ object RoundCountCalculator {
     /**
      * Computes rolling 30-day and Year-to-Date rollups split by SessionType.
      */
-    fun sessionAmmoCost(session: Session): Double? {
+    fun sessionAmmoCost(
+        session: Session,
+        bucketsById: Map<String, com.rangevault.model.AmmoBucket> = emptyMap()
+    ): Double? {
         if (session.sessionType == SessionType.DRY_FIRE) return null
         var sum = 0.0
         var hasAny = false
         for (entry in session.firearmEntries) {
-            val cpr = entry.ammoCprSnapshot?.takeIf { it >= 0.0 && it.isFinite() } ?: continue
-            if (entry.roundsFired > 0) {
-                sum += entry.roundsFired * cpr
-                hasAny = true
-            }
+            if (entry.roundsFired <= 0) continue
+            val cpr = entry.ammoCprSnapshot?.takeIf { it >= 0.0 && it.isFinite() }
+                ?: entry.ammoBucketId?.takeIf { it.isNotBlank() }?.let { id ->
+                    bucketsById[id]?.weightedAvgCpr?.takeIf { it >= 0.0 && it.isFinite() }
+                }
+                ?: continue
+            sum += entry.roundsFired * cpr
+            hasAny = true
         }
         return if (hasAny) sum else null
     }
 
-    fun sessionRangeCost(session: Session): Double? {
+    fun sessionRangeCost(
+        session: Session,
+        rangesById: Map<String, com.rangevault.model.RangeLocation> = emptyMap(),
+        rangesByName: Map<String, com.rangevault.model.RangeLocation> = emptyMap()
+    ): Double? {
         if (session.sessionType == SessionType.DRY_FIRE) return null
-        return session.rangeFeeSnapshot?.takeIf { it >= 0.0 && it.isFinite() }
+        session.rangeFeeSnapshot?.takeIf { it >= 0.0 && it.isFinite() }?.let { return it }
+        if (session.rangeFeeCustom) return null
+        val matched = session.rangeId?.let { rangesById[it] }
+            ?: session.location?.trim()?.lowercase()?.let { rangesByName[it] }
+        return matched?.visitFee?.takeIf { it >= 0.0 && it.isFinite() }
     }
 
-    fun sessionTotalCost(session: Session): Double? {
-        val ammo = sessionAmmoCost(session)
-        val range = sessionRangeCost(session)
+    fun sessionTotalCost(
+        session: Session,
+        bucketsById: Map<String, com.rangevault.model.AmmoBucket> = emptyMap(),
+        rangesById: Map<String, com.rangevault.model.RangeLocation> = emptyMap(),
+        rangesByName: Map<String, com.rangevault.model.RangeLocation> = emptyMap()
+    ): Double? {
+        val ammo = sessionAmmoCost(session, bucketsById)
+        val range = sessionRangeCost(session, rangesById, rangesByName)
         if (ammo == null && range == null) return null
         return (ammo ?: 0.0) + (range ?: 0.0)
     }
 
-    fun calculateRollups(sessions: List<Session>, todayIso: String): ActivityRollup {
+    fun calculateRollups(
+        sessions: List<Session>,
+        todayIso: String,
+        ammoBuckets: List<com.rangevault.model.AmmoBucket> = emptyList(),
+        ranges: List<com.rangevault.model.RangeLocation> = emptyList()
+    ): ActivityRollup {
         val today = runCatching { LocalDate.parse(todayIso) }.getOrNull()
             ?: return ActivityRollup(ActivityCounts(), ActivityCounts())
         val thirtyDaysAgo = today.minus(30, DateTimeUnit.DAY)
         val yearStart = LocalDate(today.year, 1, 1)
+        val bucketsById = ammoBuckets.associateBy { it.id }
+        val rangesById = ranges.associateBy { it.id }
+        val rangesByName = ranges.associateBy { it.name.trim().lowercase() }
 
         var rLive = 0; var rDry = 0; var rClass = 0; var rMatch = 0; var rRounds = 0; var rSpend = 0.0
         var yLive = 0; var yDry = 0; var yClass = 0; var yMatch = 0; var yRounds = 0; var ySpend = 0.0
 
         for (session in sessions) {
             val d = runCatching { LocalDate.parse(session.sessionDate) }.getOrNull() ?: continue
-            val cost = sessionTotalCost(session)?.takeIf { it > 0.0 } ?: 0.0
+            val cost = sessionTotalCost(session, bucketsById, rangesById, rangesByName)?.takeIf { it > 0.0 } ?: 0.0
             if (d in thirtyDaysAgo..today) {
                 when (session.sessionType) {
                     SessionType.LIVE_FIRE -> rLive++

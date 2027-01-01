@@ -1137,5 +1137,26 @@ class AmmoInventoryTest {
         assertTrue(abs(rollup.rolling30Days.totalSpend - 115.0) < 0.001)
         assertTrue(abs(rollup.yearToDate.totalSpend - 115.0) < 0.001)
         assertEquals(250, rollup.rolling30Days.totalRounds)
+
+        // Old linked session without frozen snapshots falls back to current bucket CPR + matching range visitFee
+        val practiceBucket = AmmoBucket(id = "9mm__practice", caliber = "9mm", category = AmmoCategory.PRACTICE, weightedAvgCpr = 0.32)
+        val paidRange = com.rangevault.model.RangeLocation(id = "reeds", name = "Reed's Indoor Range", visitFee = 25.0)
+        val oldLinked = Session(
+            id = "s-old-linked",
+            sessionDate = "2027-01-01",
+            sessionType = com.rangevault.model.SessionType.LIVE_FIRE,
+            rangeId = "reeds",
+            location = "Reed's Indoor Range",
+            totalRounds = 100,
+            firearmEntries = listOf(FirearmEntry(firearmId = "g1", roundsFired = 100, ammoBucketId = "9mm__practice"))
+        )
+        val fallbackRollup = RoundCountCalculator.calculateRollups(
+            listOf(priced, oldLinked),
+            todayIso = "2027-01-01",
+            ammoBuckets = listOf(practiceBucket),
+            ranges = listOf(paidRange)
+        )
+        // priced stays frozen at 115.0 even though practiceBucket CPR is now 0.32; oldLinked = 100*0.32 + 25 = 57.0
+        assertTrue(abs(fallbackRollup.rolling30Days.totalSpend - 172.0) < 0.001)
     }
 }

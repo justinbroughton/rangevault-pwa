@@ -735,6 +735,8 @@ fun RangeVaultApp(
                     SessionDetailDialog(
                         session = session,
                         firearms = state.firearms,
+                        ammoBuckets = state.ammoBuckets,
+                        ranges = state.ranges,
                         handedness = state.shooterHandedness,
                         onSelectHandedness = viewModel::setShooterHandedness,
                         onLoadPhotoBlob = viewModel::loadPhotoBlob,

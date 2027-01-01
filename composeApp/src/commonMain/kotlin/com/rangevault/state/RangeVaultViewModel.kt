@@ -546,7 +546,7 @@ class RangeVaultViewModel(
                 val (hasMoreHistory, isLoadingFullHistory) = historyFlags
                 val (user, firearms, ranges, sessions, logs, sync, loaded) = core
                 val today = PlatformBridge.todayIsoDate()
-                val rollups = RoundCountCalculator.calculateRollups(sessions, today)
+                val rollups = RoundCountCalculator.calculateRollups(sessions, today, ammoBuckets = ammoBuckets, ranges = ranges)
                 val memory = RoundCountCalculator.buildAutocompleteMemory(sessions)
                 val analyzedTargetCount = ProFeatureGate.countAnalyzedTargets(sessions)
 

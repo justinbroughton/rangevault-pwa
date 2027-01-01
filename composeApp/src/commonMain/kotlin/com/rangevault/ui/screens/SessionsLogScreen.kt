@@ -425,7 +425,12 @@ fun SessionsLogScreen(
                 }
                 if (!isCollapsed) {
                     items(group.sessions, key = { it.id }) { session ->
-                        SessionListCard(session = session, onClick = { onSessionClick(session) })
+                        SessionListCard(
+                            session = session,
+                            ammoBuckets = state.ammoBuckets,
+                            ranges = state.ranges,
+                            onClick = { onSessionClick(session) }
+                        )
                     }
                 }
             }
