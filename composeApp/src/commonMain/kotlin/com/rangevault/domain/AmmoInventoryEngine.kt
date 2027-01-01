@@ -444,7 +444,11 @@ object AmmoLabelParser {
         """\b(\d{1,4}(?:,\d{3})?)\s*(?:rd|rds|round|rounds|cartridge|cartridges|shells?|ct|count|pack)\b""",
         RegexOption.IGNORE_CASE
     )
-    private val STANDALONE_PACK_RE = Regex("""^\s*(?:(?:10|20|25|40|50|100|150|200|250|300|400|500|1000|1500|2000)\s+)*(10|20|25|40|50|100|150|200|250|300|400|500|1000|1500|2000)\s*$""")
+    private val STANDALONE_PACK_RE = Regex("""^\s*(?:(?:[1-9]|10|20|25|40|50|100|150|200|250|300|400|500|1,?000|1,?500|2,?000)\s+)*(10|20|25|40|50|100|150|200|250|300|400|500|1,?000|1,?500|2,?000)\s*$""")
+    private val TRAILING_PACK_AFTER_SHORT_TAIL_RE = Regex(
+        """^(?:[a-z]{1,8}\s+)+(10|20|25|40|50|100|150|200|250|300|400|500|1,?000|1,?500|2,?000)\s*$""",
+        RegexOption.IGNORE_CASE
+    )
     private val VALID_PACK_SIZES = setOf(5, 10, 15, 20, 25, 30, 40, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 1000, 1500, 2000)
 
     private val RECEIPT_SIGNAL_RE = Regex(
@@ -618,7 +622,7 @@ object AmmoLabelParser {
         val summaryStart = Regex("""(?im)^\s*order\s+summary\s*$""").find(text)?.range?.last?.plus(1)
             ?: Regex("""(?im)^\s*items\s+in\s+this\s+shipment\s*$""").find(text)?.range?.last?.plus(1)
             ?: Regex("""(?im)this\s+shipment\s+included[^\n]*""").find(text)?.range?.last?.plus(1)
-            ?: Regex("""(?im)leave\s+review\s+with\s+shop[^\n]*""").find(text)?.range?.last?.plus(1)
+            ?: Regex("""(?im)leave\s+review\s+with(?:\s+shop)?[^\n]*""").findAll(text).lastOrNull()?.range?.last?.plus(1)
             ?: 0
         val scopedText = text.substring(summaryStart)
         val endMatch = Regex("""(?im)^\s*(?:customer\s+information|shipping\s+address|billing\s+address|contact\b|ship\s+to\b|payment\b|if\s+you\s+have\s+any\s+questions|thank\s+you\s+for\s+your\s+business)""").find(scopedText)
@@ -765,9 +769,26 @@ object AmmoLabelParser {
                 val line = cleanedItemLines[i]
                 current += line
                 if (PRICE_RE.containsMatchIn(line)) {
-                    if (i + 1 < cleanedItemLines.size && STANDALONE_PACK_RE.matches(cleanedItemLines[i + 1])) {
+                    if (i + 1 < cleanedItemLines.size &&
+                        (STANDALONE_PACK_RE.matches(cleanedItemLines[i + 1]) || TRAILING_PACK_AFTER_SHORT_TAIL_RE.matches(cleanedItemLines[i + 1]))
+                    ) {
                         i++
                         current += cleanedItemLines[i]
+                    } else if (i + 2 < cleanedItemLines.size) {
+                        // Handle wrapped 1-word tail (e.g., "FPS") sitting between "$price" and standalone pack size ("1000")
+                        val mid = cleanedItemLines[i + 1]
+                        val after = cleanedItemLines[i + 2]
+                        val midLooksLikeTail = mid.length <= 24 &&
+                            !detectCaliber(mid).second &&
+                            !PRICE_RE.containsMatchIn(mid) &&
+                            NON_AMMO_KEYWORDS.none { mid.lowercase().contains(it) }
+                        if (midLooksLikeTail &&
+                            (STANDALONE_PACK_RE.matches(after) || TRAILING_PACK_AFTER_SHORT_TAIL_RE.matches(after))
+                        ) {
+                            current += mid
+                            current += after
+                            i += 2
+                        }
                     }
                     blocks += current.toList()
                     current.clear()
@@ -799,7 +820,8 @@ object AmmoLabelParser {
                 ?: PACK_THEN_QTY_ROUNDS_RE.find(joined)?.groupValues?.get(2)?.toIntOrNull()
                 ?: 1
             val variantQty = block.reversed().firstNotNullOfOrNull { line ->
-                STANDALONE_PACK_RE.find(line)?.groupValues?.get(1)?.toIntOrNull()
+                STANDALONE_PACK_RE.find(line)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()
+                    ?: TRAILING_PACK_AFTER_SHORT_TAIL_RE.find(line)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()
             } ?: detectRoundCount(stripUpcs(joined))
             val roundsPerBox = variantQty ?: 50
             val linePrice = block.reversed().firstNotNullOfOrNull { line ->

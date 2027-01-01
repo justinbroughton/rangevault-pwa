@@ -822,4 +822,109 @@ class AmmoInventoryTest {
         val disabled = agingBucket.copy(rotationMonths = 0)
         assertEquals(null, AmmoInventoryEngine.rotationDue(disabled, todayIso = "2026-12-31"))
     }
+
+    @Test
+    fun parsesTwoPageShopPdfWithWrappedFpsAndMaxxTech1000() {
+        val page1 = """
+            Orders
+            Profile
+            Confirmed Nov 23, 2026
+            Order 00000000
+            1
+            Delivered Dec 7, 2026
+            Dec 7, 2026 at 10:45 AM
+            FedEx
+            000000000000
+            Leave review with
+            1
+            Delivered Nov 30, 2026
+            Nov 30, 2026 at 4:47 PM
+            FedEx
+            000000000001
+            Leave review with
+            Buy again
+        """.trimIndent()
+
+        // Layout A: `$price` on first line, wrapped "FPS", standalone "1000"
+        val layoutA = """
+            $page1
+            MaxxTech - 9mm Luger Ammunition 115 Grain Full Metal Jacket 1150  ${'$'}274.49
+            FPS
+            1000
+            Hornady Critical Duty +P FlexLock Duty Hornady FlexLock 135 Grain  ${'$'}68.74
+            9mm Luger/Parabellum 1110 fps 000000000000
+            50
+            Subtotal · 2 items ${'$'}343.23
+            Shipping Free
+            Taxes ${'$'}33.46
+            Total USD ${'$'}376.69
+            Contact example@example.com
+        """.trimIndent()
+
+        // Layout B: `$price` on its own line between "1150" and wrapped "FPS" + "1000"
+        val layoutB = """
+            $page1
+            MaxxTech - 9mm Luger Ammunition 115 Grain Full Metal Jacket 1150
+            ${'$'}274.49
+            FPS
+            1000
+            Hornady Critical Duty +P FlexLock Duty Hornady FlexLock 135 Grain
+            9mm Luger/Parabellum 1110 fps 000000000000
+            50
+            ${'$'}68.74
+            Subtotal · 2 items ${'$'}343.23
+            Taxes ${'$'}33.46
+            Total USD ${'$'}376.69
+            Contact example@example.com
+        """.trimIndent()
+
+        // Layout C: "FPS  1000" merged onto one row + "1  1000" badge variant
+        val layoutC = """
+            $page1
+            MaxxTech - 9mm Luger Ammunition 115 Grain Full Metal Jacket 1150  ${'$'}274.49
+            FPS  1000
+            Hornady Critical Duty +P FlexLock Duty Hornady FlexLock 135 Grain  ${'$'}68.74
+            9mm Luger/Parabellum 1110 fps 000000000000
+            1  50
+            Subtotal · 2 items ${'$'}343.23
+            Taxes ${'$'}33.46
+            Total USD ${'$'}376.69
+        """.trimIndent()
+
+        // Layout D: separate lines as extracted from PDF OCR
+        val layoutD = """
+            $page1
+            MaxxTech - 9mm Luger Ammunition 115 Grain Full Metal Jacket 1150
+            FPS
+            1
+            1000
+            ${'$'}274.49
+            Hornady Critical Duty +P FlexLock Duty Hornady FlexLock 135 Grain
+            9mm Luger/Parabellum 1110 fps 000000000000
+            1
+            50
+            ${'$'}68.74
+            Subtotal · 2 items ${'$'}343.23
+            Shipping Free
+            Taxes ${'$'}33.46
+            Total USD ${'$'}376.69
+            Contact example@example.com
+        """.trimIndent()
+
+        listOf(layoutA, layoutB, layoutC, layoutD).forEachIndexed { idx, sample ->
+            val res = AmmoLabelParser.parseReceipt(sample, todayIso = "2027-01-01")
+            assertEquals("2026-11-23", res.detectedDate, "Layout $idx date")
+            assertEquals(2, res.items.size, "Layout $idx item count")
+            val maxx = res.items[0]
+            val horn = res.items[1]
+            assertEquals("9mm", maxx.caliber, "Layout $idx maxx caliber")
+            assertEquals(AmmoCategory.PRACTICE, maxx.category, "Layout $idx maxx category")
+            assertEquals(1000, maxx.totalRounds, "Layout $idx maxx rounds")
+            assertEquals("9mm", horn.caliber, "Layout $idx hornady caliber")
+            assertEquals(AmmoCategory.DEFENSE, horn.category, "Layout $idx hornady category")
+            assertEquals(50, horn.totalRounds, "Layout $idx hornady rounds")
+            val combined = (maxx.totalPaid ?: 0.0) + (horn.totalPaid ?: 0.0)
+            assertTrue(abs(combined - 376.69) < 0.05, "Layout $idx combined total=$combined")
+        }
+    }
 }
