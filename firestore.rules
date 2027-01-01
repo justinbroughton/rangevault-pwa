@@ -48,6 +48,7 @@ service cloud.firestore {
         && isOptionalString(data.mapsUrl, 600)
         && data.isHome is bool
         && data.autoTrackEnabled is bool
+        && (!('visitFee' in data) || data.visitFee == null || (data.visitFee is number && data.visitFee >= 0 && data.visitFee <= 10000))
         && isOptionalString(data.notes, 2000);
     }
 
@@ -72,7 +73,9 @@ service cloud.firestore {
         && (!('endedAt' in data) || isOptionalString(data.endedAt, 64))
         && (!('isActiveVisit' in data) || data.isActiveVisit is bool)
         && (!('autoLogged' in data) || data.autoLogged is bool)
-        && (!('needsReview' in data) || data.needsReview is bool);
+        && (!('needsReview' in data) || data.needsReview is bool)
+        && (!('rangeFeeSnapshot' in data) || data.rangeFeeSnapshot == null || (data.rangeFeeSnapshot is number && data.rangeFeeSnapshot >= 0 && data.rangeFeeSnapshot <= 100000))
+        && (!('rangeFeeCustom' in data) || data.rangeFeeCustom is bool);
     }
 
     function isValidServiceType(val) {

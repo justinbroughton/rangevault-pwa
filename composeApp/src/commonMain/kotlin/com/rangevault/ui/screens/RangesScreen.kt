@@ -483,6 +483,14 @@ fun RangesScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                range.visitFee?.takeIf { it > 0.0 }?.let { fee ->
+                                    Text(
+                                        text = t("ranges.visit_fee_badge", com.rangevault.domain.AmmoInventoryEngine.formatMoney(fee)),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = RangeColors.SyncEmerald
+                                    )
+                                }
                             }
 
                             Column(horizontalAlignment = Alignment.End) {
@@ -661,6 +669,13 @@ private fun RangeEditorDialog(
     }
     var radiusText by remember(initialRadiusDisplay) { mutableStateOf(initialRadiusDisplay.toString()) }
     var autoTrack by remember { mutableStateOf(initial?.autoTrackEnabled ?: true) }
+    var visitFeeText by remember {
+        mutableStateOf(
+            initial?.visitFee?.takeIf { it >= 0.0 }?.let { v ->
+                if (v == v.toLong().toDouble()) v.toLong().toString() else v.toString()
+            }.orEmpty()
+        )
+    }
     var notes by remember { mutableStateOf(initial?.notes.orEmpty()) }
 
     var searchQuery by remember { mutableStateOf(initial?.address?.ifBlank { null } ?: initial?.name.orEmpty()) }
@@ -689,6 +704,7 @@ private fun RangeEditorDialog(
                 mapsUrl = if (isHome) null else RangeLocationUtils.buildGoogleMapsUrl(resolvedName, cleanAddr, resolvedLat, resolvedLng),
                 isHome = isHome,
                 autoTrackEnabled = if (isHome) false else autoTrack,
+                visitFee = if (isHome) null else visitFeeText.trim().toDoubleOrNull()?.takeIf { it >= 0.0 && it <= 10_000.0 },
                 notes = notes.trim().takeIf { it.isNotEmpty() }
             )
         )
@@ -939,6 +955,17 @@ private fun RangeEditorDialog(
                             )
                             Switch(checked = autoTrack, onCheckedChange = { autoTrack = it })
                         }
+                        OutlinedTextField(
+                            value = visitFeeText,
+                            onValueChange = { raw ->
+                                visitFeeText = raw.filter { ch -> ch.isDigit() || ch == '.' }.take(9)
+                            },
+                            label = { Text(t("ranges.visit_fee_label")) },
+                            placeholder = { Text(t("ranges.visit_fee_placeholder")) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth().testTag(TestTags.RANGE_FEE_INPUT)
+                        )
                     }
                 } else {
                     Text(

@@ -1099,4 +1099,43 @@ class AmmoInventoryTest {
         val simulatedFree = proExhausted.copy(simulateFreeTier = true)
         assertFalse(ProFeatureGate.canUseAiAmmoScan(simulatedFree))
     }
+
+    @Test
+    fun sessionCostSnapshotsAndRollupSpendIgnoreUnpricedHistory() {
+        val priced = Session(
+            id = "s-priced",
+            sessionDate = "2027-01-01",
+            sessionType = com.rangevault.model.SessionType.LIVE_FIRE,
+            totalRounds = 150,
+            rangeFeeSnapshot = 25.0,
+            firearmEntries = listOf(
+                FirearmEntry(firearmId = "g1", roundsFired = 100, ammoBucketId = "9mm__practice", ammoCprSnapshot = 0.30),
+                FirearmEntry(firearmId = "g2", roundsFired = 50, ammoBucketId = "9mm__defense", ammoCprSnapshot = 1.20)
+            )
+        )
+        val unpricedOld = Session(
+            id = "s-old",
+            sessionDate = "2027-01-01",
+            sessionType = com.rangevault.model.SessionType.LIVE_FIRE,
+            totalRounds = 100,
+            firearmEntries = listOf(FirearmEntry(firearmId = "g1", roundsFired = 100))
+        )
+        val dryFire = Session(
+            id = "s-dry",
+            sessionDate = "2027-01-01",
+            sessionType = com.rangevault.model.SessionType.DRY_FIRE,
+            rangeFeeSnapshot = 25.0
+        )
+
+        assertTrue(abs(RoundCountCalculator.sessionAmmoCost(priced)!! - 90.0) < 0.001)
+        assertEquals(25.0, RoundCountCalculator.sessionRangeCost(priced))
+        assertTrue(abs(RoundCountCalculator.sessionTotalCost(priced)!! - 115.0) < 0.001)
+        assertEquals(null, RoundCountCalculator.sessionTotalCost(unpricedOld))
+        assertEquals(null, RoundCountCalculator.sessionTotalCost(dryFire))
+
+        val rollup = RoundCountCalculator.calculateRollups(listOf(priced, unpricedOld, dryFire), todayIso = "2027-01-01")
+        assertTrue(abs(rollup.rolling30Days.totalSpend - 115.0) < 0.001)
+        assertTrue(abs(rollup.yearToDate.totalSpend - 115.0) < 0.001)
+        assertEquals(250, rollup.rolling30Days.totalRounds)
+    }
 }

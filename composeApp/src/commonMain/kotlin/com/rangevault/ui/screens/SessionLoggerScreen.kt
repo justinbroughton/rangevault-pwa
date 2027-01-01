@@ -171,6 +171,22 @@ fun SessionLoggerScreen(
     }
     var instructorOrOrg by remember(sessionKey) { mutableStateOf(editingSession?.instructorOrOrg.orEmpty()) }
     var durationText by remember(sessionKey) { mutableStateOf(editingSession?.durationMinutes?.toString().orEmpty()) }
+    var rangeFeeText by remember(sessionKey) {
+        val initialFee = when {
+            editingSession != null -> editingSession.rangeFeeSnapshot
+            else -> {
+                val initRange = selectedRangeId?.let { id -> savedShootingRanges.firstOrNull { it.id == id } }
+                    ?: savedShootingRanges.firstOrNull { it.name.equals(location.trim(), ignoreCase = true) }
+                initRange?.visitFee
+            }
+        }
+        mutableStateOf(
+            initialFee?.takeIf { it >= 0.0 }?.let { v ->
+                if (v == v.toLong().toDouble()) v.toLong().toString() else v.toString()
+            }.orEmpty()
+        )
+    }
+    var rangeFeeCustom by remember(sessionKey) { mutableStateOf(editingSession?.rangeFeeCustom ?: false) }
     var notes by remember(sessionKey) { mutableStateOf(editingSession?.notes.orEmpty()) }
     var validationError by remember { mutableStateOf<String?>(null) }
     var showZeroRoundsConfirm by remember { mutableStateOf(false) }
@@ -250,10 +266,25 @@ fun SessionLoggerScreen(
                 it.name.equals(location.trim(), ignoreCase = true)
             }?.id
         }
+        val existingEntryByGun = editingSession?.firearmEntries.orEmpty().associateBy { it.firearmId }
+        val bucketsById = state.ammoBuckets.associateBy { it.id }
         val syncedEntries = entries.map { e ->
-            if (isDry || e.ammoBucketId.isNullOrBlank()) e.copy(ammoDeductedRounds = 0)
-            else e.copy(ammoDeductedRounds = e.roundsFired.coerceAtLeast(0))
+            if (isDry || e.ammoBucketId.isNullOrBlank()) {
+                e.copy(ammoDeductedRounds = 0, ammoCprSnapshot = null)
+            } else {
+                val prev = existingEntryByGun[e.firearmId]
+                val keptSnapshot = if (prev != null && prev.ammoBucketId == e.ammoBucketId && prev.ammoCprSnapshot != null) {
+                    prev.ammoCprSnapshot
+                } else {
+                    bucketsById[e.ammoBucketId]?.weightedAvgCpr ?: e.ammoCprSnapshot
+                }
+                e.copy(
+                    ammoDeductedRounds = e.roundsFired.coerceAtLeast(0),
+                    ammoCprSnapshot = keptSnapshot
+                )
+            }
         }
+        val parsedFee = if (isDry) null else rangeFeeText.trim().toDoubleOrNull()?.takeIf { it >= 0.0 && it <= 100_000.0 }
         val built = Session(
             id = draftSessionId,
             sessionDate = sessionDate.trim(),
@@ -273,6 +304,8 @@ fun SessionLoggerScreen(
             isActiveVisit = if (isDry) false else (editingSession?.isActiveVisit ?: false),
             autoLogged = editingSession?.autoLogged ?: false,
             needsReview = false,
+            rangeFeeSnapshot = parsedFee,
+            rangeFeeCustom = if (isDry) false else rangeFeeCustom,
             createdAt = editingSession?.createdAt
         )
         onSave(built)
@@ -551,6 +584,11 @@ fun SessionLoggerScreen(
                                             onClick = {
                                                 selectedRangeId = r.id
                                                 location = r.name
+                                                if (!rangeFeeCustom) {
+                                                    rangeFeeText = r.visitFee?.takeIf { it >= 0.0 }?.let { v ->
+                                                        if (v == v.toLong().toDouble()) v.toLong().toString() else v.toString()
+                                                    }.orEmpty()
+                                                }
                                             },
                                             label = { Text(r.name, style = MaterialTheme.typography.labelSmall) }
                                         )
@@ -570,6 +608,105 @@ fun SessionLoggerScreen(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
+
+                            // Optional Range Fee override + Live Session Cost preview
+                            val selectedRangeObj = selectedRangeId?.let { id -> savedShootingRanges.firstOrNull { it.id == id } }
+                                ?: savedShootingRanges.firstOrNull { it.name.equals(location.trim(), ignoreCase = true) }
+                            val defaultRangeFee = selectedRangeObj?.visitFee
+                            val previewRangeFee = rangeFeeText.trim().toDoubleOrNull()?.takeIf { it >= 0.0 && it <= 100_000.0 }
+                            val bucketsById = remember(state.ammoBuckets) { state.ammoBuckets.associateBy { it.id } }
+                            val existingByGun = remember(editingSession) { editingSession?.firearmEntries.orEmpty().associateBy { it.firearmId } }
+                            val previewAmmoCost = run {
+                                var sum = 0.0
+                                var hasAny = false
+                                entries.forEach { e ->
+                                    if (!e.ammoBucketId.isNullOrBlank() && e.roundsFired > 0) {
+                                        val prev = existingByGun[e.firearmId]
+                                        val cpr = if (prev != null && prev.ammoBucketId == e.ammoBucketId && prev.ammoCprSnapshot != null) {
+                                            prev.ammoCprSnapshot
+                                        } else {
+                                            bucketsById[e.ammoBucketId]?.weightedAvgCpr ?: e.ammoCprSnapshot
+                                        }
+                                        if (cpr != null && cpr >= 0.0) {
+                                            sum += e.roundsFired * cpr
+                                            hasAny = true
+                                        }
+                                    }
+                                }
+                                if (hasAny) sum else null
+                            }
+                            val previewTotalCost = if (previewRangeFee == null && previewAmmoCost == null) null
+                            else (previewRangeFee ?: 0.0) + (previewAmmoCost ?: 0.0)
+
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = rangeFeeText,
+                                        onValueChange = { raw ->
+                                            rangeFeeText = raw.filter { ch -> ch.isDigit() || ch == '.' }.take(9)
+                                            rangeFeeCustom = true
+                                        },
+                                        label = { Text(t("session.range_fee_label")) },
+                                        placeholder = { Text(t("session.range_fee_placeholder")) },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        modifier = Modifier.weight(1f).testTag(TestTags.SESSION_RANGE_FEE_INPUT)
+                                    )
+                                    if (rangeFeeCustom && defaultRangeFee != null) {
+                                        TextButton(
+                                            onClick = {
+                                                rangeFeeCustom = false
+                                                rangeFeeText = if (defaultRangeFee == defaultRangeFee.toLong().toDouble()) {
+                                                    defaultRangeFee.toLong().toString()
+                                                } else {
+                                                    defaultRangeFee.toString()
+                                                }
+                                            }
+                                        ) {
+                                            Text(t("session.range_fee_reset"))
+                                        }
+                                    }
+                                }
+                                if (previewTotalCost != null && previewTotalCost > 0.0) {
+                                    val parts = buildList {
+                                        previewRangeFee?.takeIf { it > 0.0 }?.let {
+                                            add(t("session.cost_range_part", com.rangevault.domain.AmmoInventoryEngine.formatMoney(it)))
+                                        }
+                                        previewAmmoCost?.takeIf { it > 0.0 }?.let {
+                                            add(t("session.cost_ammo_part", com.rangevault.domain.AmmoInventoryEngine.formatMoney(it)))
+                                        }
+                                    }.joinToString(" + ")
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = RangeColors.SyncEmerald.copy(alpha = 0.12f),
+                                        border = BorderStroke(1.dp, RangeColors.SyncEmerald.copy(alpha = 0.35f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = if (parts.isNotBlank()) parts else t("session.cost_label"),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                            )
+                                            Text(
+                                                text = t("session.cost_total", com.rangevault.domain.AmmoInventoryEngine.formatMoney(previewTotalCost)),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = RangeColors.SyncEmerald
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         if (sessionType == SessionType.CLASS || sessionType == SessionType.MATCH || instructorOrOrg.isNotBlank()) {

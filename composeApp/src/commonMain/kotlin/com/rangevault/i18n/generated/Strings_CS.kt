@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_CS {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2174)
+        val map = HashMap<String, String>(2196)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -337,6 +337,7 @@ internal object Strings_CS {
         m["dash.shots_moa_mr_es"] = "{0} zásahů • {1} MOA MR • {2}\" ES • {3}%"
         m["dash.show_all_active_firearms_more"] = "Zobrazit všechny aktivní zbraně: {0} (+{1} dalších)"
         m["dash.show_fewer_firearms"] = "Zobrazit méně zbraní"
+        m["dash.spend"] = "Útrata: {0}"
         m["dash.stop_clock"] = "Zastavit čas"
         m["dash.takeaways_notes"] = "Postřehy a poznámky"
         m["dash.target_photo"] = "Fotka terče"
@@ -383,10 +384,10 @@ internal object Strings_CS {
         m["dfreport.report_click_issue"] = "Nahlásit problém s cvaknutím"
         m["dfreport.report_sent"] = "Hlášení odesláno"
         m["dfreport.reset_trigger"] = "RESETUJTE SPOUŠŤ"
-        m["dfreport.review_send"] = "Zkontrolovat a odeslat"
     }
 
     private fun fillChunk3(m: HashMap<String, String>) {
+        m["dfreport.review_send"] = "Zkontrolovat a odeslat"
         m["dfreport.review_send_report"] = "Kontrola a odeslání hlášení"
         m["dfreport.safety"] = "{0} pojistka"
         m["dfreport.safety_skipped"] = "pojistka přeskočena"
@@ -506,10 +507,10 @@ internal object Strings_CS {
         m["firearm_type.pistol"] = "Pistole"
         m["firearm_type.rifle"] = "Puška"
         m["firearm_type.shotgun"] = "Brokovnice"
-        m["firearms.a_cleaning_is_already_logged_for_on_up"] = "Pro {0} je už na datum {1} zapsáno čištění. Upravit stávající záznam?"
     }
 
     private fun fillChunk4(m: HashMap<String, String>) {
+        m["firearms.a_cleaning_is_already_logged_for_on_up"] = "Pro {0} je už na datum {1} zapsáno čištění. Upravit stávající záznam?"
         m["firearms.active_retired_count"] = "{0} aktivních • {1} vyřazených"
         m["firearms.active_shown_in_quick_entry_pickers"] = "Aktivní (zobrazeno v rychlém výběru)"
         m["firearms.add_anyway"] = "Přesto přidat"
@@ -629,10 +630,10 @@ internal object Strings_CS {
         m["partner.show_all"] = "Zobrazit vše ({0})"
         m["partner.show_fewer"] = "Zobrazit méně"
         m["partner.website"] = "Web"
-        m["partner.your_account_has_already_redeemed_a_pa"] = "Váš účet už partnerský Pro bonus využil, ale stále si můžete uložit {0} pro rychlý přístup k servisu a údržbě."
     }
 
     private fun fillChunk5(m: HashMap<String, String>) {
+        m["partner.your_account_has_already_redeemed_a_pa"] = "Váš účet už partnerský Pro bonus využil, ale stále si můžete uložit {0} pro rychlý přístup k servisu a údržbě."
         m["partner.your_has_passed_rounds_a_good_time_for"] = "Vaše zbraň {0} překročila {1} ran — vhodný čas na kontrolu vratné pružiny, utažení optiky nebo důkladné čištění."
         m["paywall.14_day_free_trial_then_year"] = "Bezplatná zkušební verze, poté {0}/rok"
         m["paywall.ai_ammo_scan_subtitle"] = "Využili jste všech {0} bezplatných AI analýz střeliva. Upgradujte na RangeVault Pro pro AI (20/den), neomezenou analýzu terčů a statistiky."
@@ -752,10 +753,10 @@ internal object Strings_CS {
         m["ranges.no_address_set_tap_edit_to_look_up_on"] = "Adresa nenastavena — klepněte na Upravit pro vyhledání na Google Maps a auto sledování"
         m["ranges.no_matches_found_for_or_try_open_googl"] = "Žádné výsledky pro „{0}“ ani „{1}“. Zkuste otevřít Google Maps a vložit odkaz níže."
         m["ranges.no_new_shooting_ranges_were_found_with"] = "Do 50 mil od vaší polohy nebyly nalezeny žádné nové střelnice. Střelnici můžete přidat ručně podle názvu nebo odkazu z Google Maps."
-        m["ranges.no_ranges_nearby"] = "Do {0} od vaší polohy nebyly nalezeny žádné nové střelnice. Můžete ji přidat ručně."
     }
 
     private fun fillChunk6(m: HashMap<String, String>) {
+        m["ranges.no_ranges_nearby"] = "Do {0} od vaší polohy nebyly nalezeny žádné nové střelnice. Můžete ji přidat ručně."
         m["ranges.no_shooting_ranges_added_yet"] = "Zatím nejsou přidány žádné střelnice"
         m["ranges.notes_bay_distances_hours_membership"] = "Poznámky (vzdálenosti, otevírací doba, členství)"
         m["ranges.open_google_maps"] = "Otevřít Google Maps"
@@ -785,6 +786,9 @@ internal object Strings_CS {
         m["ranges.this_removes_the_saved_range_and_stops"] = "Tímto odeberete uloženou střelnici a zastavíte její auto sledování. Vaše dříve zapsané tréninky zůstanou zachovány."
         m["ranges.unlock_automatic_range_tracking_pro"] = "Odemknout auto sledování střelnic (Pro)"
         m["ranges.use_current_gps"] = "Použít aktuální GPS"
+        m["ranges.visit_fee_badge"] = "{0}/návštěva"
+        m["ranges.visit_fee_label"] = "Poplatek za návštěvu (volitelné)"
+        m["ranges.visit_fee_placeholder"] = "např. 25.00"
         m["ranges.visit_many"] = "{0} návštěv"
         m["ranges.visit_one"] = "{0} návštěva"
         m["sandbox.loc.foreground"] = "Poloha: popředí"
@@ -809,6 +813,10 @@ internal object Strings_CS {
         m["session.brand"] = "Značka"
         m["session.cancel_picker"] = "Zrušit výběr"
         m["session.caption_optional"] = "Popisek (volitelný)"
+        m["session.cost_ammo_part"] = "Střelivo {0}"
+        m["session.cost_label"] = "Náklady"
+        m["session.cost_range_part"] = "Střelnice {0}"
+        m["session.cost_total"] = "Celkem {0}"
         m["session.date"] = "Datum"
         m["session.date_must_be_formatted_as_yyyy_mm_dd"] = "Datum musí být ve formátu YYYY-MM-DD."
         m["session.default"] = " • Výchozí"
@@ -835,6 +843,9 @@ internal object Strings_CS {
         m["session.of_free_target_analyses_remaining_upgr"] = "Zbývá {0} z {1} bezplatných analýz terčů • Přejděte na Pro pro neomezeně"
         m["session.open_dry_fire_par_timer_mic_click_stop"] = "Otevřít Par časovač sušení (stop cvaknutím)"
         m["session.paste_image"] = "Vložit obrázek"
+        m["session.range_fee_label"] = "Poplatek za střelnici pro tuto návštěvu (volitelné)"
+        m["session.range_fee_placeholder"] = "0 pro člena/zdarma"
+        m["session.range_fee_reset"] = "Obnovit"
         m["session.remove_drill"] = "Odebrat cvičení"
         m["session.remove_firearm"] = "Odebrat zbraň"
         m["session.remove_photo"] = "Odebrat fotku"
@@ -865,6 +876,9 @@ internal object Strings_CS {
         m["session_type.dry_fire"] = "Sušení"
         m["session_type.live_fire"] = "Ostrá střelba"
         m["session_type.match"] = "Závod"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["sessions.all"] = "Vše"
         m["sessions.all_2"] = "Vše"
         m["sessions.clear_filters"] = "Vymazat filtry"
@@ -876,9 +890,6 @@ internal object Strings_CS {
         m["sessions.no_sessions_logged_yet_tap_log_session"] = "Zatím žádné tréninky. Klepněte na + Zapsat trénink, nebo importujte existující CSV tabulku."
         m["sessions.no_sessions_match_the_current_filter_t"] = "Aktuálnímu filtru neodpovídá žádný trénink. Klepněte na + Zapsat trénink."
         m["sessions.search_notes_range_ammo_drill"] = "Hledat v poznámkách, střelnici, střelivu, cviku..."
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["sessions.selected_firearm"] = "Vybraná zbraň"
         m["sessions.sessions"] = "Tréninky ({0})"
         m["sessions.sessions_rds_dry_fire_min"] = "{0} • {1} tréninků • {2} ran • {3} min sušení"
@@ -988,6 +999,9 @@ internal object Strings_CS {
         m["target.cream_paper_5_5_black_bullseye_x_10_9"] = "Krémový papír • 5,5\" černý střed (X/10/9/8/7)"
         m["target.delete_shot"] = "Smazat zásah"
         m["target.detect_mark_shots"] = "Detekovat a označit zásahy"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.detector_found_0_holes_adjust_sensitiv"] = "Detektor {0} nenašel žádné zásahy. Upravte citlivost níže a klepněte na Znovu detekovat, nebo zásahy označte ručně."
         m["target.detector_found_candidate_impact_s_tap"] = "Detektor {0} našel {1} možných zásahů. Klepnutím smažete falešné zásahy nebo přetáhněte zásah pro přesné doladění."
         m["target.distance_yds"] = "Vzdálenost (yds)"
@@ -999,9 +1013,6 @@ internal object Strings_CS {
         m["target.h_v_spread"] = "Rozptyl Š × V"
         m["target.hide"] = "Skrýt"
         m["target.idpa_score"] = "Skóre IDPA"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.loading_target_photo"] = "Načítání fotky terče..."
         m["target.mark"] = "Označit ({0})"
         m["target.mean_radius"] = "Střední poloměr"
@@ -1111,6 +1122,9 @@ internal object Strings_CS {
         m["vm.previewing_free_tier_pro_gates_active"] = "Náhled bezplatné verze (zámky Pro aktivní)."
         m["vm.pro_access_restored"] = "Přístup Pro obnoven."
         m["vm.range_removed"] = "Střelnice odebrána."
+    }
+
+    private fun fillChunk9(m: HashMap<String, String>) {
         m["vm.ranges_added_many"] = "Přidáno {0} střelnic s automatickým sledováním (výchozí: {1})."
         m["vm.ranges_added_one"] = "Přidána {0} střelnice s automatickým sledováním (výchozí: {1})."
         m["vm.rangevault_pro_restored"] = "RangeVault Pro obnoveno!"
@@ -1122,9 +1136,6 @@ internal object Strings_CS {
         m["vm.select_allow_all_the_time_for_location"] = "Vyberte „Povolit vždy“ pro Polohu, aby RangeVault mohl spouštět a zastavovat časovač na pozadí."
         m["vm.selected_firearm"] = "vybraná zbraň"
         m["vm.session_deleted_and_firearm_round_coun"] = "Trénink smazán a počty ran přepočítány."
-    }
-
-    private fun fillChunk9(m: HashMap<String, String>) {
         m["vm.session_saved_banner"] = "{0}: {1} ({2} {3})"
         m["vm.undid_dry_fire_session_update"] = "Aktualizace tréninku sušení vrácena zpět."
         m["vm.undid_dry_fire_time_addition"] = "Přidání času sušení vráceno zpět."

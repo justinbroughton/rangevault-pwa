@@ -529,6 +529,14 @@ private fun RollupColumn(
                 Text(t("dash.class", counts.classes), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(t("dash.match", counts.matches), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (counts.totalSpend > 0.0) {
+                Text(
+                    text = t("dash.spend", com.rangevault.domain.AmmoInventoryEngine.formatMoney(counts.totalSpend)),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = RangeColors.SyncEmerald
+                )
+            }
         }
     }
 }
@@ -831,7 +839,8 @@ internal fun SessionListCard(
 
             val drillCount = session.firearmEntries.sumOf { it.drills.size }
             val photoCount = session.photos.size
-            if (drillCount > 0 || photoCount > 0) {
+            val totalCost = RoundCountCalculator.sessionTotalCost(session)?.takeIf { it > 0.0 }
+            if (drillCount > 0 || photoCount > 0 || totalCost != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (drillCount > 0) {
                         Text(
@@ -857,6 +866,14 @@ internal fun SessionListCard(
                             text = photoLabel,
                             style = MaterialTheme.typography.labelSmall,
                             color = if (pending > 0) RangeColors.TacticalAmber else RangeColors.SyncEmerald
+                        )
+                    }
+                    if (totalCost != null) {
+                        Text(
+                            text = com.rangevault.domain.AmmoInventoryEngine.formatMoney(totalCost),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = RangeColors.SyncEmerald
                         )
                     }
                 }
@@ -914,6 +931,45 @@ internal fun SessionDetailDialog(
                 ).joinToString(" • ")
                 if (meta.isNotBlank()) {
                     Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                val detailRangeCost = RoundCountCalculator.sessionRangeCost(session)
+                val detailAmmoCost = RoundCountCalculator.sessionAmmoCost(session)
+                val detailTotalCost = RoundCountCalculator.sessionTotalCost(session)
+                if (detailTotalCost != null && detailTotalCost > 0.0) {
+                    val costParts = buildList {
+                        detailRangeCost?.takeIf { it > 0.0 }?.let {
+                            add(t("session.cost_range_part", com.rangevault.domain.AmmoInventoryEngine.formatMoney(it)))
+                        }
+                        detailAmmoCost?.takeIf { it > 0.0 }?.let {
+                            add(t("session.cost_ammo_part", com.rangevault.domain.AmmoInventoryEngine.formatMoney(it)))
+                        }
+                    }.joinToString(" • ")
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = RangeColors.SyncEmerald.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, RangeColors.SyncEmerald.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (costParts.isNotBlank()) costParts else t("session.cost_label"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            Text(
+                                text = t("session.cost_total", com.rangevault.domain.AmmoInventoryEngine.formatMoney(detailTotalCost)),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = RangeColors.SyncEmerald
+                            )
+                        }
+                    }
                 }
 
                 HorizontalDivider()

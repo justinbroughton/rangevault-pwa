@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_SV {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2174)
+        val map = HashMap<String, String>(2196)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -337,6 +337,7 @@ internal object Strings_SV {
         m["dash.shots_moa_mr_es"] = "{0} skott • {1} MOA MR • {2}\" ES • {3}%"
         m["dash.show_all_active_firearms_more"] = "Visa alla {0} aktiva skjutvapen (+{1} till)"
         m["dash.show_fewer_firearms"] = "Visa färre skjutvapen"
+        m["dash.spend"] = "Kostnad: {0}"
         m["dash.stop_clock"] = "Stoppa klocka"
         m["dash.takeaways_notes"] = "Lärdomar & anteckningar"
         m["dash.target_photo"] = "Tavelbild"
@@ -383,10 +384,10 @@ internal object Strings_SV {
         m["dfreport.report_click_issue"] = "Rapportera klickproblem"
         m["dfreport.report_sent"] = "Rapport skickad"
         m["dfreport.reset_trigger"] = "ÅTERSTÄLL AVTRYCKARE"
-        m["dfreport.review_send"] = "Granska & skicka"
     }
 
     private fun fillChunk3(m: HashMap<String, String>) {
+        m["dfreport.review_send"] = "Granska & skicka"
         m["dfreport.review_send_report"] = "Granska & skicka rapport"
         m["dfreport.safety"] = "{0} säkring"
         m["dfreport.safety_skipped"] = "säkring hoppades över"
@@ -506,10 +507,10 @@ internal object Strings_SV {
         m["firearm_type.pistol"] = "Pistol"
         m["firearm_type.rifle"] = "Gevär"
         m["firearm_type.shotgun"] = "Hagelgevär"
-        m["firearms.a_cleaning_is_already_logged_for_on_up"] = "En rengöring är redan loggad för {0} den {1}. Uppdatera den posten i stället?"
     }
 
     private fun fillChunk4(m: HashMap<String, String>) {
+        m["firearms.a_cleaning_is_already_logged_for_on_up"] = "En rengöring är redan loggad för {0} den {1}. Uppdatera den posten i stället?"
         m["firearms.active_retired_count"] = "{0} aktiva • {1} avvecklade"
         m["firearms.active_shown_in_quick_entry_pickers"] = "Aktiv (visas i snabbval)"
         m["firearms.add_anyway"] = "Lägg till ändå"
@@ -629,10 +630,10 @@ internal object Strings_SV {
         m["partner.show_all"] = "Visa alla ({0})"
         m["partner.show_fewer"] = "Visa färre"
         m["partner.website"] = "Webbplats"
-        m["partner.your_account_has_already_redeemed_a_pa"] = "Ditt konto har redan löst in en partnerbonus för Pro, men du kan ändå spara {0} för snabb åtkomst till vapensmide och underhåll."
     }
 
     private fun fillChunk5(m: HashMap<String, String>) {
+        m["partner.your_account_has_already_redeemed_a_pa"] = "Ditt konto har redan löst in en partnerbonus för Pro, men du kan ändå spara {0} för snabb åtkomst till vapensmide och underhåll."
         m["partner.your_has_passed_rounds_a_good_time_for"] = "Din {0} har passerat {1} skott — bra läge för kontroll av rekylfjäder, siktesfästen eller storrengöring."
         m["paywall.14_day_free_trial_then_year"] = "Gratis provperiod, sedan {0}/år"
         m["paywall.ai_ammo_scan_subtitle"] = "Du har använt alla {0} gratis AI-tolkningar av ammunition. Uppgradera till RangeVault Pro för AI (20/dag), obegränsad målanalys och statistik."
@@ -752,10 +753,10 @@ internal object Strings_SV {
         m["ranges.no_address_set_tap_edit_to_look_up_on"] = "Ingen adress angiven — tryck på Redigera för att söka på Google Maps & aktivera autospårning"
         m["ranges.no_matches_found_for_or_try_open_googl"] = "Inga träffar för \"{0}\" eller \"{1}\". Prova Öppna Google Maps och klistra in länken nedan."
         m["ranges.no_new_shooting_ranges_were_found_with"] = "Inga nya skjutbanor hittades inom 50 miles från din plats. Du kan lägga till din lokala bana manuellt med namn eller Google Maps-länk."
-        m["ranges.no_ranges_nearby"] = "Inga nya skjutbanor hittades inom {0} från din plats. Du kan lägga till en manuellt."
     }
 
     private fun fillChunk6(m: HashMap<String, String>) {
+        m["ranges.no_ranges_nearby"] = "Inga nya skjutbanor hittades inom {0} från din plats. Du kan lägga till en manuellt."
         m["ranges.no_shooting_ranges_added_yet"] = "Inga skjutbanor tillagda ännu"
         m["ranges.notes_bay_distances_hours_membership"] = "Anteckningar (banavstånd, öppettider, medlemskap)"
         m["ranges.open_google_maps"] = "Öppna Google Maps"
@@ -785,6 +786,9 @@ internal object Strings_SV {
         m["ranges.this_removes_the_saved_range_and_stops"] = "Detta tar bort den sparade skjutbanan och stoppar autospårning för den. Dina tidigare pass behålls."
         m["ranges.unlock_automatic_range_tracking_pro"] = "Lås upp automatisk banspårning (Pro)"
         m["ranges.use_current_gps"] = "Använd nuvarande GPS"
+        m["ranges.visit_fee_badge"] = "{0}/besök"
+        m["ranges.visit_fee_label"] = "Banavgift / besök (valfritt)"
+        m["ranges.visit_fee_placeholder"] = "t.ex. 25.00"
         m["ranges.visit_many"] = "{0} besök"
         m["ranges.visit_one"] = "{0} besök"
         m["sandbox.loc.foreground"] = "Plats: förgrund"
@@ -809,6 +813,10 @@ internal object Strings_SV {
         m["session.brand"] = "Märke"
         m["session.cancel_picker"] = "Avbryt val"
         m["session.caption_optional"] = "Bildtext (valfri)"
+        m["session.cost_ammo_part"] = "Ammunition {0}"
+        m["session.cost_label"] = "Passkostnad"
+        m["session.cost_range_part"] = "Bana {0}"
+        m["session.cost_total"] = "Totalt {0}"
         m["session.date"] = "Datum"
         m["session.date_must_be_formatted_as_yyyy_mm_dd"] = "Datum måste ha formatet YYYY-MM-DD."
         m["session.default"] = " • Standard"
@@ -835,6 +843,9 @@ internal object Strings_SV {
         m["session.of_free_target_analyses_remaining_upgr"] = "{0} av {1} gratis tavelanalyser kvar • Uppgradera till Pro för obegränsat"
         m["session.open_dry_fire_par_timer_mic_click_stop"] = "Öppna par-timer för torrklickning (mikrofonklick)"
         m["session.paste_image"] = "Klistra in bild"
+        m["session.range_fee_label"] = "Banavgift för detta pass (valfritt)"
+        m["session.range_fee_placeholder"] = "0 för medlem/gratis"
+        m["session.range_fee_reset"] = "Återställ"
         m["session.remove_drill"] = "Ta bort övning"
         m["session.remove_firearm"] = "Ta bort skjutvapen"
         m["session.remove_photo"] = "Ta bort foto"
@@ -865,6 +876,9 @@ internal object Strings_SV {
         m["session_type.dry_fire"] = "Torrklickning"
         m["session_type.live_fire"] = "Skarpskytte"
         m["session_type.match"] = "Tävling"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["sessions.all"] = "Alla"
         m["sessions.all_2"] = "Alla"
         m["sessions.clear_filters"] = "Rensa filter"
@@ -876,9 +890,6 @@ internal object Strings_SV {
         m["sessions.no_sessions_logged_yet_tap_log_session"] = "Inga pass loggade ännu. Tryck på + Logga pass eller importera ett befintligt CSV-kalkylark."
         m["sessions.no_sessions_match_the_current_filter_t"] = "Inga pass matchar nuvarande filter. Tryck på + Logga pass för att registrera ditt besök."
         m["sessions.search_notes_range_ammo_drill"] = "Sök anteckningar, bana, ammo, övning..."
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["sessions.selected_firearm"] = "Valt skjutvapen"
         m["sessions.sessions"] = "Pass ({0})"
         m["sessions.sessions_rds_dry_fire_min"] = "{0} • {1} pass • {2} skott • {3} min torrklick"
@@ -988,6 +999,9 @@ internal object Strings_SV {
         m["target.cream_paper_5_5_black_bullseye_x_10_9"] = "Gräddvitt papper • 5,5\" svart mitt (X/10/9/8/7)"
         m["target.delete_shot"] = "Ta bort skott"
         m["target.detect_mark_shots"] = "Detektera & markera skott"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.detector_found_0_holes_adjust_sensitiv"] = "{0}-detektorn hittade 0 hål. Justera känsligheten nedan och tryck på Detektera igen, eller markera hålen manuellt."
         m["target.detector_found_candidate_impact_s_tap"] = "{0}-detektorn hittade {1} tänkbara träffar. Tryck på falska träffar för att ta bort, eller dra ett skott för att finjustera."
         m["target.distance_yds"] = "Avstånd (yds)"
@@ -999,9 +1013,6 @@ internal object Strings_SV {
         m["target.h_v_spread"] = "B × H spridning"
         m["target.hide"] = "Dölj"
         m["target.idpa_score"] = "IDPA-poäng"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.loading_target_photo"] = "Laddar tavelbild..."
         m["target.mark"] = "Markera ({0})"
         m["target.mean_radius"] = "Medelradie"
@@ -1111,6 +1122,9 @@ internal object Strings_SV {
         m["vm.previewing_free_tier_pro_gates_active"] = "Förhandsgranskar gratisnivå (Pro-spärrar aktiva)."
         m["vm.pro_access_restored"] = "Pro-åtkomst återställd."
         m["vm.range_removed"] = "Skjutbana borttagen."
+    }
+
+    private fun fillChunk9(m: HashMap<String, String>) {
         m["vm.ranges_added_many"] = "Lade till {0} skjutbanor med automatisk spårning ({1} standard)."
         m["vm.ranges_added_one"] = "Lade till {0} skjutbana med automatisk spårning ({1} standard)."
         m["vm.rangevault_pro_restored"] = "RangeVault Pro återställt!"
@@ -1122,9 +1136,6 @@ internal object Strings_SV {
         m["vm.select_allow_all_the_time_for_location"] = "Välj 'Tillåt alltid' för Plats så att RangeVault kan starta & stoppa klockan i bakgrunden."
         m["vm.selected_firearm"] = "valt skjutvapen"
         m["vm.session_deleted_and_firearm_round_coun"] = "Pass borttaget och skottantal omräknat."
-    }
-
-    private fun fillChunk9(m: HashMap<String, String>) {
         m["vm.session_saved_banner"] = "{0}: {1} ({2} {3})"
         m["vm.undid_dry_fire_session_update"] = "Ångrade uppdatering av torrklickningspass."
         m["vm.undid_dry_fire_time_addition"] = "Ångrade tillagd torrklickningstid."

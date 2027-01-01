@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_PT {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2174)
+        val map = HashMap<String, String>(2196)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -337,6 +337,7 @@ internal object Strings_PT {
         m["dash.shots_moa_mr_es"] = "{0} tiros • {1} MOA RM • {2}\" DM • {3}%"
         m["dash.show_all_active_firearms_more"] = "Mostrar todas as {0} armas ativas (+{1})"
         m["dash.show_fewer_firearms"] = "Mostrar menos armas"
+        m["dash.spend"] = "Gasto: {0}"
         m["dash.stop_clock"] = "Parar"
         m["dash.takeaways_notes"] = "Observações e notas"
         m["dash.target_photo"] = "Foto de alvo"
@@ -383,10 +384,10 @@ internal object Strings_PT {
         m["dfreport.report_click_issue"] = "Relatar erro de clique"
         m["dfreport.report_sent"] = "Relatório enviado"
         m["dfreport.reset_trigger"] = "RESETE O GATILHO"
-        m["dfreport.review_send"] = "Revisar e enviar"
     }
 
     private fun fillChunk3(m: HashMap<String, String>) {
+        m["dfreport.review_send"] = "Revisar e enviar"
         m["dfreport.review_send_report"] = "Revisar e enviar relatório"
         m["dfreport.safety"] = "{0} trava"
         m["dfreport.safety_skipped"] = "trava pulada"
@@ -506,10 +507,10 @@ internal object Strings_PT {
         m["firearm_type.pistol"] = "Pistola"
         m["firearm_type.rifle"] = "Rifle"
         m["firearm_type.shotgun"] = "Espingarda"
-        m["firearms.a_cleaning_is_already_logged_for_on_up"] = "Já há uma limpeza registrada para {0} em {1}. Atualizar esse registro?"
     }
 
     private fun fillChunk4(m: HashMap<String, String>) {
+        m["firearms.a_cleaning_is_already_logged_for_on_up"] = "Já há uma limpeza registrada para {0} em {1}. Atualizar esse registro?"
         m["firearms.active_retired_count"] = "{0} ativas • {1} inativas"
         m["firearms.active_shown_in_quick_entry_pickers"] = "Ativa (visível no registro rápido)"
         m["firearms.add_anyway"] = "Adicionar assim mesmo"
@@ -629,10 +630,10 @@ internal object Strings_PT {
         m["partner.show_all"] = "Mostrar tudo ({0})"
         m["partner.show_fewer"] = "Mostrar menos"
         m["partner.website"] = "Site"
-        m["partner.your_account_has_already_redeemed_a_pa"] = "Sua conta já resgatou um bônus Pro de parceiro, mas você ainda pode salvar {0} para acesso rápido à manutenção."
     }
 
     private fun fillChunk5(m: HashMap<String, String>) {
+        m["partner.your_account_has_already_redeemed_a_pa"] = "Sua conta já resgatou um bônus Pro de parceiro, mas você ainda pode salvar {0} para acesso rápido à manutenção."
         m["partner.your_has_passed_rounds_a_good_time_for"] = "Sua {0} passou de {1} tiros — bom momento para checar mola recuperadora, torque da mira ou fazer limpeza profunda."
         m["paywall.14_day_free_trial_then_year"] = "Teste grátis, depois {0}/ano"
         m["paywall.ai_ammo_scan_subtitle"] = "Você usou todas as {0} análises gratuitas com IA. Assine o RangeVault Pro para IA (20/dia), análise ilimitada de alvos e estatísticas completas."
@@ -752,10 +753,10 @@ internal object Strings_PT {
         m["ranges.no_address_set_tap_edit_to_look_up_on"] = "Sem endereço — toque em Editar para buscar no Google Maps e ativar rastreamento"
         m["ranges.no_matches_found_for_or_try_open_googl"] = "Nenhum resultado para \"{0}\" ou \"{1}\". Toque em Abrir Google Maps e cole o link abaixo."
         m["ranges.no_new_shooting_ranges_were_found_with"] = "Nenhum novo estande encontrado em 50 milhas. Você pode adicionar seu estande manualmente pelo nome ou link do Google Maps."
-        m["ranges.no_ranges_nearby"] = "Nenhum novo estande encontrado em {0}. Você pode adicionar manualmente."
     }
 
     private fun fillChunk6(m: HashMap<String, String>) {
+        m["ranges.no_ranges_nearby"] = "Nenhum novo estande encontrado em {0}. Você pode adicionar manualmente."
         m["ranges.no_shooting_ranges_added_yet"] = "Nenhum estande adicionado ainda"
         m["ranges.notes_bay_distances_hours_membership"] = "Notas (distâncias, horários, filiação)"
         m["ranges.open_google_maps"] = "Abrir Google Maps"
@@ -785,6 +786,9 @@ internal object Strings_PT {
         m["ranges.this_removes_the_saved_range_and_stops"] = "Remove o estande salvo e para o rastreamento automático. Suas sessões anteriores permanecem intactas."
         m["ranges.unlock_automatic_range_tracking_pro"] = "Desbloquear rastreamento automático (Pro)"
         m["ranges.use_current_gps"] = "Usar GPS atual"
+        m["ranges.visit_fee_badge"] = "{0}/visita"
+        m["ranges.visit_fee_label"] = "Taxa por visita (opcional)"
+        m["ranges.visit_fee_placeholder"] = "ex. 25.00"
         m["ranges.visit_many"] = "{0} visitas"
         m["ranges.visit_one"] = "{0} visita"
         m["sandbox.loc.foreground"] = "Loc.: 1º plano"
@@ -809,6 +813,10 @@ internal object Strings_PT {
         m["session.brand"] = "Marca"
         m["session.cancel_picker"] = "Cancelar"
         m["session.caption_optional"] = "Legenda (opcional)"
+        m["session.cost_ammo_part"] = "Munição {0}"
+        m["session.cost_label"] = "Custo da sessão"
+        m["session.cost_range_part"] = "Estande {0}"
+        m["session.cost_total"] = "Total {0}"
         m["session.date"] = "Data"
         m["session.date_must_be_formatted_as_yyyy_mm_dd"] = "A data deve estar no formato AAAA-MM-DD."
         m["session.default"] = " • Padrão"
@@ -835,6 +843,9 @@ internal object Strings_PT {
         m["session.of_free_target_analyses_remaining_upgr"] = "{0} de {1} análises grátis restantes • Faça upgrade para Pro"
         m["session.open_dry_fire_par_timer_mic_click_stop"] = "Abrir timer de tiro a seco (parar no clique)"
         m["session.paste_image"] = "Colar imagem"
+        m["session.range_fee_label"] = "Taxa do estande nesta sessão (opcional)"
+        m["session.range_fee_placeholder"] = "0 para sócio/grátis"
+        m["session.range_fee_reset"] = "Redefinir"
         m["session.remove_drill"] = "Remover exerc."
         m["session.remove_firearm"] = "Remover arma"
         m["session.remove_photo"] = "Remover foto"
@@ -865,6 +876,9 @@ internal object Strings_PT {
         m["session_type.dry_fire"] = "Tiro a seco"
         m["session_type.live_fire"] = "Tiro real"
         m["session_type.match"] = "Prova"
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["sessions.all"] = "Todas"
         m["sessions.all_2"] = "Todos"
         m["sessions.clear_filters"] = "Limpar filtros"
@@ -876,9 +890,6 @@ internal object Strings_PT {
         m["sessions.no_sessions_logged_yet_tap_log_session"] = "Nenhuma sessão registrada ainda. Toque em + Registrar para salvar sua visita ou importe uma planilha CSV."
         m["sessions.no_sessions_match_the_current_filter_t"] = "Nenhuma sessão corresponde ao filtro. Toque em + Registrar para salvar uma visita."
         m["sessions.search_notes_range_ammo_drill"] = "Buscar notas, estande, munição, exerc..."
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["sessions.selected_firearm"] = "Arma selecionada"
         m["sessions.sessions"] = "Sessões ({0})"
         m["sessions.sessions_rds_dry_fire_min"] = "{0} • {1} sessões • {2} tiros • {3} min seco"
@@ -988,6 +999,9 @@ internal object Strings_PT {
         m["target.cream_paper_5_5_black_bullseye_x_10_9"] = "Papel creme • mosca preta 5,5\" (X/10/9/8/7)"
         m["target.delete_shot"] = "Excluir tiro"
         m["target.detect_mark_shots"] = "Detectar e marcar"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.detector_found_0_holes_adjust_sensitiv"] = "O detector {0} encontrou 0 furos. Ajuste a sensibilidade abaixo e toque em Redetectar, ou marque manualmente."
         m["target.detector_found_candidate_impact_s_tap"] = "O detector {0} encontrou {1} impacto(s) candidato(s). Toque em falsos positivos para excluir ou arraste para ajustar."
         m["target.distance_yds"] = "Distância (yds)"
@@ -999,9 +1013,6 @@ internal object Strings_PT {
         m["target.h_v_spread"] = "Dispersão H × V"
         m["target.hide"] = "Ocultar"
         m["target.idpa_score"] = "Pontuação IDPA"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.loading_target_photo"] = "Carregando foto do alvo..."
         m["target.mark"] = "Marcar ({0})"
         m["target.mean_radius"] = "Raio médio"
@@ -1111,6 +1122,9 @@ internal object Strings_PT {
         m["vm.previewing_free_tier_pro_gates_active"] = "Simulando plano grátis (bloqueios Pro ativos)."
         m["vm.pro_access_restored"] = "Acesso Pro restaurado."
         m["vm.range_removed"] = "Estande removido."
+    }
+
+    private fun fillChunk9(m: HashMap<String, String>) {
         m["vm.ranges_added_many"] = "Adicionados {0} estandes com rastreamento automático ({1} padrão)."
         m["vm.ranges_added_one"] = "Adicionado {0} estande com rastreamento automático ({1} padrão)."
         m["vm.rangevault_pro_restored"] = "RangeVault Pro restaurado!"
@@ -1122,9 +1136,6 @@ internal object Strings_PT {
         m["vm.select_allow_all_the_time_for_location"] = "Escolha 'Permitir o tempo todo' em Localização para o RangeVault iniciar e parar o relógio em 2º plano."
         m["vm.selected_firearm"] = "arma selecionada"
         m["vm.session_deleted_and_firearm_round_coun"] = "Sessão excluída e tiros recalculados."
-    }
-
-    private fun fillChunk9(m: HashMap<String, String>) {
         m["vm.session_saved_banner"] = "{0}: {1} ({2} {3})"
         m["vm.undid_dry_fire_session_update"] = "Atualização de tiro a seco desfeita."
         m["vm.undid_dry_fire_time_addition"] = "Tempo de tiro a seco desfeito."

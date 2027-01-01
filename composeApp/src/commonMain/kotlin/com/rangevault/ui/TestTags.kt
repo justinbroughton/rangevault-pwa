@@ -115,6 +115,7 @@ object TestTags {
     const val RANGE_ADD_BTN = "rv_range_add_btn"
     const val RANGE_NAME_INPUT = "rv_range_name_input"
     const val RANGE_NOTES_INPUT = "rv_range_notes_input"
+    const val RANGE_FEE_INPUT = "rv_range_fee_input"
     const val RANGE_SAVE_BTN = "rv_range_save_btn"
     const val RANGE_CANCEL_BTN = "rv_range_cancel_btn"
 
@@ -133,6 +134,7 @@ object TestTags {
     const val SESSION_ATTACH_PHOTO_BTN = "rv_session_attach_photo_btn"
     const val SESSION_PASTE_PHOTO_BTN = "rv_session_paste_photo_btn"
     const val SESSION_NOTES_INPUT = "rv_session_notes_input"
+    const val SESSION_RANGE_FEE_INPUT = "rv_session_range_fee_input"
     const val SESSION_DRY_FIRE_TIMER_BTN = "rv_session_dry_fire_timer_btn"
     const val SESSION_UNSAVED_SAVE_BTN = "rv_session_unsaved_save_btn"
     const val SESSION_UNSAVED_DISCARD_BTN = "rv_session_unsaved_discard_btn"

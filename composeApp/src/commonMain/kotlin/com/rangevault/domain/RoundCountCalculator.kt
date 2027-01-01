@@ -30,7 +30,8 @@ data class ActivityCounts(
     val dryFire: Int = 0,
     val classes: Int = 0,
     val matches: Int = 0,
-    val totalRounds: Int = 0
+    val totalRounds: Int = 0,
+    val totalSpend: Double = 0.0
 ) {
     val totalSessions: Int get() = liveFire + dryFire + classes + matches
 }
@@ -220,17 +221,44 @@ object RoundCountCalculator {
     /**
      * Computes rolling 30-day and Year-to-Date rollups split by SessionType.
      */
+    fun sessionAmmoCost(session: Session): Double? {
+        if (session.sessionType == SessionType.DRY_FIRE) return null
+        var sum = 0.0
+        var hasAny = false
+        for (entry in session.firearmEntries) {
+            val cpr = entry.ammoCprSnapshot?.takeIf { it >= 0.0 && it.isFinite() } ?: continue
+            if (entry.roundsFired > 0) {
+                sum += entry.roundsFired * cpr
+                hasAny = true
+            }
+        }
+        return if (hasAny) sum else null
+    }
+
+    fun sessionRangeCost(session: Session): Double? {
+        if (session.sessionType == SessionType.DRY_FIRE) return null
+        return session.rangeFeeSnapshot?.takeIf { it >= 0.0 && it.isFinite() }
+    }
+
+    fun sessionTotalCost(session: Session): Double? {
+        val ammo = sessionAmmoCost(session)
+        val range = sessionRangeCost(session)
+        if (ammo == null && range == null) return null
+        return (ammo ?: 0.0) + (range ?: 0.0)
+    }
+
     fun calculateRollups(sessions: List<Session>, todayIso: String): ActivityRollup {
         val today = runCatching { LocalDate.parse(todayIso) }.getOrNull()
             ?: return ActivityRollup(ActivityCounts(), ActivityCounts())
         val thirtyDaysAgo = today.minus(30, DateTimeUnit.DAY)
         val yearStart = LocalDate(today.year, 1, 1)
 
-        var rLive = 0; var rDry = 0; var rClass = 0; var rMatch = 0; var rRounds = 0
-        var yLive = 0; var yDry = 0; var yClass = 0; var yMatch = 0; var yRounds = 0
+        var rLive = 0; var rDry = 0; var rClass = 0; var rMatch = 0; var rRounds = 0; var rSpend = 0.0
+        var yLive = 0; var yDry = 0; var yClass = 0; var yMatch = 0; var yRounds = 0; var ySpend = 0.0
 
         for (session in sessions) {
             val d = runCatching { LocalDate.parse(session.sessionDate) }.getOrNull() ?: continue
+            val cost = sessionTotalCost(session)?.takeIf { it > 0.0 } ?: 0.0
             if (d in thirtyDaysAgo..today) {
                 when (session.sessionType) {
                     SessionType.LIVE_FIRE -> rLive++
@@ -239,6 +267,7 @@ object RoundCountCalculator {
                     SessionType.MATCH -> rMatch++
                 }
                 rRounds += session.totalRounds
+                rSpend += cost
             }
             if (d in yearStart..today) {
                 when (session.sessionType) {
@@ -248,12 +277,13 @@ object RoundCountCalculator {
                     SessionType.MATCH -> yMatch++
                 }
                 yRounds += session.totalRounds
+                ySpend += cost
             }
         }
 
         return ActivityRollup(
-            rolling30Days = ActivityCounts(rLive, rDry, rClass, rMatch, rRounds),
-            yearToDate = ActivityCounts(yLive, yDry, yClass, yMatch, yRounds)
+            rolling30Days = ActivityCounts(rLive, rDry, rClass, rMatch, rRounds, rSpend),
+            yearToDate = ActivityCounts(yLive, yDry, yClass, yMatch, yRounds, ySpend)
         )
     }
 

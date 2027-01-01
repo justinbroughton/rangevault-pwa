@@ -142,6 +142,7 @@ data class FirearmEntry(
     val ammoType: String? = null,
     val ammoBucketId: String? = null,
     val ammoDeductedRounds: Int = 0,
+    val ammoCprSnapshot: Double? = null,
     val drills: List<DrillEntry> = emptyList()
 )
 
@@ -312,6 +313,7 @@ data class RangeLocation(
     val mapsUrl: String? = null,
     val isHome: Boolean = false,
     val autoTrackEnabled: Boolean = true,
+    val visitFee: Double? = null,
     val notes: String? = null,
     val createdAt: String? = null,
     val updatedAt: String? = null
@@ -354,6 +356,8 @@ data class Session(
     val isActiveVisit: Boolean = false,
     val autoLogged: Boolean = false,
     val needsReview: Boolean = false,
+    val rangeFeeSnapshot: Double? = null,
+    val rangeFeeCustom: Boolean = false,
     val createdAt: String? = null,
     val updatedAt: String? = null
 )

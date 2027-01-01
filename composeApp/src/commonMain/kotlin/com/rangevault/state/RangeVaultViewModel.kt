@@ -2276,7 +2276,8 @@ class RangeVaultViewModel(
         if (deductions.isEmpty()) return
         val bySession = deductions.groupBy { it.sessionId }
         val currentSessions = _uiState.value.sessions.associateBy { it.id }
-        val liveBucketIds = _uiState.value.ammoBuckets.map { it.id }.toSet()
+        val bucketsById = _uiState.value.ammoBuckets.associateBy { it.id }
+        val liveBucketIds = bucketsById.keys
         scope.launch {
             bySession.forEach { (sessionId, items) ->
                 val session = currentSessions[sessionId] ?: return@forEach
@@ -2286,7 +2287,11 @@ class RangeVaultViewModel(
                     val currentId = entry.ammoBucketId?.trim().orEmpty()
                     val canLink = currentId.isEmpty() || entry.ammoDeductedRounds <= 0 || currentId !in liveBucketIds
                     if (targetBucket != null && entry.roundsFired > 0 && canLink) {
-                        entry.copy(ammoBucketId = targetBucket, ammoDeductedRounds = entry.roundsFired)
+                        entry.copy(
+                            ammoBucketId = targetBucket,
+                            ammoDeductedRounds = entry.roundsFired,
+                            ammoCprSnapshot = bucketsById[targetBucket]?.weightedAvgCpr
+                        )
                     } else {
                         entry
                     }
