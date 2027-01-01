@@ -71,6 +71,7 @@
   "ammo.purchase_date": "Purchase date",
   "ammo.quick_add": "+ Add",
   "ammo.rds_left": "rds",
+  "ammo.receipt_check_rounds": "Check round count — tap to edit",
   "ammo.receipt_done": "Done",
   "ammo.receipt_edit_as_box": "Edit as box",
   "ammo.receipt_existing_bucket": "{0} rds on hand",

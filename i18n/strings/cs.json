@@ -71,6 +71,7 @@
   "ammo.purchase_date": "Datum nákupu",
   "ammo.quick_add": "+ Přidat",
   "ammo.rds_left": "ks",
+  "ammo.receipt_check_rounds": "Zkontrolujte počet — klepněte pro úpravu",
   "ammo.receipt_done": "Hotovo",
   "ammo.receipt_edit_as_box": "Upravit jako krabičku",
   "ammo.receipt_existing_bucket": "{0} nábojů skladem",

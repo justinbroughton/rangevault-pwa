@@ -71,6 +71,7 @@
   "ammo.purchase_date": "Data zakupu",
   "ammo.quick_add": "+ Dodaj",
   "ammo.rds_left": "szt.",
+  "ammo.receipt_check_rounds": "Sprawdź liczbę — stuknij, aby edytować",
   "ammo.receipt_done": "Gotowe",
   "ammo.receipt_edit_as_box": "Edytuj jako pudełko",
   "ammo.receipt_existing_bucket": "{0} szt. na stanie",

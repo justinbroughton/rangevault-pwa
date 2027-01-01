@@ -71,6 +71,7 @@
   "ammo.purchase_date": "Kjøpsdato",
   "ammo.quick_add": "+ Legg til",
   "ammo.rds_left": "skudd",
+  "ammo.receipt_check_rounds": "Sjekk antall — trykk for å redigere",
   "ammo.receipt_done": "Ferdig",
   "ammo.receipt_edit_as_box": "Rediger som eske",
   "ammo.receipt_existing_bucket": "{0} skudd på lager",

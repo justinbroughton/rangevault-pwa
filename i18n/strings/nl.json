@@ -71,6 +71,7 @@
   "ammo.purchase_date": "Aankoopdatum",
   "ammo.quick_add": "+ Toev.",
   "ammo.rds_left": "st.",
+  "ammo.receipt_check_rounds": "Controleer aantal — tik om te bewerken",
   "ammo.receipt_done": "Klaar",
   "ammo.receipt_edit_as_box": "Bewerken als doos",
   "ammo.receipt_existing_bucket": "{0} patronen op voorraad",

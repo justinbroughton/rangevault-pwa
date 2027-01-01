@@ -1247,8 +1247,11 @@ fun AmmoAddDialog(
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                             border = BorderStroke(
                                 1.dp,
-                                if (draft.editing) RangeColors.SkyInfo.copy(alpha = 0.65f)
-                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                when {
+                                    draft.editing -> RangeColors.SkyInfo.copy(alpha = 0.65f)
+                                    !item.detectedRounds -> RangeColors.TacticalAmber.copy(alpha = 0.70f)
+                                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                }
                             ),
                             modifier = Modifier.fillMaxWidth().testTag(TestTags.ammoReceiptRow(idx))
                         ) {
@@ -1408,21 +1411,42 @@ fun AmmoAddDialog(
                                             )
                                         }
                                         val badgeColor = if (existingMatch != null) RangeColors.SyncEmerald else RangeColors.SkyInfo
-                                        Surface(
-                                            shape = RoundedCornerShape(999.dp),
-                                            color = badgeColor.copy(alpha = 0.12f),
-                                            border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.4f)),
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalArrangement = Arrangement.spacedBy(3.dp),
                                             modifier = Modifier.padding(top = 2.dp)
                                         ) {
-                                            Text(
-                                                text = if (existingMatch != null) t("ammo.receipt_existing_bucket", existingMatch.roundsRemaining)
-                                                else t("ammo.receipt_new_bucket"),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = badgeColor,
-                                                maxLines = 1,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
-                                            )
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = badgeColor.copy(alpha = 0.12f),
+                                                border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.4f))
+                                            ) {
+                                                Text(
+                                                    text = if (existingMatch != null) t("ammo.receipt_existing_bucket", existingMatch.roundsRemaining)
+                                                    else t("ammo.receipt_new_bucket"),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = badgeColor,
+                                                    maxLines = 1,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                            if (!item.detectedRounds) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = RangeColors.TacticalAmber.copy(alpha = 0.14f),
+                                                    border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.55f))
+                                                ) {
+                                                    Text(
+                                                        text = t("ammo.receipt_check_rounds"),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = RangeColors.TacticalAmber,
+                                                        maxLines = 1,
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                     Box(

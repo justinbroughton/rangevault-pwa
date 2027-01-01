@@ -71,6 +71,7 @@
   "ammo.purchase_date": "Fecha de compra",
   "ammo.quick_add": "+ Añadir",
   "ammo.rds_left": "tiros",
+  "ammo.receipt_check_rounds": "Verifica la cantidad — toca para editar",
   "ammo.receipt_done": "Listo",
   "ammo.receipt_edit_as_box": "Editar como caja",
   "ammo.receipt_existing_bucket": "{0} cart. disponibles",

@@ -71,6 +71,7 @@
   "ammo.purchase_date": "Date d'achat",
   "ammo.quick_add": "+ Ajouter",
   "ammo.rds_left": "cps",
+  "ammo.receipt_check_rounds": "Vérifiez le nombre — touchez pour modifier",
   "ammo.receipt_done": "Terminé",
   "ammo.receipt_edit_as_box": "Modifier en boîte",
   "ammo.receipt_existing_bucket": "{0} cart. en stock",

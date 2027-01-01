@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_NL {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2132)
+        val map = HashMap<String, String>(2134)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -89,6 +89,7 @@ internal object Strings_NL {
         m["ammo.purchase_date"] = "Aankoopdatum"
         m["ammo.quick_add"] = "+ Toev."
         m["ammo.rds_left"] = "st."
+        m["ammo.receipt_check_rounds"] = "Controleer aantal — tik om te bewerken"
         m["ammo.receipt_done"] = "Klaar"
         m["ammo.receipt_edit_as_box"] = "Bewerken als doos"
         m["ammo.receipt_existing_bucket"] = "{0} patronen op voorraad"
@@ -136,10 +137,10 @@ internal object Strings_NL {
         m["ammo.total_paid_label"] = "Totaal betaald voor {0} st. (opt.)"
         m["ammo.total_preview"] = "{0} × {1} = +{2} st."
         m["ammo.unit_price"] = "Stuksprijs"
-        m["analytics.accuracy_over_time_fmt"] = "Nauwkeurigheid in de tijd ({0})"
     }
 
     private fun fillChunk1(m: HashMap<String, String>) {
+        m["analytics.accuracy_over_time_fmt"] = "Nauwkeurigheid in de tijd ({0})"
         m["analytics.accuracy_target_analytics"] = "Nauwkeurigheids- & doelanalyses"
         m["analytics.all"] = "Alles"
         m["analytics.all_drills"] = "Alle oef."
@@ -259,10 +260,10 @@ internal object Strings_NL {
         m["common.avg_mr_short"] = "gem. MR"
         m["common.batch_many"] = "Batches"
         m["common.batch_one"] = "Batch"
-        m["common.drills_short"] = "oef."
     }
 
     private fun fillChunk2(m: HashMap<String, String>) {
+        m["common.drills_short"] = "oef."
         m["common.es_short"] = "ES"
         m["common.no_location"] = "Geen locatie"
         m["common.range"] = "schietbaan"
@@ -382,10 +383,10 @@ internal object Strings_NL {
         m["dfreport.step_3_3_safety_clicks"] = "STAP 3/3 • VEILIGHEIDSKLIKKEN"
         m["dfreport.step_complete"] = "STAP VOLTOOID"
         m["dfreport.tap_start_when_ready_then_set_your_pho"] = "Tik op Start als je klaar bent en leg je telefoon neer tijdens het aftellen (4s)."
-        m["dfreport.thank_you_your_numeric_click_report_wa"] = "Bedankt! Je numerieke klikrapport is verzonden. Hiermee verbeteren we RangeVault voor jouw wapen en telefoon."
     }
 
     private fun fillChunk3(m: HashMap<String, String>) {
+        m["dfreport.thank_you_your_numeric_click_report_wa"] = "Bedankt! Je numerieke klikrapport is verzonden. Hiermee verbeteren we RangeVault voor jouw wapen en telefoon."
         m["dfreport.unloaded_firearm_only_place_your_phone"] = "Alleen ongeladen vuurwapen. Leg je telefoon op je vaste droogvuurplek. Haal 5 keer de trekker over (4s pauze na elke klik om te resetten)."
         m["dfreport.wait"] = "WACHT"
         m["dfsafety.1_chamber_is_visually_physically_verif"] = "1. De kamer is visueel en fysiek LEEG gecontroleerd, en elk geplaatst magazijn (bijv. bij magazijnveiligheid) is volledig LEEG."
@@ -505,10 +506,10 @@ internal object Strings_NL {
         m["firearms.defaults_to"] = "Standaard: \"{0}\""
         m["firearms.delete_service_confirm_fmt"] = "{0} op {1} verwijderen? Patronen sinds reiniging worden herberekend."
         m["firearms.delete_service_entry"] = "Onderhoud verwijderen?"
-        m["firearms.e_g_justin_s_staccato"] = "bijv. Justins Staccato"
     }
 
     private fun fillChunk4(m: HashMap<String, String>) {
+        m["firearms.e_g_justin_s_staccato"] = "bijv. Justins Staccato"
         m["firearms.e_g_recoil_spring_5_000_rds_extractor"] = "bijv. sluitveer bij 5.000 patr., uitwerper, optiek-schroef..."
         m["firearms.e_g_sear_striker_wear_slide_rails_func"] = "bijv. slijtage slagpin/trekkerstang, sledegeleiders, functietest..."
         m["firearms.edit"] = "Bewerk {0}"
@@ -628,10 +629,10 @@ internal object Strings_NL {
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Eenmalig betalen — voor altijd RangeVault Pro"
         m["paywall.payment_will_be_charged_to_your_apple"] = "Betaling wordt afgeschreven via je Apple ID of Google Play-account bij bevestiging (of na afloop van een eventuele gratis proefperiode). Abonnementen verlengen automatisch tenzij minstens 24 uur vóór einde periode opgezegd. Beheer in je store-instellingen."
         m["paywall.privacy_policy"] = "Privacybeleid"
-        m["paywall.processing"] = "Verwerken..."
     }
 
     private fun fillChunk5(m: HashMap<String, String>) {
+        m["paywall.processing"] = "Verwerken..."
         m["paywall.restore_purchases"] = "Aankopen herstellen"
         m["paywall.shoot_smarter_measure_everything"] = "Schiet slimmer. Meet alles."
         m["paywall.start_14_day_free_trial_yr"] = "Start gratis proefperiode ({0}/jr)"
@@ -751,10 +752,10 @@ internal object Strings_NL {
         m["ranges.select_all"] = "Alles kiezen"
         m["ranges.shooting_ranges_within_50_miles"] = "Schietbanen binnen 50 mijl"
         m["ranges.street_address"] = "Straatadres"
-        m["ranges.subtitle_many"] = "{0} schietbanen • Thuislocatie droogvuren"
     }
 
     private fun fillChunk6(m: HashMap<String, String>) {
+        m["ranges.subtitle_many"] = "{0} schietbanen • Thuislocatie droogvuren"
         m["ranges.subtitle_one"] = "{0} schietbaan • Thuislocatie droogvuren"
         m["ranges.tap_a_match_to_set_address_gps"] = "Tik op een resultaat voor adres & GPS:"
         m["ranges.tap_add_range_to_name_your_range_look"] = "Tik op Baan toevoegen om je schietbaan te benoemen, coördinaten op te zoeken en auto-timing aan te zetten."
@@ -874,10 +875,10 @@ internal object Strings_NL {
         m["settings.deleting_account"] = "Account verwijderen..."
         m["settings.demo_partner_card_e2_gun_vault"] = "Demo partnerkaart (E2 Gun Vault)"
         m["settings.demo_testing_tools"] = "Demo-testhulpmiddelen"
-        m["settings.download_csv_template"] = "CSV-sjabloon downloaden"
     }
 
     private fun fillChunk7(m: HashMap<String, String>) {
+        m["settings.download_csv_template"] = "CSV-sjabloon downloaden"
         m["settings.duplicate_skip"] = "DUBBEL (OVERSLAAN)"
         m["settings.duplicates_skipped"] = "Dubbelen overgeslagen"
         m["settings.export_all_sessions_as_a_flattened_spr"] = "Exporteer alle {0} sessies als CSV-spreadsheet of download een volledige JSON Firestore-snapshot (wapens, sessies, onderhoud)."
@@ -997,10 +998,10 @@ internal object Strings_NL {
         m["target.ruler"] = "Liniaal"
         m["target.ruler_in"] = "Liniaal (in)"
         m["target.save_metrics"] = "Metingen opslaan"
-        m["target.shot"] = "Schot #{0}{1}"
     }
 
     private fun fillChunk8(m: HashMap<String, String>) {
+        m["target.shot"] = "Schot #{0}{1}"
         m["target.sight_in_grid"] = "Inschietraster"
         m["target.tan_silhouette_6_11_rectangular_a_box"] = "Bruin silhouet • 6\"×11\" rechthoekige A-zone"
         m["target.tan_silhouette_8_round_0_chest_zone"] = "Bruin silhouet • 8\" ronde -0 borstzone"

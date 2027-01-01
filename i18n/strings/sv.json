@@ -71,6 +71,7 @@
   "ammo.purchase_date": "Inköpsdatum",
   "ammo.quick_add": "+ Lägg till",
   "ammo.rds_left": "st",
+  "ammo.receipt_check_rounds": "Kontrollera antal — tryck för att ändra",
   "ammo.receipt_done": "Klar",
   "ammo.receipt_edit_as_box": "Redigera som ask",
   "ammo.receipt_existing_bucket": "{0} skott i lager",

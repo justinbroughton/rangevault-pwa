@@ -71,6 +71,7 @@
   "ammo.purchase_date": "Kaufdatum",
   "ammo.quick_add": "+ Mehr",
   "ammo.rds_left": "Schuss",
+  "ammo.receipt_check_rounds": "Schusszahl prüfen — zum Bearbeiten tippen",
   "ammo.receipt_done": "Fertig",
   "ammo.receipt_edit_as_box": "Als Packung bearbeiten",
   "ammo.receipt_existing_bucket": "{0} Schuss vorhanden",

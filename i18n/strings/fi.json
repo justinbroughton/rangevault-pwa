@@ -71,6 +71,7 @@
   "ammo.purchase_date": "Ostopäivä",
   "ammo.quick_add": "+ Lisää",
   "ammo.rds_left": "kpl",
+  "ammo.receipt_check_rounds": "Tarkista määrä — napauta muokataksesi",
   "ammo.receipt_done": "Valmis",
   "ammo.receipt_edit_as_box": "Muokkaa rasiana",
   "ammo.receipt_existing_bucket": "{0} patruunaa varastossa",

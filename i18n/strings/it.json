@@ -71,6 +71,7 @@
   "ammo.purchase_date": "Data di acquisto",
   "ammo.quick_add": "+ Aggiungi",
   "ammo.rds_left": "colpi",
+  "ammo.receipt_check_rounds": "Controlla i colpi — tocca per modificare",
   "ammo.receipt_done": "Fatto",
   "ammo.receipt_edit_as_box": "Modifica come scatola",
   "ammo.receipt_existing_bucket": "{0} colpi presenti",

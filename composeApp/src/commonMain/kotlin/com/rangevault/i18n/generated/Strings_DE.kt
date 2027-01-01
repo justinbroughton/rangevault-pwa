@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_DE {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2132)
+        val map = HashMap<String, String>(2134)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -89,6 +89,7 @@ internal object Strings_DE {
         m["ammo.purchase_date"] = "Kaufdatum"
         m["ammo.quick_add"] = "+ Mehr"
         m["ammo.rds_left"] = "Schuss"
+        m["ammo.receipt_check_rounds"] = "Schusszahl prüfen — zum Bearbeiten tippen"
         m["ammo.receipt_done"] = "Fertig"
         m["ammo.receipt_edit_as_box"] = "Als Packung bearbeiten"
         m["ammo.receipt_existing_bucket"] = "{0} Schuss vorhanden"
@@ -136,10 +137,10 @@ internal object Strings_DE {
         m["ammo.total_paid_label"] = "Gesamtpreis für {0} Schuss (opt.)"
         m["ammo.total_preview"] = "{0} × {1} = +{2} Schuss"
         m["ammo.unit_price"] = "Stückpreis"
-        m["analytics.accuracy_over_time_fmt"] = "Präzision im Verlauf ({0})"
     }
 
     private fun fillChunk1(m: HashMap<String, String>) {
+        m["analytics.accuracy_over_time_fmt"] = "Präzision im Verlauf ({0})"
         m["analytics.accuracy_target_analytics"] = "Präzisions- & Zielanalyse"
         m["analytics.all"] = "Alle"
         m["analytics.all_drills"] = "Alle Übungen"
@@ -259,10 +260,10 @@ internal object Strings_DE {
         m["common.avg_mr_short"] = "Ø MR"
         m["common.batch_many"] = "Stapel"
         m["common.batch_one"] = "Stapel"
-        m["common.drills_short"] = "Üb."
     }
 
     private fun fillChunk2(m: HashMap<String, String>) {
+        m["common.drills_short"] = "Üb."
         m["common.es_short"] = "ES"
         m["common.no_location"] = "Kein Ort"
         m["common.range"] = "Schießstand"
@@ -382,10 +383,10 @@ internal object Strings_DE {
         m["dfreport.step_3_3_safety_clicks"] = "SCHRITT 3/3 • SICHERUNGSKLICKS"
         m["dfreport.step_complete"] = "SCHRITT FERTIG"
         m["dfreport.tap_start_when_ready_then_set_your_pho"] = "Tippe auf Start, wenn du bereit bist, und lege das Handy während des 4s-Countdowns ab."
-        m["dfreport.thank_you_your_numeric_click_report_wa"] = "Danke! Dein numerischer Klickbericht wurde gesendet und hilft uns, RangeVault weiter zu verbessern."
     }
 
     private fun fillChunk3(m: HashMap<String, String>) {
+        m["dfreport.thank_you_your_numeric_click_report_wa"] = "Danke! Dein numerischer Klickbericht wurde gesendet und hilft uns, RangeVault weiter zu verbessern."
         m["dfreport.unloaded_firearm_only_place_your_phone"] = "Nur mit entladener Waffe. Lege das Handy an deinen üblichen Platz fürs Trockentraining. Ziehe den Abzug 5-mal — nach jedem Klick hast du 4 Sekunden zum Zurücksetzen."
         m["dfreport.wait"] = "WARTEN"
         m["dfsafety.1_chamber_is_visually_physically_verif"] = "1. Patronenlager wurde optisch & haptisch als LEER geprüft; jedes eingesetzte Magazin (z. B. bei Magazinsicherung) ist vollständig LEER."
@@ -505,10 +506,10 @@ internal object Strings_DE {
         m["firearms.defaults_to"] = "Standard: „{0}“"
         m["firearms.delete_service_confirm_fmt"] = "{0} vom {1} löschen? Schüsse seit Reinigung werden automatisch neu berechnet."
         m["firearms.delete_service_entry"] = "Wartungseintrag löschen?"
-        m["firearms.e_g_justin_s_staccato"] = "z. B. Meine Staccato"
     }
 
     private fun fillChunk4(m: HashMap<String, String>) {
+        m["firearms.e_g_justin_s_staccato"] = "z. B. Meine Staccato"
         m["firearms.e_g_recoil_spring_5_000_rds_extractor"] = "z. B. Schließfeder bei 5.000 Sch., Auszieher, Optikschraube..."
         m["firearms.e_g_sear_striker_wear_slide_rails_func"] = "z. B. Abzug/Schlagbolzen, Schlittenführung, Funktionstest..."
         m["firearms.edit"] = "{0} bearbeiten"
@@ -628,10 +629,10 @@ internal object Strings_DE {
         m["paywall.pay_once_own_rangevault_pro_forever"] = "Einmal zahlen — RangeVault Pro dauerhaft nutzen"
         m["paywall.payment_will_be_charged_to_your_apple"] = "Die Zahlung erfolgt bei Kaufbestätigung (bzw. nach Ablauf einer kostenlosen Testphase) über deine Apple-ID oder dein Google-Play-Konto. Abos verlängern sich automatisch, sofern sie nicht mindestens 24 Stunden vor Laufzeitende gekündigt werden. Verwaltung jederzeit in den Store-Einstellungen."
         m["paywall.privacy_policy"] = "Datenschutz"
-        m["paywall.processing"] = "Wird verarbeitet..."
     }
 
     private fun fillChunk5(m: HashMap<String, String>) {
+        m["paywall.processing"] = "Wird verarbeitet..."
         m["paywall.restore_purchases"] = "Käufe wiederherstellen"
         m["paywall.shoot_smarter_measure_everything"] = "Smarter schießen. Alles messen."
         m["paywall.start_14_day_free_trial_yr"] = "Gratis testen ({0}/Jahr)"
@@ -751,10 +752,10 @@ internal object Strings_DE {
         m["ranges.select_all"] = "Alle wählen"
         m["ranges.shooting_ranges_within_50_miles"] = "Schießstände im Umkreis von 50 Meilen"
         m["ranges.street_address"] = "Straße & Hausnummer"
-        m["ranges.subtitle_many"] = "{0} Schießstände • Trockentraining zu Hause"
     }
 
     private fun fillChunk6(m: HashMap<String, String>) {
+        m["ranges.subtitle_many"] = "{0} Schießstände • Trockentraining zu Hause"
         m["ranges.subtitle_one"] = "{0} Schießstand • Trockentraining zu Hause"
         m["ranges.tap_a_match_to_set_address_gps"] = "Treffer antippen für Adresse & GPS:"
         m["ranges.tap_add_range_to_name_your_range_look"] = "Tippe auf „Stand hinzufügen“, um Namen, Adresse & Koordinaten einzutragen und die automatische Zeitmessung zu aktivieren."
@@ -874,10 +875,10 @@ internal object Strings_DE {
         m["settings.deleting_account"] = "Konto wird gelöscht..."
         m["settings.demo_partner_card_e2_gun_vault"] = "Demo-Partnerkarte (E2 Gun Vault)"
         m["settings.demo_testing_tools"] = "Demo-Testwerkzeuge"
-        m["settings.download_csv_template"] = "CSV-Vorlage laden"
     }
 
     private fun fillChunk7(m: HashMap<String, String>) {
+        m["settings.download_csv_template"] = "CSV-Vorlage laden"
         m["settings.duplicate_skip"] = "DUPLIKAT (ÜBERSPR.)"
         m["settings.duplicates_skipped"] = "Duplikate übersprungen"
         m["settings.export_all_sessions_as_a_flattened_spr"] = "Exportiere alle {0} Einheiten als CSV-Tabelle oder lade ein vollständiges JSON-Firestore-Backup (Waffen, Einheiten, Wartung)."
@@ -997,10 +998,10 @@ internal object Strings_DE {
         m["target.ruler"] = "Lineal"
         m["target.ruler_in"] = "Lineal (Zoll)"
         m["target.save_metrics"] = "Werte speichern"
-        m["target.shot"] = "Schuss #{0}{1}"
     }
 
     private fun fillChunk8(m: HashMap<String, String>) {
+        m["target.shot"] = "Schuss #{0}{1}"
         m["target.sight_in_grid"] = "Einschießraster"
         m["target.tan_silhouette_6_11_rectangular_a_box"] = "Braune Silhouette • 6\"×11\" A-Zone"
         m["target.tan_silhouette_8_round_0_chest_zone"] = "Braune Silhouette • 8\" runde -0-Brustzone"

@@ -441,15 +441,24 @@ object AmmoLabelParser {
     private val MULTIPLIER_RE = Regex("""[×xX]\s*(\d{1,3})\s*$""")
     private val INLINE_MULTIPLIER_RE = Regex("""(?:\s|^)[×xX]\s*(\d{1,3})(?:\s|$)""")
     private val EXPLICIT_QTY_RE = Regex(
-        """\b(\d{1,4}(?:,\d{3})?)\s*(?:rd|rds|round|rounds|cartridge|cartridges|shells?|ct|count|pack)\b""",
+        """\b(\d{1,2}(?:,\d{3})+|\d{1,5})\s*(?:rd|rds|round|rounds|cartridge|cartridges|shells?|ct|count|pack)\b""",
         RegexOption.IGNORE_CASE
     )
-    private val STANDALONE_PACK_RE = Regex("""^\s*(?:(?:[1-9]|10|20|25|40|50|100|150|200|250|300|400|500|1,?000|1,?500|2,?000)\s+)*(10|20|25|40|50|100|150|200|250|300|400|500|1,?000|1,?500|2,?000)\s*$""")
+    private val LABEL_QTY_RE = Regex(
+        """\b(?:quantity|qty|count)\s*[:#]?\s*(\d{1,2}(?:,\d{3})+|\d{1,5})\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val PACK_SIZE_TOKEN =
+        """(?:10|15|20|25|30|40|50|60|100|150|200|250|300|350|400|450|500|600|750|800|900|1,?000|1,?200|1,?500|2,?000|2,?500|3,?000|4,?000|5,?000|6,?000|7,?500|8,?000|10,?000)"""
+    private val STANDALONE_PACK_RE = Regex("""^\s*(?:(?:[1-9]|$PACK_SIZE_TOKEN)\s+)*($PACK_SIZE_TOKEN)\s*$""")
     private val TRAILING_PACK_AFTER_SHORT_TAIL_RE = Regex(
-        """^(?:[a-z]{1,8}\s+)+(10|20|25|40|50|100|150|200|250|300|400|500|1,?000|1,?500|2,?000)\s*$""",
+        """^(?:[a-z]{1,8}\s+)+($PACK_SIZE_TOKEN)\s*$""",
         RegexOption.IGNORE_CASE
     )
-    private val VALID_PACK_SIZES = setOf(5, 10, 15, 20, 25, 30, 40, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 1000, 1500, 2000)
+    private val VALID_PACK_SIZES = setOf(
+        5, 10, 15, 20, 25, 30, 40, 50, 60, 100, 150, 200, 250, 300, 350, 400, 450, 500,
+        600, 750, 800, 900, 1000, 1200, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 7500, 8000, 10000
+    )
 
     private val RECEIPT_SIGNAL_RE = Regex(
         """(?im)(?:\b(?:order\s+summary|items\s+in\s+this\s+shipment|this\s+shipment\s+included|leave\s+review\s+with\s+shop|subtotal|invoice|receipt|shopify|ship\s+to|billing\s+address|shipping\s+address|order\s*(?:#|number|no\.?)?\s*\d{4,}|delivered\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|taxes?\s*:?\s*\$|shipping\s*:?\s*(?:\$|free)|total\s*:?\s*(?:usd\s*)?\$|qty\s*:?\s*\d))""",
@@ -457,7 +466,7 @@ object AmmoLabelParser {
     private val TABLE_HEADER_RE = Regex("""^(?:item\s*#?|sku|product)\b.*\bdescription\b.*\bqty\b""", RegexOption.IGNORE_CASE)
     private val TRAILING_TABLE_QTY_RE = Regex("""^(.*?)\s{2,}(\d{1,3})\s*$""")
     private val PACK_THEN_QTY_ROUNDS_RE = Regex(
-        """\b(20|25|40|50|100|150|200|250|300|400|500|1000|1500|2000)\s+(\d{1,2})\s+(?:rd|rds|round|rounds)\b""",
+        """\b($PACK_SIZE_TOKEN)\s+(\d{1,2})\s+(?:rd|rds|round|rounds)\b""",
         RegexOption.IGNORE_CASE
     )
 
@@ -750,7 +759,7 @@ object AmmoLabelParser {
                 current += line
                 if (PRICE_RE.containsMatchIn(line)) {
                     blockHasPrice = true
-                } else if (blockHasPrice && STANDALONE_PACK_RE.matches(line)) {
+                } else if (blockHasPrice && (STANDALONE_PACK_RE.matches(line) || LABEL_QTY_RE.containsMatchIn(line))) {
                     blocks += current.toList()
                     current.clear()
                     blockHasPrice = false
@@ -770,7 +779,9 @@ object AmmoLabelParser {
                 current += line
                 if (PRICE_RE.containsMatchIn(line)) {
                     if (i + 1 < cleanedItemLines.size &&
-                        (STANDALONE_PACK_RE.matches(cleanedItemLines[i + 1]) || TRAILING_PACK_AFTER_SHORT_TAIL_RE.matches(cleanedItemLines[i + 1]))
+                        (STANDALONE_PACK_RE.matches(cleanedItemLines[i + 1]) ||
+                            TRAILING_PACK_AFTER_SHORT_TAIL_RE.matches(cleanedItemLines[i + 1]) ||
+                            LABEL_QTY_RE.containsMatchIn(cleanedItemLines[i + 1]))
                     ) {
                         i++
                         current += cleanedItemLines[i]
@@ -783,7 +794,9 @@ object AmmoLabelParser {
                             !PRICE_RE.containsMatchIn(mid) &&
                             NON_AMMO_KEYWORDS.none { mid.lowercase().contains(it) }
                         if (midLooksLikeTail &&
-                            (STANDALONE_PACK_RE.matches(after) || TRAILING_PACK_AFTER_SHORT_TAIL_RE.matches(after))
+                            (STANDALONE_PACK_RE.matches(after) ||
+                                TRAILING_PACK_AFTER_SHORT_TAIL_RE.matches(after) ||
+                                LABEL_QTY_RE.containsMatchIn(after))
                         ) {
                             current += mid
                             current += after
@@ -819,10 +832,15 @@ object AmmoLabelParser {
                 }
                 ?: PACK_THEN_QTY_ROUNDS_RE.find(joined)?.groupValues?.get(2)?.toIntOrNull()
                 ?: 1
-            val variantQty = block.reversed().firstNotNullOfOrNull { line ->
-                STANDALONE_PACK_RE.find(line)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()
-                    ?: TRAILING_PACK_AFTER_SHORT_TAIL_RE.find(line)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()
-            } ?: detectRoundCount(stripUpcs(joined))
+            val labelQtyRoundCount = block.reversed().firstNotNullOfOrNull { line ->
+                LABEL_QTY_RE.find(line)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()?.takeIf { it in 10..50_000 }
+            }
+            val variantQty = labelQtyRoundCount
+                ?: block.reversed().firstNotNullOfOrNull { line ->
+                    STANDALONE_PACK_RE.find(line)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()
+                        ?: TRAILING_PACK_AFTER_SHORT_TAIL_RE.find(line)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()
+                }
+                ?: detectRoundCount(stripUpcs(joined))
             val roundsPerBox = variantQty ?: 50
             val linePrice = block.reversed().firstNotNullOfOrNull { line ->
                 PRICE_RE.find(line)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
@@ -830,8 +848,9 @@ object AmmoLabelParser {
             val note = buildShortNote(
                 block.firstOrNull { line ->
                     !STANDALONE_PACK_RE.matches(line) &&
+                        !LABEL_QTY_RE.containsMatchIn(line) &&
                         !PRICE_RE.matches(line) &&
-                        !Regex("""^\d{1,4}$""").matches(line.trim()) &&
+                        !Regex("""^\d{1,5}$""").matches(line.trim()) &&
                         !Regex("""^[A-Z0-9]+-[A-Z0-9-]+$""").matches(line.trim())
                 } ?: joined
             )
@@ -960,16 +979,20 @@ object AmmoLabelParser {
     private fun detectRoundCount(text: String): Int? {
         // Guard against OCR merging a Qty column between a pack size and "Rounds"
         // (e.g., "... 1000  2 Rounds Free Shipping" -> 1000 rounds/box, NOT 2!)
-        PACK_THEN_QTY_ROUNDS_RE.find(text)?.groupValues?.get(1)?.toIntOrNull()?.let { n ->
+        PACK_THEN_QTY_ROUNDS_RE.find(text)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()?.let { n ->
             return n
         }
+        // Explicit "Quantity: 4000" / "Qty: 4,000" when value represents total rounds (>= 10)
+        LABEL_QTY_RE.find(text)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()?.let { n ->
+            if (n in 10..50_000) return n
+        }
         EXPLICIT_QTY_RE.find(text)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()?.let { n ->
-            if (n in 1..10_000) return n
+            if (n in 1..50_000) return n
         }
         // Look for a standalone valid box/case count (e.g., "50" on an end flap) that isn't grain or fps
         val scrubbed = FPS_RE.replace(GRAIN_RE.replace(text, " "), " ")
-        for (match in Regex("""\b(\d{2,4})\b""").findAll(scrubbed)) {
-            val n = match.groupValues[1].toIntOrNull() ?: continue
+        for (match in Regex("""\b(\d{2,5}(?:,\d{3})?)\b""").findAll(scrubbed)) {
+            val n = match.groupValues[1].replace(",", "").toIntOrNull() ?: continue
             if (n in VALID_PACK_SIZES && n != 115 && n != 124 && n != 135 && n != 147 && n != 230) {
                 return n
             }

@@ -927,4 +927,53 @@ class AmmoInventoryTest {
             assertTrue(abs(combined - 376.69) < 0.05, "Layout $idx combined total=$combined")
         }
     }
+
+    @Test
+    fun parsesShopQuantity4000AndLargePackSizesAndFlagsUnknownRounds() {
+        val pdfText = """
+            Orders
+            Profile
+            Confirmed Feb 1, 2026
+            Order 00000000
+            Confirmed
+            Feb 1, 2026 at 1:28 PM
+            1
+            Magtech 9mm Luger Zinc plated Steel Case 115 Grain Full Metal  ${'$'}784.08
+            Jacket(FMJ)
+            Quantity: 4000
+            Subtotal ${'$'}784.08
+            Shipping Free
+            Taxes ${'$'}71.55
+            Total USD ${'$'}855.63
+            Contact example@example.com
+            Ship to Sample Buyer
+        """.trimIndent()
+
+        val res = AmmoLabelParser.parseReceipt(pdfText, todayIso = "2027-01-01")
+        assertEquals("2026-02-01", res.detectedDate)
+        assertEquals(1, res.items.size)
+        val item = res.items.single()
+        assertEquals("9mm", item.caliber)
+        assertEquals(AmmoCategory.PRACTICE, item.category)
+        assertEquals(4000, item.totalRounds)
+        assertTrue(item.detectedRounds)
+        assertNotNull(item.totalPaid)
+        assertTrue(abs(item.totalPaid - 855.63) < 0.05)
+
+        // Comma-formatted Qty: 4,000 and large standalone 5000
+        val commaText = "Blazer 9mm 115gr FMJ  ${'$'}800.00\nQty: 4,000\nTotal ${'$'}800.00"
+        val commaRes = AmmoLabelParser.parseReceipt(commaText, todayIso = "2027-01-01")
+        assertEquals(4000, commaRes.items.single().totalRounds)
+        assertTrue(commaRes.items.single().detectedRounds)
+
+        val bulk5000 = "Federal 9mm 115gr FMJ  ${'$'}999.00\n5000\nTotal ${'$'}999.00"
+        val bulkRes = AmmoLabelParser.parseReceipt(bulk5000, todayIso = "2027-01-01")
+        assertEquals(5000, bulkRes.items.single().totalRounds)
+        assertTrue(bulkRes.items.single().detectedRounds)
+
+        // When round count is genuinely absent, detectedRounds must be false so the UI flags it
+        val missingCount = "Federal 9mm 115gr FMJ  ${'$'}24.99\nTotal ${'$'}24.99"
+        val missingRes = AmmoLabelParser.parseReceipt(missingCount, todayIso = "2027-01-01")
+        assertFalse(missingRes.items.single().detectedRounds)
+    }
 }
