@@ -21,6 +21,34 @@ class SessionLoggerPage(
         tapTag(E2eTags.SESSION_TYPE_LIVE_FIRE)
     }
 
+    fun selectSavedRange(name: String) {
+        val header = scrollToText("Saved Ranges", timeoutSec = 8)
+        if (isTextVisible(name, timeoutSec = 2)) {
+            tapText(name, timeoutSec = 5)
+            return
+        }
+        val winSize = driver.manage().window().size
+        val chipY = (header.rect.y + header.rect.height + (winSize.height * 0.035).toInt())
+            .coerceIn(10, winSize.height - 10)
+        repeat(8) {
+            swipeHorizontal(y = chipY, startRatio = 0.85, endRatio = 0.15, durationMs = 300)
+            Thread.sleep(200)
+            if (isTextVisible(name, timeoutSec = 1)) {
+                tapText(name, timeoutSec = 5)
+                return
+            }
+        }
+        tapText(name, timeoutSec = 6)
+    }
+
+    fun setRangeFee(fee: String) {
+        scrollToTag(E2eTags.SESSION_RANGE_FEE_INPUT)
+        typeIntoTag(E2eTags.SESSION_RANGE_FEE_INPUT, fee)
+    }
+
+    fun readRangeFee(): String =
+        scrollToTag(E2eTags.SESSION_RANGE_FEE_INPUT).text.orEmpty()
+
     fun selectDryFire() {
         scrollToTop()
         tapTag(E2eTags.SESSION_TYPE_DRY_FIRE)

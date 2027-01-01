@@ -197,6 +197,22 @@ open class BasePage(
         driver.perform(listOf(swipe))
     }
 
+    fun swipeHorizontal(y: Int, startRatio: Double = 0.85, endRatio: Double = 0.15, durationMs: Long = 300) {
+        val size = driver.manage().window().size
+        val safeY = y.coerceIn(8, size.height - 8)
+        val startX = (size.width * startRatio).toInt().coerceIn(8, size.width - 8)
+        val endX = (size.width * endRatio).toInt().coerceIn(8, size.width - 8)
+        val finger = PointerInput(PointerInput.Kind.TOUCH, "finger")
+        val swipe = Sequence(finger, 1).apply {
+            addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), startX, safeY))
+            addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()))
+            addAction(finger.createPointerMove(Duration.ofMillis(durationMs), PointerInput.Origin.viewport(), endX, safeY))
+            addAction(finger.createPointerMove(Duration.ofMillis(60), PointerInput.Origin.viewport(), endX, safeY))
+            addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()))
+        }
+        driver.perform(listOf(swipe))
+    }
+
     fun hideKeyboardSafe() {
         runCatching {
             when (val d = driver) {

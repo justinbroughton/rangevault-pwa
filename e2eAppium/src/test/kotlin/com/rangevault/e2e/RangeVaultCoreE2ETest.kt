@@ -1360,10 +1360,18 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         firearmsPage.tapTag(E2eTags.AMMO_SAVE_BTN)
         firearmsPage.waitTag(E2eTags.ammoBucketCard("9mm__practice"), timeoutSec = 10)
 
-        // 2. Paste sanitized Ammo Hero mixed order (Practice + Defense) & verify both buckets update
+        // 2. Paste sanitized Ammo Hero mixed order (Practice + Defense) with fake Bill To PII,
+        //    verify Smart Parse with AI button + pre-tap privacy note + redacted Preview dialog,
+        //    then save & verify both buckets update.
         val mixedOrder = """
             Order summary
             -------------
+            Bill To:
+            Jane Testbuyer
+            999 Test Lane, Nowhere CA 94000
+            jane.testbuyer@example.com
+            555-0199
+            Order Items
             MaxxTech - 9mm Luger Ammunition 115 Grain Full Metal Jacket 1150 FPS × 1
             1000
             ${'$'}274.49
@@ -1382,6 +1390,45 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         firearmsPage.typeIntoTag(E2eTags.AMMO_PASTE_INPUT, mixedOrder)
         firearmsPage.hideKeyboardSafe()
         firearmsPage.tapTag(E2eTags.AMMO_DETECT_BTN)
+
+        // Verify Smart Parse with AI control, pre-tap privacy reassurance, and redacted preview dialog
+        assertTrue(
+            firearmsPage.isTagVisible(E2eTags.AMMO_AI_PARSE_BTN, timeoutSec = 6),
+            "Expected 'Smart Parse with AI' button after parsing receipt text."
+        )
+        assertTrue(
+            firearmsPage.isTextVisible("stripped on-device", timeoutSec = 4),
+            "Expected inline pre-tap privacy reassurance note below Smart Parse with AI."
+        )
+        firearmsPage.tapTag(E2eTags.AMMO_AI_PREVIEW_BTN)
+        assertTrue(
+            firearmsPage.isTextVisible("Redacted text sent to AI", timeoutSec = 6),
+            "Expected redacted AI preview dialog to open."
+        )
+        assertTrue(
+            firearmsPage.isTextVisible("MaxxTech", timeoutSec = 4),
+            "Expected redacted preview to retain product line 'MaxxTech'."
+        )
+        assertFalse(
+            firearmsPage.isTextVisible("jane.testbuyer@example.com", timeoutSec = 1),
+            "Expected fake email to be stripped from AI preview."
+        )
+        assertFalse(
+            firearmsPage.isTextVisible("Jane Testbuyer", timeoutSec = 1),
+            "Expected fake Bill To name to be stripped from AI preview."
+        )
+        assertFalse(
+            firearmsPage.isTextVisible("999 Test Lane", timeoutSec = 1),
+            "Expected fake street address to be stripped from AI preview."
+        )
+        assertFalse(
+            firearmsPage.isTextVisible("555-0199", timeoutSec = 1),
+            "Expected fake phone number to be stripped from AI preview."
+        )
+        // Dismiss preview without invoking live cloud AI endpoint
+        firearmsPage.tapText("Cancel", timeoutSec = 5)
+        firearmsPage.waitTag(E2eTags.AMMO_SAVE_BTN, timeoutSec = 6)
+
         firearmsPage.tapTag(E2eTags.AMMO_SAVE_BTN)
         firearmsPage.waitTag(E2eTags.ammoBucketCard("9mm__defense"), timeoutSec = 10)
 
@@ -1443,6 +1490,140 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             shellPage.tapTag(E2eTags.AMMO_HOME_DISMISS_BTN)
             Thread.sleep(250)
             assertFalse(shellPage.isTagVisible(E2eTags.AMMO_HOME_CARD, timeoutSec = 2))
+        }
+    }
+
+    @Test
+    @Order(21)
+    fun `21 range visit fee persists across edit, populates session cost, overrides, resets, and displays breakdown`() {
+        authPage.ensureSignedIn(config)
+        val rangeName = "E2E Cost Range $runTag"
+        val sessionNote = "E2E Session Cost $runTag"
+        var rangeCreated = false
+        var sessionSaved = false
+
+        try {
+            // 1. Create range with no fee, then Edit it to add $25.00/visit (regression test for saveRange dropping visitFee)
+            shellPage.openRanges()
+            rangesPage.addRange(name = rangeName)
+            rangeCreated = true
+
+            rangesPage.openEditRange(rangeName)
+            rangesPage.setVisitFeeInDialog("25.00", titleHint = "Edit")
+            rangesPage.saveRangeDialog(rangeName)
+
+            assertTrue(
+                runCatching { rangesPage.scrollToText("$25.00/visit", timeoutSec = 8); true }.getOrDefault(false),
+                "Expected '$25.00/visit' badge on range card after saving visit fee."
+            )
+
+            // Re-open Edit and confirm the fee persisted across Firestore round-trip
+            rangesPage.openEditRange(rangeName)
+            val persistedFee = rangesPage.readVisitFeeInDialog()
+            assertTrue(
+                persistedFee.contains("25"),
+                "Expected visit fee input to retain '25' on re-open Edit, got '$persistedFee'."
+            )
+            rangesPage.cancelRangeDialog()
+
+            // 2. Log Live Fire session picking that range -> verify pre-fill, live preview, override, and Reset
+            shellPage.openDashboard()
+            shellPage.openNewSessionLogger()
+            sessionLoggerPage.waitOpen()
+            sessionLoggerPage.selectLiveFire()
+            sessionLoggerPage.selectSavedRange(rangeName)
+
+            val prefilledFee = sessionLoggerPage.readRangeFee()
+            assertTrue(
+                prefilledFee.contains("25"),
+                "Expected session range fee to pre-fill with '25' from '$rangeName', got '$prefilledFee'."
+            )
+            assertTrue(
+                sessionLoggerPage.isTextVisible("Range $25.00", timeoutSec = 5),
+                "Expected live cost preview to show 'Range $25.00'."
+            )
+            assertTrue(
+                sessionLoggerPage.isTextVisible("Total $", timeoutSec = 4),
+                "Expected live cost preview to show 'Total $'."
+            )
+
+            // Override fee to 35.00 -> verify Reset appears and restores 25
+            sessionLoggerPage.setRangeFee("35.00")
+            assertTrue(
+                sessionLoggerPage.isTextVisible("Range $35.00", timeoutSec = 5),
+                "Expected live cost preview to update to 'Range $35.00' after override."
+            )
+            assertTrue(
+                sessionLoggerPage.isTextVisible("Reset", timeoutSec = 5),
+                "Expected 'Reset' button after overriding range fee."
+            )
+            sessionLoggerPage.tapText("Reset", timeoutSec = 5)
+            val resetFee = sessionLoggerPage.readRangeFee()
+            assertTrue(
+                resetFee.contains("25"),
+                "Expected tapping Reset to restore range fee '25', got '$resetFee'."
+            )
+
+            // Override back to 35.00 and optionally link 9mm practice ammo for combined Range + Ammo cost
+            sessionLoggerPage.setRangeFee("35.00")
+            sessionLoggerPage.setRoundsFired("50")
+            sessionLoggerPage.hideKeyboardSafe()
+            val linkedAmmo = runCatching {
+                sessionLoggerPage.scrollToTag(E2eTags.ammoSessionChip("9mm__practice"), timeoutSec = 4).click()
+                true
+            }.getOrDefault(false)
+            if (linkedAmmo) {
+                sessionLoggerPage.scrollToTop()
+                assertTrue(
+                    runCatching { sessionLoggerPage.scrollToText("Ammo $", timeoutSec = 6); true }.getOrDefault(false),
+                    "Expected live session cost preview to include 'Ammo $' when linked to 9mm Practice."
+                )
+            }
+            sessionLoggerPage.setNotes(sessionNote)
+            sessionLoggerPage.tapSave()
+            sessionSaved = true
+            assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+
+            // 3. Verify Home rollup shows Spend: $ and Session Detail shows Range $35.00 + Total $
+            shellPage.scrollToTop()
+            assertTrue(
+                runCatching { shellPage.scrollToText("Spend: $", timeoutSec = 8); true }.getOrDefault(false),
+                "Expected Dashboard rollup card to show 'Spend: $' after saving session with cost."
+            )
+            shellPage.openSessionDetailByNote(sessionNote)
+            assertTrue(
+                shellPage.isTextVisible("Range $35.00", timeoutSec = 5),
+                "Expected Session Detail breakdown to show 'Range $35.00'."
+            )
+            assertTrue(
+                shellPage.isTextVisible("Total $", timeoutSec = 4),
+                "Expected Session Detail breakdown to show 'Total $'."
+            )
+            if (linkedAmmo) {
+                assertTrue(
+                    shellPage.isTextVisible("Ammo $", timeoutSec = 4),
+                    "Expected Session Detail breakdown to show 'Ammo $'."
+                )
+            }
+
+            // 4. Clean up saved session (restores deducted ammo rounds)
+            shellPage.tapTag(E2eTags.SESSION_DETAIL_DELETE_BTN)
+            sessionSaved = false
+            assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
+        } finally {
+            if (sessionSaved) {
+                runCatching {
+                    shellPage.openDashboard()
+                    shellPage.openSessionDetailByNote(sessionNote)
+                    shellPage.tapTag(E2eTags.SESSION_DETAIL_DELETE_BTN)
+                }
+            }
+            if (rangeCreated) {
+                runCatching {
+                    shellPage.openRanges()
+                    rangesPage.deleteRange(rangeName)
+                }
+            }
         }
     }
 
