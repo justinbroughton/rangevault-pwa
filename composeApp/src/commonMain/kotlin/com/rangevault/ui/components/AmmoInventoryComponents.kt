@@ -346,6 +346,7 @@ private fun AmmoBucketCard(
     val todayIso = remember { PlatformBridge.todayIsoDate() }
     val rotationDue = remember(bucket, todayIso) { AmmoInventoryEngine.rotationDue(bucket, todayIso) }
     var pendingDeletePurchase by remember { mutableStateOf<com.rangevault.model.AmmoPurchase?>(null) }
+    var confirmDeleteBucket by remember { mutableStateOf(false) }
     var showAlertSettings by remember { mutableStateOf(false) }
 
     Card(
@@ -576,7 +577,7 @@ private fun AmmoBucketCard(
                         horizontalArrangement = Arrangement.End
                     ) {
                         TextButton(
-                            onClick = onDelete,
+                            onClick = { confirmDeleteBucket = true },
                             colors = ButtonDefaults.textButtonColors(contentColor = RangeColors.AlertCrimson)
                         ) {
                             Icon(RangeIcons.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -616,6 +617,39 @@ private fun AmmoBucketCard(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeletePurchase = null }) {
+                    Text(t("dfreport.cancel"))
+                }
+            }
+        )
+    }
+
+    if (confirmDeleteBucket) {
+        val bucketLabel = "${bucket.caliber} • $catLabel"
+        AlertDialog(
+            onDismissRequest = { confirmDeleteBucket = false },
+            modifier = Modifier.enableTestTagsAsResourceId(),
+            title = {
+                Text(t("ammo.delete_bucket_title"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text(
+                    t("ammo.delete_bucket_body", bucketLabel, bucket.roundsRemaining, bucket.purchases.size),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmDeleteBucket = false
+                        onDelete()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = RangeColors.AlertCrimson)
+                ) {
+                    Text(t("ammo.delete_bucket_confirm"), fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteBucket = false }) {
                     Text(t("dfreport.cancel"))
                 }
             }
