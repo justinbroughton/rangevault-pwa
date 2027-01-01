@@ -173,6 +173,16 @@ class DryFireTimerPage(
         isTagVisible(E2eTags.DRY_FIRE_SAVED_STRINGS_CARD, timeoutSec = 4) ||
             runCatching { scrollToTag(E2eTags.DRY_FIRE_SAVED_STRINGS_CARD, timeoutSec = 4); true }.getOrDefault(false)
 
+    fun isSavedStringsCountVisible(count: Int): Boolean {
+        val en = "Saved Strings ($count)"
+        val es = "Series guardadas ($count)"
+        if (isTextVisible(en, timeoutSec = 2) || isTextVisible(es, timeoutSec = 1)) return true
+        // Scroll to the Saved Strings card if it sits below the fold (e.g. after Discard on iOS)
+        runCatching { scrollToTag(E2eTags.DRY_FIRE_SAVED_STRINGS_CARD, timeoutSec = 4) }
+        if (isTextVisible(en, timeoutSec = 3) || isTextVisible(es, timeoutSec = 2)) return true
+        return runCatching { scrollToText(en, timeoutSec = 3); true }.getOrDefault(false)
+    }
+
     fun removeSavedStringAt(index: Int) {
         val tag = E2eTags.dryFireSavedStringRemove(index)
         val el = if (isTagVisible(tag, timeoutSec = 2)) waitTag(tag, timeoutSec = 4) else scrollToTag(tag, timeoutSec = 8)

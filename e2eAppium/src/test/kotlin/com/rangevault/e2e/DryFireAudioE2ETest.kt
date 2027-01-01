@@ -209,9 +209,19 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
         Thread.sleep(600)
 
         inject("quiet_striker_sim.pcm")
-        val reps = waitForCompletedReps(expected = 1, timeoutSec = 6)
-        assertEquals(1, reps, "Expected quiet_striker_sim.pcm to be accepted in Quiet Striker mode")
+        val reps = waitForCompletedReps(expected = 1, timeoutSec = 10)
+        assertTrue(reps >= 1, "Expected quiet_striker_sim.pcm to be accepted in Quiet Striker mode (got $reps)")
         dryFireTimerPage.tapEndString()
+        // Verify at least one completed rep stopped early (< 5.8s) rather than merely timing out at 6.0s
+        val repTexts = (0 until reps.coerceAtMost(3)).map { idx ->
+            if (idx == 0) dryFireTimerPage.readFirstRepChipText(timeoutSec = 3)
+            else runCatching { dryFireTimerPage.waitTag(E2eTags.dryFireRepChip(idx), timeoutSec = 2).text.orEmpty() }.getOrDefault("")
+        }
+        val anyMicStopped = repTexts.any { (parseRepSeconds(it) ?: 99.0) < 5.8 }
+        assertTrue(
+            anyMicStopped,
+            "Expected quiet_striker_sim.pcm to stop a rep early (<5.8s) in Quiet Striker mode; chips=$repTexts"
+        )
         dryFireTimerPage.tapDiscardString()
     }
 

@@ -479,6 +479,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         shellPage.openDryFireTimerFromDashboard()
         dryFireTimerPage.waitOpen()
 
+        try {
         // Toggle mic OFF so the test is acoustics-independent
         dryFireTimerPage.toggleMicDetection()
 
@@ -515,8 +516,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         dryFireTimerPage.tapEndString()
         dryFireTimerPage.tapDiscardString()
         assertTrue(
-            dryFireTimerPage.isTextVisible("Saved Strings (1)", timeoutSec = 4) ||
-                dryFireTimerPage.isTextVisible("Series guardadas (1)", timeoutSec = 2),
+            dryFireTimerPage.isSavedStringsCountVisible(1),
             "Expected Saved Strings count to remain 1 after discarding a bad string."
         )
 
@@ -527,8 +527,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         dryFireTimerPage.tapEndString()
         dryFireTimerPage.tapSaveString()
         assertTrue(
-            dryFireTimerPage.isTextVisible("Saved Strings (2)", timeoutSec = 5) ||
-                dryFireTimerPage.isTextVisible("Series guardadas (2)", timeoutSec = 2),
+            dryFireTimerPage.isSavedStringsCountVisible(2),
             "Expected Saved Strings (2) after saving Reload Drill string."
         )
 
@@ -537,14 +536,12 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         dryFireTimerPage.tapEndString()
         dryFireTimerPage.tapSaveString()
         assertTrue(
-            dryFireTimerPage.isTextVisible("Saved Strings (3)", timeoutSec = 5) ||
-                dryFireTimerPage.isTextVisible("Series guardadas (3)", timeoutSec = 2),
+            dryFireTimerPage.isSavedStringsCountVisible(3),
             "Expected Saved Strings (3) before removing queued string #3."
         )
         dryFireTimerPage.removeSavedStringAt(2)
         assertTrue(
-            dryFireTimerPage.isTextVisible("Saved Strings (2)", timeoutSec = 5) ||
-                dryFireTimerPage.isTextVisible("Series guardadas (2)", timeoutSec = 2),
+            dryFireTimerPage.isSavedStringsCountVisible(2),
             "Expected Saved Strings count to drop back to 2 after removing queued string #3."
         )
 
@@ -556,8 +553,7 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
         )
         dryFireTimerPage.tapCloseGuardStay()
         assertTrue(
-            dryFireTimerPage.isTextVisible("Saved Strings (2)", timeoutSec = 4) ||
-                dryFireTimerPage.isTextVisible("Series guardadas (2)", timeoutSec = 2),
+            dryFireTimerPage.isSavedStringsCountVisible(2),
             "Expected tapping Stay to keep timer open with Saved Strings (2) intact."
         )
         // Tap X again and choose Save & Close to commit both strings (Draw to First Shot + Reload Drill)
@@ -596,6 +592,17 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             "Expected Dry-Fire KPI strip to remain populated when filtering by Draw to First Shot."
         )
         analyticsPage.selectTargetsMode()
+        } finally {
+            // Ensure timer modal never leaks open into subsequent tests if an assertion fails
+            runCatching {
+                if (dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_CLOSE_BTN, timeoutSec = 1)) {
+                    dryFireTimerPage.close()
+                    if (dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_CLOSE_DISCARD_BTN, timeoutSec = 2)) {
+                        dryFireTimerPage.tapTag(E2eTags.DRY_FIRE_CLOSE_DISCARD_BTN)
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -644,23 +651,24 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
                 "Expected 'Load Full History' button to disappear once full history is loaded."
             )
 
-            // Filter by 2024 -> should narrow to 50 sessions and show the selected-year summary strip
-            shellPage.selectDashboardYear(2024)
-            val count2024 = shellPage.readDashboardSessionsCount()
+            // Filter by today.year - 2 (where the seeded needle session lives) -> 50 sessions + summary strip
+            val needleYear = java.time.LocalDate.now().year - 2
+            shellPage.selectDashboardYear(needleYear)
+            val countNeedleYear = shellPage.readDashboardSessionsCount()
             assertTrue(
-                count2024 == 50,
-                "Expected 50 sessions when filtered to 2024 (got $count2024)."
+                countNeedleYear == 50,
+                "Expected 50 sessions when filtered to $needleYear (got $countNeedleYear)."
             )
             assertTrue(
                 runCatching { shellPage.scrollToTag(E2eTags.DASH_FILTER_SUMMARY, timeoutSec = 8); true }.getOrDefault(false),
-                "Expected selected-year summary strip when 2024 filter is active."
+                "Expected selected-year summary strip when $needleYear filter is active."
             )
 
-            // Verify collapsible month header toggles cleanly for December 2024
-            shellPage.toggleDashboardMonthHeader("2024-12")
-            shellPage.toggleDashboardMonthHeader("2024-12")
+            // Verify collapsible month header toggles cleanly for December of needleYear
+            shellPage.toggleDashboardMonthHeader("$needleYear-12")
+            shellPage.toggleDashboardMonthHeader("$needleYear-12")
 
-            // Search inside 2024 for the seeded needle session
+            // Search inside needleYear for the seeded needle session
             shellPage.searchDashboardSessions("Night Vision Clinic")
             val searchCount = shellPage.readDashboardSessionsCount()
             assertTrue(
@@ -691,14 +699,14 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             analyticsPage.toggleMonthlyBucketing()
             analyticsPage.toggleMonthlyBucketing()
 
-            // Switch Analytics to 2024 and confirm KPI strip stays populated
-            analyticsPage.selectYear(2024)
+            // Switch Analytics to needleYear and confirm KPI strip stays populated
+            analyticsPage.selectYear(needleYear)
             assertTrue(
                 analyticsPage.isKpiStripVisible(),
-                "Expected Analytics KPI strip to remain populated when filtered to 2024."
+                "Expected Analytics KPI strip to remain populated when filtered to $needleYear."
             )
 
-            // 3. Analytics -> Dry Fire: verify multi-year Dry-Fire speed chart, Monthly Avg bucketing, and 2024 filter
+            // 3. Analytics -> Dry Fire: verify multi-year Dry-Fire speed chart, Monthly Avg bucketing, and needleYear filter
             analyticsPage.selectDryFireMode()
             assertTrue(
                 analyticsPage.isDryFireKpiStripVisible(),
@@ -710,10 +718,10 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             )
             analyticsPage.toggleDryFireMonthlyBucketing()
             analyticsPage.toggleDryFireMonthlyBucketing()
-            analyticsPage.selectYear(2024)
+            analyticsPage.selectYear(needleYear)
             assertTrue(
                 analyticsPage.isDryFireKpiStripVisible(),
-                "Expected Dry-Fire KPI strip to remain populated when filtered to 2024."
+                "Expected Dry-Fire KPI strip to remain populated when filtered to $needleYear."
             )
             analyticsPage.selectTargetsMode()
         } finally {
