@@ -33,6 +33,9 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
             dryFireTimerPage.tapDiscardString()
         }
         if (!dryFireTimerPage.isTagVisible(E2eTags.DRY_FIRE_START_BTN, timeoutSec = 2)) {
+            if (authPage.isOnAuthScreen(timeoutSec = 2)) {
+                authPage.ensureSignedIn(config)
+            }
             shellPage.openDryFireTimerFromDashboard()
             dryFireTimerPage.waitOpen()
         }

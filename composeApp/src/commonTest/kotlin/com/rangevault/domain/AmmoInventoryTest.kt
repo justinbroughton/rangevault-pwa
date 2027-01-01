@@ -1017,6 +1017,31 @@ class AmmoInventoryTest {
         assertFalse(redacted.contains("Jane Doe"))
         assertFalse(redacted.contains("4242"))
         assertFalse(redacted.contains("385416461846"))
+
+        // Invoice layout with Bill To / Ship To above Order Items must strip buyer PII and keep Order Items
+        val invoiceRaw = """
+            Bill To
+            John Sample
+            100 Main St, Sampletown CA 94000
+            Phone: 5550001111
+            Email: john@example.com
+            Ship To
+            John Sample
+            200 Warehouse Rd
+            Order Date: Nov 18th 2026
+            Order Items
+            Qty Code/SKU Product Name Price Total
+            2 MAG-9B-1000 Magtech Ammo 9mm 124gr FMJ 1000 Rounds ${'$'}304.99 ${'$'}609.98
+            Grand total ${'$'}609.98
+        """.trimIndent()
+        val invoiceRedacted = AmmoAiClient.redactForAiParse(invoiceRaw)
+        assertFalse(invoiceRedacted.contains("John Sample"))
+        assertFalse(invoiceRedacted.contains("100 Main St"))
+        assertFalse(invoiceRedacted.contains("200 Warehouse Rd"))
+        assertFalse(invoiceRedacted.contains("john@example.com"))
+        assertTrue(invoiceRedacted.contains("Order Date: Nov 18th 2026"))
+        assertTrue(invoiceRedacted.contains("Order Items"))
+        assertTrue(invoiceRedacted.contains("Magtech Ammo 9mm 124gr FMJ 1000 Rounds"))
     }
 
     @Test

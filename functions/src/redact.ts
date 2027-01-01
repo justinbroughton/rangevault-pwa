@@ -4,9 +4,9 @@
  * quantities, and prices while stripping contact/address/payment blocks and identifiers.
  */
 const SECTION_DROP_RE =
-  /^(?:contact|ship\s+to|shipping\s+address|billing\s+address|customer\s+information|terms\s+and\s+policies)\b/i;
+  /^(?:contact|bill\s+to|ship\s+to|shipping\s+address|billing\s+address|customer\s+information|terms\s+and\s+policies)\b/i;
 const SECTION_KEEP_RE =
-  /^(?:order\s+summary|items\s+in\s+this\s+shipment|subtotal|shipping|taxes?|total|paid)\b/i;
+  /^(?:order\s+summary|order\s+items|order\s+date|qty\s+code|items\s+in\s+this\s+shipment|subtotal|shipping|taxes?|total|paid)\b/i;
 const PAYMENT_LINE_RE =
   /^(?:payment|mastercard|visa|amex|american\s+express|discover|paypal|apple\s+pay|google\s+pay)\b/i;
 const EMAIL_RE = /\b[\w.+-]+@[\w-]+\.[\w.-]+\b/g;

@@ -66,11 +66,11 @@ object AmmoAiClient {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     private val SECTION_DROP_RE = Regex(
-        """^(?:contact|ship\s+to|shipping\s+address|billing\s+address|customer\s+information|terms\s+and\s+policies)\b""",
+        """^(?:contact|bill\s+to|ship\s+to|shipping\s+address|billing\s+address|customer\s+information|terms\s+and\s+policies)\b""",
         RegexOption.IGNORE_CASE
     )
     private val SECTION_KEEP_RE = Regex(
-        """^(?:order\s+summary|items\s+in\s+this\s+shipment|subtotal|shipping|taxes?|total|paid)\b""",
+        """^(?:order\s+summary|order\s+items|order\s+date|qty\s+code|items\s+in\s+this\s+shipment|subtotal|shipping|taxes?|total|paid)\b""",
         RegexOption.IGNORE_CASE
     )
     private val PAYMENT_LINE_RE = Regex(
