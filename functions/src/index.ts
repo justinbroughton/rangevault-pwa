@@ -180,6 +180,8 @@ async function callGeminiParser(
     `  * Hunting / soft point / JSP / Core-Lokt / SST / deer -> HUNTING.`,
     `  * Standard FMJ / range / training ammo -> PRACTICE.`,
     `- roundsPerBox is the rounds inside one box/pack/case (e.g., 50, 1000, 2000, 4000). boxCount is how many of that box/pack were bought (e.g., "× 2" or table Qty 2 -> boxCount=2).`,
+    `- Carefully check trailing or column quantity multipliers ("2", "x2", "× 2", "Qty: 2", or a standalone small integer near the item SKU/description/price). When a pack size like "1000 Rounds" / "1000rd" / "[20 Boxes] 1000" appears alongside quantity "2", set roundsPerBox=1000 and boxCount=2 (2000 total rounds).`,
+    `- Sanity-check implied cost per round (totalPaid / (roundsPerBox * boxCount)) when totalPaid is in USD: if bulk 9mm FMJ looks unusually high (e.g. ~$0.50–$0.70/rd instead of ~$0.20–$0.40/rd), re-check the text for a missed quantity multiplier (like 2 cases of 1000).`,
     `- If the receipt says "Quantity: 4000" for a single ammo SKU with no smaller pack size, set roundsPerBox=4000 and boxCount=1.`,
     `- Ignore tiny thumbnail badge numbers (like "1" on top of an image or "50" printed on a box photo next to variant "1000").`,
     `- For receipts with Subtotal + Taxes + Shipping + Total, allocate taxes/shipping proportionally across the ammo items' totalPaid so their sum equals the order total.`,
