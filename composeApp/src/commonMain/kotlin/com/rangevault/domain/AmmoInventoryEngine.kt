@@ -845,14 +845,23 @@ object AmmoLabelParser {
             val linePrice = block.reversed().firstNotNullOfOrNull { line ->
                 PRICE_RE.find(line)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
             } ?: if (priceLineIndices.isEmpty() && idx < trailingPrices.size) trailingPrices[idx] else null
+            val noteCandidates = block.filter { line ->
+                val trimmed = line.trim()
+                val alnumCount = trimmed.count { it.isLetterOrDigit() }
+                !STANDALONE_PACK_RE.matches(line) &&
+                    !LABEL_QTY_RE.containsMatchIn(line) &&
+                    !PRICE_RE.matches(line) &&
+                    !Regex("""^\d{1,5}$""").matches(trimmed) &&
+                    !Regex("""^[A-Z0-9]+-[A-Z0-9-]+$""").matches(trimmed) &&
+                    alnumCount >= 6 &&
+                    !trimmed.contains('{') &&
+                    !trimmed.contains('}')
+            }
+            val grainOrCalRe = Regex("""\b\d{2,3}\s*(?:gr|grain)\b""", RegexOption.IGNORE_CASE)
             val note = buildShortNote(
-                block.firstOrNull { line ->
-                    !STANDALONE_PACK_RE.matches(line) &&
-                        !LABEL_QTY_RE.containsMatchIn(line) &&
-                        !PRICE_RE.matches(line) &&
-                        !Regex("""^\d{1,5}$""").matches(line.trim()) &&
-                        !Regex("""^[A-Z0-9]+-[A-Z0-9-]+$""").matches(line.trim())
-                } ?: joined
+                noteCandidates.firstOrNull { detectCaliber(it) != null || grainOrCalRe.containsMatchIn(it) }
+                    ?: noteCandidates.firstOrNull()
+                    ?: joined
             )
 
             rawParsed += RawOrderItem(

@@ -18,15 +18,12 @@ class RangesPage(
         typeIntoTag(E2eTags.RANGE_NAME_INPUT, name, hideKeyboardAfter = platform != TargetPlatform.IOS)
         if (platform == TargetPlatform.IOS) {
             val ios = driver as? io.appium.java_client.ios.IOSDriver
-            // iOS 26 WDA can report isKeyboardShown=false while the keyboard is visibly open; always attempt dismissal directly.
-            val returnBtns = runCatching {
-                driver.findElements(io.appium.java_client.AppiumBy.iOSNsPredicateString("type == 'XCUIElementTypeButton' AND (name == 'return' OR name == 'Return' OR label == 'return' OR label == 'Return')"))
-            }.getOrDefault(emptyList())
-            if (returnBtns.isNotEmpty()) {
-                runCatching { returnBtns.first().click() }
-                Thread.sleep(250)
-            }
+            // iOS 26 WDA can report isKeyboardShown=false with the floating keyboard visibly open;
+            // RANGE_NAME_INPUT has ImeAction.Done -> send "\n" first to invoke focusManager.clearFocus().
+            runCatching { waitTag(E2eTags.RANGE_NAME_INPUT, timeoutSec = 3).sendKeys("\n") }
+            Thread.sleep(250)
             runCatching { ios?.hideKeyboard("return") }
+            runCatching { ios?.hideKeyboard("done") }
             runCatching {
                 val titleEl = driver.findElements(byTextContains("Add Shooting Range")).firstOrNull { it.isDisplayed }
                 titleEl?.click()
@@ -34,18 +31,18 @@ class RangesPage(
             Thread.sleep(250)
             hideKeyboardSafe()
             val kbShown = runCatching { ios?.isKeyboardShown }.getOrNull()
-            println("[e2eAppium] RangesPage after name input: iosKeyboardShown=$kbShown returnBtnCount=${returnBtns.size}")
+            println("[e2eAppium] RangesPage after name input: iosKeyboardShown=$kbShown")
         }
         if (notes.isNotBlank()) {
-            // Drag inside the scrollable dialog Column (xRatio = 0.50) until rv_range_notes_input is visible above Save Range.
+            // Drag cleanly inside the dialog body (above Save Range & Geofence dropdown) until Notes clears Save Range.
             repeat(8) {
                 val notesEl = runCatching { waitTag(E2eTags.RANGE_NOTES_INPUT, timeoutSec = 2) }.getOrNull()
                 val saveEl = runCatching { waitTag(E2eTags.RANGE_SAVE_BTN, timeoutSec = 2) }.getOrNull()
                 if (notesEl != null && saveEl != null && notesEl.rect.y + notesEl.rect.height < saveEl.rect.y - 8) {
                     return@repeat
                 }
-                swipeVertical(startRatio = 0.55, endRatio = 0.22, durationMs = 300, xRatio = 0.50)
-                Thread.sleep(200)
+                swipeVertical(startRatio = 0.42, endRatio = 0.16, durationMs = 300, xRatio = 0.50)
+                Thread.sleep(250)
             }
             typeIntoTag(E2eTags.RANGE_NOTES_INPUT, notes)
         }

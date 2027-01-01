@@ -975,6 +975,13 @@ class AmmoInventoryTest {
         val missingCount = "Federal 9mm 115gr FMJ  ${'$'}24.99\nTotal ${'$'}24.99"
         val missingRes = AmmoLabelParser.parseReceipt(missingCount, todayIso = "2027-01-01")
         assertFalse(missingRes.items.single().detectedRounds)
+
+        // OCR glyph junk like "{AIH}" above the product line must never become the brand/grain note
+        val noisyGlyphText = "{AIH}\nMagtech 9mm Luger Zinc plated Steel Case 115 Grain FMJ  ${'$'}784.08\nQuantity: 4000\nTotal ${'$'}855.63"
+        val noisyRes = AmmoLabelParser.parseReceipt(noisyGlyphText, todayIso = "2027-01-01")
+        val noisyNote = noisyRes.items.single().note.orEmpty()
+        assertFalse(noisyNote.contains("AIH"), "Unexpected OCR glyph in note: $noisyNote")
+        assertTrue(noisyNote.contains("Magtech", ignoreCase = true), "Expected Magtech in note, got: $noisyNote")
     }
 
     @Test

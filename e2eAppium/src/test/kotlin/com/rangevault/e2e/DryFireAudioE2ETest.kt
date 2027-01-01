@@ -214,8 +214,7 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
         dryFireTimerPage.tapEndString()
         // Verify at least one completed rep stopped early (< 5.8s) rather than merely timing out at 6.0s
         val repTexts = (0 until reps.coerceAtMost(3)).map { idx ->
-            if (idx == 0) dryFireTimerPage.readFirstRepChipText(timeoutSec = 3)
-            else runCatching { dryFireTimerPage.waitTag(E2eTags.dryFireRepChip(idx), timeoutSec = 2).text.orEmpty() }.getOrDefault("")
+            runCatching { dryFireTimerPage.readRepChipText(idx, timeoutSec = 3) }.getOrDefault("")
         }
         val anyMicStopped = repTexts.any { (parseRepSeconds(it) ?: 99.0) < 5.8 }
         assertTrue(

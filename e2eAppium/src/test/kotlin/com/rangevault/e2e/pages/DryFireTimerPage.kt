@@ -291,7 +291,10 @@ class DryFireTimerPage(
         isTagVisible(E2eTags.DRY_FIRE_STOP_REP_BTN, timeoutSec = timeoutSec)
 
     fun readFirstRepChipText(timeoutSec: Long = 5): String =
-        readElementLabel(waitTag(E2eTags.dryFireRepChip(0), timeoutSec = timeoutSec))
+        readRepChipText(0, timeoutSec)
+
+    fun readRepChipText(index: Int, timeoutSec: Long = 5): String =
+        readElementLabel(waitTag(E2eTags.dryFireRepChip(index), timeoutSec = timeoutSec))
 
     fun enableDebugAudioReplay(androidPackage: String, iosBundleId: String) {
         if (platform == TargetPlatform.ANDROID) {

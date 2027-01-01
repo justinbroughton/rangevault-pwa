@@ -48,7 +48,19 @@ class SessionLoggerPage(
 
     fun setNotes(notes: String) {
         scrollToTag(E2eTags.SESSION_NOTES_INPUT)
-        typeIntoTag(E2eTags.SESSION_NOTES_INPUT, notes)
+        typeIntoTag(E2eTags.SESSION_NOTES_INPUT, notes, hideKeyboardAfter = false)
+        // Guard against iOS Compose text fields occasionally dropping focus right after scroll settling
+        if (platform == com.rangevault.e2e.config.TargetPlatform.IOS) {
+            val current = runCatching {
+                val el = waitTag(E2eTags.SESSION_NOTES_INPUT, timeoutSec = 3)
+                el.text.orEmpty().ifBlank { el.getAttribute("value").orEmpty() }
+            }.getOrDefault("")
+            if (!current.contains(notes)) {
+                Thread.sleep(250)
+                typeIntoTag(E2eTags.SESSION_NOTES_INPUT, notes, clearFirst = true, hideKeyboardAfter = false)
+            }
+        }
+        hideKeyboardSafe()
     }
 
     fun openDryFireTimerFromSession() {
