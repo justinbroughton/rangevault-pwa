@@ -1512,6 +1512,7 @@ export function saveRange(userId, rangeJson, isNew, onSuccess, onError) {
       mapsUrl: range.mapsUrl ?? null,
       isHome: Boolean(range.isHome),
       autoTrackEnabled: range.isHome ? false : Boolean(range.autoTrackEnabled),
+      visitFee: range.isHome ? null : (typeof range.visitFee === "number" && range.visitFee >= 0 && range.visitFee <= 10000 ? range.visitFee : null),
       notes: range.notes ?? null,
       updatedAt: serverTimestamp()
     };

@@ -1963,6 +1963,7 @@ final class IosNativeHostImpl: NSObject, IosNativeHost, PurchasesDelegate, PHPic
             "mapsUrl": map["mapsUrl"] ?? NSNull(),
             "isHome": isHome,
             "autoTrackEnabled": isHome ? false : ((map["autoTrackEnabled"] as? Bool) ?? true),
+            "visitFee": isHome ? NSNull() : ((map["visitFee"] as? NSNumber).flatMap { $0.doubleValue >= 0 && $0.doubleValue <= 10000 ? $0.doubleValue : nil } ?? NSNull()),
             "notes": map["notes"] ?? NSNull(),
             "updatedAt": FieldValue.serverTimestamp()
         ]

@@ -1005,6 +1005,7 @@ actual object PlatformBridge {
                 "mapsUrl" to map["mapsUrl"],
                 "isHome" to isHome,
                 "autoTrackEnabled" to if (isHome) false else ((map["autoTrackEnabled"] as? Boolean) ?: true),
+                "visitFee" to if (isHome) null else (map["visitFee"] as? Number)?.toDouble()?.takeIf { it in 0.0..10000.0 },
                 "notes" to map["notes"],
                 "updatedAt" to FieldValue.serverTimestamp()
             )
