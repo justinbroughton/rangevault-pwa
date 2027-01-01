@@ -34,14 +34,15 @@ class RangesPage(
             println("[e2eAppium] RangesPage after name input: iosKeyboardShown=$kbShown")
         }
         if (notes.isNotBlank()) {
-            // Drag cleanly inside the dialog body (above Save Range & Geofence dropdown) until Notes clears Save Range.
+            // Drag along the right edge margin (xRatio = 0.88, clear of text inputs & dropdowns)
+            // so Add Shooting Range scrolls smoothly past Geofence Radius to rv_range_notes_input.
             repeat(8) {
                 val notesEl = runCatching { waitTag(E2eTags.RANGE_NOTES_INPUT, timeoutSec = 2) }.getOrNull()
                 val saveEl = runCatching { waitTag(E2eTags.RANGE_SAVE_BTN, timeoutSec = 2) }.getOrNull()
                 if (notesEl != null && saveEl != null && notesEl.rect.y + notesEl.rect.height < saveEl.rect.y - 8) {
                     return@repeat
                 }
-                swipeVertical(startRatio = 0.42, endRatio = 0.16, durationMs = 300, xRatio = 0.50)
+                swipeVertical(startRatio = 0.48, endRatio = 0.16, durationMs = 300, xRatio = 0.85)
                 Thread.sleep(250)
             }
             typeIntoTag(E2eTags.RANGE_NOTES_INPUT, notes)

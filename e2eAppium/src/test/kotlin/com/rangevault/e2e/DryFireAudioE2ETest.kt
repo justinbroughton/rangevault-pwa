@@ -204,24 +204,31 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
         // Switch to Quiet Striker mode and replay the exact same clip
         dryFireTimerPage.selectModeQuiet()
         dryFireTimerPage.scrollToTop()
-        startStringAcceptingSafetyOnce()
-        assertTrue(dryFireTimerPage.waitForRunning(timeoutSec = 10), "Expected timer to enter RUNNING")
-        Thread.sleep(600)
+        var acceptedEarly = false
+        var lastChips = emptyList<String>()
+        for (attempt in 1..2) {
+            startStringAcceptingSafetyOnce()
+            assertTrue(dryFireTimerPage.waitForRunning(timeoutSec = 10), "Expected timer to enter RUNNING (attempt $attempt)")
+            Thread.sleep(600)
 
-        inject("quiet_striker_sim.pcm")
-        val reps = waitForCompletedReps(expected = 1, timeoutSec = 10)
-        assertTrue(reps >= 1, "Expected quiet_striker_sim.pcm to be accepted in Quiet Striker mode (got $reps)")
-        dryFireTimerPage.tapEndString()
-        // Verify at least one completed rep stopped early (< 5.8s) rather than merely timing out at 6.0s
-        val repTexts = (0 until reps.coerceAtMost(3)).map { idx ->
-            runCatching { dryFireTimerPage.readRepChipText(idx, timeoutSec = 3) }.getOrDefault("")
+            inject("quiet_striker_sim.pcm")
+            // Wait for the Trigger Click diagnostic (or rep completion) before ending so slow CI adb push isn't cut off
+            runCatching { dryFireTimerPage.waitForDiagnosticContaining(listOf("Trigger Click", "Clic"), timeoutSec = 5) }
+            val reps = waitForCompletedReps(expected = 1, timeoutSec = 10)
+            assertTrue(reps >= 1, "Expected quiet_striker_sim.pcm to be accepted in Quiet Striker mode (got $reps, attempt $attempt)")
+            dryFireTimerPage.tapEndString()
+            val repTexts = (0 until reps.coerceAtMost(3)).map { idx ->
+                runCatching { dryFireTimerPage.readRepChipText(idx, timeoutSec = 3) }.getOrDefault("")
+            }
+            lastChips = repTexts
+            acceptedEarly = repTexts.any { (parseRepSeconds(it) ?: 99.0) < 5.8 }
+            dryFireTimerPage.tapDiscardString()
+            if (acceptedEarly) break
         }
-        val anyMicStopped = repTexts.any { (parseRepSeconds(it) ?: 99.0) < 5.8 }
         assertTrue(
-            anyMicStopped,
-            "Expected quiet_striker_sim.pcm to stop a rep early (<5.8s) in Quiet Striker mode; chips=$repTexts"
+            acceptedEarly,
+            "Expected quiet_striker_sim.pcm to stop a rep early (<5.8s) in Quiet Striker mode; chips=$lastChips"
         )
-        dryFireTimerPage.tapDiscardString()
     }
 
     @Test

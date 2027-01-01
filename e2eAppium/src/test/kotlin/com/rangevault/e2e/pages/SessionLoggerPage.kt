@@ -48,18 +48,17 @@ class SessionLoggerPage(
 
     fun setNotes(notes: String) {
         scrollToTag(E2eTags.SESSION_NOTES_INPUT)
-        typeIntoTag(E2eTags.SESSION_NOTES_INPUT, notes, hideKeyboardAfter = false)
-        // Guard against iOS Compose text fields occasionally dropping focus right after scroll settling
+        // On iOS, scrollToTag can stop with Notes right over the bottom home indicator bar (y ~ 841),
+        // causing the click to miss focus. Nudge it safely into the middle of the viewport first.
         if (platform == com.rangevault.e2e.config.TargetPlatform.IOS) {
-            val current = runCatching {
-                val el = waitTag(E2eTags.SESSION_NOTES_INPUT, timeoutSec = 3)
-                el.text.orEmpty().ifBlank { el.getAttribute("value").orEmpty() }
-            }.getOrDefault("")
-            if (!current.contains(notes)) {
+            val size = driver.manage().window().size
+            val elY = runCatching { waitTag(E2eTags.SESSION_NOTES_INPUT, timeoutSec = 3).rect.y }.getOrDefault(0)
+            if (elY > (size.height * 0.65).toInt()) {
+                swipeVertical(startRatio = 0.62, endRatio = 0.30, durationMs = 300, xRatio = 0.04)
                 Thread.sleep(250)
-                typeIntoTag(E2eTags.SESSION_NOTES_INPUT, notes, clearFirst = true, hideKeyboardAfter = false)
             }
         }
+        typeIntoTag(E2eTags.SESSION_NOTES_INPUT, notes, hideKeyboardAfter = false)
         hideKeyboardSafe()
     }
 
