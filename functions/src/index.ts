@@ -1,4 +1,5 @@
 import * as admin from "firebase-admin";
+import * as logger from "firebase-functions/logger";
 import { onRequest } from "firebase-functions/v2/https";
 import { defineSecret, defineString } from "firebase-functions/params";
 import { redactPiiText } from "./redact";
@@ -74,8 +75,54 @@ async function checkActivePartnerTrial(uid: string): Promise<boolean> {
   }
 }
 
+let cachedProEntIds: { projId: string; ids: Set<string>; expiresAtMs: number } | null = null;
+
+function normalizeRevenueCatProjectId(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  return trimmed.startsWith("proj") ? trimmed : `proj${trimmed}`;
+}
+
+async function getRevenueCatProEntitlementIds(projId: string, secretKey: string): Promise<Set<string> | null> {
+  const nowMs = Date.now();
+  if (cachedProEntIds && cachedProEntIds.projId === projId && cachedProEntIds.expiresAtMs > nowMs) {
+    return cachedProEntIds.ids;
+  }
+  try {
+    const res = await fetch(
+      `https://api.revenuecat.com/v2/projects/${encodeURIComponent(projId)}/entitlements?limit=100`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          Accept: "application/json",
+        },
+      }
+    );
+    if (!res.ok) {
+      logger.warn(`RevenueCat entitlements lookup returned HTTP ${res.status}`);
+      return null;
+    }
+    const data = (await res.json()) as {
+      items?: Array<{ id?: string; lookup_key?: string }>;
+    };
+    const ids = new Set<string>();
+    for (const ent of data.items ?? []) {
+      if (ent?.id && (ent.lookup_key ?? "").toLowerCase() === "pro") {
+        ids.add(ent.id);
+      }
+    }
+    if (ids.size === 0) return null;
+    cachedProEntIds = { projId, ids, expiresAtMs: nowMs + 60 * 60 * 1000 };
+    return ids;
+  } catch (err) {
+    logger.warn("RevenueCat entitlements lookup failed", err);
+    return null;
+  }
+}
+
 async function checkRevenueCatPro(uid: string, secretKey: string): Promise<boolean | null> {
-  const projId = revenueCatProjectId.value().trim();
+  const projId = normalizeRevenueCatProjectId(revenueCatProjectId.value());
   if (!projId || !secretKey) return null;
   try {
     const url = `https://api.revenuecat.com/v2/projects/${encodeURIComponent(projId)}/customers/${encodeURIComponent(uid)}`;
@@ -87,19 +134,28 @@ async function checkRevenueCatPro(uid: string, secretKey: string): Promise<boole
       },
     });
     if (res.status === 404) return false;
-    if (!res.ok) return null;
+    if (!res.ok) {
+      logger.warn(`RevenueCat customer lookup returned HTTP ${res.status} for project ${projId}`);
+      return null;
+    }
     const data = (await res.json()) as {
       active_entitlements?: { items?: Array<{ entitlement_id?: string; expires_at?: number | null }> };
     };
     const items = data.active_entitlements?.items ?? [];
+    if (items.length === 0) return false;
+
     const nowMs = Date.now();
+    const proIds = await getRevenueCatProEntitlementIds(projId, secretKey);
     return items.some((ent) => {
       if (!ent) return false;
-      const isProEnt = !ent.entitlement_id || ent.entitlement_id.toLowerCase().includes("pro");
       const notExpired = ent.expires_at == null || ent.expires_at > nowMs;
-      return isProEnt && notExpired;
+      if (!notExpired) return false;
+      if (proIds) return Boolean(ent.entitlement_id && proIds.has(ent.entitlement_id));
+      // Fallback if key lacks entitlements-read scope: RangeVault only sells the Pro entitlement
+      return true;
     });
-  } catch {
+  } catch (err) {
+    logger.warn("RevenueCat customer lookup failed", err);
     return null;
   }
 }
