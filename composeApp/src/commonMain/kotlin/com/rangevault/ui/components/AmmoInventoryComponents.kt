@@ -880,6 +880,7 @@ fun AmmoAddDialog(
     var reportBusy by remember { mutableStateOf(false) }
     var reportSent by remember { mutableStateOf(false) }
     var reportError by remember { mutableStateOf<String?>(null) }
+    var showAiPreviewDialog by remember { mutableStateOf(false) }
     val receiptItems = remember { mutableStateListOf<ReceiptItemDraft>() }
 
     val matchingBucket = remember(existingBuckets, caliber, category) {
@@ -1310,6 +1311,32 @@ fun AmmoAddDialog(
                             }
                         }
 
+                        // Reassurance line shown BEFORE and AFTER tapping Smart Parse with AI
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = t("ammo.ai_privacy_note"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            Text(
+                                text = t("ammo.ai_preview_link"),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = RangeColors.SkyInfo,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable { showAiPreviewDialog = true }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                                    .testTag(TestTags.AMMO_AI_PREVIEW_BTN)
+                            )
+                        }
+
                         if (lastParseWasAi) {
                             val currentSummary = if (activeMode == AmmoScanSource.RECEIPT && receiptItems.isNotEmpty()) {
                                 receiptItems.joinToString("; ") { d ->
@@ -1321,17 +1348,9 @@ fun AmmoAddDialog(
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.End,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = t("ammo.ai_privacy_note"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
-                                )
                                 if (reportSent) {
                                     Text(
                                         text = t("ammo.ai_reported"),
@@ -1952,6 +1971,63 @@ fun AmmoAddDialog(
             }
         }
     )
+
+    if (showAiPreviewDialog) {
+        val redactedPreview = remember(lastRawScanText) {
+            AmmoAiClient.redactForAiParse(lastRawScanText)
+        }
+        AlertDialog(
+            onDismissRequest = { showAiPreviewDialog = false },
+            modifier = Modifier.enableTestTagsAsResourceId(),
+            title = {
+                Text(
+                    t("ammo.ai_preview_title"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        t("ammo.ai_preview_subtitle"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = redactedPreview.ifBlank { t("ammo.ai_preview_empty") },
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showAiPreviewDialog = false
+                        triggerSmartAiParse()
+                    },
+                    enabled = !scanBusy && redactedPreview.isNotBlank()
+                ) {
+                    Text(t("ammo.ai_parse_btn"), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAiPreviewDialog = false }) {
+                    Text(t("dfreport.cancel"))
+                }
+            }
+        )
+    }
 }
 
 @Composable

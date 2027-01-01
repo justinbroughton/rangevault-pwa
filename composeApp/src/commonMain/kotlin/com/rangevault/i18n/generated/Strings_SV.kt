@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_SV {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2166)
+        val map = HashMap<String, String>(2174)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -36,7 +36,11 @@ internal object Strings_SV {
         m["ammo.ai_free_left"] = "{0} gratis kvar"
         m["ammo.ai_parse_btn"] = "Smart tolkning med AI"
         m["ammo.ai_parsing"] = "Tolkar med AI..."
-        m["ammo.ai_privacy_note"] = "Endast avidentifierad text — aldrig foton eller PDF."
+        m["ammo.ai_preview_empty"] = "Ingen läsbar text återstår efter rensning."
+        m["ammo.ai_preview_link"] = "Förhandsgranska"
+        m["ammo.ai_preview_subtitle"] = "Namn, adresser, e-post, telefon, kort och spårningsnummer tas bort innan de lämnar enheten. Används inte för AI-träning."
+        m["ammo.ai_preview_title"] = "Avidentifierad text som skickas till AI"
+        m["ammo.ai_privacy_note"] = "Personuppgifter rensas lokalt — aldrig foton eller PDF."
         m["ammo.ai_report_failed"] = "Kunde inte skicka rapporten."
         m["ammo.ai_report_wrong"] = "Rapportera fel"
         m["ammo.ai_reported"] = "Tack — fel rapporterat"
@@ -134,13 +138,13 @@ internal object Strings_SV {
         m["ammo.save_create"] = "Skapa {0} (+{1} st)"
         m["ammo.save_multi"] = "Lägg till {0} valda"
         m["ammo.scan_box"] = "Skanna ask eller kvitto"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["ammo.scan_box_only"] = "Skanna ask"
         m["ammo.scan_box_only_sub"] = "Fram- eller kortsida"
         m["ammo.scan_box_sub"] = "Ask, kvitto eller skärmbild av order"
         m["ammo.scan_receipt_only"] = "Skanna kvitto"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["ammo.scan_receipt_only_sub"] = "Order / kvitto"
         m["ammo.scan_tip"] = "Fota etikett eller översikt med kaliber, typ, antal & pris."
         m["ammo.scanning"] = "Läser etikett..."
@@ -257,13 +261,13 @@ internal object Strings_SV {
         m["auth.copy_firebase_config_example_js_to_fir"] = "Kopiera firebase-config.example.js till firebase-config.js med dina Firebase Web App-nycklar för att logga in med Google, eller starta Offline demoläge direkt."
         m["auth.firebase_config_not_detected"] = "Firebase-konfiguration hittades inte"
         m["auth.launch_offline_demo_mode"] = "Starta offline demoläge"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["auth.offline_first_live_fire_dry_fire_maint"] = "Offline-först loggbok för skarpskytte, torrklickning, underhåll & CSV"
         m["auth.privacy_policy"] = "Integritetspolicy"
         m["auth.support"] = "Support"
         m["auth.try_offline_demo_mode"] = "Prova offline demoläge"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["clicks.down"] = "{0} Ner"
         m["clicks.left"] = "{0} Vänster"
         m["clicks.right"] = "{0} Höger"
@@ -380,13 +384,13 @@ internal object Strings_SV {
         m["dfreport.report_sent"] = "Rapport skickad"
         m["dfreport.reset_trigger"] = "ÅTERSTÄLL AVTRYCKARE"
         m["dfreport.review_send"] = "Granska & skicka"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dfreport.review_send_report"] = "Granska & skicka rapport"
         m["dfreport.safety"] = "{0} säkring"
         m["dfreport.safety_skipped"] = "säkring hoppades över"
         m["dfreport.send_quick_numeric_measurements_so_we"] = "Skicka korta numeriska mätningar så att vi kan finjustera RangeVault för ditt skjutvapen och din telefon. Inget ljud spelas någonsin in, sparas eller laddas upp."
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dfreport.send_recent_string_data"] = "Skicka data från senaste serien ({0})"
         m["dfreport.send_report"] = "Skicka rapport"
         m["dfreport.sending"] = "Skickar..."
@@ -503,13 +507,13 @@ internal object Strings_SV {
         m["firearm_type.rifle"] = "Gevär"
         m["firearm_type.shotgun"] = "Hagelgevär"
         m["firearms.a_cleaning_is_already_logged_for_on_up"] = "En rengöring är redan loggad för {0} den {1}. Uppdatera den posten i stället?"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.active_retired_count"] = "{0} aktiva • {1} avvecklade"
         m["firearms.active_shown_in_quick_entry_pickers"] = "Aktiv (visas i snabbval)"
         m["firearms.add_anyway"] = "Lägg till ändå"
         m["firearms.add_firearm"] = "Lägg till skjutvapen"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.add_your_first_firearm"] = "Lägg till ditt första skjutvapen"
         m["firearms.attachments_carry_setup"] = "Tillbehör & bärsätt"
         m["firearms.caliber"] = "Kaliber"
@@ -626,13 +630,13 @@ internal object Strings_SV {
         m["partner.show_fewer"] = "Visa färre"
         m["partner.website"] = "Webbplats"
         m["partner.your_account_has_already_redeemed_a_pa"] = "Ditt konto har redan löst in en partnerbonus för Pro, men du kan ändå spara {0} för snabb åtkomst till vapensmide och underhåll."
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["partner.your_has_passed_rounds_a_good_time_for"] = "Din {0} har passerat {1} skott — bra läge för kontroll av rekylfjäder, siktesfästen eller storrengöring."
         m["paywall.14_day_free_trial_then_year"] = "Gratis provperiod, sedan {0}/år"
         m["paywall.ai_ammo_scan_subtitle"] = "Du har använt alla {0} gratis AI-tolkningar av ammunition. Uppgradera till RangeVault Pro för AI (20/dag), obegränsad målanalys och statistik."
         m["paywall.annual_pro"] = "Årlig Pro"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["paywall.automatically_start_your_range_clock_a"] = "Startar banklockan automatiskt efter 3 minuter inom en sparad skjutbanas geofence och stoppar den när du åker."
         m["paywall.background_arrival_departure_range_clo"] = "Bakgrundsbaserad ankomst-/avreseklocka med kö för väntande besök."
         m["paywall.continue"] = "Fortsätt — {0} {1}"
@@ -749,13 +753,13 @@ internal object Strings_SV {
         m["ranges.no_matches_found_for_or_try_open_googl"] = "Inga träffar för \"{0}\" eller \"{1}\". Prova Öppna Google Maps och klistra in länken nedan."
         m["ranges.no_new_shooting_ranges_were_found_with"] = "Inga nya skjutbanor hittades inom 50 miles från din plats. Du kan lägga till din lokala bana manuellt med namn eller Google Maps-länk."
         m["ranges.no_ranges_nearby"] = "Inga nya skjutbanor hittades inom {0} från din plats. Du kan lägga till en manuellt."
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["ranges.no_shooting_ranges_added_yet"] = "Inga skjutbanor tillagda ännu"
         m["ranges.notes_bay_distances_hours_membership"] = "Anteckningar (banavstånd, öppettider, medlemskap)"
         m["ranges.open_google_maps"] = "Öppna Google Maps"
         m["ranges.paste_google_maps_url_or_lat_lng"] = "Klistra in Google Maps-URL eller lat, lng"
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["ranges.radius_ft"] = "Radie (ft)"
         m["ranges.radius_label"] = "Geofence-radie"
         m["ranges.range_name"] = "Banans namn *"
@@ -872,13 +876,13 @@ internal object Strings_SV {
         m["sessions.no_sessions_logged_yet_tap_log_session"] = "Inga pass loggade ännu. Tryck på + Logga pass eller importera ett befintligt CSV-kalkylark."
         m["sessions.no_sessions_match_the_current_filter_t"] = "Inga pass matchar nuvarande filter. Tryck på + Logga pass för att registrera ditt besök."
         m["sessions.search_notes_range_ammo_drill"] = "Sök anteckningar, bana, ammo, övning..."
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["sessions.selected_firearm"] = "Valt skjutvapen"
         m["sessions.sessions"] = "Pass ({0})"
         m["sessions.sessions_rds_dry_fire_min"] = "{0} • {1} pass • {2} skott • {3} min torrklick"
         m["sessions.show_all"] = "Visa alla"
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.account_privacy_support"] = "Konto, integritet & support"
         m["settings.apply"] = "Använd"
         m["settings.auto_create_missing_firearm_profiles"] = "Skapa saknade vapenprofiler automatiskt ({0})"
@@ -995,13 +999,13 @@ internal object Strings_SV {
         m["target.h_v_spread"] = "B × H spridning"
         m["target.hide"] = "Dölj"
         m["target.idpa_score"] = "IDPA-poäng"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.loading_target_photo"] = "Laddar tavelbild..."
         m["target.mark"] = "Markera ({0})"
         m["target.mean_radius"] = "Medelradie"
         m["target.nra_b_8_score"] = "NRA B-8-poäng"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.outer_rim"] = "{0}\" ytterkant"
         m["target.outer_target_diameter_inches"] = "Ytterdiameter på tavla (tum)"
         m["target.paper_cardboard"] = "Papper/kartong"
@@ -1118,13 +1122,13 @@ internal object Strings_SV {
         m["vm.select_allow_all_the_time_for_location"] = "Välj 'Tillåt alltid' för Plats så att RangeVault kan starta & stoppa klockan i bakgrunden."
         m["vm.selected_firearm"] = "valt skjutvapen"
         m["vm.session_deleted_and_firearm_round_coun"] = "Pass borttaget och skottantal omräknat."
+    }
+
+    private fun fillChunk9(m: HashMap<String, String>) {
         m["vm.session_saved_banner"] = "{0}: {1} ({2} {3})"
         m["vm.undid_dry_fire_session_update"] = "Ångrade uppdatering av torrklickningspass."
         m["vm.undid_dry_fire_time_addition"] = "Ångrade tillagd torrklickningstid."
         m["vm.undo"] = "Ångra"
-    }
-
-    private fun fillChunk9(m: HashMap<String, String>) {
         m["vm.visit_finished"] = "Besök avslutat vid {0} ({1} min)."
         m["vm.welcome_to_rangevault_pro_all_features"] = "Välkommen till RangeVault Pro! Alla funktioner upplåsta."
         m["vm.your_account_and_all_cloud_records_hav"] = "Ditt konto och alla molnposter har raderats permanent."

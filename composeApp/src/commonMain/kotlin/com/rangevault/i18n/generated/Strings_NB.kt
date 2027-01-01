@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_NB {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2166)
+        val map = HashMap<String, String>(2174)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -36,7 +36,11 @@ internal object Strings_NB {
         m["ammo.ai_free_left"] = "{0} gratis igjen"
         m["ammo.ai_parse_btn"] = "Smart tolkning med AI"
         m["ammo.ai_parsing"] = "Tolker med AI..."
-        m["ammo.ai_privacy_note"] = "Kun sladdet tekst — aldri bilder eller PDF."
+        m["ammo.ai_preview_empty"] = "Ingen lesbar tekst gjenstår etter sladding."
+        m["ammo.ai_preview_link"] = "Forhåndsvis"
+        m["ammo.ai_preview_subtitle"] = "Navn, adresser, e-post, telefon, kort og sporingsnumre fjernes før sending. Brukes ikke til AI-trening."
+        m["ammo.ai_preview_title"] = "Sladdet tekst som sendes til AI"
+        m["ammo.ai_privacy_note"] = "Persondata fjernes lokalt — aldri bilder eller PDF."
         m["ammo.ai_report_failed"] = "Kunne ikke sende rapport."
         m["ammo.ai_report_wrong"] = "Rapporter feil"
         m["ammo.ai_reported"] = "Takk — feil rapportert"
@@ -134,13 +138,13 @@ internal object Strings_NB {
         m["ammo.save_create"] = "Opprett {0} (+{1})"
         m["ammo.save_multi"] = "Legg til {0} valgte"
         m["ammo.scan_box"] = "Skann eske eller kvittering"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["ammo.scan_box_only"] = "Skann eske"
         m["ammo.scan_box_only_sub"] = "Front / klaff"
         m["ammo.scan_box_sub"] = "Eske, kvittering eller skjermbilde"
         m["ammo.scan_receipt_only"] = "Skann kvitt."
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["ammo.scan_receipt_only_sub"] = "Ordre / kvittering"
         m["ammo.scan_tip"] = "Ta bilde av etikett eller oversikt med kaliber, type, antall og pris."
         m["ammo.scanning"] = "Leser etikett..."
@@ -257,13 +261,13 @@ internal object Strings_NB {
         m["auth.copy_firebase_config_example_js_to_fir"] = "Kopier firebase-config.example.js til firebase-config.js med dine Firebase-nettappnøkler for å logge inn med Google, eller start frakoblet demomodus nå."
         m["auth.firebase_config_not_detected"] = "Firebase-konfigurasjon ikke funnet"
         m["auth.launch_offline_demo_mode"] = "Start frakoblet demomodus"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["auth.offline_first_live_fire_dry_fire_maint"] = "Offline-først logg for skarpskyting, tørrtrening, vedlikehold og CSV"
         m["auth.privacy_policy"] = "Personvernerklæring"
         m["auth.support"] = "Kundestøtte"
         m["auth.try_offline_demo_mode"] = "Prøv frakoblet demomodus"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["clicks.down"] = "{0} ned"
         m["clicks.left"] = "{0} venstre"
         m["clicks.right"] = "{0} høyre"
@@ -380,13 +384,13 @@ internal object Strings_NB {
         m["dfreport.report_sent"] = "Rapport sendt"
         m["dfreport.reset_trigger"] = "TILBAKESTILL AVTREKK"
         m["dfreport.review_send"] = "Se over og send"
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dfreport.review_send_report"] = "Se over og send rapport"
         m["dfreport.safety"] = "{0} sikring"
         m["dfreport.safety_skipped"] = "sikring hoppet over"
         m["dfreport.send_quick_numeric_measurements_so_we"] = "Send raske numeriske målinger slik at vi kan finjustere RangeVault for ditt skytevåpen og din telefon. Ingen lyd blir noensinne tatt opp, lagret eller lastet opp."
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dfreport.send_recent_string_data"] = "Send siste seriedata ({0})"
         m["dfreport.send_report"] = "Send rapport"
         m["dfreport.sending"] = "Sender..."
@@ -503,13 +507,13 @@ internal object Strings_NB {
         m["firearm_type.rifle"] = "Rifle"
         m["firearm_type.shotgun"] = "Hagle"
         m["firearms.a_cleaning_is_already_logged_for_on_up"] = "Det er allerede loggført en rengjøring for {0} den {1}. Vil du oppdatere den oppføringen i stedet?"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.active_retired_count"] = "{0} aktive • {1} pensjonerte"
         m["firearms.active_shown_in_quick_entry_pickers"] = "Aktiv (vises i hurtigvalg)"
         m["firearms.add_anyway"] = "Legg til likevel"
         m["firearms.add_firearm"] = "Legg til skytevåpen"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.add_your_first_firearm"] = "Legg til ditt første skytevåpen"
         m["firearms.attachments_carry_setup"] = "Tilbehør og bæreoppsett"
         m["firearms.caliber"] = "Kaliber"
@@ -626,13 +630,13 @@ internal object Strings_NB {
         m["partner.show_fewer"] = "Vis færre"
         m["partner.website"] = "Nettside"
         m["partner.your_account_has_already_redeemed_a_pa"] = "Kontoen din har allerede løst inn en partner-Pro-bonus, men du kan fortsatt lagre {0} for rask tilgang til børsemaker og vedlikehold."
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["partner.your_has_passed_rounds_a_good_time_for"] = "Din {0} har passert {1} skudd — et godt tidspunkt for sjekk av rekylfjær, optikkmoment eller grundig rengjøring."
         m["paywall.14_day_free_trial_then_year"] = "Gratis prøveperiode, deretter {0}/år"
         m["paywall.ai_ammo_scan_subtitle"] = "Du har brukt alle {0} gratis AI-ammunisjonstolkninger. Oppgrader til RangeVault Pro for AI (20/dag), ubegrenset skiveanalyse og statistikk."
         m["paywall.annual_pro"] = "Årlig Pro"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["paywall.automatically_start_your_range_clock_a"] = "Start baneklokken automatisk etter 3 minutter innenfor en lagret skytebanes geofence, og stopp den når du drar."
         m["paywall.background_arrival_departure_range_clo"] = "Ankomst- og avreiseklokke i bakgrunnen med kø for gjennomgang av besøk."
         m["paywall.continue"] = "Fortsett — {0} {1}"
@@ -749,13 +753,13 @@ internal object Strings_NB {
         m["ranges.no_matches_found_for_or_try_open_googl"] = "Fant ingen treff for «{0}» eller «{1}». Prøv Åpne Google Maps og lim inn lenken nedenfor."
         m["ranges.no_new_shooting_ranges_were_found_with"] = "Fant ingen nye skytebaner innen 50 miles fra posisjonen din. Du kan fortsatt legge til lokalbanen manuelt med navn eller Google Maps-lenke."
         m["ranges.no_ranges_nearby"] = "Fant ingen nye skytebaner innen {0} fra posisjonen din. Du kan legge til én manuelt."
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["ranges.no_shooting_ranges_added_yet"] = "Ingen skytebaner lagt til ennå"
         m["ranges.notes_bay_distances_hours_membership"] = "Notater (baneavstander, åpningstider, medlemskap)"
         m["ranges.open_google_maps"] = "Åpne Google Maps"
         m["ranges.paste_google_maps_url_or_lat_lng"] = "Lim inn Google Maps-lenke eller lat, lng"
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["ranges.radius_ft"] = "Radius (ft)"
         m["ranges.radius_label"] = "Geofence-radius"
         m["ranges.range_name"] = "Banenavn *"
@@ -872,13 +876,13 @@ internal object Strings_NB {
         m["sessions.no_sessions_logged_yet_tap_log_session"] = "Ingen økter loggført ennå. Trykk + Loggfør økt for å registrere besøket, eller importer et eksisterende CSV-regneark."
         m["sessions.no_sessions_match_the_current_filter_t"] = "Ingen økter samsvarer med gjeldende filter. Trykk + Loggfør økt for å registrere besøket."
         m["sessions.search_notes_range_ammo_drill"] = "Søk notater, bane, ammunisjon, øvelse..."
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["sessions.selected_firearm"] = "Valgt skytevåpen"
         m["sessions.sessions"] = "Økter ({0})"
         m["sessions.sessions_rds_dry_fire_min"] = "{0} • {1} økter • {2} skudd • {3} min tørrtrening"
         m["sessions.show_all"] = "Vis alle"
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.account_privacy_support"] = "Konto, personvern og støtte"
         m["settings.apply"] = "Bruk"
         m["settings.auto_create_missing_firearm_profiles"] = "Opprett manglende våpenprofiler automatisk ({0})"
@@ -995,13 +999,13 @@ internal object Strings_NB {
         m["target.h_v_spread"] = "H × V spredning"
         m["target.hide"] = "Skjul"
         m["target.idpa_score"] = "IDPA-poeng"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.loading_target_photo"] = "Laster skivebilde..."
         m["target.mark"] = "Marker ({0})"
         m["target.mean_radius"] = "Gjennomsnittsradius"
         m["target.nra_b_8_score"] = "NRA B-8-poeng"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.outer_rim"] = "{0}\" ytterkant"
         m["target.outer_target_diameter_inches"] = "Ytre skivediameter (tommer)"
         m["target.paper_cardboard"] = "Papir/papp"
@@ -1118,13 +1122,13 @@ internal object Strings_NB {
         m["vm.select_allow_all_the_time_for_location"] = "Velg «Tillat hele tiden» for Posisjon slik at RangeVault kan starte og stoppe klokken i bakgrunnen."
         m["vm.selected_firearm"] = "valgt skytevåpen"
         m["vm.session_deleted_and_firearm_round_coun"] = "Økt slettet og antall skudd beregnet på nytt."
+    }
+
+    private fun fillChunk9(m: HashMap<String, String>) {
         m["vm.session_saved_banner"] = "{0}: {1} ({2} {3})"
         m["vm.undid_dry_fire_session_update"] = "Angret oppdatering av tørrtreningsøkt."
         m["vm.undid_dry_fire_time_addition"] = "Angret tillegg av tørrtreningstid."
         m["vm.undo"] = "Angre"
-    }
-
-    private fun fillChunk9(m: HashMap<String, String>) {
         m["vm.visit_finished"] = "Besøk avsluttet på {0} ({1} min)."
         m["vm.welcome_to_rangevault_pro_all_features"] = "Velkommen til RangeVault Pro! Alle funksjoner er låst opp."
         m["vm.your_account_and_all_cloud_records_hav"] = "Kontoen din og alle skydata er permanent slettet."
