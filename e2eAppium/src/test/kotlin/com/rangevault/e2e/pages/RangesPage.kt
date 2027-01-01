@@ -42,7 +42,7 @@ class RangesPage(
                 if (notesEl != null && saveEl != null && notesEl.rect.y + notesEl.rect.height < saveEl.rect.y - 8) {
                     return@repeat
                 }
-                swipeVertical(startRatio = 0.48, endRatio = 0.16, durationMs = 300, xRatio = 0.85)
+                swipeVertical(startRatio = 0.72, endRatio = 0.28, durationMs = 300, xRatio = 0.50)
                 Thread.sleep(250)
             }
             typeIntoTag(E2eTags.RANGE_NOTES_INPUT, notes)

@@ -47,6 +47,7 @@ class FirearmsPage(
             tapTag(E2eTags.firearmTypeChip(firearmType))
         }
         typeIntoTag(E2eTags.FIREARM_NICKNAME_INPUT, nickname)
+        Thread.sleep(250)
         val skipCaliber = (firearmType == "RIFLE" && caliber.equals("5.56 / .223", ignoreCase = true)) ||
             (firearmType == "SHOTGUN" && caliber.equals("12 ga", ignoreCase = true))
         if (!skipCaliber) {
