@@ -454,14 +454,15 @@ data class AmmoPreset(
 @Serializable
 enum class AmmoCategory(
     val labelKey: String,
-    val defaultLowThreshold: Int
+    val defaultLowThreshold: Int,
+    val defaultRotationMonths: Int = 0
 ) {
-    PRACTICE("ammo.cat_practice", 500),
-    DEFENSE("ammo.cat_defense", 100),
-    SUBSONIC("ammo.cat_subsonic", 200),
-    MATCH("ammo.cat_match", 100),
-    TARGET("ammo.cat_target", 100),
-    HUNTING("ammo.cat_hunting", 60);
+    PRACTICE("ammo.cat_practice", 500, 0),
+    DEFENSE("ammo.cat_defense", 0, 12),
+    SUBSONIC("ammo.cat_subsonic", 200, 0),
+    MATCH("ammo.cat_match", 50, 0),
+    TARGET("ammo.cat_target", 50, 0),
+    HUNTING("ammo.cat_hunting", 20, 0);
 
     companion object {
         fun fromKey(raw: String?): AmmoCategory {
@@ -487,11 +488,17 @@ data class AmmoBucket(
     val category: AmmoCategory = AmmoCategory.PRACTICE,
     val roundsRemaining: Int = 0,
     val lowStockThreshold: Int = 500,
+    val customLowStockThreshold: Boolean = false,
+    val rotationMonths: Int? = null,
     val weightedAvgCpr: Double? = null,
     val purchases: List<AmmoPurchase> = emptyList(),
     val dismissedLowStockAt: Int? = null,
+    val dismissedRotationPurchaseId: String? = null,
     val updatedAt: String? = null
 ) {
+    val effectiveRotationMonths: Int
+        get() = (rotationMonths ?: category.defaultRotationMonths).coerceAtLeast(0)
+
     val isLowStock: Boolean
         get() = lowStockThreshold > 0 && roundsRemaining <= lowStockThreshold
 

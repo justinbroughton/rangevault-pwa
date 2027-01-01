@@ -2,6 +2,7 @@ package com.rangevault.domain
 
 import com.rangevault.model.AmmoBucket
 import com.rangevault.model.AmmoCategory
+import com.rangevault.model.AmmoPurchase
 import com.rangevault.model.FirearmEntry
 import com.rangevault.model.Session
 import kotlin.math.abs
@@ -739,5 +740,86 @@ class AmmoInventoryTest {
         assertTrue(AmmoInventoryEngine.caliberMatches("9mm Luger", "9mm"))
         assertTrue(AmmoInventoryEngine.caliberMatches("12 ga", "12 Gauge"))
         assertFalse(AmmoInventoryEngine.caliberMatches("9mm", ".45 ACP"))
+    }
+
+    @Test
+    fun categoryDefaultThresholdsAndLegacyMigration() {
+        assertEquals(500, AmmoInventoryEngine.defaultLowThreshold("9mm", AmmoCategory.PRACTICE))
+        assertEquals(1000, AmmoInventoryEngine.defaultLowThreshold(".22 LR", AmmoCategory.PRACTICE))
+        assertEquals(150, AmmoInventoryEngine.defaultLowThreshold("12 ga", AmmoCategory.PRACTICE))
+        assertEquals(0, AmmoInventoryEngine.defaultLowThreshold("9mm", AmmoCategory.DEFENSE))
+        assertEquals(0, AmmoInventoryEngine.defaultLowThreshold("12 ga", AmmoCategory.DEFENSE))
+        assertEquals(200, AmmoInventoryEngine.defaultLowThreshold("9mm", AmmoCategory.SUBSONIC))
+        assertEquals(50, AmmoInventoryEngine.defaultLowThreshold("9mm", AmmoCategory.MATCH))
+        assertEquals(50, AmmoInventoryEngine.defaultLowThreshold("12 ga", AmmoCategory.TARGET))
+        assertEquals(20, AmmoInventoryEngine.defaultLowThreshold(".308", AmmoCategory.HUNTING))
+
+        // Legacy un-customized Defense bucket (100) migrates to 0 (no alert)
+        val oldDefense = AmmoBucket(
+            id = "9mm__defense",
+            caliber = "9mm",
+            category = AmmoCategory.DEFENSE,
+            roundsRemaining = 50,
+            lowStockThreshold = 100,
+            dismissedLowStockAt = 50
+        )
+        val migratedDefense = AmmoInventoryEngine.migrateLegacyThreshold(oldDefense)
+        assertEquals(0, migratedDefense.lowStockThreshold)
+        assertEquals(null, migratedDefense.dismissedLowStockAt)
+        assertFalse(migratedDefense.isLowStock)
+
+        // Legacy shotgun Defense (25) migrates to 0
+        val oldShotgunDef = AmmoBucket(
+            id = "12_ga__defense",
+            caliber = "12 ga",
+            category = AmmoCategory.DEFENSE,
+            roundsRemaining = 10,
+            lowStockThreshold = 25
+        )
+        assertEquals(0, AmmoInventoryEngine.migrateLegacyThreshold(oldShotgunDef).lowStockThreshold)
+
+        // Legacy Match (100 -> 50) & Hunting (60 -> 20)
+        val oldMatch = AmmoBucket(id = "9mm__match", caliber = "9mm", category = AmmoCategory.MATCH, roundsRemaining = 60, lowStockThreshold = 100)
+        assertEquals(50, AmmoInventoryEngine.migrateLegacyThreshold(oldMatch).lowStockThreshold)
+        val oldHunting = AmmoBucket(id = "308__hunting", caliber = ".308", category = AmmoCategory.HUNTING, roundsRemaining = 20, lowStockThreshold = 60)
+        assertEquals(20, AmmoInventoryEngine.migrateLegacyThreshold(oldHunting).lowStockThreshold)
+
+        // User-customized Defense bucket (100 with customLowStockThreshold = true) is preserved
+        val customDefense = oldDefense.copy(customLowStockThreshold = true)
+        assertEquals(100, AmmoInventoryEngine.migrateLegacyThreshold(customDefense).lowStockThreshold)
+    }
+
+    @Test
+    fun defenseRotationUsesFifoRemainingBatchesAndDismissal() {
+        val oldBatch = AmmoPurchase(id = "p-old", date = "2025-10-01", qty = 50, totalPaid = 45.0, note = "HST 147gr")
+        val freshBatch = AmmoPurchase(id = "p-new", date = "2026-11-15", qty = 50, totalPaid = 48.0, note = "Critical Duty")
+
+        // 80 rds left spans into the 14-month-old batch -> rotation due
+        val agingBucket = AmmoBucket(
+            id = "9mm__defense",
+            caliber = "9mm",
+            category = AmmoCategory.DEFENSE,
+            roundsRemaining = 80,
+            lowStockThreshold = 0,
+            purchases = listOf(freshBatch, oldBatch)
+        )
+        assertEquals(12, agingBucket.effectiveRotationMonths)
+        val due = AmmoInventoryEngine.rotationDue(agingBucket, todayIso = "2026-12-31")
+        assertNotNull(due)
+        assertEquals("p-old", due.purchase.id)
+        assertEquals(14, due.ageMonths)
+        assertNotNull(AmmoInventoryEngine.shouldShowRotationHomeAlert(agingBucket, todayIso = "2026-12-31"))
+
+        // Dismissing suppresses home alert for that batch
+        val dismissed = agingBucket.copy(dismissedRotationPurchaseId = "p-old")
+        assertEquals(null, AmmoInventoryEngine.shouldShowRotationHomeAlert(dismissed, todayIso = "2026-12-31"))
+
+        // Once shot down to 50 rds, only the fresh Nov 2026 batch remains (FIFO) -> no rotation due
+        val rotatedBucket = agingBucket.copy(roundsRemaining = 50)
+        assertEquals(null, AmmoInventoryEngine.rotationDue(rotatedBucket, todayIso = "2026-12-31"))
+
+        // Explicit rotationMonths = 0 turns rotation off even for Defense
+        val disabled = agingBucket.copy(rotationMonths = 0)
+        assertEquals(null, AmmoInventoryEngine.rotationDue(disabled, todayIso = "2026-12-31"))
     }
 }

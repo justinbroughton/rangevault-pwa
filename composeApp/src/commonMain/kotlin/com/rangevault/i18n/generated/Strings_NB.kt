@@ -3,7 +3,7 @@ package com.rangevault.i18n.generated
 
 internal object Strings_NB {
     val table: Map<String, String> by lazy {
-        val map = HashMap<String, String>(2098)
+        val map = HashMap<String, String>(2126)
         fillChunk0(map)
         fillChunk1(map)
         fillChunk2(map)
@@ -28,6 +28,10 @@ internal object Strings_NB {
         m["ammo.add_scan"] = "Legg til / Skann"
         m["ammo.add_subtitle"] = "Skann eske, kvittering eller skjermbilde — eller fyll inn manuelt."
         m["ammo.add_title"] = "Legg til ammunisjon"
+        m["ammo.alert_pill_off"] = "Varsel: Av"
+        m["ammo.alert_pill_on"] = "Varsel: ≤{0}"
+        m["ammo.alerts_dialog_title"] = "Varsel- og rotasjonsinnstillinger"
+        m["ammo.alerts_save"] = "Lagre"
         m["ammo.all_calibers"] = "Alle"
         m["ammo.avg_cpr"] = "snitt {0}/stk"
         m["ammo.boxes"] = "× Esker"
@@ -61,12 +65,15 @@ internal object Strings_NB {
         m["ammo.kpi_rounds"] = "Skudd"
         m["ammo.kpi_value"] = "Est. verdi"
         m["ammo.low_alert_at"] = "Varsel ved (skudd)"
+        m["ammo.low_alert_toggle"] = "Lavt lager-varsel"
+        m["ammo.low_alert_toggle_sub"] = "Varsle på Hjem ved eller under dette antallet."
         m["ammo.low_banner"] = "Lav beholdning: {0} ({1} skudd)"
         m["ammo.matches_existing"] = "Matcher eksisterende ({0} skudd)"
         m["ammo.mode_box"] = "Eske"
         m["ammo.mode_receipt"] = "Kvittering"
         m["ammo.mode_receipt_empty_mobile"] = "Skann et kvitteringsbilde, importer en PDF eller lim inn ordretekst for å gå gjennom linjer."
         m["ammo.mode_receipt_empty_web"] = "Importer en kvitterings-PDF eller lim inn ordretekst for å gå gjennom linjer."
+        m["ammo.months_short"] = "{0} mnd"
         m["ammo.new_bucket_hint"] = "Ny kategori opprettes automatisk"
         m["ammo.note_label"] = "Merke / grain notat (valgfritt)"
         m["ammo.note_placeholder"] = "f.eks. Fiocchi 124gr FMJ"
@@ -97,6 +104,13 @@ internal object Strings_NB {
         m["ammo.retro_body"] = "Ikke-koblede økter fra {0} matcher denne ammunisjonen. Kryss av de som brukte den:"
         m["ammo.retro_skip"] = "Hopp over"
         m["ammo.retro_title"] = "Trekke fra tidligere økter?"
+        m["ammo.rotation_due_badge"] = "Eldste parti: {0} mnd ({1}) — roter & erstatt"
+        m["ammo.rotation_home_body"] = "{0} har patroner fra {1} ({2} mnd). Skyt opp og erstatt neste gang."
+        m["ammo.rotation_home_title"] = "Ammunisjonsrotasjon"
+        m["ammo.rotation_months_label"] = "Minn på etter (måneder)"
+        m["ammo.rotation_pill_on"] = "Rotasjon: {0} mnd"
+        m["ammo.rotation_toggle"] = "Rotasjonspåminnelse"
+        m["ammo.rotation_toggle_sub"] = "Minner om å skyte og erstatte eldre partier (standard 12 mnd for Forsvar)."
         m["ammo.rounds_per_box"] = "Skudd / eske"
         m["ammo.save_add"] = "Legg til +{0} i {1}"
         m["ammo.save_create"] = "Opprett {0} (+{1})"
@@ -123,6 +137,9 @@ internal object Strings_NB {
         m["analytics.accuracy_target_analytics"] = "Presisjons- og skiveanalyse"
         m["analytics.all"] = "Alle"
         m["analytics.all_drills"] = "Alle øvelser"
+    }
+
+    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.all_firearms"] = "Alle skytevåpen"
         m["analytics.all_points"] = "Alle punkter ({0})"
         m["analytics.all_strings"] = "Alle serier ({0})"
@@ -137,9 +154,6 @@ internal object Strings_NB {
         m["analytics.avg_ring_score"] = "Gj.sn. poengsum"
         m["analytics.avg_s"] = "Gj.sn. {0}s"
         m["analytics.best_group_pr"] = "Beste samling (PR)"
-    }
-
-    private fun fillChunk1(m: HashMap<String, String>) {
         m["analytics.best_rep_solid"] = "Beste rep. (heltrukken)"
         m["analytics.best_s"] = "Beste {0}s"
         m["analytics.best_s_avg_s"] = "Beste {0}s • Gj.sn. {1}s"
@@ -246,6 +260,9 @@ internal object Strings_NB {
         m["common.es_short"] = "ES"
         m["common.no_location"] = "Ingen plassering"
         m["common.range"] = "skytebane"
+    }
+
+    private fun fillChunk2(m: HashMap<String, String>) {
         m["common.rds_short"] = "skudd"
         m["common.shooting_range"] = "Skytebane"
         m["common.targets_avg"] = "skiver gj.sn."
@@ -260,9 +277,6 @@ internal object Strings_NB {
         m["dash.clean_soon"] = "Rengjør snart ({0}%)"
         m["dash.cleaning_alert"] = "Rengjøringsvarsel"
         m["dash.cleaning_due"] = "Tid for rengjøring ({0}%)"
-    }
-
-    private fun fillChunk2(m: HashMap<String, String>) {
         m["dash.cleaning_health"] = "Rengjøringsstatus"
         m["dash.clock_started_on_arrival_and_stops_aut"] = "Klokken startet ved ankomst og stopper automatisk når du forlater skytebanens geofence. Trykk nedenfor for å legge til skudd, ammunisjon eller skivebilder."
         m["dash.collapse"] = "Skjul"
@@ -369,6 +383,9 @@ internal object Strings_NB {
         m["dfreport.unloaded_firearm_only_place_your_phone"] = "Kun uladd skytevåpen. Plasser telefonen på ditt vanlige sted for tørrtrening. Trekk av 5 ganger — du får 4 sekunder etter hvert klikk til å tilbakestille."
         m["dfreport.wait"] = "VENT"
         m["dfsafety.1_chamber_is_visually_physically_verif"] = "1. Kammeret er visuelt og fysisk bekreftet TOMT, og et eventuelt isatt magasin (f.eks. ved magasinfriksikring) er bekreftet helt TOMT."
+    }
+
+    private fun fillChunk3(m: HashMap<String, String>) {
         m["dfsafety.2_all_live_ammunition_and_loaded_magaz"] = "2. ALL skarp ammunisjon og alle ladde magasiner er helt ute av rommet."
         m["dfsafety.3_muzzle_will_remain_pointed_strictly"] = "3. Munningen skal til enhver tid peke strengt mot en sikker kulefanger."
         m["dfsafety.before_starting_dry_fire_practice_conf"] = "Før du starter tørrtrening, må du bekrefte alle tre reglene:"
@@ -383,9 +400,6 @@ internal object Strings_NB {
         m["dryfire.best"] = "Beste "
         m["dryfire.beta_detector"] = "Betadetektor:"
         m["dryfire.cancel_3"] = "Avbryt ({0}/3)"
-    }
-
-    private fun fillChunk3(m: HashMap<String, String>) {
         m["dryfire.classic"] = "Klassisk"
         m["dryfire.classic_start_par_beep_timer_mic_stays"] = "Klassisk Start → Par-pip-timer. Mikrofonen forblir av."
         m["dryfire.click"] = "Klikk #{0} ✓"
@@ -492,6 +506,9 @@ internal object Strings_NB {
         m["firearms.e_g_recoil_spring_5_000_rds_extractor"] = "f.eks. Rekylfjær v/ 5 000 skudd, utdrager, optikkskrue..."
         m["firearms.e_g_sear_striker_wear_slide_rails_func"] = "f.eks. Avtrekkerslitasje, sleideskinner, funksjonstest..."
         m["firearms.edit"] = "Rediger {0}"
+    }
+
+    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.edit_existing"] = "Rediger eksisterende"
         m["firearms.edit_firearm"] = "Rediger skytevåpen"
         m["firearms.edit_service_entry"] = "Rediger serviceoppføring"
@@ -506,9 +523,6 @@ internal object Strings_NB {
         m["firearms.maintenance_2"] = "Vedlikehold — {0}"
         m["firearms.manufacturer"] = "Produsent"
         m["firearms.nickname"] = "Kallenavn"
-    }
-
-    private fun fillChunk4(m: HashMap<String, String>) {
         m["firearms.no_maintenance_logs_recorded_yet"] = "Ingen vedlikeholdslogger registrert ennå."
         m["firearms.none"] = "Ingen"
         m["firearms.notes_wear_residue_etc"] = "Notater (slitasje, avleiringer osv.)"
@@ -615,6 +629,9 @@ internal object Strings_NB {
         m["paywall.restore_purchases"] = "Gjenopprett kjøp"
         m["paywall.shoot_smarter_measure_everything"] = "Skyt smartere. Mål alt."
         m["paywall.start_14_day_free_trial_yr"] = "Start gratis prøveperiode ({0}/år)"
+    }
+
+    private fun fillChunk5(m: HashMap<String, String>) {
         m["paywall.terms_of_use"] = "Bruksvilkår"
         m["paywall.track_moa_mean_radius_ring_score_poi_c"] = "Følg MOA, gjennomsnittsradius, poengsum %, POI-veiledning og tempoutvikling i tørrtrening over tid."
         m["paywall.unlimited_target_photo_analysis"] = "Ubegrenset skivebildeanalyse"
@@ -629,9 +646,6 @@ internal object Strings_NB {
         m["poi.dir_low_right"] = "lavt-høyre"
         m["poi.hand_left"] = "venstrehendt"
         m["poi.hand_right"] = "høyrehendt"
-    }
-
-    private fun fillChunk5(m: HashMap<String, String>) {
         m["poi.high"] = "{0} høyt"
         m["poi.high_detail"] = "Du løfter grepet oppover før skuddet går, eller siktet/høydejusteringen ligger litt høyt på denne avstanden. Sjekk med rolig tørrtrening."
         m["poi.high_strong_detail"] = "Å løfte munningen i skuddøyeblikket eller trykke med skytehåndens tommel sender skuddene høyt mot skytehåndens side. Lås håndleddene og bekreft siktebildet."
@@ -738,6 +752,9 @@ internal object Strings_NB {
         m["ranges.subtitle_one"] = "{0} skytebane • Hjemme-sted for tørrtrening"
         m["ranges.tap_a_match_to_set_address_gps"] = "Trykk på et treff for å sette adresse og GPS:"
         m["ranges.tap_add_range_to_name_your_range_look"] = "Trykk Legg til skytebane for å navngi banen, slå opp adresse og kartkoordinater og aktivere automatisk tidtaking."
+    }
+
+    private fun fillChunk6(m: HashMap<String, String>) {
         m["ranges.tap_allow_background_location_above_an"] = "Trykk Tillat posisjon i bakgrunnen ovenfor og velg Alltid / Tillat hele tiden slik at RangeVault kan finne skytebaner innen 50 miles og ta tiden automatisk når appen er lukket."
         m["ranges.tap_enable_auto_tracking_above_to_turn"] = "Trykk Aktiver auto-sporing ovenfor for å slå på posisjonstjenester. Deretter finner vi skytebaner innen 50 miles som du kan legge til."
         m["ranges.this_removes_the_saved_range_and_stops"] = "Dette fjerner den lagrede skytebanen og stopper auto-sporing for den. Tidligere loggede økter beholdes."
@@ -752,9 +769,6 @@ internal object Strings_NB {
         m["service_type.inspection"] = "Inspeksjon"
         m["service_type.lubrication"] = "Smøring"
         m["service_type.optic_battery"] = "Optikkbatteri"
-    }
-
-    private fun fillChunk6(m: HashMap<String, String>) {
         m["service_type.parts_replacement"] = "Delebytte"
         m["session.1st_s"] = "1. (s)"
         m["session.add_at_least_one_firearm_to_this_sessi"] = "Legg til minst ett skytevåpen i denne økten."
@@ -861,6 +875,9 @@ internal object Strings_NB {
         m["settings.duplicate_skip"] = "DUPLIKAT (HOPP OVER)"
         m["settings.duplicates_skipped"] = "Duplikater hoppet over"
         m["settings.export_all_sessions_as_a_flattened_spr"] = "Eksporter alle {0} økter som en flat CSV-fil, eller last ned et fullstendig JSON-øyeblikksbilde fra Firestore (skytevåpen, økter, vedlikeholdslogger)."
+    }
+
+    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.export_json_backup"] = "Eksporter JSON-sikkerhetskopi"
         m["settings.export_sessions_csv"] = "Eksporter økter (CSV)"
         m["settings.free_plan"] = "GRATISPLAN"
@@ -875,9 +892,6 @@ internal object Strings_NB {
         m["settings.light_theme_active"] = "Lyst tema aktivt"
         m["settings.load_sample_csv"] = "Last inn eksempel-CSV"
         m["settings.loaded"] = "Lastet: {0}"
-    }
-
-    private fun fillChunk7(m: HashMap<String, String>) {
         m["settings.manage_subscription"] = "Administrer abonnement"
         m["settings.new_sessions"] = "Nye økter"
         m["settings.no_firearm_specified"] = "Intet skytevåpen angitt"
@@ -984,6 +998,9 @@ internal object Strings_NB {
         m["target.sight_in_grid"] = "Innskytingsrutenett"
         m["target.tan_silhouette_6_11_rectangular_a_box"] = "Brun silhuett • 6\"×11\" rektangulær A-sone"
         m["target.tan_silhouette_8_round_0_chest_zone"] = "Brun silhuett • 8\" rund -0 brystsone"
+    }
+
+    private fun fillChunk8(m: HashMap<String, String>) {
         m["target.tap_a_hole_to_add_a_shot_tap_a_shot_to"] = "Trykk på et hull for å legge til et skudd, trykk på et skudd for å velge/slette det, eller dra et skudd for å finjustere med hjørnezoom."
         m["target.tap_bullet_impacts_on_the_target_to_co"] = "Trykk på treffene på skiven for å beregne samlingsstørrelse, MOA, sonepoeng og POI-avvik."
         m["target.tap_hole_to_add_tap_shot_to_select_del"] = "Trykk på hull for å legge til • Trykk på skudd for å velge/slette • Dra et skudd for å finjustere i hjørnezoom • Dra tomt område eller knip for å zoome/panorere."
@@ -998,9 +1015,6 @@ internal object Strings_NB {
         m["target_preset.idpa_silhouette"] = "IDPA-silhuett (8\" -0)"
         m["target_preset.sight_in_grid_1"] = "1\" innskytingsrutenett"
         m["target_preset.splatterburst_12"] = "12\" Splatterburst"
-    }
-
-    private fun fillChunk8(m: HashMap<String, String>) {
         m["target_preset.splatterburst_2"] = "2\" Splatterburst"
         m["target_preset.splatterburst_3"] = "3\" Splatterburst"
         m["target_preset.splatterburst_4"] = "4\" Splatterburst"

@@ -2347,6 +2347,32 @@ class RangeVaultViewModel(
         }
     }
 
+    fun dismissAmmoRotationAlert(bucketId: String, purchaseId: String) {
+        val repo = repository ?: return
+        val current = _uiState.value.ammoBuckets.firstOrNull { it.id == bucketId } ?: return
+        scope.launch {
+            repo.saveAmmoBucket(current.copy(dismissedRotationPurchaseId = purchaseId))
+        }
+    }
+
+    fun updateAmmoBucketAlerts(bucketId: String, lowStockThreshold: Int, rotationMonths: Int) {
+        val repo = repository ?: return
+        val current = _uiState.value.ammoBuckets.firstOrNull { it.id == bucketId } ?: return
+        val safeLow = lowStockThreshold.coerceIn(0, 1_000_000)
+        val safeRot = rotationMonths.coerceIn(0, 120)
+        val updated = current.copy(
+            lowStockThreshold = safeLow,
+            customLowStockThreshold = true,
+            rotationMonths = safeRot,
+            dismissedLowStockAt = if (safeLow != current.lowStockThreshold) null else current.dismissedLowStockAt,
+            dismissedRotationPurchaseId = if (safeRot != current.effectiveRotationMonths) null else current.dismissedRotationPurchaseId,
+            updatedAt = PlatformBridge.nowIsoTimestamp()
+        )
+        scope.launch {
+            repo.saveAmmoBucket(updated)
+        }
+    }
+
     fun openAmmoRestock(bucketId: String) {
         _uiState.update {
             it.copy(

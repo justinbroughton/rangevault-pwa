@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -92,6 +93,7 @@ fun ammoCategoryColor(cat: AmmoCategory): Color = when (cat) {
 fun ammoBucketStatusColor(bucket: AmmoBucket): Color = when {
     bucket.lowStockThreshold > 0 && bucket.roundsRemaining <= (bucket.lowStockThreshold * 0.65).roundToInt() -> RangeColors.AlertCrimson
     bucket.isLowStock -> RangeColors.TacticalAmber
+    bucket.roundsRemaining == 0 -> RangeColors.TacticalAmber
     else -> RangeColors.SyncEmerald
 }
 
@@ -144,6 +146,7 @@ fun LazyListScope.ammoInventoryItems(
     onToggleExpand: (String) -> Unit,
     onOpenAdd: (AmmoBucket?) -> Unit,
     onAdjust: (String, Int) -> Unit,
+    onUpdateAlerts: (bucketId: String, lowStockThreshold: Int, rotationMonths: Int) -> Unit = { _, _, _ -> },
     onDeletePurchase: (String, String) -> Unit = { _, _ -> },
     onDelete: (String) -> Unit
 ) {
@@ -282,6 +285,7 @@ fun LazyListScope.ammoInventoryItems(
                 onToggleExpand = { onToggleExpand(bucket.id) },
                 onMinus50 = { onAdjust(bucket.id, -50) },
                 onAdd = { onOpenAdd(bucket) },
+                onUpdateAlerts = { low, rot -> onUpdateAlerts(bucket.id, low, rot) },
                 onDeletePurchase = { purchaseId -> onDeletePurchase(bucket.id, purchaseId) },
                 onDelete = { onDelete(bucket.id) }
             )
@@ -322,6 +326,7 @@ private fun AmmoKpiCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AmmoBucketCard(
     bucket: AmmoBucket,
@@ -329,6 +334,7 @@ private fun AmmoBucketCard(
     onToggleExpand: () -> Unit,
     onMinus50: () -> Unit,
     onAdd: () -> Unit,
+    onUpdateAlerts: (lowStockThreshold: Int, rotationMonths: Int) -> Unit,
     onDeletePurchase: (String) -> Unit,
     onDelete: () -> Unit
 ) {
@@ -337,7 +343,10 @@ private fun AmmoBucketCard(
     val statusColor = ammoBucketStatusColor(bucket)
     val progressRef = max(bucket.lowStockThreshold * 2, max(bucket.roundsRemaining, 1)).toFloat()
     val progress = (bucket.roundsRemaining / progressRef).coerceIn(0.03f, 1f)
+    val todayIso = remember { PlatformBridge.todayIsoDate() }
+    val rotationDue = remember(bucket, todayIso) { AmmoInventoryEngine.rotationDue(bucket, todayIso) }
     var pendingDeletePurchase by remember { mutableStateOf<com.rangevault.model.AmmoPurchase?>(null) }
+    var showAlertSettings by remember { mutableStateOf(false) }
 
     Card(
         shape = RoundedCornerShape(14.dp),
@@ -410,6 +419,76 @@ private fun AmmoBucketCard(
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp))
             )
+
+            rotationDue?.let { due ->
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = RangeColors.TacticalAmber.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            RangeIcons.Calendar,
+                            contentDescription = null,
+                            tint = RangeColors.TacticalAmber,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = t("ammo.rotation_due_badge", due.ageMonths, due.purchase.date),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = RangeColors.TacticalAmber,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // Compact clickable alert & rotation summary pill
+            val alertSummary = buildList {
+                if (bucket.lowStockThreshold > 0) {
+                    add(t("ammo.alert_pill_on", bucket.lowStockThreshold))
+                } else {
+                    add(t("ammo.alert_pill_off"))
+                }
+                if (bucket.effectiveRotationMonths > 0) {
+                    add(t("ammo.rotation_pill_on", bucket.effectiveRotationMonths))
+                }
+            }.joinToString(" · ")
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { showAlertSettings = true }
+                    .testTag(TestTags.ammoBucketAlertsBtn(bucket.id))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = RangeIcons.Settings,
+                        contentDescription = t("ammo.alerts_dialog_title"),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        text = alertSummary,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -542,6 +621,170 @@ private fun AmmoBucketCard(
             }
         )
     }
+
+    if (showAlertSettings) {
+        AmmoAlertSettingsDialog(
+            bucket = bucket,
+            onDismiss = { showAlertSettings = false },
+            onSave = { low, rot ->
+                onUpdateAlerts(low, rot)
+                showAlertSettings = false
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AmmoAlertSettingsDialog(
+    bucket: AmmoBucket,
+    onDismiss: () -> Unit,
+    onSave: (lowStockThreshold: Int, rotationMonths: Int) -> Unit
+) {
+    val catLabel = t(bucket.category.labelKey)
+    var lowEnabled by remember(bucket.id) { mutableStateOf(bucket.lowStockThreshold > 0) }
+    var lowText by remember(bucket.id) {
+        mutableStateOf(
+            if (bucket.lowStockThreshold > 0) {
+                bucket.lowStockThreshold.toString()
+            } else {
+                val fallback = AmmoInventoryEngine.defaultLowThreshold(bucket.caliber, bucket.category)
+                (if (fallback > 0) fallback else 20).toString()
+            }
+        )
+    }
+    var rotationEnabled by remember(bucket.id) { mutableStateOf(bucket.effectiveRotationMonths > 0) }
+    var rotationText by remember(bucket.id) {
+        mutableStateOf(
+            if (bucket.effectiveRotationMonths > 0) bucket.effectiveRotationMonths.toString() else "12"
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.enableTestTagsAsResourceId(),
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(t("ammo.alerts_dialog_title"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "${bucket.caliber} • $catLabel",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(t("ammo.low_alert_toggle"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            t("ammo.low_alert_toggle_sub"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = lowEnabled,
+                        onCheckedChange = { lowEnabled = it },
+                        modifier = Modifier.testTag(TestTags.AMMO_ALERT_LOW_SWITCH)
+                    )
+                }
+
+                if (lowEnabled) {
+                    OutlinedTextField(
+                        value = lowText,
+                        onValueChange = { raw -> lowText = raw.filter(Char::isDigit).take(7) },
+                        label = { Text(t("ammo.low_alert_at")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(20, 50, 100, 200, 500, 1000).forEach { preset ->
+                            FilterChip(
+                                selected = lowText.toIntOrNull() == preset,
+                                onClick = { lowText = preset.toString() },
+                                label = { Text(preset.toString()) }
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(t("ammo.rotation_toggle"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            t("ammo.rotation_toggle_sub"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = rotationEnabled,
+                        onCheckedChange = { rotationEnabled = it },
+                        modifier = Modifier.testTag(TestTags.AMMO_ALERT_ROTATION_SWITCH)
+                    )
+                }
+
+                if (rotationEnabled) {
+                    OutlinedTextField(
+                        value = rotationText,
+                        onValueChange = { raw -> rotationText = raw.filter(Char::isDigit).take(3) },
+                        label = { Text(t("ammo.rotation_months_label")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(6, 12, 18, 24).forEach { mo ->
+                            FilterChip(
+                                selected = rotationText.toIntOrNull() == mo,
+                                onClick = { rotationText = mo.toString() },
+                                label = { Text(t("ammo.months_short", mo)) }
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val lowVal = if (lowEnabled) (lowText.toIntOrNull() ?: 0).coerceIn(0, 1_000_000) else 0
+                    val rotVal = if (rotationEnabled) (rotationText.toIntOrNull() ?: 12).coerceIn(0, 120) else 0
+                    onSave(lowVal, rotVal)
+                },
+                modifier = Modifier.testTag(TestTags.AMMO_ALERT_SAVE_BTN)
+            ) {
+                Text(t("ammo.alerts_save"), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(t("dfreport.cancel"))
+            }
+        }
+    )
 }
 
 private data class ReceiptItemDraft(
@@ -1646,6 +1889,53 @@ fun LowAmmoReminderCard(
                 TextButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag(TestTags.AMMO_HOME_DISMISS_BTN)
+                ) {
+                    Text(t("ammo.dismiss"), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AmmoRotationReminderCard(
+    due: AmmoInventoryEngine.AmmoRotationDue,
+    onRestock: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val bucketLabel = "${due.bucket.caliber} • ${t(due.bucket.category.labelKey)}"
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = RangeColors.TacticalAmber.copy(alpha = 0.10f)),
+        border = BorderStroke(1.dp, RangeColors.TacticalAmber.copy(alpha = 0.50f)),
+        modifier = Modifier.fillMaxWidth().testTag(TestTags.AMMO_ROTATION_HOME_CARD)
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(RangeIcons.Calendar, contentDescription = null, tint = RangeColors.TacticalAmber, modifier = Modifier.size(20.dp))
+                Text(
+                    t("ammo.rotation_home_title"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = RangeColors.TacticalAmber
+                )
+            }
+            Text(
+                t("ammo.rotation_home_body", bucketLabel, due.purchase.date, due.ageMonths),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onRestock,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(t("ammo.restock"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag(TestTags.AMMO_ROTATION_HOME_DISMISS_BTN)
                 ) {
                     Text(t("ammo.dismiss"), style = MaterialTheme.typography.labelMedium)
                 }

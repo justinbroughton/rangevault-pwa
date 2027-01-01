@@ -128,12 +128,97 @@ object AmmoInventoryEngine {
                 "12 ga", "20 ga" -> 150
                 else -> 500
             }
+            AmmoCategory.DEFENSE -> 0
+            AmmoCategory.SUBSONIC -> 200
+            AmmoCategory.MATCH -> 50
+            AmmoCategory.TARGET -> 50
+            AmmoCategory.HUNTING -> 20
+        }
+    }
+
+    private fun legacyDefaultLowThreshold(caliber: String, category: AmmoCategory): Int {
+        val norm = normalizeCaliber(caliber)
+        return when (category) {
+            AmmoCategory.PRACTICE -> defaultLowThreshold(norm, category)
             AmmoCategory.DEFENSE -> if (norm == "12 ga" || norm == "20 ga") 25 else 100
             AmmoCategory.SUBSONIC -> 200
             AmmoCategory.MATCH -> 100
             AmmoCategory.TARGET -> 100
             AmmoCategory.HUNTING -> 60
         }
+    }
+
+    /**
+     * Migrates existing buckets that are still sitting on the previous built-in default
+     * threshold (and haven't been customized by the user) to the new category defaults.
+     */
+    fun migrateLegacyThreshold(bucket: AmmoBucket): AmmoBucket {
+        if (bucket.customLowStockThreshold) return bucket
+        val legacy = legacyDefaultLowThreshold(bucket.caliber, bucket.category)
+        val target = defaultLowThreshold(bucket.caliber, bucket.category)
+        if (target != legacy && bucket.lowStockThreshold == legacy) {
+            return bucket.copy(
+                lowStockThreshold = target,
+                dismissedLowStockAt = null
+            )
+        }
+        return bucket
+    }
+
+    data class AmmoRotationDue(
+        val bucket: AmmoBucket,
+        val purchase: AmmoPurchase,
+        val ageMonths: Int,
+        val thresholdMonths: Int
+    )
+
+    fun monthsBetweenIso(olderIso: String, newerIso: String): Int? {
+        val oParts = olderIso.trim().take(10).split("-").mapNotNull { it.toIntOrNull() }
+        val nParts = newerIso.trim().take(10).split("-").mapNotNull { it.toIntOrNull() }
+        if (oParts.size != 3 || nParts.size != 3) return null
+        var months = (nParts[0] - oParts[0]) * 12 + (nParts[1] - oParts[1])
+        if (nParts[2] < oParts[2]) months -= 1
+        return months.coerceAtLeast(0)
+    }
+
+    /**
+     * Finds the oldest batch still sitting in inventory using FIFO ordering
+     * (walking purchases newest-to-oldest until accumulated qty covers [AmmoBucket.roundsRemaining]).
+     */
+    fun oldestRemainingPurchase(bucket: AmmoBucket): AmmoPurchase? {
+        if (bucket.roundsRemaining <= 0 || bucket.purchases.isEmpty()) return null
+        val sortedNewestFirst = bucket.purchases
+            .filter { it.qty > 0 && it.date.trim().length >= 10 }
+            .sortedByDescending { it.date.trim().take(10) }
+        if (sortedNewestFirst.isEmpty()) return null
+        var acc = 0
+        for (p in sortedNewestFirst) {
+            acc += p.qty
+            if (acc >= bucket.roundsRemaining) {
+                return p
+            }
+        }
+        return sortedNewestFirst.last()
+    }
+
+    fun rotationDue(bucket: AmmoBucket, todayIso: String): AmmoRotationDue? {
+        val threshold = bucket.effectiveRotationMonths
+        if (threshold <= 0 || bucket.roundsRemaining <= 0) return null
+        val oldest = oldestRemainingPurchase(bucket) ?: return null
+        val ageMonths = monthsBetweenIso(oldest.date, todayIso) ?: return null
+        if (ageMonths < threshold) return null
+        return AmmoRotationDue(
+            bucket = bucket,
+            purchase = oldest,
+            ageMonths = ageMonths,
+            thresholdMonths = threshold
+        )
+    }
+
+    fun shouldShowRotationHomeAlert(bucket: AmmoBucket, todayIso: String): AmmoRotationDue? {
+        val due = rotationDue(bucket, todayIso) ?: return null
+        if (bucket.dismissedRotationPurchaseId == due.purchase.id) return null
+        return due
     }
 
     /**
@@ -169,9 +254,11 @@ object AmmoInventoryEngine {
             existing?.weightedAvgCpr
         }
 
+        val hasOverride = lowStockThresholdOverride != null
         val threshold = lowStockThresholdOverride?.coerceIn(0, 1_000_000)
             ?: existing?.lowStockThreshold
             ?: defaultLowThreshold(cleanCal, category)
+        val isCustomThreshold = if (hasOverride) true else (existing?.customLowStockThreshold ?: false)
 
         val purchase = AmmoPurchase(
             id = purchaseId,
@@ -189,9 +276,12 @@ object AmmoInventoryEngine {
             category = category,
             roundsRemaining = nextRounds,
             lowStockThreshold = threshold,
+            customLowStockThreshold = isCustomThreshold,
+            rotationMonths = existing?.rotationMonths,
             weightedAvgCpr = nextAvgCpr?.let { roundFourDecimals(it) },
             purchases = updatedPurchases,
             dismissedLowStockAt = clearedDismiss,
+            dismissedRotationPurchaseId = existing?.dismissedRotationPurchaseId,
             updatedAt = nowIso
         )
     }

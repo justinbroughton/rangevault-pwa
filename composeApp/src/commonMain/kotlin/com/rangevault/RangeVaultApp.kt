@@ -601,6 +601,7 @@ fun RangeVaultApp(
                                     onOpenFirearmMaintenance = viewModel::openFirearmMaintenance,
                                     onOpenAmmoRestock = viewModel::openAmmoRestock,
                                     onDismissAmmoAlert = viewModel::dismissAmmoLowStockAlert,
+                                    onDismissAmmoRotationAlert = viewModel::dismissAmmoRotationAlert,
                                     onOpenExternalUrl = viewModel::openExternalUrl,
                                     onDismissMilestones = viewModel::dismissGunsmithMilestones
                                 )
@@ -650,6 +651,7 @@ fun RangeVaultApp(
                                     onRestockAmmo = viewModel::restockAmmo,
                                     onApplyRetroactiveDeductions = viewModel::applyRetroactiveAmmoDeductions,
                                     onAdjustAmmo = viewModel::adjustAmmoBucket,
+                                    onUpdateAmmoAlerts = viewModel::updateAmmoBucketAlerts,
                                     onDeleteAmmoPurchase = viewModel::deleteAmmoPurchase,
                                     onDeleteAmmoBucket = viewModel::deleteAmmoBucket,
                                     onOpenExternalUrl = viewModel::openExternalUrl,

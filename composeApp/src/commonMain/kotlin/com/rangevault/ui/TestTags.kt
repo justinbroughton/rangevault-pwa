@@ -298,6 +298,11 @@ object TestTags {
     const val AMMO_HOME_CARD = "rv_ammo_home_card"
     const val AMMO_HOME_RESTOCK_BTN = "rv_ammo_home_restock_btn"
     const val AMMO_HOME_DISMISS_BTN = "rv_ammo_home_dismiss_btn"
+    const val AMMO_ROTATION_HOME_CARD = "rv_ammo_rotation_home_card"
+    const val AMMO_ROTATION_HOME_DISMISS_BTN = "rv_ammo_rotation_home_dismiss_btn"
+    const val AMMO_ALERT_SAVE_BTN = "rv_ammo_alert_save_btn"
+    const val AMMO_ALERT_LOW_SWITCH = "rv_ammo_alert_low_switch"
+    const val AMMO_ALERT_ROTATION_SWITCH = "rv_ammo_alert_rotation_switch"
     const val AMMO_SESSION_NONE_CHIP = "rv_ammo_session_none_chip"
 
     fun ammoReceiptRow(index: Int): String = "rv_ammo_receipt_row_$index"
@@ -307,6 +312,7 @@ object TestTags {
     fun ammoBucketCard(id: String): String = "rv_ammo_bucket_$id"
     fun ammoBucketMinus50(id: String): String = "rv_ammo_minus50_$id"
     fun ammoBucketAdd(id: String): String = "rv_ammo_add_$id"
+    fun ammoBucketAlertsBtn(id: String): String = "rv_ammo_alerts_$id"
     fun ammoBucketHistoryToggle(id: String): String = "rv_ammo_hist_$id"
     fun ammoSessionChip(id: String): String = "rv_ammo_session_$id"
 }

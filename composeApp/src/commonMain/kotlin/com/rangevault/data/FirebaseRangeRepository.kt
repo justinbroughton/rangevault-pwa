@@ -72,6 +72,7 @@ class FirebaseRangeRepository : RangeRepository {
 
     private var activeUid: String? = null
     private var currentSessionLimit: Int = INITIAL_SESSION_WINDOW
+    private val migratedAmmoThresholdIds = mutableSetOf<String>()
     private val photoBlobCache = LinkedHashMap<String, String>()
     private val maxCachedPhotoBlobs = 60
 
@@ -199,7 +200,20 @@ class FirebaseRangeRepository : RangeRepository {
             onUpdate = { rawJson ->
                 runCatching { json.decodeFromString<List<AmmoBucket>>(rawJson) }
                     .onSuccess { list ->
-                        _ammoBuckets.value = list.sortedWith(
+                        val migrated = list.map { raw ->
+                            val next = AmmoInventoryEngine.migrateLegacyThreshold(raw)
+                            if (next != raw && next.id.isNotBlank() && migratedAmmoThresholdIds.add(next.id)) {
+                                PlatformBridge.saveAmmoBucket(
+                                    userId = uid,
+                                    bucketJson = json.encodeToString(next),
+                                    isNew = false,
+                                    onSuccess = {},
+                                    onError = {}
+                                )
+                            }
+                            next
+                        }
+                        _ammoBuckets.value = migrated.sortedWith(
                             compareBy<AmmoBucket> { it.caliber.lowercase() }.thenBy { it.category.ordinal }
                         )
                     }
@@ -317,6 +331,7 @@ class FirebaseRangeRepository : RangeRepository {
         unsubSessions?.invoke(); unsubSessions = null
         unsubMaintenance?.invoke(); unsubMaintenance = null
         unsubAmmoBuckets?.invoke(); unsubAmmoBuckets = null
+        migratedAmmoThresholdIds.clear()
     }
 
     override fun stop() {

@@ -578,7 +578,7 @@ class DemoRangeRepository(
                 caliber = "9mm",
                 category = AmmoCategory.DEFENSE,
                 roundsRemaining = 80,
-                lowStockThreshold = 100,
+                lowStockThreshold = 0,
                 weightedAvgCpr = 0.72,
                 purchases = listOf(
                     AmmoPurchase("ap-3", d24, 100, 72.00, "Federal HST 147gr JHP")

@@ -67,6 +67,7 @@ import com.rangevault.domain.PartnerShopCatalog
 import com.rangevault.domain.RangeLocationUtils
 import com.rangevault.domain.UnitFormatter
 import com.rangevault.domain.RoundCountCalculator
+import com.rangevault.domain.AmmoInventoryEngine
 import com.rangevault.domain.SessionHistoryHelper
 import com.rangevault.domain.SessionMonthGroup
 import com.rangevault.domain.ShooterHandedness
@@ -84,6 +85,7 @@ import com.rangevault.platform.PlatformBridge
 import com.rangevault.state.RangeVaultUiState
 import com.rangevault.ui.TestTags
 import com.rangevault.ui.enableTestTagsAsResourceId
+import com.rangevault.ui.components.AmmoRotationReminderCard
 import com.rangevault.ui.components.GunsmithMilestoneCard
 import com.rangevault.ui.components.LowAmmoReminderCard
 import com.rangevault.ui.components.TargetAnalyzerDialog
@@ -105,6 +107,7 @@ fun DashboardScreen(
     onOpenFirearmMaintenance: (String) -> Unit = {},
     onOpenAmmoRestock: (String) -> Unit = {},
     onDismissAmmoAlert: (String) -> Unit = {},
+    onDismissAmmoRotationAlert: (String, String) -> Unit = { _, _ -> },
     onOpenExternalUrl: (String) -> Unit = { PlatformBridge.openExternalUrl(it) },
     onDismissMilestones: (List<String>) -> Unit = {}
 ) {
@@ -169,6 +172,18 @@ fun DashboardScreen(
                     bucket = lowBucket,
                     onRestock = { onOpenAmmoRestock(lowBucket.id) },
                     onDismiss = { onDismissAmmoAlert(lowBucket.id) }
+                )
+            }
+        }
+
+        // Aging / Rotation Ammo Reminder Card (e.g., Defense batches older than 12 months)
+        val todayIso = PlatformBridge.todayIsoDate()
+        state.ammoBuckets.firstNotNullOfOrNull { AmmoInventoryEngine.shouldShowRotationHomeAlert(it, todayIso) }?.let { due ->
+            item(key = "rotate-ammo-${due.bucket.id}-${due.purchase.id}") {
+                AmmoRotationReminderCard(
+                    due = due,
+                    onRestock = { onOpenAmmoRestock(due.bucket.id) },
+                    onDismiss = { onDismissAmmoRotationAlert(due.bucket.id, due.purchase.id) }
                 )
             }
         }
