@@ -401,8 +401,8 @@ export const parseAmmoText = onRequest(
         isPro,
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "AI parse failed.";
-      res.status(502).json({ error: "ai_upstream_error", message: msg });
+      logger.error("parseAmmoText upstream error", err);
+      res.status(502).json({ error: "ai_unavailable" });
     }
   }
 );

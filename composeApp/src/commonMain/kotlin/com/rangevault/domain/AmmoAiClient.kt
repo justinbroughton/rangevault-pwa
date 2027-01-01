@@ -180,11 +180,23 @@ object AmmoAiClient {
             requestJson = reqJson,
             onSuccess = { body -> onResult(decodeResponse(body, mode)) },
             onError = { code, message ->
+                val cleanMsg = message.trim().let { raw ->
+                    if (
+                        raw.startsWith("{") ||
+                        raw.contains("ai_upstream_error", ignoreCase = true) ||
+                        raw.contains("ai_unavailable", ignoreCase = true) ||
+                        raw.contains("Gemini API error", ignoreCase = true)
+                    ) {
+                        ""
+                    } else {
+                        raw.take(160)
+                    }
+                }
                 val outcome = when (code) {
                     401 -> AmmoAiOutcome.AuthRequired
                     402 -> AmmoAiOutcome.ProRequired
                     429 -> AmmoAiOutcome.DailyLimitReached
-                    else -> AmmoAiOutcome.Error(message.ifBlank { "AI parsing failed." })
+                    else -> AmmoAiOutcome.Error(cleanMsg)
                 }
                 onResult(outcome)
             }
