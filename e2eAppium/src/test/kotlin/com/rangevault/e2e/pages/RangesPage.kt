@@ -89,7 +89,10 @@ class RangesPage(
     fun openEditRange(name: String) {
         val nameEl = scrollToText(name, timeoutSec = 10)
         val winHeight = driver.manage().window().size.height
-        if (nameEl.rect.y > (winHeight * 0.50).toInt()) {
+        val nameY = runCatching { nameEl.rect.y }.getOrDefault(
+            runCatching { waitVisible(byTextContains(name), timeoutSec = 4).rect.y }.getOrDefault(0)
+        )
+        if (nameY > (winHeight * 0.50).toInt()) {
             swipeVertical(startRatio = 0.65, endRatio = 0.28, durationMs = 300)
             Thread.sleep(250)
         }
@@ -101,14 +104,22 @@ class RangesPage(
             editEl = findNearestBelow(editLocator, name)
         }
         requireNotNull(editEl) { "Could not find Edit button below range '$name'." }
-        editEl.click()
+        runCatching { editEl.click() }.onFailure {
+            val retry = requireNotNull(findNearestBelow(editLocator, name)) {
+                "Could not re-locate Edit button below range '$name'."
+            }
+            retry.click()
+        }
         waitTag(E2eTags.RANGE_NAME_INPUT, timeoutSec = 8)
     }
 
     fun deleteRange(name: String) {
         val nameEl = scrollToText(name, timeoutSec = 10)
         val winHeight = driver.manage().window().size.height
-        if (nameEl.rect.y > (winHeight * 0.50).toInt()) {
+        val nameY = runCatching { nameEl.rect.y }.getOrDefault(
+            runCatching { waitVisible(byTextContains(name), timeoutSec = 4).rect.y }.getOrDefault(0)
+        )
+        if (nameY > (winHeight * 0.50).toInt()) {
             swipeVertical(startRatio = 0.65, endRatio = 0.28, durationMs = 300)
             Thread.sleep(250)
         }
@@ -120,7 +131,12 @@ class RangesPage(
             delEl = findNearestBelow(deleteLocator, name)
         }
         requireNotNull(delEl) { "Could not find Delete range button below range '$name'." }
-        delEl.click()
+        runCatching { delEl.click() }.onFailure {
+            val retry = requireNotNull(findNearestBelow(deleteLocator, name)) {
+                "Could not re-locate Delete range button below range '$name'."
+            }
+            retry.click()
+        }
         waitVisible(byExactText("Remove"), timeoutSec = 6).click()
         val deadline = System.currentTimeMillis() + 6_000L
         while (System.currentTimeMillis() < deadline && isVisible(byExactText("Remove"), timeoutSec = 1)) {

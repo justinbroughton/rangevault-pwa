@@ -45,6 +45,7 @@ class AppShellPage(
     }
 
     fun openSessionDetailByNote(noteText: String) {
+        var usedSearch = false
         if (!isTextVisible(noteText, timeoutSec = 2)) {
             // Home only shows Recent Sessions.take(3); on dates with seeded Demo sessions (e.g. 2027-01-02 UTC),
             // newly saved sessions can sit below the preview. Use the Log tab search deterministically.
@@ -52,33 +53,67 @@ class AppShellPage(
                 openLog()
                 if (isTagVisible(E2eTags.DASH_SEARCH_INPUT, timeoutSec = 6)) {
                     searchDashboardSessions(noteText)
+                    hideKeyboardSafe()
+                    usedSearch = true
                 }
             }
         }
-        val el = scrollToText(noteText, timeoutSec = 18)
+        val searchBottom = if (usedSearch) {
+            runCatching {
+                val box = waitTag(E2eTags.DASH_SEARCH_INPUT, timeoutSec = 3)
+                box.rect.y + box.rect.height
+            }.getOrDefault(0)
+        } else {
+            0
+        }
+        fun findCardBelowSearch(): org.openqa.selenium.WebElement? {
+            return runCatching {
+                driver.findElements(byTextContains(noteText))
+                    .mapNotNull { el ->
+                        val ok = runCatching { el.isDisplayed }.getOrDefault(false)
+                        val y = if (ok) runCatching { el.rect.y }.getOrNull() else null
+                        if (ok && y != null && y > searchBottom + 16) el to y else null
+                    }
+                    .maxByOrNull { it.second }
+                    ?.first
+            }.getOrNull()
+        }
+        var cardEl = findCardBelowSearch()
+        if (cardEl == null) {
+            repeat(6) {
+                swipeVertical(startRatio = 0.72, endRatio = 0.30, durationMs = 300)
+                Thread.sleep(200)
+                cardEl = findCardBelowSearch()
+                if (cardEl != null) return@repeat
+            }
+        }
+        if (cardEl == null && !usedSearch) {
+            cardEl = scrollToText(noteText, timeoutSec = 18)
+        }
         Thread.sleep(250)
         // If card sits near the bottom where the "+ Log Session" FAB lives, nudge up slightly
         val winHeight = driver.manage().window().size.height
-        val elY = runCatching { el.rect.y }.getOrDefault(0)
+        val elY = cardEl?.let { runCatching { it.rect.y }.getOrDefault(0) } ?: 0
         if (elY > (winHeight * 0.74).toInt()) {
             swipeUpSmall()
             Thread.sleep(250)
         }
-        // Retry click if Skiko recomposes the session row between locate and tap
-        var clicked = false
+        // Retry click on the matching card strictly below the search box
         for (attempt in 1..3) {
-            val res = runCatching { waitVisible(byTextContains(noteText), timeoutSec = 6).click() }
-            if (res.isSuccess) {
-                clicked = true
+            val clicked = runCatching {
+                val target = findCardBelowSearch() ?: error("Session card '$noteText' not visible below search bar.")
+                // Tap left-center of card to stay well clear of the bottom-right "+ Log Session" FAB
+                val r = target.rect
+                tapAt(r.x + (r.width * 0.25).toInt().coerceAtLeast(12), r.y + r.height / 2)
+                true
+            }.getOrDefault(false)
+            if (clicked && isTagVisible(E2eTags.SESSION_DETAIL_EDIT_BTN, timeoutSec = 4)) {
                 break
             }
             Thread.sleep(250)
         }
-        if (!clicked) {
-            waitVisible(byTextContains(noteText), timeoutSec = 6).click()
-        }
-        if (!isTagVisible(E2eTags.SESSION_DETAIL_EDIT_BTN, timeoutSec = 3)) {
-            runCatching { waitVisible(byTextContains(noteText), timeoutSec = 5).click() }
+        if (!isTagVisible(E2eTags.SESSION_DETAIL_EDIT_BTN, timeoutSec = 2)) {
+            runCatching { findCardBelowSearch()?.click() }
         }
         waitTag(E2eTags.SESSION_DETAIL_EDIT_BTN, timeoutSec = 10)
         Thread.sleep(300)
