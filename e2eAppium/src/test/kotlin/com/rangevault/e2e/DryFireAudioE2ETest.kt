@@ -36,6 +36,9 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
             if (authPage.isOnAuthScreen(timeoutSec = 2)) {
                 authPage.ensureSignedIn(config)
             }
+            if (!shellPage.isTagVisible(E2eTags.DASH_DRY_FIRE_TIMER_BTN, timeoutSec = 1)) {
+                shellPage.openDashboard()
+            }
             shellPage.openDryFireTimerFromDashboard()
             dryFireTimerPage.waitOpen()
         }
@@ -215,8 +218,10 @@ class DryFireAudioE2ETest : BaseAppiumTest() {
             Thread.sleep(600)
 
             inject("quiet_striker_sim.pcm")
-            // Wait for the Trigger Click diagnostic (or rep completion) before ending so slow CI adb push isn't cut off
+            // Wait for the Trigger Click diagnostic (or rep completion) before ending so slow CI adb push isn't cut off.
+            // waitForDiagnosticContaining may swipe down on smaller viewports, hiding Completed Reps — always scroll back up.
             runCatching { dryFireTimerPage.waitForDiagnosticContaining(listOf("Trigger Click", "Clic"), timeoutSec = 5) }
+            dryFireTimerPage.scrollToTop()
             val reps = waitForCompletedReps(expected = 1, timeoutSec = 10)
             assertTrue(reps >= 1, "Expected quiet_striker_sim.pcm to be accepted in Quiet Striker mode (got $reps, attempt $attempt)")
             dryFireTimerPage.tapEndString()

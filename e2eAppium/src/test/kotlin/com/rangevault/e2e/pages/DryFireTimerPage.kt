@@ -114,10 +114,18 @@ class DryFireTimerPage(
                 Thread.sleep(200)
             }
         }
-        // Final check: ensure timer actually exited RUNNING/REST/STANDBY
-        if (!isTagVisible(E2eTags.DRY_FIRE_START_BTN, timeoutSec = 2)) {
-            tapTag(E2eTags.DRY_FIRE_END_BTN, timeoutSec = 3)
-            Thread.sleep(300)
+        // Final check: ensure timer actually exited RUNNING/REST/STANDBY (on iOS REST->IDLE can flip right as End disappears)
+        val finalDeadline = System.currentTimeMillis() + 8_000L
+        while (System.currentTimeMillis() < finalDeadline) {
+            if (isTagVisible(E2eTags.DRY_FIRE_START_BTN, timeoutSec = 1)) return
+            val tapped = runCatching {
+                val btn = driver.findElements(byTag(E2eTags.DRY_FIRE_END_BTN)).firstOrNull { it.isDisplayed }
+                if (btn != null) {
+                    btn.click()
+                    true
+                } else false
+            }.getOrDefault(false)
+            if (tapped) Thread.sleep(350) else Thread.sleep(200)
         }
     }
 

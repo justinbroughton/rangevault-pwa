@@ -1073,13 +1073,13 @@ class RangeVaultCoreE2ETest : BaseAppiumTest() {
             "Expected inline rental '$rentalName' card to appear inside Session Logger."
         )
 
-        // Save the session and verify it appears on Dashboard
+        // Save the session and verify it appears in the Log (Home only previews latest 3)
         sessionLoggerPage.setNotes(rentalNote)
         sessionLoggerPage.tapSave()
         assertTrue(shellPage.isTagVisible(E2eTags.NAV_DASHBOARD, timeoutSec = 10))
         assertTrue(
-            runCatching { shellPage.scrollToText(rentalNote, timeoutSec = 10); true }.getOrDefault(false),
-            "Expected session note '$rentalNote' on Dashboard."
+            shellPage.hasSessionInLog(rentalNote),
+            "Expected session note '$rentalNote' on Dashboard/Log."
         )
 
         // Verify the rental was persisted to the Firearms vault with RENTED / BORROWED badge

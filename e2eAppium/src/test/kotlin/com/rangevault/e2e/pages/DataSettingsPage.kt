@@ -42,7 +42,7 @@ class DataSettingsPage(
 
     fun verifyPrivacyAndSupportButtonsVisible() {
         scrollToTag(E2eTags.DATA_PRIVACY_BTN)
-        waitTag(E2eTags.DATA_SUPPORT_BTN)
+        scrollToTag(E2eTags.DATA_SUPPORT_BTN)
     }
 
     fun seed200MultiYearSessions(): Boolean {

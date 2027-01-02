@@ -21,10 +21,27 @@ class RangesPage(
             return
         }
         val ios = driver as? io.appium.java_client.ios.IOSDriver
+        // iOS 26 WDA can report isKeyboardShown=false even with the software keyboard visibly open,
+        // so directly tap the visible "return" / "Done" keyboard button first.
+        for (keyName in listOf("return", "Return", "done", "Done")) {
+            val tappedKey = runCatching {
+                val btn = driver.findElements(AppiumBy.accessibilityId(keyName))
+                    .firstOrNull { runCatching { it.isDisplayed }.getOrDefault(false) }
+                if (btn != null) {
+                    btn.click()
+                    true
+                } else false
+            }.getOrDefault(false)
+            if (tappedKey) {
+                Thread.sleep(250)
+                break
+            }
+        }
         runCatching { ios?.hideKeyboard("return") }
         runCatching { ios?.hideKeyboard("done") }
         runCatching {
-            val titleEl = driver.findElements(byTextContains(titleHint)).firstOrNull { it.isDisplayed }
+            val titleEl = driver.findElements(byTextContains(titleHint))
+                .firstOrNull { runCatching { it.isDisplayed }.getOrDefault(false) }
             titleEl?.click()
         }
         Thread.sleep(250)
@@ -48,13 +65,18 @@ class RangesPage(
             setVisitFeeInDialog(visitFee, titleHint = "Add Shooting Range")
         }
         if (notes.isNotBlank()) {
-            repeat(8) {
+            repeat(10) { attempt ->
                 val notesEl = runCatching { waitTag(E2eTags.RANGE_NOTES_INPUT, timeoutSec = 2) }.getOrNull()
                 val saveEl = runCatching { waitTag(E2eTags.RANGE_SAVE_BTN, timeoutSec = 2) }.getOrNull()
-                if (notesEl != null && saveEl != null && notesEl.rect.y + notesEl.rect.height < saveEl.rect.y - 8) {
+                val notesBottom = notesEl?.let { runCatching { it.rect.y + it.rect.height }.getOrNull() }
+                val saveTop = saveEl?.let { runCatching { it.rect.y }.getOrNull() }
+                if (notesBottom != null && saveTop != null && notesBottom < saveTop - 8) {
                     return@repeat
                 }
-                swipeVertical(startRatio = 0.72, endRatio = 0.28, durationMs = 300, xRatio = 0.50)
+                if (attempt == 3 && platform == TargetPlatform.IOS) {
+                    dismissDialogKeyboardOnIos("Add Shooting Range")
+                }
+                swipeVertical(startRatio = 0.65, endRatio = 0.25, durationMs = 300, xRatio = 0.50)
                 Thread.sleep(250)
             }
             typeIntoTag(E2eTags.RANGE_NOTES_INPUT, notes, hideKeyboardAfter = platform != TargetPlatform.IOS)
@@ -99,17 +121,28 @@ class RangesPage(
         }
         requireNotNull(delEl) { "Could not find Delete range button below range '$name'." }
         delEl.click()
-        tapText("Remove", timeoutSec = 6)
-        Thread.sleep(400)
+        waitVisible(byExactText("Remove"), timeoutSec = 6).click()
+        val deadline = System.currentTimeMillis() + 6_000L
+        while (System.currentTimeMillis() < deadline && isVisible(byExactText("Remove"), timeoutSec = 1)) {
+            Thread.sleep(200)
+        }
+        Thread.sleep(300)
     }
 
     private fun findNearestBelow(locator: org.openqa.selenium.By, anchorText: String): WebElement? {
         val anchorY = runCatching {
-            driver.findElements(byTextContains(anchorText)).firstOrNull { it.isDisplayed }?.rect?.y
+            driver.findElements(byTextContains(anchorText))
+                .firstOrNull { runCatching { it.isDisplayed }.getOrDefault(false) }
+                ?.let { runCatching { it.rect.y }.getOrNull() }
         }.getOrNull() ?: return null
         return driver.findElements(locator)
-            .filter { it.isDisplayed && it.rect.y >= anchorY - 10 }
-            .minByOrNull { it.rect.y }
+            .mapNotNull { el ->
+                val ok = runCatching { el.isDisplayed }.getOrDefault(false)
+                val y = if (ok) runCatching { el.rect.y }.getOrNull() else null
+                if (ok && y != null && y >= anchorY - 10) el to y else null
+            }
+            .minByOrNull { it.second }
+            ?.first
     }
 
     fun scrollToVisitFeeInDialog(): WebElement {

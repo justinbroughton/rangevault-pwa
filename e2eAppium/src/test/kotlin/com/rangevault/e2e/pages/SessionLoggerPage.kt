@@ -23,22 +23,35 @@ class SessionLoggerPage(
 
     fun selectSavedRange(name: String) {
         val header = scrollToText("Saved Ranges", timeoutSec = 8)
-        if (isTextVisible(name, timeoutSec = 2)) {
-            tapText(name, timeoutSec = 5)
-            return
+        val headerBottom = runCatching { header.rect.y + header.rect.height }.getOrDefault(0)
+        fun tryClickChip(): Boolean {
+            for (attempt in 1..2) {
+                val clicked = runCatching {
+                    val el = driver.findElements(byTextContains(name))
+                        .firstOrNull { runCatching { it.isDisplayed }.getOrDefault(false) }
+                    if (el != null) {
+                        el.click()
+                        true
+                    } else false
+                }.getOrDefault(false)
+                if (clicked) return true
+                Thread.sleep(150)
+            }
+            return false
         }
+        if (tryClickChip()) return
         val winSize = driver.manage().window().size
-        val chipY = (header.rect.y + header.rect.height + (winSize.height * 0.035).toInt())
-            .coerceIn(10, winSize.height - 10)
+        val chipY = if (headerBottom > 0) {
+            (headerBottom + (winSize.height * 0.035).toInt()).coerceIn(10, winSize.height - 10)
+        } else {
+            (winSize.height * 0.45).toInt()
+        }
         repeat(8) {
             swipeHorizontal(y = chipY, startRatio = 0.85, endRatio = 0.15, durationMs = 300)
             Thread.sleep(200)
-            if (isTextVisible(name, timeoutSec = 1)) {
-                tapText(name, timeoutSec = 5)
-                return
-            }
+            if (tryClickChip()) return
         }
-        tapText(name, timeoutSec = 6)
+        waitVisible(byTextContains(name), timeoutSec = 6).click()
     }
 
     fun setRangeFee(fee: String) {

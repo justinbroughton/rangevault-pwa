@@ -30,12 +30,37 @@ class AppShellPage(
         waitTag(E2eTags.DASH_DRY_FIRE_TIMER_BTN, timeoutSec = 8).click()
     }
 
+    fun hasSessionInLog(noteText: String): Boolean {
+        if (isTextVisible(noteText, timeoutSec = 3)) return true
+        if (isTagVisible(E2eTags.NAV_LOG, timeoutSec = 2)) {
+            openLog()
+            if (isTagVisible(E2eTags.DASH_SEARCH_INPUT, timeoutSec = 5)) {
+                searchDashboardSessions(noteText)
+                val found = isTextVisible(noteText, timeoutSec = 6)
+                clearDashboardSearch()
+                return found
+            }
+        }
+        return runCatching { scrollToText(noteText, timeoutSec = 8); true }.getOrDefault(false)
+    }
+
     fun openSessionDetailByNote(noteText: String) {
+        if (!isTextVisible(noteText, timeoutSec = 2)) {
+            // Home only shows Recent Sessions.take(3); on dates with seeded Demo sessions (e.g. 2027-01-02 UTC),
+            // newly saved sessions can sit below the preview. Use the Log tab search deterministically.
+            if (isTagVisible(E2eTags.NAV_LOG, timeoutSec = 2)) {
+                openLog()
+                if (isTagVisible(E2eTags.DASH_SEARCH_INPUT, timeoutSec = 6)) {
+                    searchDashboardSessions(noteText)
+                }
+            }
+        }
         val el = scrollToText(noteText, timeoutSec = 18)
         Thread.sleep(250)
         // If card sits near the bottom where the "+ Log Session" FAB lives, nudge up slightly
         val winHeight = driver.manage().window().size.height
-        if (el.rect.y > (winHeight * 0.74).toInt()) {
+        val elY = runCatching { el.rect.y }.getOrDefault(0)
+        if (elY > (winHeight * 0.74).toInt()) {
             swipeUpSmall()
             Thread.sleep(250)
         }
