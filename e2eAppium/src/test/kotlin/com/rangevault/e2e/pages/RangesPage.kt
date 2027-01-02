@@ -65,13 +65,20 @@ class RangesPage(
             setVisitFeeInDialog(visitFee, titleHint = "Add Shooting Range")
         }
         if (notes.isNotBlank()) {
-            repeat(10) { attempt ->
-                val notesEl = runCatching { waitTag(E2eTags.RANGE_NOTES_INPUT, timeoutSec = 2) }.getOrNull()
-                val saveEl = runCatching { waitTag(E2eTags.RANGE_SAVE_BTN, timeoutSec = 2) }.getOrNull()
-                val notesBottom = notesEl?.let { runCatching { it.rect.y + it.rect.height }.getOrNull() }
+            for (attempt in 0 until 10) {
+                val notesEl = runCatching {
+                    driver.findElements(byTag(E2eTags.RANGE_NOTES_INPUT)).firstOrNull()
+                }.getOrNull()
+                val saveEl = runCatching {
+                    driver.findElements(byTag(E2eTags.RANGE_SAVE_BTN)).firstOrNull()
+                }.getOrNull()
+                val notesDisplayed = notesEl?.let { runCatching { it.isDisplayed }.getOrDefault(false) } ?: false
+                val notesRect = notesEl?.let { runCatching { it.rect }.getOrNull() }
                 val saveTop = saveEl?.let { runCatching { it.rect.y }.getOrNull() }
-                if (notesBottom != null && saveTop != null && notesBottom < saveTop - 8) {
-                    return@repeat
+                if (notesDisplayed && notesRect != null && notesRect.height >= 24 &&
+                    notesRect.y >= 100 && saveTop != null && notesRect.y + notesRect.height < saveTop - 16
+                ) {
+                    break
                 }
                 if (attempt == 3 && platform == TargetPlatform.IOS) {
                     dismissDialogKeyboardOnIos("Add Shooting Range")
@@ -83,7 +90,8 @@ class RangesPage(
                 } else {
                     0.50
                 }
-                val endRatio = (startRatio - 0.28).coerceAtLeast(0.18)
+                val endRatio = (startRatio - 0.30).coerceAtLeast(0.18)
+                println("[e2eAppium] RangesPage scroll notes attempt=$attempt disp=$notesDisplayed rect=$notesRect saveTop=$saveTop drag=$startRatio->$endRatio")
                 swipeVertical(startRatio = startRatio, endRatio = endRatio, durationMs = 300, xRatio = 0.50)
                 Thread.sleep(250)
             }
@@ -170,12 +178,19 @@ class RangesPage(
     }
 
     fun scrollToVisitFeeInDialog(): WebElement {
-        repeat(10) {
-            val feeEl = runCatching { waitTag(E2eTags.RANGE_FEE_INPUT, timeoutSec = 2) }.getOrNull()
-            val saveEl = runCatching { waitTag(E2eTags.RANGE_SAVE_BTN, timeoutSec = 2) }.getOrNull()
-            val feeBottom = feeEl?.let { runCatching { it.rect.y + it.rect.height }.getOrNull() }
+        for (attempt in 0 until 10) {
+            val feeEl = runCatching {
+                driver.findElements(byTag(E2eTags.RANGE_FEE_INPUT)).firstOrNull()
+            }.getOrNull()
+            val saveEl = runCatching {
+                driver.findElements(byTag(E2eTags.RANGE_SAVE_BTN)).firstOrNull()
+            }.getOrNull()
+            val feeDisplayed = feeEl?.let { runCatching { it.isDisplayed }.getOrDefault(false) } ?: false
+            val feeRect = feeEl?.let { runCatching { it.rect }.getOrNull() }
             val saveTop = saveEl?.let { runCatching { it.rect.y }.getOrNull() }
-            if (feeBottom != null && saveTop != null && feeBottom < saveTop - 8) {
+            if (feeEl != null && feeDisplayed && feeRect != null && feeRect.height >= 24 &&
+                feeRect.y >= 100 && saveTop != null && feeRect.y + feeRect.height < saveTop - 16
+            ) {
                 return feeEl
             }
             val winH = driver.manage().window().size.height.coerceAtLeast(1)
@@ -184,7 +199,7 @@ class RangesPage(
             } else {
                 0.50
             }
-            val endRatio = (startRatio - 0.28).coerceAtLeast(0.18)
+            val endRatio = (startRatio - 0.30).coerceAtLeast(0.18)
             swipeVertical(startRatio = startRatio, endRatio = endRatio, durationMs = 300, xRatio = 0.50)
             Thread.sleep(220)
         }

@@ -92,6 +92,12 @@ abstract class BaseAppiumTest {
                     Thread.sleep(400)
                 }
             }
+            // If we landed on the launcher (e.g., transient emulator crash), bring RangeVault back to foreground
+            val pkgAfterBack = runCatching { android.currentPackage }.getOrNull()
+            if (pkgAfterBack != null && pkgAfterBack != config.androidAppPackage) {
+                runCatching { android.activateApp(config.androidAppPackage) }
+                Thread.sleep(1200)
+            }
         }
         val ios = driver as? io.appium.java_client.ios.IOSDriver
         if (ios != null) {
