@@ -55,8 +55,43 @@ class SessionLoggerPage(
     }
 
     fun setRangeFee(fee: String) {
-        scrollToTag(E2eTags.SESSION_RANGE_FEE_INPUT)
-        typeIntoTag(E2eTags.SESSION_RANGE_FEE_INPUT, fee)
+        val el = scrollToTag(E2eTags.SESSION_RANGE_FEE_INPUT)
+        el.click()
+        Thread.sleep(200)
+        val target = waitTag(E2eTags.SESSION_RANGE_FEE_INPUT, timeoutSec = 6)
+        runCatching { target.clear() }
+        // On Android Compose OutlinedTextField, el.clear() can occasionally leave existing digits ("25" -> "2535.00").
+        val remaining = runCatching {
+            target.text.orEmpty().ifBlank { target.getAttribute("value").orEmpty() }
+        }.getOrDefault("")
+        if (remaining.any { it.isDigit() }) {
+            if (platform == TargetPlatform.ANDROID) {
+                val android = driver as? AndroidDriver
+                val r = runCatching { target.rect }.getOrNull()
+                if (r != null) {
+                    tapAt(r.x + (r.width * 0.85).toInt(), r.y + r.height / 2)
+                    Thread.sleep(100)
+                }
+                repeat(remaining.length + 4) {
+                    runCatching {
+                        android?.pressKey(
+                            io.appium.java_client.android.nativekey.KeyEvent(
+                                io.appium.java_client.android.nativekey.AndroidKey.DEL
+                            )
+                        )
+                    }
+                }
+            } else {
+                val r = runCatching { target.rect }.getOrNull()
+                if (r != null) {
+                    tapAt(r.x + (r.width * 0.85).toInt(), r.y + r.height / 2)
+                    Thread.sleep(100)
+                }
+                runCatching { target.sendKeys("\u0008".repeat(remaining.length + 4)) }
+            }
+        }
+        waitTag(E2eTags.SESSION_RANGE_FEE_INPUT, timeoutSec = 6).sendKeys(fee)
+        hideKeyboardSafe()
     }
 
     fun readRangeFee(): String =

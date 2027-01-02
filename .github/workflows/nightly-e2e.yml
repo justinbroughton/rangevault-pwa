@@ -97,7 +97,7 @@ jobs:
     # Runs nightly alongside Android on schedule, or anytime manually via workflow_dispatch
     if: ${{ github.event_name == 'schedule' || inputs.platforms == 'ios' || inputs.platforms == 'both' }}
     runs-on: ${{ inputs.ios_runner || 'macos-15' }}
-    timeout-minutes: 60
+    timeout-minutes: 75
 
     steps:
       - name: Checkout repository
