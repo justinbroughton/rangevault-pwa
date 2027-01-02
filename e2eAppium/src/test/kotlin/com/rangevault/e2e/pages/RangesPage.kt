@@ -76,7 +76,15 @@ class RangesPage(
                 if (attempt == 3 && platform == TargetPlatform.IOS) {
                     dismissDialogKeyboardOnIos("Add Shooting Range")
                 }
-                swipeVertical(startRatio = 0.65, endRatio = 0.25, durationMs = 300, xRatio = 0.50)
+                // Compute drag start strictly ABOVE Save Range so an open iOS keyboard never pushes drags onto the footer buttons.
+                val winH = driver.manage().window().size.height.coerceAtLeast(1)
+                val startRatio = if (saveTop != null && saveTop > 220) {
+                    ((saveTop - 55).toDouble() / winH).coerceIn(0.38, 0.72)
+                } else {
+                    0.50
+                }
+                val endRatio = (startRatio - 0.28).coerceAtLeast(0.18)
+                swipeVertical(startRatio = startRatio, endRatio = endRatio, durationMs = 300, xRatio = 0.50)
                 Thread.sleep(250)
             }
             typeIntoTag(E2eTags.RANGE_NOTES_INPUT, notes, hideKeyboardAfter = platform != TargetPlatform.IOS)
@@ -162,13 +170,22 @@ class RangesPage(
     }
 
     fun scrollToVisitFeeInDialog(): WebElement {
-        repeat(8) {
+        repeat(10) {
             val feeEl = runCatching { waitTag(E2eTags.RANGE_FEE_INPUT, timeoutSec = 2) }.getOrNull()
             val saveEl = runCatching { waitTag(E2eTags.RANGE_SAVE_BTN, timeoutSec = 2) }.getOrNull()
-            if (feeEl != null && saveEl != null && feeEl.rect.y + feeEl.rect.height < saveEl.rect.y - 8) {
+            val feeBottom = feeEl?.let { runCatching { it.rect.y + it.rect.height }.getOrNull() }
+            val saveTop = saveEl?.let { runCatching { it.rect.y }.getOrNull() }
+            if (feeBottom != null && saveTop != null && feeBottom < saveTop - 8) {
                 return feeEl
             }
-            swipeVertical(startRatio = 0.72, endRatio = 0.28, durationMs = 300, xRatio = 0.50)
+            val winH = driver.manage().window().size.height.coerceAtLeast(1)
+            val startRatio = if (saveTop != null && saveTop > 220) {
+                ((saveTop - 55).toDouble() / winH).coerceIn(0.38, 0.72)
+            } else {
+                0.50
+            }
+            val endRatio = (startRatio - 0.28).coerceAtLeast(0.18)
+            swipeVertical(startRatio = startRatio, endRatio = endRatio, durationMs = 300, xRatio = 0.50)
             Thread.sleep(220)
         }
         return waitTag(E2eTags.RANGE_FEE_INPUT, timeoutSec = 6)
